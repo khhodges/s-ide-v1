@@ -31,3 +31,14 @@ root then selected production `hardware` ahead of the prepared snapshot.
 
 **How to apply:** Change into the isolated output and prepend it to the existing
 PYTHONPATH before invoking tests by absolute path.
+
+Do not infer the package installation interpreter from the package tool's
+`installedModuleId` alone.
+
+**Why:** In this mixed-runtime workspace it reported Python 3.11 while pip
+installed CPython 3.12 wheels into the 3.12 package directory. After an
+environment rebuild, populated 3.11 packages did not satisfy the running
+3.12 server.
+
+**How to apply:** Check actual interpreter version, import paths, and installer
+output; verify imports with the workflow interpreter before declaring recovery.

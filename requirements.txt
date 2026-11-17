@@ -16,7 +16,7 @@ idna>=3.19,<4
 bleach>=6.4.0,<7
 requests>=2.34.2,<3
 qrcode[pil]>=8.2,<9
-Pillow>=12.3.0,<13
+Pillow>=13.0.0,<14
 PyJWT>=2.13.0
 urllib3>=2.7.0,<3
 fpdf

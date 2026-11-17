@@ -1,4 +1,4 @@
-modules = ["haskell-ghc9.8", "python-3.11", "nodejs-20", "haskell-ghc9.4", "postgresql-16", "python3"]
+modules = ["haskell-ghc9.10", "python-3.11", "nodejs-20", "postgresql-16", "python-3.12"]
 [agent]
 expertMode = true
 integrations = ["resend:1.0.0"]
@@ -1065,7 +1065,7 @@ localPort = 21279
 externalPort = 3003
 
 [[ports]]
-localPort = 23636
+localPort = 22382
 externalPort = 80
 
 [[ports]]
