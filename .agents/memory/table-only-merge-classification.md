@@ -19,3 +19,8 @@ rewrite image provenance or rebuild an image just to clear setup. A fail-closed
 mixed merge may legitimately remain blocked after improving classification.
 Include active synthesis inputs outside the hardware directory when classifying
 policy changes; checking all parents is insufficient if an input is omitted.
+
+Use a positive catalog-only exception, not an expanding list of sensitive paths.
+**Why:** Both Verilog inputs and root build launchers were missed by directory
+classification. Build tools can consume arbitrary filenames; unknown inputs
+must require ordinary admission even when this also rejects benign mixed changes.

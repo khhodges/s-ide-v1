@@ -35,10 +35,14 @@ eligible; replacement or removal of an existing artifact is deliberately not
 classified as unrelated. Selected bodies must match their Namespace hashes
 and pass the ordinary compiler/bootstrap approval verifier.
 
-Changes to server, shared-contract, simulator, hardware, Verilog, FPGA-output,
-bitstream, release or non-test script inputs, and the listed toolchain/configuration
-files, require normal admission. HDL and synthesis/constraint file extensions
-are also protected outside those conventional directories.
+Every tracked path is compared against every parent. There is no directory,
+extension or executable-bit exclusion: Makefile, root build launchers,
+toolchain inputs and relocated or extensionless inputs are protected equally.
+Only the explicitly verified catalog additions and exact reviewed Namespace
+transition described above may use the exception. All other changes require
+normal admission, including documentation or test changes mixed with catalog
+additions. This intentional conservative restriction avoids guessing which
+files a launcher might execute or include. Uncommitted inputs are rejected.
 This conservatism includes changes to the gate itself. A mixed policy/catalog
 merge must not be relabeled as an unrelated catalog merge merely to clear setup.
 Missing parents and unknown catalog changes also require normal admission.

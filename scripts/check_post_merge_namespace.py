@@ -29,23 +29,9 @@ def git(root, *args):
                                    stderr=subprocess.PIPE)
 
 
-def sensitive(path):
-    # Deliberately conservative: changes to executable policy, compiler, layout,
-    # shared contracts or hardware cannot use a catalog-only exception.
-    return (path.startswith(("server/", "shared/", "hardware/", "simulator/",
-                             "verilog/", "fpga_output/", "bitstreams/", "release/"))
-            # Synthesis/constraint inputs outside the conventional roots are
-            # policy too; a directory move must not make RTL unrelated.
-            or Path(path).suffix.lower() in {
-                ".v", ".sv", ".vh", ".svh", ".vhd", ".vhdl", ".tcl",
-                ".sdc", ".xdc", ".cst", ".lpf", ".pdc", ".qsf", ".qpf",
-            }
-            or path.startswith("scripts/") and not path.startswith("scripts/test")
-            or path in (".replit", "package.json", "pnpm-lock.yaml",
-                        "requirements.txt", "requirements-dev.txt"))
-
-
 def tree(root, ref):
+    # No directory/extension allowlist: launchers can execute or include files
+    # of any name anywhere. Only review_catalog_delta may establish irrelevance.
     entries = {}
     for line in git(root, "ls-tree", "-rz", "--full-tree", ref).split(b"\0"):
         if not line:
@@ -53,8 +39,7 @@ def tree(root, ref):
         meta, name = line.split(b"\t", 1)
         mode, kind, oid = meta.decode().split()
         name = name.decode()
-        if sensitive(name):
-            entries[name] = (mode, kind, oid)
+        entries[name] = (mode, kind, oid)
     return entries
 
 
@@ -194,10 +179,10 @@ def check(root):
         changed = {p for previous in parent_trees
                    for p in current_tree.keys() | previous.keys()
                    if current_tree.get(p) != previous.get(p)}
-        # Dirty tracked inputs and untracked sensitive files are not merge
+        # Dirty tracked inputs and untracked files are not merge
         # evidence. Reject them rather than silently evaluating committed bytes.
         dirty = git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")
-        if any(sensitive(record.decode()[3:]) for record in dirty.split(b"\0") if record):
+        if dirty:
             raise ValueError("Uncommitted image/catalog/policy inputs; commit or review them first")
         object_format = git(root, "rev-parse", "--show-object-format").decode().strip()
         for path, (mode, kind, oid) in current_tree.items():

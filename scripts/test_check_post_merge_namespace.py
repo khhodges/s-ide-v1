@@ -195,7 +195,7 @@ def test_every_merge_parent_is_checked(repo):
 
 def test_unrelated_merge_parents_pass(repo):
     git(repo, "checkout", "-qb", "other")
-    write(repo, "docs/example.json", {})
+    write(repo, gate.LUMPS + "other-unselected.variants.json", {})
     commit(repo)
     git(repo, "checkout", "-q", "main")
     add_catalog(repo)
@@ -207,6 +207,9 @@ def test_unrelated_merge_parents_pass(repo):
 @pytest.mark.parametrize("path", [
     "verilog/church_core.v", "verilog/church_tang_nano_20k.v",
     "other-layout/board.sv", "other-layout/board.cst",
+    "Makefile", "build_fpga.sh", "relocated/launch",
+    "relocated/toolchain.settings", "docs/build-input.md",
+    "scripts/test_named_but_executable.py",
 ])
 @pytest.mark.parametrize("second_parent_only", [False, True])
 def test_rtl_and_catalog_changes_always_require_full_admission(repo, path, second_parent_only):
@@ -227,6 +230,28 @@ def test_rtl_and_catalog_changes_always_require_full_admission(repo, path, secon
     result = assert_read_only(repo)
     assert not result["ok"], result
     assert any(path in error for error in result["errors"]), result
+
+
+@pytest.mark.parametrize("change", ["new", "deleted", "renamed", "mode", "dirty"])
+def test_unclassified_build_inputs_fail_closed(repo, change):
+    path = "relocated/launch"
+    write(repo, path, "baseline launcher")
+    commit(repo)
+    add_catalog(repo)
+    if change == "new":
+        write(repo, "unknown/new-input", "unclassified")
+    elif change == "deleted":
+        (repo / path).unlink()
+    elif change == "renamed":
+        git(repo, "mv", path, "relocated/renamed")
+    elif change == "mode":
+        (repo / path).chmod(0o755)
+    if change != "dirty":
+        commit(repo)
+    else:
+        commit(repo)
+        write(repo, path, "uncommitted policy")
+    assert not assert_read_only(repo)["ok"]
 
 
 def test_normal_full_admission_is_retained(repo):
