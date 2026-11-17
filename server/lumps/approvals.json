@@ -7621,7 +7621,7 @@
       "issue_n": 1,
       "abstraction": "ide.consolidatedMint",
       "filename": "ide.consolidatedMint.1.cc57a21e.lump",
-      "compiled_at": 1794840634.7190468,
+      "compiled_at": 1794952142.9426408,
       "portable_binding": {
         "calls": [],
         "dependencies": [
@@ -7681,7 +7681,7 @@
         "compiler_identity": "Trusted Home IDE compiler",
         "compiler_version": "server-compile-v1",
         "compact_compile_context": {
-          "compiler_sha256": "042b4b7e70284a90ebb1838eeabaf10c9eb63f1d35f839891d120ae5e78d0dd7",
+          "compiler_sha256": "29e5101576e0439d3648fe7548559d19e105acaa761f0788c43e560fc49e7e09",
           "inputs": {
             "language": "auto",
             "_resolved_call_api_authorities": {
@@ -8095,7 +8095,7 @@
         ],
         "signing_scheme": "church-compiler-hmac-sha256/v2",
         "signing_key_id": "compiler-signing-secret/v1",
-        "signature": "40e41ab497377110a6bbf5e5491ce074e89a5661857539a556f06cf2958a6be3"
+        "signature": "826f81dc2d6a2aa5bef5fd57c24e562b7132faf092a0f85d18be93dff465ab11"
       },
       "identity_hash": "7b5ec3da9b276aa1205633dbd0a6f94cf8b17a87ddf5cd733a93e029d1d875c8"
     },

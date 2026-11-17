@@ -6180,7 +6180,7 @@
   {
     "token": "9c963043",
     "abstraction": "ide.consolidatedMint",
-    "filename": "ide.consolidatedMint.1.cc57a21e.lump",
+    "filename": "ide.consolidatedMint_v2.lump",
     "lump_version": 2,
     "compiled_at": 1794840634.7190468,
     "operation_id": "e08ca673-4bb0-4fdd-a71e-4fdd4de2afda",
@@ -6631,7 +6631,9 @@
       "signing_scheme": "church-compiler-hmac-sha256/v2",
       "signing_key_id": "compiler-signing-secret/v1",
       "signature": "40e41ab497377110a6bbf5e5491ce074e89a5661857539a556f06cf2958a6be3"
-    }
+    },
+    "archived": true,
+    "binary_hash": "45ed3c58ff7308d83911e295dc3177fd60d5ba3c7414be08fdbb744590bf0b07"
   },
   {
     "token": "fbc39de0",
@@ -6824,6 +6826,462 @@
       "signing_scheme": "church-compiler-hmac-sha256/v2",
       "signing_key_id": "compiler-signing-secret/v1",
       "signature": "8dbc128975e3dc5a075e1233f3959e9f367973c8cea4c2d92e237637c4b85f56"
+    }
+  },
+  {
+    "token": "9c963043",
+    "abstraction": "ide.consolidatedMint",
+    "filename": "ide.consolidatedMint.1.cc57a21e.lump",
+    "lump_version": 3,
+    "compiled_at": 1794952142.9426408,
+    "operation_id": "5937b73d-42ec-4924-b1ad-070b9c9f3ee9",
+    "output_variants": {
+      "api": {
+        "sha256": "45ed3c58ff7308d83911e295dc3177fd60d5ba3c7414be08fdbb744590bf0b07",
+        "bytes": 4096,
+        "file_bytes": 1657,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/01a8c9d0de2e32761ec2d34ba7a7e52a37b5ae6aaf03a18f3eeedb95a2cb33be/api?compressed=1"
+      },
+      "compact": {
+        "sha256": "6c0e1430d18d9c8c12e22e1ee64db8d8fa38096c1d52543df10ed0b3c7955a43",
+        "bytes": 32768,
+        "file_bytes": 5482,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/01a8c9d0de2e32761ec2d34ba7a7e52a37b5ae6aaf03a18f3eeedb95a2cb33be/compact?compressed=1"
+      },
+      "full": {
+        "sha256": "fbd79ed025fefc70372617ffa25adb32ff726947e495414f18070531d8c5bfe4",
+        "bytes": 65536,
+        "file_bytes": 8985,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/01a8c9d0de2e32761ec2d34ba7a7e52a37b5ae6aaf03a18f3eeedb95a2cb33be/full?compressed=1"
+      }
+    },
+    "variant_primary_hash": "45ed3c58ff7308d83911e295dc3177fd60d5ba3c7414be08fdbb744590bf0b07",
+    "variant_bundle_id": "01a8c9d0de2e32761ec2d34ba7a7e52a37b5ae6aaf03a18f3eeedb95a2cb33be",
+    "variant_compiler_record": {
+      "binary_hash": "45ed3c58ff7308d83911e295dc3177fd60d5ba3c7414be08fdbb744590bf0b07",
+      "source_hash": "1bef33df93fc532730feb0f484ee177d105f1d15b973cbd1604952a5b6fcb6e4",
+      "language": "javascript",
+      "compiler_identity": "Trusted Home IDE compiler",
+      "compiler_version": "server-compile-v1",
+      "compact_compile_context": {
+        "compiler_sha256": "29e5101576e0439d3648fe7548559d19e105acaa761f0788c43e560fc49e7e09",
+        "inputs": {
+          "language": "auto",
+          "_resolved_call_api_authorities": {
+            "ide.PhysicalMemoryManager": {
+              "source": "embedded-binary",
+              "embedded": true,
+              "token": "9e414303",
+              "selectedToken": "9e414303",
+              "revision": "539196305e55371796bb2f024a735d2ef08f22da43ea3247ef2980abb93c2215",
+              "selectedRevision": "539196305e55371796bb2f024a735d2ef08f22da43ea3247ef2980abb93c2215",
+              "api": {
+                "name": "ide.PhysicalMemoryManager",
+                "capabilities": [
+                  {
+                    "name": "SELF",
+                    "rights": [
+                      "E"
+                    ],
+                    "grants": [
+                      "E"
+                    ]
+                  },
+                  {
+                    "name": "ide.PhysicalMemoryState",
+                    "canonical_leaf": "ide.PhysicalMemoryState",
+                    "rights": [
+                      "R",
+                      "W"
+                    ],
+                    "grants": [
+                      "R",
+                      "W"
+                    ]
+                  },
+                  {
+                    "name": "ide.PhysicalMemoryPool",
+                    "canonical_leaf": "ide.PhysicalMemoryPool",
+                    "rights": [
+                      "R",
+                      "W"
+                    ],
+                    "grants": [
+                      "R",
+                      "W"
+                    ]
+                  }
+                ],
+                "symbolic_binding": {
+                  "calls": [],
+                  "dependencies": [
+                    {
+                      "name": "SELF",
+                      "rights": [
+                        "E"
+                      ],
+                      "relocation_row": 0,
+                      "symbolic_self": true
+                    },
+                    {
+                      "name": "ide.PhysicalMemoryState",
+                      "rights": [
+                        "R",
+                        "W"
+                      ],
+                      "relocation_row": 1,
+                      "symbolic_self": false
+                    },
+                    {
+                      "name": "ide.PhysicalMemoryPool",
+                      "rights": [
+                        "R",
+                        "W"
+                      ],
+                      "relocation_row": 2,
+                      "symbolic_self": false
+                    }
+                  ],
+                  "owner": "ide.PhysicalMemoryManager",
+                  "schema": "church.symbolic-lump-binding/v1"
+                },
+                "methods": [
+                  {
+                    "name": "Allocate",
+                    "index": 0,
+                    "branchOffset": 4,
+                    "inputs": [],
+                    "returns": {
+                      "name": "result",
+                      "register": "DR1"
+                    }
+                  },
+                  {
+                    "name": "GetInfo",
+                    "index": 2,
+                    "branchOffset": 120,
+                    "inputs": [],
+                    "returns": {
+                      "name": "result",
+                      "register": "DR1"
+                    }
+                  },
+                  {
+                    "name": "Release",
+                    "index": 1,
+                    "branchOffset": 91,
+                    "inputs": [],
+                    "returns": {
+                      "name": "result",
+                      "register": "DR1"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "_ide_hierarchy": {
+            "node": "ide",
+            "aliases": {
+              "Thread.2": "ide.Thread2",
+              "Thread.3": "ide.Thread3",
+              "ide.Thread.2": "ide.Thread2",
+              "ide.Thread.3": "ide.Thread3",
+              "Boot.Thread": "ide.BootThread"
+            },
+            "definitions": {}
+          }
+        },
+        "source_language": "javascript"
+      },
+      "hardfault_sites": [
+        {
+          "offset": 47,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint: invalid or overlapping bookkeeping layout",
+          "method": "CREATE",
+          "sourceLine": 64
+        },
+        {
+          "offset": 339,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.CREATE: result identity does not match the published DATA RW GT",
+          "method": "CREATE",
+          "sourceLine": 462
+        },
+        {
+          "offset": 340,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.CREATE: slot history does not match the reserved sequence",
+          "method": "CREATE",
+          "sourceLine": 464
+        },
+        {
+          "offset": 341,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.CREATE: reserved Namespace slot is not empty",
+          "method": "CREATE",
+          "sourceLine": 466
+        },
+        {
+          "offset": 342,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.CREATE: invalid allocator or slot-history input for descriptor",
+          "method": "CREATE",
+          "sourceLine": 468
+        },
+        {
+          "offset": 343,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.CREATE: selected slot is retired and cannot be allocated",
+          "method": "CREATE",
+          "sourceLine": 470
+        },
+        {
+          "offset": 344,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.CREATE: DATA source CR4 must be NULL",
+          "method": "CREATE",
+          "sourceLine": 472
+        },
+        {
+          "offset": 345,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.CREATE: only DATA case is implemented",
+          "method": "CREATE",
+          "sourceLine": 474
+        },
+        {
+          "offset": 346,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.CREATE: DATA permissions must be READ/WRITE",
+          "method": "CREATE",
+          "sourceLine": 476
+        },
+        {
+          "offset": 347,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.CREATE: allocation size is zero",
+          "method": "CREATE",
+          "sourceLine": 478
+        },
+        {
+          "offset": 348,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.CREATE: allocation size is not a power of two",
+          "method": "CREATE",
+          "sourceLine": 480
+        },
+        {
+          "offset": 349,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.CREATE: inconsistent allocator state",
+          "method": "CREATE",
+          "sourceLine": 482
+        },
+        {
+          "offset": 350,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.CREATE: memory pool exhausted",
+          "method": "CREATE",
+          "sourceLine": 484
+        },
+        {
+          "offset": 351,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.CREATE: free Namespace slots exhausted",
+          "method": "CREATE",
+          "sourceLine": 486
+        },
+        {
+          "offset": 352,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.CREATE: operation did not complete",
+          "method": "CREATE",
+          "sourceLine": 488
+        },
+        {
+          "offset": 353,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.CREATE: result capability is NULL",
+          "method": "CREATE",
+          "sourceLine": 490
+        },
+        {
+          "offset": 354,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.CREATE: result lacks READ/WRITE permissions",
+          "method": "CREATE",
+          "sourceLine": 492
+        },
+        {
+          "offset": 355,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.CREATE: Namespace location read-back mismatch",
+          "method": "CREATE",
+          "sourceLine": 494
+        },
+        {
+          "offset": 356,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.CREATE: Namespace bounds/version read-back mismatch",
+          "method": "CREATE",
+          "sourceLine": 496
+        },
+        {
+          "offset": 357,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.CREATE: Namespace integrity read-back mismatch",
+          "method": "CREATE",
+          "sourceLine": 498
+        },
+        {
+          "offset": 358,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.CREATE: Namespace identity read-back mismatch",
+          "method": "CREATE",
+          "sourceLine": 500
+        },
+        {
+          "offset": 402,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint: invalid or overlapping bookkeeping layout",
+          "method": "DESTROY",
+          "sourceLine": 550
+        },
+        {
+          "offset": 578,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.DESTROY V1: invalid, protected or non-owned target/state",
+          "method": "DESTROY",
+          "sourceLine": 760
+        },
+        {
+          "offset": 579,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.DESTROY: target is NULL",
+          "method": "DESTROY",
+          "sourceLine": 763
+        },
+        {
+          "offset": 580,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.DESTROY: CR4 must be NULL",
+          "method": "DESTROY",
+          "sourceLine": 765
+        },
+        {
+          "offset": 581,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.DESTROY: CR8 must be NULL",
+          "method": "DESTROY",
+          "sourceLine": 767
+        },
+        {
+          "offset": 582,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.DESTROY: operation did not complete",
+          "method": "DESTROY",
+          "sourceLine": 769
+        },
+        {
+          "offset": 583,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.DESTROY: result capability must be NULL",
+          "method": "DESTROY",
+          "sourceLine": 771
+        },
+        {
+          "offset": 614,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.MakeOutform: not implemented in Phase 1 CREATE package",
+          "method": "MakeOutform",
+          "sourceLine": 819
+        },
+        {
+          "offset": 615,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.MakeOutform: target is NULL",
+          "method": "MakeOutform",
+          "sourceLine": 821
+        },
+        {
+          "offset": 616,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.MakeOutform: CR4 must be NULL",
+          "method": "MakeOutform",
+          "sourceLine": 823
+        },
+        {
+          "offset": 617,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.MakeOutform: CR8 must be NULL",
+          "method": "MakeOutform",
+          "sourceLine": 825
+        },
+        {
+          "offset": 618,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.MakeOutform: operation did not complete",
+          "method": "MakeOutform",
+          "sourceLine": 827
+        },
+        {
+          "offset": 619,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.MakeOutform: result capability is NULL",
+          "method": "MakeOutform",
+          "sourceLine": 829
+        },
+        {
+          "offset": 650,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.MakeInform: not implemented in Phase 1 CREATE package",
+          "method": "MakeInform",
+          "sourceLine": 877
+        },
+        {
+          "offset": 651,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.MakeInform: target is NULL",
+          "method": "MakeInform",
+          "sourceLine": 879
+        },
+        {
+          "offset": 652,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.MakeInform: CR4 must be NULL",
+          "method": "MakeInform",
+          "sourceLine": 881
+        },
+        {
+          "offset": 653,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.MakeInform: CR8 must be NULL",
+          "method": "MakeInform",
+          "sourceLine": 883
+        },
+        {
+          "offset": 654,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.MakeInform: operation did not complete",
+          "method": "MakeInform",
+          "sourceLine": 885
+        },
+        {
+          "offset": 655,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "consolidatedMint.MakeInform: result capability is NULL",
+          "method": "MakeInform",
+          "sourceLine": 887
+        }
+      ],
+      "signing_scheme": "church-compiler-hmac-sha256/v2",
+      "signing_key_id": "compiler-signing-secret/v1",
+      "signature": "826f81dc2d6a2aa5bef5fd57c24e562b7132faf092a0f85d18be93dff465ab11"
     }
   }
 ]
