@@ -113,7 +113,7 @@ def test_post_merge_stops_before_sync_on_invalid_bundle(tmp_path):
     bin_dir.mkdir()
     for name, body in {
         "git": "printf 'server/lumps/ns-state.json\\n'\n",
-        "python3": "echo gate-called; exit 1\n",
+        "python3": 'if [ "$1" = "-m" ]; then exit 0; fi\necho gate-called; exit 1\n',
         "flock": "echo SHOULD-NOT-SYNC; exit 99\n",
     }.items():
         executable = bin_dir / name

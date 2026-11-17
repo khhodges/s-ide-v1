@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-echo "Post-merge setup complete (no dependencies to install)"
+echo "Post-merge setup: no dependencies to install"
 
 # Replay only the exact reviewed, environment-local ascending draft. This is a
 # normal authenticated selection/CAS save, not an installed-image migration.
@@ -11,24 +11,12 @@ python3 -m server.wukong_callhome_selection
 # Configuration is environment-local; existing images and newer designs stay put.
 python3 -m server.alice_mallory_thread_selection
 
-# A task merge may include saved runtime artifacts. Refuse to publish a changed
-# Namespace/image bundle unless the checked-out bundle passes the same read-only
-# semantic and image-admission rules as the server. Code-only merges do not
-# silently repair or require migration of the programmer's historical state.
-# --root also covers the first commit; -m includes every merge parent.
-CHANGED_RUNTIME=$(git diff-tree --root -m --no-commit-id --name-only -r HEAD -- server/lumps/)
-if [ -n "$CHANGED_RUNTIME" ]; then
-    echo "post-merge: validating changed Namespace/artifact bundle before publication"
-    # Only the exact reviewed table-only transition may leave its prior image
-    # untouched. Any binary/catalog/provenance change still takes the full gate.
-    if [ "$(printf '%s\n' "$CHANGED_RUNTIME" | sort -u)" = "server/lumps/ns-state.json" ] &&
-        python3 scripts/check_namespace_authority.py --lumps-dir server/lumps \
-            --reviewed-design server/alice-mallory-thread-selection.json; then
-        echo "post-merge: reviewed preparation only; existing image not certified or replaced"
-    elif ! python3 scripts/check_namespace_authority.py --lumps-dir server/lumps; then
-        echo "post-merge: publication blocked; review Namespace diagnostics. No repair was attempted." >&2
-        exit 1
-    fi
+# A reviewed preparation may survive unrelated additive catalog changes, but
+# never certify an image release. The read-only classifier checks every parent,
+# actual bytes, selected approvals, image provenance, and executable policy.
+if ! python3 scripts/check_post_merge_namespace.py; then
+    echo "post-merge: publication blocked; review Namespace diagnostics. No repair was attempted." >&2
+    exit 1
 fi
 
 # Use a file lock so concurrent post-merge runs (rapid back-to-back task

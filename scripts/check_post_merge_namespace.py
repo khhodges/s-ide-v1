@@ -1,0 +1,240 @@
+#!/usr/bin/env python3
+"""Read-only setup classification, never image admission or image preparation."""
+import argparse
+from collections import Counter
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts.check_namespace_authority import audit
+from server.namespace_authority import namespace_fingerprint, validate_namespace_design_rows
+from server.boot_image import _require_approved_executable_lump
+
+LUMPS = "server/lumps/"
+STATE = LUMPS + "ns-state.json"
+IMAGE = LUMPS + "boot-image.bin"
+PROVENANCE = LUMPS + "boot-image.provenance.json"
+MANIFEST = LUMPS + "manifest.json"
+APPROVALS = LUMPS + "approvals.json"
+RECEIPT = "server/alice-mallory-thread-selection.json"
+CONFIG = "server/boot-config.json"
+
+
+def git(root, *args):
+    return subprocess.check_output(["git", "-C", str(root), *args],
+                                   stderr=subprocess.PIPE)
+
+
+def sensitive(path):
+    # Deliberately conservative: changes to executable policy, compiler, layout,
+    # shared contracts or hardware cannot use a catalog-only exception.
+    return (path.startswith(("server/", "shared/", "hardware/", "simulator/",
+                             "verilog/", "fpga_output/", "bitstreams/", "release/"))
+            # Synthesis/constraint inputs outside the conventional roots are
+            # policy too; a directory move must not make RTL unrelated.
+            or Path(path).suffix.lower() in {
+                ".v", ".sv", ".vh", ".svh", ".vhd", ".vhdl", ".tcl",
+                ".sdc", ".xdc", ".cst", ".lpf", ".pdc", ".qsf", ".qpf",
+            }
+            or path.startswith("scripts/") and not path.startswith("scripts/test")
+            or path in (".replit", "package.json", "pnpm-lock.yaml",
+                        "requirements.txt", "requirements-dev.txt"))
+
+
+def tree(root, ref):
+    entries = {}
+    for line in git(root, "ls-tree", "-rz", "--full-tree", ref).split(b"\0"):
+        if not line:
+            continue
+        meta, name = line.split(b"\t", 1)
+        mode, kind, oid = meta.decode().split()
+        name = name.decode()
+        if sensitive(name):
+            entries[name] = (mode, kind, oid)
+    return entries
+
+
+def blob(root, ref, path):
+    return git(root, "show", f"{ref}:{path}")
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def local_file(root, name):
+    path = root / name
+    if path.is_symlink() or not path.is_file() or path.resolve() != path.absolute():
+        raise ValueError(f"Missing or non-regular evidence: {name}")
+    return path
+
+
+def review_catalog_delta(root, parent, changed, selected):
+    """Only additive, unselected catalog records/bytes may use this exception."""
+    old_manifest = json.loads(blob(root, parent, MANIFEST))
+    new_manifest = json.loads(local_file(root, MANIFEST).read_bytes())
+    if not isinstance(old_manifest, list) or not isinstance(new_manifest, list):
+        raise ValueError("Manifest must be a list")
+    before = Counter(canonical(row) for row in old_manifest)
+    after = Counter(canonical(row) for row in new_manifest)
+    if before - after:
+        raise ValueError("Existing catalog records changed or disappeared")
+    protected = {
+        key: {row[key] for row in selected if row.get(key)}
+        for key in ("filename", "token", "name")
+    }
+    for encoded in (after - before).elements():
+        row = json.loads(encoded)
+        if not isinstance(row, dict):
+            raise ValueError("Invalid added catalog record")
+        if (row.get("filename") in protected["filename"]
+                or row.get("token") in protected["token"]
+                or row.get("abstraction") in protected["name"]
+                or row.get("dot_name") in protected["name"]):
+            raise ValueError("Added catalog record overlaps a selected object")
+    old_approvals = json.loads(blob(root, parent, APPROVALS))
+    new_approvals = json.loads(local_file(root, APPROVALS).read_bytes())
+    if ({k: v for k, v in old_approvals.items() if k != "approvals"}
+            != {k: v for k, v in new_approvals.items() if k != "approvals"}):
+        raise ValueError("Approval ledger policy changed")
+    old_records, new_records = old_approvals["approvals"], new_approvals["approvals"]
+    if not isinstance(old_records, dict) or not isinstance(new_records, dict):
+        raise ValueError("Invalid approval ledger")
+    if any(new_records.get(key) != value for key, value in old_records.items()):
+        raise ValueError("Existing approval evidence changed or disappeared")
+    for row in selected:
+        if row.get("filename"):
+            digest = row.get("binary_hash")
+            if not digest or digest not in old_records or old_records[digest] != new_records.get(digest):
+                raise ValueError("Selected approval evidence is missing or changed")
+    selected_bundles = {
+        row["variant_bundle_id"] + ".variants.json" for row in old_manifest
+        if row.get("filename") in protected["filename"] and row.get("variant_bundle_id")
+    }
+    for path in changed - {MANIFEST, APPROVALS, STATE}:
+        if not path.startswith(LUMPS) or "/" in path[len(LUMPS):]:
+            raise ValueError(f"Image dependency or validation policy changed: {path}")
+        if not path.endswith((".lump", ".variants.json")):
+            raise ValueError(f"Unclassified catalog change: {path}")
+        if path[len(LUMPS):] in selected_bundles:
+            raise ValueError("Selected artifact variant evidence changed")
+        if git(root, "ls-tree", parent, "--", path).strip():
+            raise ValueError(f"Existing artifact changed: {path}")
+        local_file(root, path)
+
+
+def reviewed_preparation(root, parents, current_tree, parent_trees):
+    state = json.loads(local_file(root, STATE).read_bytes())
+    receipt = json.loads(local_file(root, RECEIPT).read_bytes())
+    provenance = json.loads(local_file(root, PROVENANCE).read_bytes())
+    rows = state["abstractions"]
+    validate_namespace_design_rows(rows)
+    if (state.get("save_mode") != "table-only"
+            or namespace_fingerprint(rows) != receipt["namespaceFingerprint"]):
+        raise ValueError("Namespace is not the exact reviewed table-only preparation")
+    # This is specifically the existing two-actor preparation, not permission
+    # to discard arbitrary rows until some historical fingerprint happens to fit.
+    actors = {row["slot"]: row for row in rows if row["slot"] in (16, 17)}
+    if {slot: row["name"] for slot, row in actors.items()} != {
+            16: "ide.Alice", 17: "ide.Mallory"}:
+        raise ValueError("Reviewed actor slots are missing or ambiguous")
+    prior_state = dict(state, abstractions=[r for r in rows if r["slot"] not in actors])
+    if (provenance.get("version") != 1 or provenance.get("origin") != "generated"
+            or namespace_fingerprint(prior_state["abstractions"])
+            != provenance.get("namespace_fingerprint")):
+        raise ValueError("Image provenance does not bind the exact pre-preparation Namespace")
+    # Compare every merge parent, and actual working bytes, not just HEAD names.
+    for parent, parent_tree in zip(parents, parent_trees):
+        changed = {p for p in current_tree.keys() | parent_tree.keys()
+                   if current_tree.get(p) != parent_tree.get(p)}
+        selected_files = [LUMPS + row["filename"] for row in rows if row.get("filename")]
+        for path in (RECEIPT, IMAGE, PROVENANCE, CONFIG, *selected_files):
+            if (path not in current_tree or current_tree.get(path) != parent_tree.get(path)):
+                raise ValueError(f"Required evidence changed or is missing: {path}")
+        if STATE in changed:
+            previous = json.loads(blob(root, parent, STATE))
+            expected = dict(previous, abstractions=rows, save_mode="table-only")
+            if (previous.get("abstractions") != prior_state["abstractions"]
+                    or expected != state):
+                raise ValueError("Namespace change is not the exact reviewed table-only transition")
+        review_catalog_delta(root, parent, changed, rows)
+    # Verify all selected bodies, not just Alice/Mallory; approval authentication
+    # uses the existing production verifier without importing the live server.
+    for row in rows:
+        if not row.get("filename"):
+            continue
+        path = local_file(root, LUMPS + row["filename"])
+        if hashlib.sha256(path.read_bytes()).hexdigest() != row.get("binary_hash"):
+            raise ValueError(f"Selected artifact hash mismatch at NS[{row['slot']}]")
+        _require_approved_executable_lump(
+            str(path), str(root / LUMPS), row["name"], bootstrap_binding=row)
+    reviewed = audit(root / LUMPS, reviewed_design=root / RECEIPT)
+    if not reviewed["ok"]:
+        raise ValueError("; ".join(reviewed["errors"]))
+    # Private temporary input only. No historical state is restored or written
+    # into the repository, and no provenance is manufactured.
+    with tempfile.TemporaryDirectory(prefix="post-merge-namespace-") as temp:
+        prior_path = Path(temp) / "prior-state.json"
+        prior_path.write_text(json.dumps(prior_state))
+        prior = audit(root / LUMPS, state_path=prior_path)
+    if not prior["ok"]:
+        raise ValueError("; ".join(prior["errors"]))
+
+
+def check(root):
+    root = Path(root).resolve()
+    try:
+        parents = git(root, "rev-list", "--parents", "-n", "1", "HEAD").decode().split()[1:]
+        current_tree = tree(root, "HEAD")
+        parent_trees = [tree(root, parent) for parent in parents]
+        changed = {p for previous in parent_trees
+                   for p in current_tree.keys() | previous.keys()
+                   if current_tree.get(p) != previous.get(p)}
+        # Dirty tracked inputs and untracked sensitive files are not merge
+        # evidence. Reject them rather than silently evaluating committed bytes.
+        dirty = git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+        if any(sensitive(record.decode()[3:]) for record in dirty.split(b"\0") if record):
+            raise ValueError("Uncommitted image/catalog/policy inputs; commit or review them first")
+        object_format = git(root, "rev-parse", "--show-object-format").decode().strip()
+        for path, (mode, kind, oid) in current_tree.items():
+            if mode not in ("100644", "100755") or kind != "blob":
+                raise ValueError(f"Non-regular dependency: {path}")
+            raw = local_file(root, path).read_bytes()
+            digest = hashlib.new(object_format, b"blob " + str(len(raw)).encode() + b"\0" + raw)
+            if digest.hexdigest() != oid:
+                raise ValueError(f"Working evidence differs from committed bytes: {path}")
+        if parents and not changed:
+            return {"ok": True, "readOnly": True, "scope": "no image or policy inputs changed"}
+        full = audit(root / LUMPS)
+        if full["ok"]:
+            return dict(full, scope="full image admission")
+        if not parents:
+            raise ValueError("No merge-parent evidence; full image admission failed: "
+                             + "; ".join(full["errors"]))
+        try:
+            reviewed_preparation(root, parents, current_tree, parent_trees)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, StopIteration) as exc:
+            return {"ok": False, "readOnly": True, "scope": "blocked",
+                    "errors": full["errors"] + [f"Reviewed preparation unavailable: {exc}"]}
+        return {"ok": True, "readOnly": True,
+                "scope": "reviewed preparation only; existing image not certified or replaced",
+                "errors": []}
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, subprocess.CalledProcessError) as exc:
+        return {"ok": False, "readOnly": True, "scope": "blocked", "errors": [str(exc)]}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", default=".")
+    args = parser.parse_args()
+    result = check(args.root)
+    print(json.dumps(result, indent=2))
+    return 0 if result["ok"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
