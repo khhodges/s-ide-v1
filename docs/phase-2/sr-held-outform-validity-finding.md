@@ -1,5 +1,11 @@
 # Held Outform validity finding
 
+> **Owner clarification:** MakeOutformM must create an Outform from a valid
+> Inform, not return unsupported. The reduced-contract assertions below,
+> including the Inform status-4 requirement and the claim that the conversion
+> branch is a contract mismatch, are superseded. The admission and nonresident
+> evidence remains a separate finding, not proof that conversion is impossible.
+
 This is a read-only investigation of the current candidate, not qualification
 of MakeOutformM, authorization to change the ISA/RTL, or a live installation.
 

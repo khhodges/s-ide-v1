@@ -3,6 +3,23 @@ name: SecurityRegulator indexed conversion review
 description: Caller-register selection for conversion methods, status policy and Lazy Load boundary.
 ---
 
+## Current owner clarification — MakeOutformM
+
+MakeOutformM must create an Outform from a valid Inform, not return
+“unsupported.” This supersedes the reduced-contract interpretation recorded
+below. Treat those reduced-contract passages as historical, not current
+acceptance requirements.
+
+**Why:** The owner explicitly corrected the misunderstanding: “The approved
+behavour of MakeOutformM should be to create an Outform NOT return
+‘unsupported’.”
+
+**How to apply:** Evaluate the existing Inform-to-Outform branch against native
+execution and attribute-preservation evidence. Do not remove it merely to
+implement the obsolete reduced contract. This clarification does not authorize
+ISA/RTL changes, fetching, live installation or flashing, and does not itself
+qualify the implementation.
+
 The user approved target-layout-only SR, not dual-format compatibility.
 
 **Why:** Adding a second layout selector would retain configuration machinery

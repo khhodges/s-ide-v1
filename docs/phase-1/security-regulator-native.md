@@ -1,5 +1,18 @@
 # Native SecurityRegulator candidate
 
+## Current MakeOutformM contract clarification
+
+The owner clarified that MakeOutformM must create an Outform from a valid
+Inform, not return “unsupported.” This supersedes the reduced MakeOutformM
+contract and its acceptance-matrix entries retained below as historical
+discussion. Do not remove the candidate's Inform-to-Outform branch merely to
+implement that superseded interpretation.
+
+Native execution, preservation of non-representation attributes, failure
+behavior and CALL/RETURN still require qualification. This clarification is
+not evidence of a passing implementation or permission to change ISA/RTL,
+fetch an object, install live artifacts or program hardware.
+
 ## Current implementation checkpoint after the method review
 
 The source now compiles ten public methods, including MakeInformM and
