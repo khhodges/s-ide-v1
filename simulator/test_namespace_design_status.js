@@ -55,6 +55,37 @@ function harness(initialProfile, persisted) {
 }
 
 async function run() {
+    for (const profile of ['ascending', 'phase1']) {
+        const resizing = harness(profile, true);
+        await resizing.api.load();
+        assert.match(resizing.host.innerHTML, /NamespaceDesignV1.capacity\(this.value\)/);
+        const rows = JSON.stringify(resizing.api.state.document.rows);
+        for (const count of [16, 32, 80]) {
+            resizing.api.capacity(count);
+            assert.equal(resizing.api.state.document.slotCount, count);
+            assert.equal(JSON.stringify(resizing.api.state.document.rows), rows);
+            assert.match(resizing.host.innerHTML, new RegExp(`${count*4} table words / ${count*16} bytes`));
+        }
+        assert.equal(resizing.requests.length, 1, 'resizing must not save or bind');
+        for (const bad of [15, 4097, 16.5, 'invalid']) {
+            resizing.api.capacity(bad);
+            assert.equal(resizing.api.state.document.slotCount, 80);
+        }
+        resizing.api.state.document.rows.push({slot:31, name:'Later', kind:'lump', policy:'Lazy'});
+        resizing.api.capacity(16);
+        assert.equal(resizing.api.state.document.slotCount, 80);
+        assert.match(resizing.api.state.error, /including every occupied slot/);
+        resizing.api.state.saving = true;
+        resizing.api.capacity(32);
+        assert.equal(resizing.api.state.document.slotCount, 80);
+        resizing.api.state.saving = false;
+        resizing.api.capacity(32);
+        await resizing.api.save();
+        assert.equal(resizing.api.state.document.slotCount, 32);
+        assert.equal(resizing.api.state.dirty, false);
+    }
+    console.log('PASS editable table capacity in both profiles: sizing, occupied-slot protection, explicit save');
+    if (process.argv.includes('--capacity-only')) return;
     const fresh=harness('ascending',true);
     await fresh.api.load();
     let stopped=0, invalidated=0;

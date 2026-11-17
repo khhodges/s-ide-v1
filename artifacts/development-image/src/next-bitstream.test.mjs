@@ -33,7 +33,7 @@ const app = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");
 const dev = readFileSync(new URL("./DevelopmentImage.tsx", import.meta.url), "utf8");
 const next = readFileSync(new URL("./NextBitstreamDesign.tsx", import.meta.url), "utf8");
 assert(app.includes("<DevelopmentImage") && app.includes("<NextBitstreamDesign"), "both views mounted");
-assert(/hidden=\{mode !== "image"\}/.test(app) && /hidden=\{mode !== "next"\}/.test(app), "toggled, not unmounted");
+assert(/hidden=\{mode !== "image"\}/.test(app) && /hidden=\{mode !== "saved"\}/.test(app) && /hidden=\{mode !== "target"\}/.test(app), "toggled, not unmounted");
 assert(dev.includes('"Switch to Next Bitstream Design"') && dev.includes("onSwitch("), "image view switches forward");
 assert(next.includes("DevelopmentImageView.openDesigner") && next.includes('aria-label="Switch to Namespace Designer"'), "next view returns to designer");
 for (const banned of ["/prepare", "uart-install", "installExact", "prepareExact", "/hardware/", "method:"]) assert(!next.includes(banned), "no mutation/hardware: " + banned);

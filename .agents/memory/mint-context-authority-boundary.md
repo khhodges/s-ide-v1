@@ -5,6 +5,10 @@ description: Keep synthetic context evidence distinct from granting Mint access 
 
 ## PkVerify responsibility
 
+**Release override:** [PassKeys are removed from this release](release-without-passkeys.md).
+The PassKey requirements below retain historical design context, not current
+release requirements. Ordinary capability and ownership checks remain.
+
 The user clarified that the ISA permits an Abstract GT in any CR and EXACT
 compares GTn === GTm. The current Abstract-load rejection is an RTL
 implementation gap, not a Mint-specific type restriction.
@@ -362,6 +366,19 @@ Do not expose the GT in CR1 until slot publication has been confirmed.
 W3 remains excluded from W2 integrity.
 
 ## Native helper scratch hazards
+
+Do not infer preservation of working scalar registers across service CALLs
+from the standalone JavaScript simulator alone. Explicitly preserve live
+locals according to the native service contract and verify the RTL path.
+
+**Why:** PhysicalMemoryManager's RTL return left its working DR6/DR7 values
+in the caller, unlike the legacy JavaScript return restoration. Relying on
+that restoration lost Mint's requested size and selected slot.
+
+**How to apply:** Use the approved caller-owned CR5 frame for scalar spills
+around native service calls; keep private raw capability construction data
+out of that frame. Verify both normal-return heap restoration and the exact
+compiled instruction stream without translating opcodes or remapping stores.
 
 Native FPGA CREATE acceptance must not be inferred from the legacy simulator:
 its Namespace slots descend and its locations are word-valued, while the scoped

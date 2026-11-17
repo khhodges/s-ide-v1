@@ -23,3 +23,26 @@ SetNear and SetFar.
 
 **How to apply:** Verify rejection effects without treating this as a decision
 about permitted targets, rejection conditions or numeric fault codes.
+
+The user approved the reviewed SetNear implementation direction: update the
+authoritative Namespace F to zero, refresh the selected register through the
+qualified LOAD path, and reuse SR.GTWork with cleanup before normal return.
+
+**Why:** The user explicitly selected “Agree with SetNear” in the per-method
+storage review.
+
+**How to apply:** Preserve the selected GT's entry-time bits and unchanged-GT
+returned rejection rule. Do not promise an immediate refresh of every other
+cached copy, or rollback after a Namespace write followed by HardFault.
+Shared LOAD and layout qualification remain pending.
+
+The user also approved SetFar using the same path with authoritative F set
+to one, shared Thread scratch, selected-descriptor refresh, and cleanup before
+normal return.
+
+**Why:** The user explicitly selected “Agree with SetFar” at the end of the
+ten-method walkthrough.
+
+**How to apply:** Apply the same preservation, rejection, cache-observation
+and HardFault boundaries as SetNear. The walkthrough's completion does not
+establish implementation, ISA-extension approval or target-build acceptance.

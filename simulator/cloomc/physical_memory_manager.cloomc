@@ -1,0 +1,259 @@
+; Single shared, run-to-completion physical allocator. No GT construction.
+; Build-owned state: [header,cursorWords,poolWords,baseBytes,recordCount,nextTicket,
+;                    (offsetWords,capacityWords,ticket,status)*recordCount].
+; status: 0 unused, 1 allocated, 2 released. State is outside the free range.
+; Allocate DR2=requested words -> DR2=physical byte address, DR3=ticket.
+; Release DR2=physical byte address, DR3=ticket. Tickets are not credentials.
+; GetInfo -> DR2=free words, DR3=largest free block. DR1=0 on success.
+; CanAllocate: DR2=request words -> DR1=0/18 (fits/no space), DR3=capacity.
+; Preflight never reserves or writes; keep execution exclusive through Allocate.
+; First fitting released block is reused whole; otherwise bump. No coalescing.
+; Caller must invalidate object authority before memory is reused.
+abstraction ide.PhysicalMemoryManager {
+capabilities { SELF E, ide.PhysicalMemoryState RW, ide.PhysicalMemoryPool RW }
+method Allocate {
+    IADD DR6, DR2, #0
+    MCMP DR6, #0
+    BRANCHEQ alloc_bad
+    BFEXT DR7, DR6, #30, #2
+    MCMP DR7, #0
+    BRANCHNE alloc_bad
+    LOAD CR7, CR6, #1
+    LOAD CR8, CR6, #2
+    DREAD DR7, CR7, #4, DR0
+    IADD DR8, DR0, #0
+    IADD DR9, DR0, #0
+alloc_scan:
+    MCMP DR8, DR7
+    BRANCHHS alloc_bump
+    SHL DR10, DR8, #2
+    IADD DR10, DR10, #6
+    DREAD DR11, CR7, #3, DR10
+    MCMP DR11, #2
+    BRANCHHI alloc_bad
+    BRANCHEQ alloc_fit
+    MCMP DR11, #0
+    BRANCHNE alloc_next
+    IADD DR9, DR10, #0
+    BRANCH alloc_next
+alloc_fit:
+    DREAD DR12, CR7, #1, DR10
+    MCMP DR12, DR6
+    BRANCHLO alloc_next
+    DREAD DR11, CR7, #0, DR10
+    IADD DR9, DR10, #0
+    IADD DR6, DR0, #0
+    BRANCH alloc_bounds
+alloc_next:
+    IADD DR8, DR8, #1
+    BRANCH alloc_scan
+alloc_bump:
+    MCMP DR9, #0
+    BRANCHEQ alloc_full
+    DREAD DR11, CR7, #1, DR0
+    IADD DR12, DR6, #0
+    IADD DR6, DR0, #1
+alloc_bounds:
+    DREAD DR7, CR7, #2, DR0
+    MCMP DR11, DR7
+    BRANCHHI alloc_bad
+    ISUB DR8, DR7, DR11
+    MCMP DR12, DR8
+    BRANCHHI alloc_full
+    IADD DR13, DR11, DR12
+    ISUB DR8, DR13, #1
+    DREAD DR7, CR8, #0, DR11
+    DREAD DR7, CR8, #0, DR8
+    DREAD DR14, CR7, #3, DR0
+    BFEXT DR7, DR14, #0, #2
+    MCMP DR7, #0
+    BRANCHNE alloc_bad
+    BFEXT DR7, DR8, #30, #2
+    MCMP DR7, #0
+    BRANCHNE alloc_bad
+    SHL DR8, DR8, #2
+    IADD DR8, DR8, DR14
+    MCMP DR8, DR14
+    BRANCHLO alloc_bad
+    DREAD DR3, CR7, #5, DR0
+    MCMP DR3, #0
+    BRANCHEQ alloc_bad
+    IADD DR7, DR3, #1
+    MCMP DR7, #0
+    BRANCHEQ alloc_bad
+    ; Consume ticket and reservation before clearing. Faults never return a block.
+    DWRITE DR7, CR7, #5, DR0
+    MCMP DR6, #0
+    BRANCHEQ alloc_reserve
+    DWRITE DR13, CR7, #1, DR0
+alloc_reserve:
+    ; Retire the old ticket before marking a recycled record live.
+    DWRITE DR0, CR7, #2, DR9
+    IADD DR7, DR0, #1
+    DWRITE DR7, CR7, #3, DR9
+    DWRITE DR11, CR7, #0, DR9
+    DWRITE DR12, CR7, #1, DR9
+    DWRITE DR3, CR7, #2, DR9
+    IADD DR10, DR11, #0
+alloc_zero:
+    MCMP DR10, DR13
+    BRANCHHS alloc_done
+    DWRITE DR0, CR8, #0, DR10
+    IADD DR10, DR10, #1
+    BRANCH alloc_zero
+alloc_done:
+    SHL DR2, DR11, #2
+    IADD DR2, DR2, DR14
+    IADD DR1, DR0, #0
+    RETURNAL #0
+alloc_bad:
+    HARDFAULT "PhysicalMemoryManager: invalid request, state or ticket exhaustion"
+alloc_full:
+    HARDFAULT "PhysicalMemoryManager: no suitable memory or allocation record"
+}
+method Release {
+    MCMP DR3, #0
+    BRANCHEQ release_bad
+    LOAD CR7, CR6, #1
+    DREAD DR6, CR7, #4, DR0
+    IADD DR7, DR0, #0
+release_scan:
+    MCMP DR7, DR6
+    BRANCHHS release_bad
+    SHL DR8, DR7, #2
+    IADD DR8, DR8, #6
+    DREAD DR9, CR7, #3, DR8
+    MCMP DR9, #1
+    BRANCHNE release_next
+    DREAD DR9, CR7, #2, DR8
+    MCMP DR9, DR3
+    BRANCHNE release_next
+    DREAD DR9, CR7, #0, DR8
+    SHL DR9, DR9, #2
+    DREAD DR10, CR7, #3, DR0
+    IADD DR9, DR9, DR10
+    MCMP DR9, DR2
+    BRANCHNE release_bad
+    IADD DR9, DR0, #2
+    DWRITE DR9, CR7, #3, DR8
+    IADD DR1, DR0, #0
+    RETURNAL #0
+release_next:
+    IADD DR7, DR7, #1
+    BRANCH release_scan
+release_bad:
+    HARDFAULT "PhysicalMemoryManager: unknown, stale or released allocation"
+}
+method GetInfo {
+    LOAD CR7, CR6, #1
+    DREAD DR6, CR7, #1, DR0
+    DREAD DR2, CR7, #2, DR0
+    MCMP DR6, DR2
+    BRANCHHI info_bad
+    ISUB DR2, DR2, DR6
+    IADD DR3, DR2, #0
+    DREAD DR6, CR7, #4, DR0
+    IADD DR7, DR0, #0
+info_scan:
+    MCMP DR7, DR6
+    BRANCHHS info_done
+    SHL DR8, DR7, #2
+    IADD DR8, DR8, #6
+    DREAD DR9, CR7, #3, DR8
+    MCMP DR9, #2
+    BRANCHHI info_bad
+    BRANCHNE info_next
+    DREAD DR9, CR7, #1, DR8
+    IADD DR2, DR2, DR9
+    MCMP DR9, DR3
+    BRANCHLS info_next
+    IADD DR3, DR9, #0
+info_next:
+    IADD DR7, DR7, #1
+    BRANCH info_scan
+info_done:
+    IADD DR1, DR0, #0
+    RETURNAL #0
+info_bad:
+    HARDFAULT "PhysicalMemoryManager: invalid allocation state"
+}
+method CanAllocate {
+    IADD DR6, DR2, #0
+    IADD DR3, DR0, #0
+    MCMP DR6, #0
+    BRANCHEQ check_bad
+    BFEXT DR7, DR6, #30, #2
+    MCMP DR7, #0
+    BRANCHNE check_bad
+    LOAD CR7, CR6, #1
+    LOAD CR8, CR6, #2
+    DREAD DR7, CR7, #4, DR0
+    IADD DR8, DR0, #0
+    IADD DR9, DR0, #0
+check_scan:
+    MCMP DR8, DR7
+    BRANCHHS check_bump
+    SHL DR10, DR8, #2
+    IADD DR10, DR10, #6
+    DREAD DR11, CR7, #3, DR10
+    MCMP DR11, #2
+    BRANCHHI check_bad
+    BRANCHEQ check_fit
+    MCMP DR11, #0
+    BRANCHNE check_next
+    IADD DR9, DR0, #1
+    BRANCH check_next
+check_fit:
+    DREAD DR12, CR7, #1, DR10
+    MCMP DR12, DR6
+    BRANCHLO check_next
+    DREAD DR11, CR7, #0, DR10
+    BRANCH check_bounds
+check_next:
+    IADD DR8, DR8, #1
+    BRANCH check_scan
+check_bump:
+    MCMP DR9, #0
+    BRANCHEQ check_full
+    DREAD DR11, CR7, #1, DR0
+    IADD DR12, DR6, #0
+check_bounds:
+    DREAD DR13, CR7, #2, DR0
+    MCMP DR11, DR13
+    BRANCHHI check_bad
+    ISUB DR8, DR13, DR11
+    MCMP DR12, DR8
+    BRANCHHI check_full
+    IADD DR8, DR11, DR12
+    ISUB DR8, DR8, #1
+    DREAD DR14, CR7, #3, DR0
+    BFEXT DR10, DR14, #0, #2
+    MCMP DR10, #0
+    BRANCHNE check_bad
+    BFEXT DR10, DR8, #30, #2
+    MCMP DR10, #0
+    BRANCHNE check_bad
+    SHL DR10, DR8, #2
+    IADD DR10, DR10, DR14
+    MCMP DR10, DR14
+    BRANCHLO check_bad
+    ; Read probes verify both ends of the same range Allocate will clear.
+    DREAD DR10, CR8, #0, DR11
+    DREAD DR10, CR8, #0, DR8
+    DREAD DR10, CR7, #5, DR0
+    MCMP DR10, #0
+    BRANCHEQ check_bad
+    IADD DR10, DR10, #1
+    MCMP DR10, #0
+    BRANCHEQ check_bad
+    IADD DR3, DR12, #0
+    IADD DR1, DR0, #0
+    RETURNAL #0
+check_full:
+    IADD DR3, DR0, #0
+    IADD DR1, DR0, #18
+    RETURNAL #0
+check_bad:
+    HARDFAULT "PhysicalMemoryManager: invalid preflight input or allocator state"
+}
+}

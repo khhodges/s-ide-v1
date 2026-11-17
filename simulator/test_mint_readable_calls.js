@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const tuple = [0, [['allocation', 1], ['permissions', 1]], [2, 'RW']];
-const canonical = {name: 'ide.Mint', passkey: 1, methods: {CREATE: tuple}};
+const canonical = {name: 'ide.Mint', passkey: 0, methods: {CREATE: tuple}};
 // Use the real binary API reader's expanded projection, as the compile endpoint
 // does, rather than inventing a new authority transport for the adapter.
 const expanded = Codec.expand(canonical, [(2 << 10) | 1, 2, 0]);
@@ -112,7 +112,7 @@ for (const field of ['token', 'revision', 'selectedToken', 'selectedRevision', '
 }
 for (const change of [
     a => { delete a.passkey; },
-    a => { a.passkey = 0; },
+    a => { a.passkey = 1; },
     a => { a.methods[0].index = 1; },
     a => { a.methods[0].name = 'create'; },
     a => { a.methods[0].inputs.reverse(); },
@@ -158,11 +158,12 @@ assert.throws(() => Compiler._mintCreateRule(JSON.stringify(record).replace('"ve
     '"version":1,"ver\\u0073ion":1')), /duplicate JSON key/);
 // Typed callers and inline native bodies use the same opt-in lowering.
 const typedSource = wrap(call(16))
-    .replace('method Run {', 'passkey required;\nmethod Run() -> Void {');
+    .replace('method Run {', 'method Run() -> Void {');
 const typedResult = new Compiler().compile(typedSource, [], {
     callApiAuthorities: {'ide.Mint': authority(expanded)}
 });
 assert.deepEqual(typedResult.errors, []);
+assert.equal(typedResult.compactAbi.passkey, 0);
 assert.deepEqual(typedResult.compactAbi.methods.Run, [0, [], 0]);
 ok(compile(call(8) + ' // literal word count'));
 const inlineSource = wrap('').replace('method Run {\n\nRETURN\n}', `method Run { ${call(8)} }`);

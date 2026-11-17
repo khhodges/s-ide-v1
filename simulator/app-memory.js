@@ -6616,8 +6616,8 @@ function _bootROMInspectionRows() {
     const words = (typeof HW_BOOT_PROGRAM !== 'undefined' &&
         Array.isArray(HW_BOOT_PROGRAM)) ? HW_BOOT_PROGRAM.slice(0, 3) : [];
     const definitions = [
-        { op: 'LOAD', operands: 'AL, CR15, CR15[0]',
-          meaning: 'Refresh the Namespace capability from NS slot 0 into CR15.' },
+        { op: 'LOAD', operands: 'AL, CR15, CR6[63]',
+          meaning: 'Load the explicit Inform Namespace reference from bootstrap C-list row 63; resolve legacy NS slot 0 into CR15.' },
         { op: 'CHANGE', operands: 'AL, CR12, CR15, #1',
           meaning: 'Restore Boot.Thread from NS slot 1, including its prepared CR0 home.' },
         { op: 'CALL', operands: 'AL, CR0, #1',
@@ -6660,7 +6660,7 @@ function _showBootROMInspector() {
                 <button onclick="document.getElementById('_nsLumpModalOverlay').remove()" aria-label="Close boot ROM inspector" style="background:none;border:none;color:#888;font-size:1.2rem;cursor:pointer;padding:0 4px;">✕</button>
             </div>
             <div style="margin-bottom:14px;padding:8px 10px;background:rgba(200,155,60,0.08);border-left:3px solid rgba(200,155,60,0.4);border-radius:3px;color:#9ca3af;font-size:0.78rem;">
-                NS[0] is the Boot.NS Namespace-table entry (data). The program below is separate boot-ROM code. It is the simulator/spec definition, not a saved LUMP identity and not evidence of observed hardware execution.
+                NS[0] is the Boot.NS Namespace-table entry (data). The program below is separate boot-ROM code. It is the current source definition, not a saved LUMP identity and not evidence of observed hardware execution or a rebuilt/flashed bitstream.
             </div>
             <table style="border-collapse:collapse;width:100%;font-size:0.8rem;">
                 <thead><tr><th ${th}>PC</th><th ${th}>Word</th><th ${th}>Instruction</th><th ${th}>Static meaning</th></tr></thead>

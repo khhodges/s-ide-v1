@@ -7396,6 +7396,968 @@
         "signature": "00bc61940cbfba32f3836ebba31999e4dea09d2efe086f7c6eda0f33d0560c1f"
       },
       "identity_hash": "07c7e3dfeb54dcdeb56978496c4b81ba6ccc256f8fb698642f2bbe4378d4371f"
+    },
+    "c07f158c758e5d86596a065031b2f6171c2ea6f7ca53593d4fd909117f6db719": {
+      "binary_hash": "c07f158c758e5d86596a065031b2f6171c2ea6f7ca53593d4fd909117f6db719",
+      "dot_name": "ide.SecurityRegulator",
+      "issue_n": 1,
+      "abstraction": "ide.SecurityRegulator",
+      "filename": "ide.SecurityRegulator.1.ebf6197a.lump",
+      "compiled_at": 1794748111.8268862,
+      "portable_binding": {
+        "calls": [],
+        "dependencies": [
+          {
+            "name": "SELF",
+            "rights": [
+              "E"
+            ],
+            "relocation_row": 0,
+            "symbolic_self": true
+          },
+          {
+            "name": "ide.MControl",
+            "rights": [
+              "W"
+            ],
+            "relocation_row": 1,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.SRWork",
+            "rights": [
+              "S"
+            ],
+            "relocation_row": 2,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.SRWork",
+            "rights": [
+              "R",
+              "W"
+            ],
+            "relocation_row": 3,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.Namespace",
+            "rights": [
+              "R",
+              "W"
+            ],
+            "relocation_row": 4,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.SRConfig",
+            "rights": [
+              "R"
+            ],
+            "relocation_row": 5,
+            "symbolic_self": false
+          }
+        ],
+        "owner": "ide.SecurityRegulator",
+        "schema": "church.symbolic-lump-binding/v1"
+      },
+      "trust_origin": "trusted-home-ide",
+      "compiler_identity": "Trusted Home IDE compiler",
+      "compiler_version": "server-compile-v1",
+      "compiler_record": {
+        "binary_hash": "c07f158c758e5d86596a065031b2f6171c2ea6f7ca53593d4fd909117f6db719",
+        "source_hash": "fe888bb039daa8cbce618ca6ae29c43f6657089dac6fd5dbe881c8211357f30a",
+        "language": "javascript",
+        "compiler_identity": "Trusted Home IDE compiler",
+        "compiler_version": "server-compile-v1",
+        "compact_compile_context": {
+          "compiler_sha256": "dda0406fc82b7aba4e6494ee4b3ff950881308c39276cb389c35c99e534ea91a",
+          "inputs": {
+            "language": "auto",
+            "_resolved_call_api_authorities": {},
+            "_ide_hierarchy": {
+              "node": "ide",
+              "aliases": {
+                "Thread.2": "ide.Thread2",
+                "Thread.3": "ide.Thread3",
+                "ide.Thread.2": "ide.Thread2",
+                "ide.Thread.3": "ide.Thread3",
+                "Boot.Thread": "ide.BootThread"
+              },
+              "definitions": {}
+            }
+          },
+          "source_language": "javascript"
+        },
+        "hardfault_sites": [
+          {
+            "offset": 171,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "SR: invalid private Namespace span configuration",
+            "method": "_Descriptor",
+            "sourceLine": 238
+          },
+          {
+            "offset": 245,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "SR: Namespace descriptor integrity mismatch",
+            "method": "_Integrity",
+            "sourceLine": 330
+          }
+        ],
+        "signing_scheme": "church-compiler-hmac-sha256/v2",
+        "signing_key_id": "compiler-signing-secret/v1",
+        "signature": "cd56f0db1753ece462572a1f88b04f8dfbd8acec5089dd4f3bf8709dd4e924fe"
+      },
+      "identity_hash": "fcdbdd769cdcca942e89cd5608e3bea203e9ac32843b71e2365e764873d8fba0"
+    },
+    "539196305e55371796bb2f024a735d2ef08f22da43ea3247ef2980abb93c2215": {
+      "binary_hash": "539196305e55371796bb2f024a735d2ef08f22da43ea3247ef2980abb93c2215",
+      "dot_name": "ide.PhysicalMemoryManager",
+      "issue_n": 1,
+      "abstraction": "ide.PhysicalMemoryManager",
+      "filename": "ide.PhysicalMemoryManager.1.724fb612.lump",
+      "compiled_at": 1794840241.148896,
+      "portable_binding": {
+        "calls": [],
+        "dependencies": [
+          {
+            "name": "SELF",
+            "rights": [
+              "E"
+            ],
+            "relocation_row": 0,
+            "symbolic_self": true
+          },
+          {
+            "name": "ide.PhysicalMemoryState",
+            "rights": [
+              "R",
+              "W"
+            ],
+            "relocation_row": 1,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.PhysicalMemoryPool",
+            "rights": [
+              "R",
+              "W"
+            ],
+            "relocation_row": 2,
+            "symbolic_self": false
+          }
+        ],
+        "owner": "ide.PhysicalMemoryManager",
+        "schema": "church.symbolic-lump-binding/v1"
+      },
+      "trust_origin": "trusted-home-ide",
+      "compiler_identity": "Trusted Home IDE compiler",
+      "compiler_version": "server-compile-v1",
+      "compiler_record": {
+        "binary_hash": "539196305e55371796bb2f024a735d2ef08f22da43ea3247ef2980abb93c2215",
+        "source_hash": "d85488310e50d3149ca8c84fbf4f005607dcd7a6c7c204295fafdd633d9b35d9",
+        "language": "javascript",
+        "compiler_identity": "Trusted Home IDE compiler",
+        "compiler_version": "server-compile-v1",
+        "compact_compile_context": {
+          "compiler_sha256": "042b4b7e70284a90ebb1838eeabaf10c9eb63f1d35f839891d120ae5e78d0dd7",
+          "inputs": {
+            "language": "auto",
+            "_resolved_call_api_authorities": {},
+            "_ide_hierarchy": {
+              "node": "ide",
+              "aliases": {
+                "Thread.2": "ide.Thread2",
+                "Thread.3": "ide.Thread3",
+                "ide.Thread.2": "ide.Thread2",
+                "ide.Thread.3": "ide.Thread3",
+                "Boot.Thread": "ide.BootThread"
+              },
+              "definitions": {}
+            }
+          },
+          "source_language": "javascript"
+        },
+        "hardfault_sites": [
+          {
+            "offset": 88,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "PhysicalMemoryManager: invalid request, state or ticket exhaustion",
+            "method": "Allocate",
+            "sourceLine": 108
+          },
+          {
+            "offset": 89,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "PhysicalMemoryManager: no suitable memory or allocation record",
+            "method": "Allocate",
+            "sourceLine": 110
+          },
+          {
+            "offset": 118,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "PhysicalMemoryManager: unknown, stale or released allocation",
+            "method": "Release",
+            "sourceLine": 143
+          },
+          {
+            "offset": 146,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "PhysicalMemoryManager: invalid allocation state",
+            "method": "GetInfo",
+            "sourceLine": 176
+          }
+        ],
+        "signing_scheme": "church-compiler-hmac-sha256/v2",
+        "signing_key_id": "compiler-signing-secret/v1",
+        "signature": "6307d0ced7b270d67974ff3cd6a08a0737451ba136e0de4158393d9a90b1b4cf"
+      },
+      "identity_hash": "5cf0a8112bbf9aaa56f57ddb5fff3ede27d52d9b509fe244034307252a18c551"
+    },
+    "45ed3c58ff7308d83911e295dc3177fd60d5ba3c7414be08fdbb744590bf0b07": {
+      "binary_hash": "45ed3c58ff7308d83911e295dc3177fd60d5ba3c7414be08fdbb744590bf0b07",
+      "dot_name": "ide.consolidatedMint",
+      "issue_n": 1,
+      "abstraction": "ide.consolidatedMint",
+      "filename": "ide.consolidatedMint.1.cc57a21e.lump",
+      "compiled_at": 1794840634.7190468,
+      "portable_binding": {
+        "calls": [],
+        "dependencies": [
+          {
+            "name": "SELF",
+            "rights": [
+              "E"
+            ],
+            "relocation_row": 0,
+            "symbolic_self": true
+          },
+          {
+            "name": "ide.MintBookkeeping",
+            "rights": [
+              "R",
+              "W"
+            ],
+            "relocation_row": 1,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.MintResult",
+            "rights": [
+              "L"
+            ],
+            "relocation_row": 2,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.Namespace",
+            "rights": [
+              "R",
+              "W"
+            ],
+            "relocation_row": 3,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.PhysicalMemoryManager",
+            "rights": [
+              "E"
+            ],
+            "relocation_row": 4,
+            "symbolic_self": false
+          }
+        ],
+        "owner": "ide.consolidatedMint",
+        "schema": "church.symbolic-lump-binding/v1"
+      },
+      "trust_origin": "trusted-home-ide",
+      "compiler_identity": "Trusted Home IDE compiler",
+      "compiler_version": "server-compile-v1",
+      "compiler_record": {
+        "binary_hash": "45ed3c58ff7308d83911e295dc3177fd60d5ba3c7414be08fdbb744590bf0b07",
+        "source_hash": "1bef33df93fc532730feb0f484ee177d105f1d15b973cbd1604952a5b6fcb6e4",
+        "language": "javascript",
+        "compiler_identity": "Trusted Home IDE compiler",
+        "compiler_version": "server-compile-v1",
+        "compact_compile_context": {
+          "compiler_sha256": "042b4b7e70284a90ebb1838eeabaf10c9eb63f1d35f839891d120ae5e78d0dd7",
+          "inputs": {
+            "language": "auto",
+            "_resolved_call_api_authorities": {
+              "ide.PhysicalMemoryManager": {
+                "source": "embedded-binary",
+                "embedded": true,
+                "token": "9e414303",
+                "selectedToken": "9e414303",
+                "revision": "539196305e55371796bb2f024a735d2ef08f22da43ea3247ef2980abb93c2215",
+                "selectedRevision": "539196305e55371796bb2f024a735d2ef08f22da43ea3247ef2980abb93c2215",
+                "api": {
+                  "name": "ide.PhysicalMemoryManager",
+                  "capabilities": [
+                    {
+                      "name": "SELF",
+                      "rights": [
+                        "E"
+                      ],
+                      "grants": [
+                        "E"
+                      ]
+                    },
+                    {
+                      "name": "ide.PhysicalMemoryState",
+                      "canonical_leaf": "ide.PhysicalMemoryState",
+                      "rights": [
+                        "R",
+                        "W"
+                      ],
+                      "grants": [
+                        "R",
+                        "W"
+                      ]
+                    },
+                    {
+                      "name": "ide.PhysicalMemoryPool",
+                      "canonical_leaf": "ide.PhysicalMemoryPool",
+                      "rights": [
+                        "R",
+                        "W"
+                      ],
+                      "grants": [
+                        "R",
+                        "W"
+                      ]
+                    }
+                  ],
+                  "symbolic_binding": {
+                    "calls": [],
+                    "dependencies": [
+                      {
+                        "name": "SELF",
+                        "rights": [
+                          "E"
+                        ],
+                        "relocation_row": 0,
+                        "symbolic_self": true
+                      },
+                      {
+                        "name": "ide.PhysicalMemoryState",
+                        "rights": [
+                          "R",
+                          "W"
+                        ],
+                        "relocation_row": 1,
+                        "symbolic_self": false
+                      },
+                      {
+                        "name": "ide.PhysicalMemoryPool",
+                        "rights": [
+                          "R",
+                          "W"
+                        ],
+                        "relocation_row": 2,
+                        "symbolic_self": false
+                      }
+                    ],
+                    "owner": "ide.PhysicalMemoryManager",
+                    "schema": "church.symbolic-lump-binding/v1"
+                  },
+                  "methods": [
+                    {
+                      "name": "Allocate",
+                      "index": 0,
+                      "branchOffset": 4,
+                      "inputs": [],
+                      "returns": {
+                        "name": "result",
+                        "register": "DR1"
+                      }
+                    },
+                    {
+                      "name": "GetInfo",
+                      "index": 2,
+                      "branchOffset": 120,
+                      "inputs": [],
+                      "returns": {
+                        "name": "result",
+                        "register": "DR1"
+                      }
+                    },
+                    {
+                      "name": "Release",
+                      "index": 1,
+                      "branchOffset": 91,
+                      "inputs": [],
+                      "returns": {
+                        "name": "result",
+                        "register": "DR1"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "_ide_hierarchy": {
+              "node": "ide",
+              "aliases": {
+                "Thread.2": "ide.Thread2",
+                "Thread.3": "ide.Thread3",
+                "ide.Thread.2": "ide.Thread2",
+                "ide.Thread.3": "ide.Thread3",
+                "Boot.Thread": "ide.BootThread"
+              },
+              "definitions": {}
+            }
+          },
+          "source_language": "javascript"
+        },
+        "hardfault_sites": [
+          {
+            "offset": 47,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint: invalid or overlapping bookkeeping layout",
+            "method": "CREATE",
+            "sourceLine": 64
+          },
+          {
+            "offset": 339,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.CREATE: result identity does not match the published DATA RW GT",
+            "method": "CREATE",
+            "sourceLine": 462
+          },
+          {
+            "offset": 340,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.CREATE: slot history does not match the reserved sequence",
+            "method": "CREATE",
+            "sourceLine": 464
+          },
+          {
+            "offset": 341,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.CREATE: reserved Namespace slot is not empty",
+            "method": "CREATE",
+            "sourceLine": 466
+          },
+          {
+            "offset": 342,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.CREATE: invalid allocator or slot-history input for descriptor",
+            "method": "CREATE",
+            "sourceLine": 468
+          },
+          {
+            "offset": 343,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.CREATE: selected slot is retired and cannot be allocated",
+            "method": "CREATE",
+            "sourceLine": 470
+          },
+          {
+            "offset": 344,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.CREATE: DATA source CR4 must be NULL",
+            "method": "CREATE",
+            "sourceLine": 472
+          },
+          {
+            "offset": 345,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.CREATE: only DATA case is implemented",
+            "method": "CREATE",
+            "sourceLine": 474
+          },
+          {
+            "offset": 346,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.CREATE: DATA permissions must be READ/WRITE",
+            "method": "CREATE",
+            "sourceLine": 476
+          },
+          {
+            "offset": 347,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.CREATE: allocation size is zero",
+            "method": "CREATE",
+            "sourceLine": 478
+          },
+          {
+            "offset": 348,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.CREATE: allocation size is not a power of two",
+            "method": "CREATE",
+            "sourceLine": 480
+          },
+          {
+            "offset": 349,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.CREATE: inconsistent allocator state",
+            "method": "CREATE",
+            "sourceLine": 482
+          },
+          {
+            "offset": 350,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.CREATE: memory pool exhausted",
+            "method": "CREATE",
+            "sourceLine": 484
+          },
+          {
+            "offset": 351,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.CREATE: free Namespace slots exhausted",
+            "method": "CREATE",
+            "sourceLine": 486
+          },
+          {
+            "offset": 352,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.CREATE: operation did not complete",
+            "method": "CREATE",
+            "sourceLine": 488
+          },
+          {
+            "offset": 353,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.CREATE: result capability is NULL",
+            "method": "CREATE",
+            "sourceLine": 490
+          },
+          {
+            "offset": 354,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.CREATE: result lacks READ/WRITE permissions",
+            "method": "CREATE",
+            "sourceLine": 492
+          },
+          {
+            "offset": 355,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.CREATE: Namespace location read-back mismatch",
+            "method": "CREATE",
+            "sourceLine": 494
+          },
+          {
+            "offset": 356,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.CREATE: Namespace bounds/version read-back mismatch",
+            "method": "CREATE",
+            "sourceLine": 496
+          },
+          {
+            "offset": 357,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.CREATE: Namespace integrity read-back mismatch",
+            "method": "CREATE",
+            "sourceLine": 498
+          },
+          {
+            "offset": 358,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.CREATE: Namespace identity read-back mismatch",
+            "method": "CREATE",
+            "sourceLine": 500
+          },
+          {
+            "offset": 402,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint: invalid or overlapping bookkeeping layout",
+            "method": "DESTROY",
+            "sourceLine": 550
+          },
+          {
+            "offset": 578,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.DESTROY V1: invalid, protected or non-owned target/state",
+            "method": "DESTROY",
+            "sourceLine": 760
+          },
+          {
+            "offset": 579,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.DESTROY: target is NULL",
+            "method": "DESTROY",
+            "sourceLine": 763
+          },
+          {
+            "offset": 580,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.DESTROY: CR4 must be NULL",
+            "method": "DESTROY",
+            "sourceLine": 765
+          },
+          {
+            "offset": 581,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.DESTROY: CR8 must be NULL",
+            "method": "DESTROY",
+            "sourceLine": 767
+          },
+          {
+            "offset": 582,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.DESTROY: operation did not complete",
+            "method": "DESTROY",
+            "sourceLine": 769
+          },
+          {
+            "offset": 583,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.DESTROY: result capability must be NULL",
+            "method": "DESTROY",
+            "sourceLine": 771
+          },
+          {
+            "offset": 614,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.MakeOutform: not implemented in Phase 1 CREATE package",
+            "method": "MakeOutform",
+            "sourceLine": 819
+          },
+          {
+            "offset": 615,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.MakeOutform: target is NULL",
+            "method": "MakeOutform",
+            "sourceLine": 821
+          },
+          {
+            "offset": 616,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.MakeOutform: CR4 must be NULL",
+            "method": "MakeOutform",
+            "sourceLine": 823
+          },
+          {
+            "offset": 617,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.MakeOutform: CR8 must be NULL",
+            "method": "MakeOutform",
+            "sourceLine": 825
+          },
+          {
+            "offset": 618,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.MakeOutform: operation did not complete",
+            "method": "MakeOutform",
+            "sourceLine": 827
+          },
+          {
+            "offset": 619,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.MakeOutform: result capability is NULL",
+            "method": "MakeOutform",
+            "sourceLine": 829
+          },
+          {
+            "offset": 650,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.MakeInform: not implemented in Phase 1 CREATE package",
+            "method": "MakeInform",
+            "sourceLine": 877
+          },
+          {
+            "offset": 651,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.MakeInform: target is NULL",
+            "method": "MakeInform",
+            "sourceLine": 879
+          },
+          {
+            "offset": 652,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.MakeInform: CR4 must be NULL",
+            "method": "MakeInform",
+            "sourceLine": 881
+          },
+          {
+            "offset": 653,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.MakeInform: CR8 must be NULL",
+            "method": "MakeInform",
+            "sourceLine": 883
+          },
+          {
+            "offset": 654,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.MakeInform: operation did not complete",
+            "method": "MakeInform",
+            "sourceLine": 885
+          },
+          {
+            "offset": 655,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "consolidatedMint.MakeInform: result capability is NULL",
+            "method": "MakeInform",
+            "sourceLine": 887
+          }
+        ],
+        "signing_scheme": "church-compiler-hmac-sha256/v2",
+        "signing_key_id": "compiler-signing-secret/v1",
+        "signature": "40e41ab497377110a6bbf5e5491ce074e89a5661857539a556f06cf2958a6be3"
+      },
+      "identity_hash": "7b5ec3da9b276aa1205633dbd0a6f94cf8b17a87ddf5cd733a93e029d1d875c8"
+    },
+    "7494d6778bca2473e1a1f47ea75af92c5c96acc58e232deb3bbdf6ea9a3add1d": {
+      "binary_hash": "7494d6778bca2473e1a1f47ea75af92c5c96acc58e232deb3bbdf6ea9a3add1d",
+      "dot_name": "ide.Tunnel",
+      "issue_n": 1,
+      "abstraction": "ide.Tunnel",
+      "filename": "ide.Tunnel.1.50bd75c5.lump",
+      "compiled_at": 1794842320.3307316,
+      "portable_binding": {
+        "calls": [],
+        "dependencies": [
+          {
+            "name": "SELF",
+            "rights": [
+              "E"
+            ],
+            "relocation_row": 0,
+            "symbolic_self": true
+          },
+          {
+            "name": "ide.Artix7.UART",
+            "rights": [
+              "R",
+              "W"
+            ],
+            "relocation_row": 1,
+            "symbolic_self": false
+          }
+        ],
+        "owner": "ide.Tunnel",
+        "schema": "church.symbolic-lump-binding/v1"
+      },
+      "trust_origin": "trusted-home-ide",
+      "compiler_identity": "Trusted Home IDE compiler",
+      "compiler_version": "server-compile-v1",
+      "compiler_record": {
+        "binary_hash": "7494d6778bca2473e1a1f47ea75af92c5c96acc58e232deb3bbdf6ea9a3add1d",
+        "source_hash": "70edd738347f27c5cd053b320958e732e7db86803086b2390f41bcf366faeae1",
+        "language": "javascript",
+        "compiler_identity": "Trusted Home IDE compiler",
+        "compiler_version": "server-compile-v1",
+        "compact_compile_context": {
+          "compiler_sha256": "042b4b7e70284a90ebb1838eeabaf10c9eb63f1d35f839891d120ae5e78d0dd7",
+          "inputs": {
+            "language": "auto",
+            "_resolved_call_api_authorities": {},
+            "_ide_hierarchy": {
+              "node": "ide",
+              "aliases": {
+                "Thread.2": "ide.Thread2",
+                "Thread.3": "ide.Thread3",
+                "ide.Thread.2": "ide.Thread2",
+                "ide.Thread.3": "ide.Thread3",
+                "Boot.Thread": "ide.BootThread"
+              },
+              "definitions": {
+                "ide.Artix7.UART": [
+                  "R",
+                  "W"
+                ]
+              }
+            }
+          },
+          "source_language": "javascript"
+        },
+        "hardfault_sites": [],
+        "signing_scheme": "church-compiler-hmac-sha256/v2",
+        "signing_key_id": "compiler-signing-secret/v1",
+        "signature": "62ab98e0059cd6bf3b702ae177acbf9e9b125ee287f123d6b28ede4897d19ff0"
+      },
+      "identity_hash": "a1c1db55cf6535e9c1aacc9bf5b05e90b8694a1d3ec581e711d5960f85d2a1dd"
+    },
+    "87ea74dd000d9b35007b35cfc1fe2691c6ef4a76556f7c93cee155510cb1d892": {
+      "binary_hash": "87ea74dd000d9b35007b35cfc1fe2691c6ef4a76556f7c93cee155510cb1d892",
+      "dot_name": "ide.AmoebaReadOnly",
+      "issue_n": 1,
+      "abstraction": "ide.AmoebaReadOnly",
+      "filename": "ide.AmoebaReadOnly.1.4f5b892e.lump",
+      "compiled_at": 1794842787.778296,
+      "portable_binding": {
+        "calls": [],
+        "dependencies": [
+          {
+            "name": "SELF",
+            "rights": [
+              "E"
+            ],
+            "relocation_row": 0,
+            "symbolic_self": true
+          },
+          {
+            "name": "ide.AmoebaConfig",
+            "rights": [
+              "R"
+            ],
+            "relocation_row": 1,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.AmoebaState",
+            "rights": [
+              "R",
+              "W"
+            ],
+            "relocation_row": 2,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.AmoebaPool",
+            "rights": [
+              "R",
+              "W"
+            ],
+            "relocation_row": 3,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.AmoebaEntryTable",
+            "rights": [
+              "L"
+            ],
+            "relocation_row": 4,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.AmoebaThreadTable",
+            "rights": [
+              "L"
+            ],
+            "relocation_row": 5,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.AmoebaReceiver",
+            "rights": [
+              "R"
+            ],
+            "relocation_row": 6,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.AmoebaControl",
+            "rights": [
+              "W"
+            ],
+            "relocation_row": 7,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.AmoebaUserThread",
+            "rights": [],
+            "relocation_row": 8,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.AmoebaSystemThread",
+            "rights": [],
+            "relocation_row": 9,
+            "symbolic_self": false
+          }
+        ],
+        "owner": "ide.AmoebaReadOnly",
+        "schema": "church.symbolic-lump-binding/v1"
+      },
+      "trust_origin": "trusted-home-ide",
+      "compiler_identity": "Trusted Home IDE compiler",
+      "compiler_version": "server-compile-v1",
+      "compiler_record": {
+        "binary_hash": "87ea74dd000d9b35007b35cfc1fe2691c6ef4a76556f7c93cee155510cb1d892",
+        "source_hash": "cfb3bfdb783162cf9fa4356977290e82f68eaba8b78d284a2c8b2cee192cab93",
+        "language": "javascript",
+        "compiler_identity": "Trusted Home IDE compiler",
+        "compiler_version": "server-compile-v1",
+        "compact_compile_context": {
+          "compiler_sha256": "042b4b7e70284a90ebb1838eeabaf10c9eb63f1d35f839891d120ae5e78d0dd7",
+          "inputs": {
+            "language": "auto",
+            "_resolved_call_api_authorities": {},
+            "_ide_hierarchy": {
+              "node": "ide",
+              "aliases": {
+                "Thread.2": "ide.Thread2",
+                "Thread.3": "ide.Thread3",
+                "ide.Thread.2": "ide.Thread2",
+                "ide.Thread.3": "ide.Thread3",
+                "Boot.Thread": "ide.BootThread"
+              },
+              "definitions": {
+                "ide.Artix7.UART": [
+                  "R",
+                  "W"
+                ]
+              }
+            }
+          },
+          "source_language": "javascript"
+        },
+        "hardfault_sites": [
+          {
+            "offset": 79,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "Amoeba lifecycle state or identity invalid",
+            "method": "EnsureResident",
+            "sourceLine": 97
+          },
+          {
+            "offset": 95,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "Amoeba retirement requires its resident owner",
+            "method": "Retire",
+            "sourceLine": 117
+          },
+          {
+            "offset": 170,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "Amoeba collection requires explicit resident retirement",
+            "method": "Collect",
+            "sourceLine": 207
+          },
+          {
+            "offset": 185,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "Amoeba slot is not a selected artifact",
+            "method": "Select",
+            "sourceLine": 227
+          },
+          {
+            "offset": 209,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "Amoeba artifact delivery rejected",
+            "method": "OpenImage",
+            "sourceLine": 259
+          },
+          {
+            "offset": 232,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "Amoeba selected Namespace identity changed",
+            "method": "CheckDescriptor",
+            "sourceLine": 292
+          },
+          {
+            "offset": 323,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "Amoeba cannot prove Thread continuation safety",
+            "method": "CheckRoots",
+            "sourceLine": 400
+          },
+          {
+            "offset": 343,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "Amoeba execution pool is occupied; explicit retirement required",
+            "method": "Run",
+            "sourceLine": 427
+          }
+        ],
+        "signing_scheme": "church-compiler-hmac-sha256/v2",
+        "signing_key_id": "compiler-signing-secret/v1",
+        "signature": "8dbc128975e3dc5a075e1233f3959e9f367973c8cea4c2d92e237637c4b85f56"
+      },
+      "identity_hash": "f538647b03c0b0a97ac35284674d938f5b31488a653de7ee80b62d1a7b80eb23"
     }
   }
 }

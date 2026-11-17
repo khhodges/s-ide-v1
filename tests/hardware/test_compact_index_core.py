@@ -8,7 +8,7 @@ from hardware.test_shift_ops import _boot, _exec, encode_iadd, encode_isub, enco
 
 def test_builtin_rom_loads_use_compact_literal_operands():
     from hardware.boot_rom import BOOT_PROGRAM, NUC_PROGRAM, WUKONG_NUC_PROGRAM
-    assert BOOT_PROGRAM[0] & 0x7fff == 0
+    assert BOOT_PROGRAM[0] & 0x7fff == 63 << 4
     assert NUC_PROGRAM[0] & 0x7fff == 0x50
     assert WUKONG_NUC_PROGRAM[0] == 2
     assert WUKONG_NUC_PROGRAM[1] & 0x7fff == 0x50
@@ -56,11 +56,22 @@ def test_compact_core(iot, opcode, base, operand, index):
             code = ctx.get(core.fault)
             if fault:
                 break
+            if opcode == 0 and index is not None and ctx.get(core.nia) == nia + 4:
+                # An authorized indexed read of NULL is a successful discard,
+                # not a NULL-authority access fault.
+                await ctx.tick()
+                after = [[ctx.get(w) for w in cr] for cr in core.debug_cr_words]
+                expected = [list(cap) for cap in before]
+                expected[2] = [0, 0, 0]
+                assert after == expected
+                assert [ctx.get(r) for r in core.debug_dr_words] == dr
+                assert reads and reads[0] == 0x400 + 4 * index
+                return
             request = ctx.get(core.dmem_rd_en)
             await ctx.tick()
             ctx.set(core.imem_valid, 0)
             ctx.set(core.dmem_rd_valid, request)
-            ctx.set(core.dmem_rd_data, 0)  # NULL selected capability: stop before installation.
+            ctx.set(core.dmem_rd_data, 0)  # LOAD discards; SAVE requires target authority.
         else:
             pytest.fail("instruction did not fault within bounded execution window")
         assert [[ctx.get(w) for w in cr] for cr in core.debug_cr_words] == before

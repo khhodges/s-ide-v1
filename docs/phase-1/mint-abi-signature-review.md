@@ -1,3 +1,9 @@
+> **Release override:** PassKeys are removed from this release. Earlier mandatory
+> PassKey wording below is historical design context, not the current contract.
+> Current typed ABI uses `passkey: 0`; no PassKey source declaration is required.
+> See `mint-consolidation-contract.md`. Other ABI decisions remain independently
+> subject to their stated approval and implementation status.
+
 # Mint concrete signature review
 
 Layout/conventions are approved. On 2026-10-31 the user selected

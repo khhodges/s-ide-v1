@@ -17,6 +17,16 @@ values selected by temporary side-band requests. Add a regression that drops or
 changes the live input after launch and verifies the operation still uses the
 accepted value.
 
+Qualify multi-cycle memory clients with delayed, level-held responses, not
+only same-cycle memory models.
+
+**Why:** A prior acknowledged read can still be visible when the next FSM
+state begins; treating it as the next word can produce false integrity faults.
+An instantaneous unit model can hide the problem that a full-core run exposes.
+
+**How to apply:** Ensure each response belongs to exactly one accepted request,
+and verify complete descriptor transactions with the real bus timing contract.
+
 Publication data must be valid on the same edge as its success handshake.
 
 **Why:** Registering an admitted Thread header on completion while the core

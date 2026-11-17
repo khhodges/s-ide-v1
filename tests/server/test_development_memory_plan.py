@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from server.development_memory_plan import resolve_inspection
+from server.development_memory_plan import resolve_library_sizes
 
 
 def fixture(tmp_path, *, policy="Resident"):
@@ -29,6 +30,45 @@ def fixture(tmp_path, *, policy="Resident"):
                filename="stale.lump", allocationWords=None, selection=None)
     inspection = dict(rows=[copy.deepcopy(row)], layoutRows=[row], layoutSource="saved-design-layout")
     return backend, inspection, record
+
+
+def test_library_sizes_without_namespace_membership(tmp_path):
+    backend, _, _ = fixture(tmp_path)
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir() if p.is_file()}
+    result = resolve_library_sizes(backend, ["ide.Example", "ide.Missing", "ide.Example"])
+    assert [r["name"] for r in result["rows"]] == ["ide.Example", "ide.Missing"]
+    good, missing = result["rows"]
+    assert good["plannedWords"] > 0 and good["unresolved"] is False
+    assert good["selection"]["filename"] == "example.lump"
+    assert good["resolutionSource"] == "latest-verified-compilation"
+    assert missing["unresolved"] is True and "No saved compilation" in missing["resolutionError"]
+    assert all("slot" not in r and "location" not in r for r in result["rows"])
+    assert result["readOnly"] and not result["bindingsChanged"] and result["image"] is None
+    assert before == {p.name: p.read_bytes() for p in tmp_path.iterdir() if p.is_file()}
+
+
+@pytest.mark.parametrize("names", [[], ["../escape"], ["ide.Example"] * 65])
+def test_library_names_are_bounded(tmp_path, names):
+    backend, _, _ = fixture(tmp_path)
+    with pytest.raises(ValueError, match="1–64"):
+        resolve_library_sizes(backend, names)
+
+
+def test_library_sizes_http_read_only(tmp_path):
+    from contextlib import nullcontext
+    from flask import Flask
+    from server.development_image_view import register
+    backend, _, _ = fixture(tmp_path)
+    backend._namespace_commit_guard = nullcontext
+    backend.__file__ = str(tmp_path / "app.py")
+    app = Flask(__name__)
+    register(app, backend)
+    client = app.test_client()
+    response = client.get("/api/development-image/lump-sizes?name=ide.Example")
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+    assert response.get_json()["rows"][0]["plannedWords"] > 0
+    assert client.get("/api/development-image/lump-sizes").status_code == 409
 
 
 def test_resolves_resident_runtime_and_binary_sizes_without_mutation(tmp_path):

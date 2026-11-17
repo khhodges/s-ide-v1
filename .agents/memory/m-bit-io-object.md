@@ -3,6 +3,10 @@ name: M-bit I/O object
 description: Canonical representation and custody rule for CR M state.
 ---
 
+> Current release override: see [Release without PassKeys](release-without-passkeys.md).
+> Earlier PassKey requirements in this document are superseded for this release;
+> M-control custody and ordinary machine protection remain.
+
 ## Authoritative issuance rule
 
 SecurityRegulator reporting is optional, non-blocking observation, never

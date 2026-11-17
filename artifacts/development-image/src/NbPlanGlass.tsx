@@ -4,14 +4,22 @@ import type { LumpPick } from "./nb-association";
 import type { PlanItem } from "./nb-plan";
 
 type Props = {
-  items: PlanItem[]; scaleWords: number; capacityWords: number | null; top: number; height: number;
+  items: PlanItem[]; scaleWords: number; capacityWords: number | null; freeStart?: number | null; top: number; height: number;
   colorFor: (item: PlanItem) => string; pick: LumpPick | null;
   related: (item: PlanItem) => boolean; onSelect: (item: PlanItem) => void;
 };
 
 // One full-width pool: each placed object at its proposed, disjoint interval.
-export default function NbPlanGlass({items, scaleWords, capacityWords, top, height, colorFor, pick, related, onSelect}: Props) {
+export default function NbPlanGlass({items, scaleWords, capacityWords, freeStart, top, height, colorFor, pick, related, onSelect}: Props) {
   return <g>
+    {freeStart != null && freeStart < scaleWords && (() => {
+      const {y, h} = extentToY(freeStart, scaleWords - freeStart, scaleWords, top, height);
+      return <g aria-label={`${(scaleWords - freeStart).toLocaleString()} unallocated words, proposed only`}>
+        <title>{`${(scaleWords - freeStart).toLocaleString()} unallocated words · not a runtime allocation grant`}</title>
+        <rect x="60" y={y} width="120" height={h} fill="#b9eee2" fillOpacity=".06" />
+        {h >= 20 && <text x="64" y={y + 12}>Unallocated · {(scaleWords - freeStart).toLocaleString()} words</text>}
+      </g>;
+    })()}
     {items.filter(i => i.start !== null && i.words).map(item => {
       const {y, h} = extentToY(item.start!, item.words!, scaleWords, top, height);
       const active = pick?.side === item.side && pick.slot === item.slot;
@@ -22,7 +30,8 @@ export default function NbPlanGlass({items, scaleWords, capacityWords, top, heig
         aria-label={`Select ${item.name}, Namespace ${item.side} ${item.kind}, proposed words ${item.start} to ${item.start! + item.words! - 1}`}
         onClick={select} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(); } }}
         className={`kiss-region nb-plan-block nb-kind-${item.kind}${active || rel ? " is-selected" : ""}`} style={{"--kiss-lump-color": colorFor(item)} as CSSProperties}>
-        <rect x="60" y={y} width="120" height={Math.max(h, .8)} rx="1" style={{opacity: active ? 1 : rel ? .85 : pick ? .3 : .72}} />
+        <title>{`${item.name} · ${item.words!.toLocaleString()} words / ${(item.words! * 4).toLocaleString()} bytes · ${(item.words! / scaleWords * 100).toFixed(3)}% of displayed span`}</title>
+        <rect x="60" y={y} width="120" height={h} style={{strokeWidth: 0, opacity: active ? 1 : rel ? .85 : pick ? .3 : .72}} />
         {h >= 10 && <text x="64" y={y + Math.min(h - 2, 9)}>{tag} · {item.name.length > 20 ? item.name.slice(0, 19) + "…" : item.name}</text>}
       </g>;
     })}

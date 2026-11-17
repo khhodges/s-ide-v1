@@ -14,15 +14,37 @@ function compile(text) {
     return {compiled, lump, api: builder.buildApiDefinition(compiled, lump.words)};
 }
 const sr = compile(source);
+const productionSR = sr;
+const publicationSR = compile(source.replace(/}\s*$/, `
+method PublicationFixture() {
+    LOAD CR11, CR6, #2
+    _PublishBinding()
+}
+}`));
 for (const [i, method] of sr.compiled.methods.entries()) {
     if (method.visibility === 'private') assert.equal(sr.lump.words[i + 1], 0);
 }
 assert.deepEqual(sr.compiled.methods.filter(m => m.visibility !== 'private').map(m => m.name),
-    ['LOADM', 'SAVEM', 'SWITCHM', 'MintM', 'SetB', 'IncrementVersion', 'SetNear', 'SetFar']);
+    ['LOADM', 'SAVEM', 'SWITCHM', 'MintM', 'SetB', 'IncrementVersion', 'SetNear', 'SetFar',
+        'MakeInformM', 'MakeOutformM']);
 function run({method = 'LOADM', index = 1, nullValue = false,
     controlRights = 'W', sourceNull = false, direct = false, version = 7,
-    ctype = 1, permissions = 2, mintSlot = 22} = {}) {
+    ctype = 1, permissions = 2, mintSlot = 22,
+    outform = false, binding = 'complete', inputVersion = version,
+    publication = false, newLocation = 7000, newAuthority = 63,
+    inputRights = 'R', namespaceViewSlot = 1, inputSlot = 22,
+    descriptorWords = null} = {}) {
+    const sr = publication ? publicationSR : productionSR;
     const s = new Simulator();
+    // Offline target-layout adapter only; production simulator stays legacy.
+    // This changes address geometry, never token identity or binding lookup.
+    s.NS_TABLE_RESERVE = 128;
+    s.NS_TABLE_BASE = s.memory.length - 128;
+    s.MAX_NS_ENTRIES = 32;
+    s._nsSlotBase = n => s.NS_TABLE_BASE + n * 4;
+    // Target slot 2 is Thread, not the legacy simulator's UART alias.
+    s._mmioDeviceSlot = n => n === 2 ? -1 : n;
+    s.memory.fill(0, s.NS_TABLE_BASE);
     const gt = (slot, rights = '', seq = 0, b = 0) => s.createGT(seq, slot,
         {...Object.fromEntries([...rights].map(p => [p, 1])), B: b}, 1) >>> 0;
     const target = compile(`abstraction test.Homes {
@@ -30,7 +52,8 @@ capabilities { SELF E, test.Value R, test.Other R }
 method Idle() { HALT }
 }`);
     const methodIndex = sr.compiled.methods.findIndex(m => m.name === method);
-    const indexed = ['SetB', 'IncrementVersion', 'SetNear', 'SetFar'].includes(method);
+    const indexed = ['SetB', 'IncrementVersion', 'SetNear', 'SetFar',
+        'MakeInformM', 'MakeOutformM'].includes(method);
     const targets = [0, 1, 2, 3, 4, 7, 8, 9, 10];
     const setup = indexed
         ? targets.map(n => nullValue ? `LOAD CR${n}, NULL` : `LOAD CR${n}, CR6, #3`).join('\n')
@@ -47,15 +70,14 @@ method Run() {
 }`);
     const CODE = 2048, HOMES = 4096, VALUE = 6144, CALLER = 8192;
     s.withNamespaceWrite('isolated SR test', () => {
-        s.writeNSEntry(1, 0, 255, 0, 0, 1, 0, 0, 0);
+        s.writeNSEntry(1, s.NS_TABLE_BASE, 127, 0, 0, 1, 0, 0, 0);
+        s.writeNSEntry(2, 0, 255, 0, 0, 1, 0, 0, 0);
         s.writeNSEntry(20, CODE, sr.lump.words.length - 1, 0, 0, 1, 0, 0, 0);
         s.writeNSEntry(21, HOMES, target.lump.words.length - 1, 0, 0, 1, 0, 0, 0);
         s.writeNSEntry(22, VALUE, 7, 0, 0, 1, version, 0, 0);
         s.writeNSEntry(23, 0xFFFFFF1C, 0, 0, 0, 1, 0, 0, 0);
         s.writeNSEntry(24, CALLER, caller.lump.words.length - 1, 0, 0, 1, 0, 0, 0);
         s.writeNSEntry(25, 10000, 63, 0, 0, 1, 0, 0, 0);
-        s.writeNSEntry(26, s.memory.length - 1024, 1023, 0, 0, 1, 0, 0, 0);
-        s.writeNSEntry(27, 11000, 0, 0, 0, 1, 0, 0, 0);
     });
     s.memory[0] = 0xF900820C;
     const layout = Thread.layout(256, 32);
@@ -63,15 +85,15 @@ method Run() {
     const srGT = gt(20, 'E'), callerGT = gt(24, 'E');
     // Indexed methods start with the B=0 entry state specified by CALL's RTL.
     // LOADM's source row deliberately retains B=1 to test exact loaded results.
-    const value = nullValue ? 0 : gt(22, 'R', version, indexed ? 0 : 1);
+    const value = nullValue ? 0 : ((gt(inputSlot, inputRights, inputVersion, indexed ? 0 : 1)
+        & ~(3 << 25)) | ((outform ? 2 : 1) << 25)) >>> 0;
     const rows = HOMES + target.lump.words.length - 3;
     s.memory.set(sr.lump.words, CODE);
-    s.memory.set([srGT, gt(23, controlRights), gt(25, 'S'), gt(25, 'RW'),
-        gt(26, 'RW'), gt(27, 'R')], CODE + sr.lump.words.length - 6);
+    s.memory.set([srGT, gt(23, controlRights),
+        gt(namespaceViewSlot, 'RW')], CODE + sr.lump.words.length - 3);
     assert.equal(target.lump.words.length, 64);
     s.memory[10000] = target.lump.words[0];
     s.memory[10061] = gt(25, 'E');
-    s.memory[11000] = 1024;
     s.memory.set(target.lump.words, HOMES);
     s.memory.set([gt(21, 'E'), value, value], rows);
     s.memory.set(caller.lump.words, CALLER);
@@ -81,7 +103,9 @@ method Run() {
     s.mElevation = false;
     s.petNameMemory.clear();
     s.programCapabilities = null;
-    s.cr[12] = {word0: gt(1), word1: 0, word2: 255, word3: 0, m: 0};
+    s.cr[12] = {word0: gt(2), word1: 0, word2: 255, word3: 0, m: 0};
+    s.cr[5] = {word0: gt(2, 'RW'), word1: layout.heapStart,
+        word2: layout.heapWords - 1, word3: 0, m: 0};
     const entry = direct ? sr : caller;
     const identity = direct ? srGT : callerGT;
     const slot = direct ? 20 : 24;
@@ -89,9 +113,26 @@ method Run() {
         s.parseLumpHeader(entry.lump.words[0]));
     if (direct) {
         s._writeCR(1, sourceNull ? 0 : gt(21), sourceNull ? null : s.readNSEntry(21));
-        s._writeCR(2, value, value ? s.readNSEntry(22) : null);
+        if (value) s._writeCR(2, value, s.readNSEntry(22));
+        else s._clearCR(2);
+        if (indexed) {
+            for (const n of targets) {
+                s.cr[n] = {word0: value, word1: 0, word2: 0, word3: 0, m: 0};
+            }
+        }
     }
+    if (binding !== 'complete') {
+        const address = s._nsSlotBase(22);
+        if (binding === 'absent') s.memory.fill(0, address, address + 4);
+        else s.memory[address + 2] ^= 1;
+    }
+    if (descriptorWords) s.memory.set(descriptorWords, s._nsSlotBase(22));
     s.dr[1] = index;
+    if (publication) {
+        s.dr[4] = newLocation;
+        s.dr[8] = newAuthority;
+        s.dr[9] = 22 * 4;
+    }
     if (method === 'MintM') {
         s.dr[1] = ctype;
         s.dr[2] = permissions;
@@ -107,6 +148,7 @@ method Run() {
     };
     const before = Array.from(s.memory.slice(rows, rows + 3));
     let fault, returned = false, sawM = false;
+    const publicationWrites = [];
     s.on('fault', e => { fault = e; });
     for (let i = 0; i < 2000 && !fault; i++) {
         const fetch = s._fetchInstruction();
@@ -116,10 +158,14 @@ method Run() {
             break;
         }
         s.step();
+        if (publication && (s.memory[fetch.addr] >>> 27) === 17) {
+            const a = s._nsSlotBase(22);
+            publicationWrites.push(Array.from(s.memory.slice(a, a + 4)));
+        }
         sawM ||= s.cr[1].m === 1;
         if (s.halted && !fault) { returned = true; break; }
     }
-    return {s, fault, returned, sawM, value, before, gt,
+    return {s, fault, returned, sawM, value, before, gt, publicationWrites,
         rows: Array.from(s.memory.slice(rows, rows + 3))};
 }
 for (const nullValue of [false, true]) {
@@ -211,6 +257,7 @@ for (const version of [0, 7, 511]) {
         assert.equal(f.s.parseNSWord1(f.s.readNSEntry(22).word1_limit).gtSeq, version);
         assert.equal(f.s.memory[10062], 0);
         assert.equal(f.s.memory[10063], 0);
+        assert.equal(f.s.memory[18], 0, 'SR.GTWork cleared before normal return');
     }
 }
 for (const [options, status] of [
@@ -239,3 +286,93 @@ for (const method of ['SetNear', 'SetFar']) {
     }
 }
 console.log('PASS SR: SetNear/SetFar update authoritative F and selected descriptor without changing GT identity');
+
+for (const index of [0, 1, 2, 3, 4, 7, 8, 9, 10]) {
+    for (const binding of ['complete', 'absent', 'unfinished']) {
+        const f = run({method: 'MakeInformM', direct: true, outform: true, index, binding});
+        assert(f.returned, JSON.stringify(f.fault));
+        assert.equal(f.s.dr[1], binding === 'complete' ? 0 : 8);
+        assert.equal(f.s.cr[index].word0 >>> 0, binding === 'complete'
+            ? ((f.value & ~(3 << 25)) | (1 << 25)) >>> 0 : f.value);
+        assert.equal(f.s.memory[10062], 0);
+        assert.equal(f.s.memory[10063], 0);
+    }
+    for (const method of ['MakeInformM', 'MakeOutformM']) {
+        const f = run({method, direct: true, index, outform: method === 'MakeOutformM'});
+        assert(f.returned, JSON.stringify(f.fault));
+        assert.equal(f.s.dr[1], 0);
+        assert.equal(f.s.cr[index].word0 >>> 0, f.value);
+        const nil = run({method, direct: true, index, nullValue: true});
+        assert(nil.returned, JSON.stringify(nil.fault));
+        assert.equal(nil.s.dr[1], 3);
+        assert.equal(nil.s.cr[index].word0, 0);
+    }
+    const stale = run({method: 'MakeInformM', direct: true, index,
+        outform: true, inputVersion: 6});
+    assert(stale.returned, JSON.stringify(stale.fault));
+    assert.equal(stale.s.dr[1], 7);
+    assert.equal(stale.s.cr[index].word0 >>> 0, stale.value);
+}
+console.log('PASS SR conversion candidate: complete binding, absent/unfinished, stale, NULL and unchanged forms');
+
+for (const inputSlot of [0, 32, 65535]) {
+    const f = run({method: 'MakeInformM', direct: true, outform: true, inputSlot});
+    assert(f.returned, JSON.stringify(f.fault));
+    assert.equal(f.s.dr[1], 6);
+    assert.equal(f.s.cr[1].word0 >>> 0, f.value);
+}
+{
+    const f = run({method: 'MakeInformM', direct: true, outform: true, namespaceViewSlot: 2});
+    assert(f.fault, 'non-self Namespace view must hard fault');
+    assert.equal(f.s.memory[18], 0);
+}
+assert(!source.includes('ide.SRConfig'));
+assert(!source.includes('ide.SRWork'));
+
+for (const rights of ['', 'R', 'RW', 'X', 'L', 'S', 'E']) {
+    const f = run({method: 'MakeInformM', direct: true, outform: true, index: 1,
+        inputRights: rights});
+    assert(f.returned, JSON.stringify(f.fault));
+    assert.equal(f.s.dr[1], 0);
+    assert.equal(f.s.cr[1].word0 >>> 0, ((f.value & ~(3 << 25)) | (1 << 25)) >>> 0);
+}
+const zeroSealLocation = ((0xDEADBEEF >>> 7) | (0xDEADBEEF << 25)) >>> 0;
+// Large synthetic location exercises checksum collision selection only;
+// the private primitive is not the receiver/geometry admission operation.
+for (const [newLocation, newAuthority] of [
+    [7000, 63], [0, 0], [6144, 7 | (7 << 21)], [zeroSealLocation, 0],
+]) {
+    const f = run({publication: true, method: 'PublicationFixture', direct: true,
+        newLocation, newAuthority});
+    assert(f.returned, JSON.stringify(f.fault));
+    assert.equal(f.s.dr[1], 0);
+    assert.equal(f.publicationWrites.length, 5);
+    for (const [i, words] of f.publicationWrites.entries()) {
+        const entry = {word0_location: words[0], word1_limit: words[1],
+            word2_seals: words[2]};
+        assert.equal(f.s.validateMAC(entry), i === 4, `publication step ${i}`);
+    }
+    assert.deepEqual(f.publicationWrites[4].slice(0, 2), [newLocation, newAuthority]);
+}
+console.log('PASS SR private seal-last publication: every intermediate descriptor remains invalid');
+
+{
+    const published = run({publication: true, method: 'PublicationFixture', direct: true,
+        newLocation: 7000, newAuthority: 31 | (7 << 21)});
+    assert(published.returned, JSON.stringify(published.fault));
+    for (const [i, descriptorWords] of published.publicationWrites.entries()) {
+        // Replay each observable native store boundary into an independent
+        // conversion invocation; do not replace conversion with a host check.
+        const f = run({method: 'MakeInformM', direct: true, outform: true,
+            descriptorWords});
+        assert(f.returned, JSON.stringify(f.fault));
+        assert.equal(f.s.dr[1], i === 4 ? 0 : 8);
+        assert.equal(f.s.cr[1].word0 >>> 0, i === 4
+            ? ((f.value & ~(3 << 25)) | (1 << 25)) >>> 0 : f.value);
+        if (i === 4) {
+            assert.equal(f.s.cr[1].word1, 7000);
+            assert.equal(f.s.parseNSWord1(f.s.cr[1].word2).limit, 31);
+        }
+    }
+}
+console.log('PASS actual MakeInformM replay at every publication store boundary');

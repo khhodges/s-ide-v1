@@ -172,7 +172,8 @@ BRANCHEQ finished
 IADD DR11, DR0, #1
 ${spill ? 'CALL CR0, #0' : ''}
 LOAD CR3, CR6, #1
-LOAD CR6, CR6, #1
+; CR6 is a protected execution register, not writable test scratch.
+; The spill variant exercises real CALL/RETURN context restoration.
 ${mask === 0 ? slotReturn : `RETURNAL #${mask}`}
 finished:
 ${checks}`, values);
@@ -220,8 +221,11 @@ ${checks}`, values);
                 assert.deepEqual(sim.cr, before, 'SZ=0 preserves ALL current descriptors and M bits, including CR6');
                 assert.notEqual(sim.cr[3].word0, savedContext[3].word0,
                     'body changes survive; no pre-Lambda snapshot restoration');
-                assert.notEqual(sim.cr[6].word1, savedContext[6].word1,
-                    'current CR6 is neither restored nor reconstructed');
+                // LOAD can no longer fabricate a different execution view.
+                // Still require the exact protected descriptor and M state
+                // present at RETURN, including the real CALL/spill variant.
+                assert.deepEqual(sim.cr[6], before[6],
+                    'current protected CR6 is preserved exactly');
                 assert.deepEqual(Array.from(sim.memory.slice(base + layout.capsStart,
                     base + layout.capsStart + 12)), homesBefore, 'Lambda must not scrub capability homes');
                 assert.equal(sim.cr[14].word1, domain.base);

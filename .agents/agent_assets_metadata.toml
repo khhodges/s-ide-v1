@@ -2418,3 +2418,171 @@ mtime_ms = 1794687949580
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/3ab9d19a-91a4-4977-afa3-63c6b76f528a/21f6a58a-156a-4091-93bd-deabab4db011"
 storage_version_token = "1794687967622297"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "KoveQEJa4EGwvI0mLjk1Z"
+uri = "file://Lazy-Load%20Implementation.md"
+type = "text"
+title = "Lazy-Load Implementation — updated installer ownership"
+description = "Updated responsibility split to match the approved single resident SR installation engine."
+logical_id = "1485b33b-a6d1-46c0-820e-507a8e5e7df1"
+content_hash = "sha256:6551a4f7f390bd21c33c3de88f3c3c998230f0c29f5fa49e9e859e878202d635"
+size = 28057
+mtime_ms = 1794833052506
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/1485b33b-a6d1-46c0-820e-507a8e5e7df1/83296514-95b5-401b-bf6c-3709279c1671"
+storage_version_token = "1794833088221023"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "AUHrL6sIARLyWSM06Xn31"
+uri = "file://Lazy-Load%20API.md"
+type = "text"
+title = "Lazy-Load API — installation interface specified"
+description = "Updated SR and Mint signatures with the borrowed-buffer handle and linked the detailed installation contract."
+logical_id = "6b60f95a-06b4-4d8f-9535-9f444761b26d"
+content_hash = "sha256:03508c591d81225fa6d949c1c66e2b788cf78dc17b834d169392d8fc1614d5fb"
+size = 24253
+mtime_ms = 1794833639555
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/6b60f95a-06b4-4d8f-9535-9f444761b26d/63ef8fab-79ab-4e5c-83bb-62dd889fff77"
+storage_version_token = "1794833778576862"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "I-71OYzi1jrR1pu42nXpQ"
+uri = "file://docs/phase-1/sr-install-lump-api.md"
+type = "text"
+title = "SR.InstallLumpM — detailed API contract"
+description = "Defines inputs/returns, the decoded delivery record, private grants, admission checks, publication phases and failure guarantees. Native implementation remains pending."
+logical_id = "87f229cf-de04-435e-a161-9a20a8183380"
+content_hash = "sha256:952151d804a930adf4e1d12515477703d7159499a2e6e4e731d942c9f445ad34"
+size = 14220
+mtime_ms = 1794833633514
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/87f229cf-de04-435e-a161-9a20a8183380/905b7b53-cf14-4746-9761-373e614b848e"
+storage_version_token = "1794833777803162"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "M7qAirq97Wbk9cib6v6Ca"
+uri = "file://docs/phase-2/build-readiness-audit-2026-11-16.md"
+type = "text"
+title = "Phase 2 build-readiness audit"
+description = "Current compilation, saved-artifact inventory, native integration gaps and build-freeze requirements. Verdict: not ready for the final Phase 2 image."
+logical_id = "a8a136af-32dc-4e3f-a839-809018526c1b"
+content_hash = "sha256:004fbde6d4644f8e9a4d58aa67e952004fbb7d8e3dfdc4dedc12b9a1dacd3813"
+size = 7827
+mtime_ms = 1794843048295
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/a8a136af-32dc-4e3f-a839-809018526c1b/263d39ee-f78d-4509-8418-2a83814d6756"
+storage_version_token = "1794843068261541"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "EUo8LnAxcYZbWtRulsyD7"
+uri = "file://docs/phase-2/direct-reception-contract.md"
+type = "text"
+title = "Direct reception — revised after review"
+description = "Explicit inherited reuse gate, write-authority surrender, exclusive-execution contingency and separate Ethernet obligations. Mechanisms remain unimplemented and unqualified."
+logical_id = "f4632575-18df-4587-b01a-42224d355096"
+content_hash = "sha256:de488a2570a441200ae3642d4ca6b75e37b10c52b55c24b1eea02c28ca08904c"
+size = 8829
+mtime_ms = 1794846572822
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/f4632575-18df-4587-b01a-42224d355096/cd9573de-6b3d-4408-8ae8-4520080b06e9"
+storage_version_token = "1794846579587982"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "ErSXeNXnBhLfXsrMhYA01"
+uri = "file://docs/phase-2/direct-reception-root-coverage.md"
+type = "text"
+title = "Direct reception: root-coverage investigation"
+description = "Offline native counterexample, reference-coverage matrix and proposed physical-range retention direction. Gate R remains open."
+logical_id = "cec102c6-2364-4044-a1c2-fb116cbc28f8"
+content_hash = "sha256:5d9d11c5fcc98d4e8eab1aa666488ad315f971aa0c73a8f4596e3fb74b8a99bf"
+size = 5357
+mtime_ms = 1794847067126
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/cec102c6-2364-4044-a1c2-fb116cbc28f8/1e18dbef-b524-4420-8c35-3fc6437d5323"
+storage_version_token = "1794847149907556"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "hxVDxCAnGr5TCCU3SXUhB"
+uri = "file://docs/phase-2/range-retention-contract.md"
+type = "text"
+title = "Approved range-retention approach — implementation contract"
+description = "Whole-allocation overlap checks, Namespace-qualified roots, fail-closed outcomes and remaining inspection-authority requirements. Not a completed native implementation."
+logical_id = "e1e86ead-27a6-49e0-97f5-4bf0488245e8"
+content_hash = "sha256:ac06f7bf303f542b21a6f3e49aed336b14d04de894a6687c73b25b096852344b"
+size = 7294
+mtime_ms = 1794848410351
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/e1e86ead-27a6-49e0-97f5-4bf0488245e8/d149d9ce-61af-4b38-90f0-268dd118c54d"
+storage_version_token = "1794848475524349"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "ThxwBA6k4q02DTHpVqskZ"
+uri = "file://docs/phase-2/sr-root-inspection-design.md"
+type = "text"
+title = "SR inspection design — field restrictions approved"
+description = "Selected object-bounded R views, explicit native field guards and tests that distinguish software restrictions from hardware object bounds. Implementation and binding evidence remain incomplete."
+logical_id = "242a74be-40b9-4d42-b04e-c34b247e32fc"
+content_hash = "sha256:902d107c9e5d0800f87e747b81296365d1325b2617d095e84bcc45df4c499a68"
+size = 10665
+mtime_ms = 1794849812214
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/242a74be-40b9-4d42-b04e-c34b247e32fc/6245105e-f6f0-4d42-a566-ca657636e503"
+storage_version_token = "1794849999080990"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "qM1AAo16fksCfClYJWey-"
+uri = "file://docs/phase-2/sr-root-view-inventory-audit.md"
+type = "text"
+title = "Updated SR inventory audit and tracked review candidate"
+description = "Documents older Git-ignored saved copies, the approved target requirements preserved in a tracked candidate, and unresolved native bindings. No saved copies changed."
+logical_id = "7cb6b698-edc1-4f30-9a04-7268037545fe"
+content_hash = "sha256:adfdf21c9474d8a3e833ca6a54a5f406d9d51991d0a5a96e842f208012d3f360"
+size = 5175
+mtime_ms = 1794854081602
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/7cb6b698-edc1-4f30-9a04-7268037545fe/86a42570-d68e-4a9b-92bd-725c19d7db56"
+storage_version_token = "1794854893333567"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "NnPqdHDW5FpukAVtangxk"
+uri = "file://docs/phase-2/sr-native-binding-reconciliation.md"
+type = "text"
+title = "Boot.Services — 32-slot planning reconciliation"
+description = "Updated budget: 17 core entries plus 10 provisional support views; five contingency entries, not declared free slots."
+logical_id = "4e15c0d0-2526-4706-9844-22ee716abd48"
+content_hash = "sha256:35cde2696f692ab8fbb4f43e958ef75120acdf0050cc90d1d92d9da11fcf0d22"
+size = 9463
+mtime_ms = 1794860903138
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/4e15c0d0-2526-4706-9844-22ee716abd48/336478c0-ea2b-441f-919e-b8b6e7331318"
+storage_version_token = "1794861085133555"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "vETD3EcbriakBmp6Xg3jz"
+uri = "file://docs/phase-2/sr-held-gt-inspection-boundary.md"
+type = "text"
+title = "MakeInformM — native inspection blocker"
+description = "Three native-model tests distinguish safe input inspection from descriptor checks and completed installation."
+logical_id = "98292e52-802b-436d-abf0-9a19ff584eac"
+content_hash = "sha256:301fb3028faf557d8b552d075bf0f27785f8770c0cfd7049a7c800d5e3783801"
+size = 3685
+mtime_ms = 1794861614614
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/98292e52-802b-436d-abf0-9a19ff584eac/ec66ce6f-db27-4052-9ce7-4eab6e66fff8"
+storage_version_token = "1794861686131833"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "9FijdnosqRVOXuGGEJiSy"
+uri = "file://docs/phase-2/save-conformance-review.md"
+type = "text"
+title = "SAVE conformance — implementation and evidence"
+description = "53 RTL checks and 27 simulator checks passed, including a guarded full-core scratch SAVE/readback sequence. No live bindings or hardware changed."
+logical_id = "3fa1a93d-b3a7-4495-a19d-78a1bd93e4cc"
+content_hash = "sha256:28d8addb79ebcd30264495c979670344332195a010a1279234cd4de9ffb8844b"
+size = 10685
+mtime_ms = 1794865524252
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/3fa1a93d-b3a7-4495-a19d-78a1bd93e4cc/a801ce18-f6ba-4b74-a86d-a21737d80ac4"
+storage_version_token = "1794865870866957"
+content_type = "text/markdown"

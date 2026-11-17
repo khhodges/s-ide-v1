@@ -64,9 +64,7 @@ def provision(images, scenario):
     descriptor(2, THREAD, 255)
     assert program(9, MINT, images["mint"], [
         gt(9, 32), gt(43, 3), gt(47, 8), gt(44, 3),
-        # Row 7 is the current source's reference input. Its value is not
-        # authentication evidence: this fixture's verifier is unchecked.
-        gt(15, 32), gt(45, 3), gt(21, 32), gt(43, 1)]) * 4 <= CLEANER - MINT
+        gt(45, 3), gt(21, 32)]) * 4 <= CLEANER - MINT
     program(21, CLEANER, images["cleaner"],
             [gt(21, 32), gt(46, 3), gt(44, 3)])
     program(15, VERIFY, images["verify"], [gt(15, 32)])
@@ -193,7 +191,8 @@ def check_lifecycle(r, reused):
         w1 = 7 | 1 << 21
         assert [again["mem"][SLOT * 16 + i * 4] for i in range(4)] == [
             POOL, w1, integrity32(POOL, w1), gt(SLOT, 3, 1, 1)]
-    assert any(VERIFY <= pc < VERIFY + 256 for pc, _ in r["retired"])
+    assert not any(VERIFY <= pc < VERIFY + 256 for pc, _ in r["retired"]), \
+        "this release must not call a PassKey verifier"
     assert any(CLEANER <= pc < VERIFY for pc, _ in r["retired"])
 
 

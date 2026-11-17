@@ -1,14 +1,18 @@
-Source for Tunnel  (dot.name)
+; Source for ide.Tunnel
 
 ; Editable FIRST PASS, not source attestation for the released binary.
 ; Recovered method order: server/lumps/Tunnel.1.8770bf03.lump.
 ; No installation, boot integration, host protocol or delivery guarantee.
-; Current binding verified against ns-state.json AND boot-image.bin raw NS[2]:
+; Historical UART binding observed in ns-state.json AND boot-image.bin raw NS[2]:
 ; w0=40000014 w1=00000002 w2=DEADF4CF w3=00000000.
-; UART_DEV RW => GT 0x32000002, sequence 0, Inform (1), device MMIO R+W.
+; Historical UART_DEV RW => GT 0x32000002, sequence 0, Inform (1), MMIO R+W.
+; The approved ide.Artix7.UART import names a bounded UART view only.
+; Its new-design binding is not established by those historical bytes.
+; No whole-Artix7 grant, additional Namespace slot or live binding is implied.
 ; Device access is the Turing RW domain, not Church L or E permission.
 ; This is a programmer-authored permission declaration, not a privileged grant.
-; SELF remains compiler-owned cList[0]; UART_DEV is cList[1], NOT NS[11].
+; SELF remains compiler-owned cList[0]; ide.Artix7.UART is cList[1].
+; A c-list row is not a Namespace slot assignment.
 ; Current UART: TX=0, STATUS=1 (busy=1/ready=0), RX=2.
 ; Historical RX=1 / TX-status=0 assumptions were incorrect for this device.
 ; These are raw register accesses: no timeout, FIFO, ACK or framing guarantees.
@@ -16,17 +20,17 @@ Source for Tunnel  (dot.name)
 ; RETURN uses the modern implicit continuation; CR5 is instance data, not return.
 ; -1 below is a local NOT_IMPLEMENTED result, never an on-wire protocol value.
 
-abstraction Tunnel {
+abstraction ide.Tunnel {
     capabilities {
         SELF E
-        UART_DEV RW
+        ide.Artix7.UART RW
     }
 
     ; DR1 boot_reason, DR2 last_fault, DR3 fault_NIA -> DR1 raw RX.
     ; Retains the available three-write body; does not establish a connection,
     ; poll TX readiness, wait for ACK, or guarantee offline-safe boot.
     method Register {
-        LOAD CR7, UART_DEV
+        LOAD CR7, ide.Artix7.UART
         DWRITE DR1, CR7, #0
         DWRITE DR2, CR7, #0
         DWRITE DR3, CR7, #0
@@ -41,7 +45,7 @@ abstraction Tunnel {
     method Send {
         ISUB DR4, DR2, #1
         BRANCHNE unsupported
-        LOAD CR7, UART_DEV
+        LOAD CR7, ide.Artix7.UART
         DWRITE DR1, CR7, #0
         DWRITE DR2, CR7, #0
         DWRITE DR3, CR7, #0
@@ -56,7 +60,7 @@ abstraction Tunnel {
     ; Preserves the hint write and three reads; these field names describe
     ; the recovered intent only. No blocking, timeout or packet validation.
     method Receive {
-        LOAD CR7, UART_DEV
+        LOAD CR7, ide.Artix7.UART
         DWRITE DR1, CR7, #0
         DREAD DR1, CR7, #2
         DREAD DR2, CR7, #2
@@ -68,7 +72,7 @@ abstraction Tunnel {
     ; DR4 abstr_idx, DR5 method_idx, DR6 instr_offset -> DR1 raw STATUS.
     ; No priority bypass, queueing or transmission guarantee is implemented.
     method Fault {
-        LOAD CR7, UART_DEV
+        LOAD CR7, ide.Artix7.UART
         DWRITE DR1, CR7, #0
         DWRITE DR2, CR7, #0
         DWRITE DR3, CR7, #0
@@ -84,7 +88,7 @@ abstraction Tunnel {
     ; CR2 is not used. Fetch installation, stream receive, size and CRC
     ; checks are NOT IMPLEMENTED. Never report a lump installed.
     method Fetch {
-        LOAD CR7, UART_DEV
+        LOAD CR7, ide.Artix7.UART
         DWRITE DR1, CR7, #0
         DWRITE DR2, CR7, #0
         DREAD DR2, CR7, #2

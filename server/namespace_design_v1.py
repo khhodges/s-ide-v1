@@ -133,12 +133,11 @@ def validate(document):
     }:
         raise ValueError("Expected a complete Namespace design")
     count = document["slotCount"]
-    phase1 = document["format"] == PHASE1_FORMAT
     if (document["format"] not in (FORMAT, PHASE1_FORMAT) or
             document["capacityWords"] != 16384 or document["outputProfile"] != "api" or
             type(count) is not int or
-            (not phase1 and count != 64) or (phase1 and not 16 <= count <= 4096)):
-        raise ValueError("Expected ascending-v1 with 64 slots or Phase 1 with 16–4096 slots, 16384 words and API-only output")
+            not 16 <= count <= 4096):
+        raise ValueError("Expected 16–4096 slots, 16384 words and API-only output for the selected Namespace format")
     rows = document["rows"]
     if not isinstance(rows, list) or len(rows) > count - 1:
         raise ValueError("Invalid Namespace member count")

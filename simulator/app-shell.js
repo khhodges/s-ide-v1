@@ -845,6 +845,7 @@ function showOpenFileDialog() {
     if (!dlg) return;
     _openFileTrigger = document.activeElement;
     dlg.style.display = 'flex';
+    if (!dlg.open) dlg.showModal();
     if (!_openFileTrap) _openFileTrap = _makeModalFocusTrap('openFileDialog', closeOpenFileDialog);
     document.addEventListener('keydown', _openFileTrap, true);
     var search = document.getElementById('openFileSearch');
@@ -939,6 +940,7 @@ function _loadOpenFileCatalog() {
 
 function closeOpenFileDialog() {
     var dlg = document.getElementById('openFileDialog');
+    if (dlg && dlg.open) dlg.close();
     if (dlg) dlg.style.display = 'none';
     if (_openFileTrap) document.removeEventListener('keydown', _openFileTrap, true);
     if (_openFileTrigger && _openFileTrigger.isConnected) _openFileTrigger.focus();

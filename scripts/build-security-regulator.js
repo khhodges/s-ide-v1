@@ -21,14 +21,31 @@ const report = {
     words: lump.words.length,
     bytes: bytes.length,
     methods: compiled.methods.filter(m => m.visibility !== 'private').map(m => m.name),
-    missingMethods: ['MakeOutformM', 'MakeInformM'],
+    missingMethods: [],
+    qualifiedForInstallation: false,
+    namespaceProfile: 'target-ascending-self-entry-bounded',
+    writerCoverage: {
+        bootstrap: 'not-qualified',
+        runtimeInstaller: 'not-qualified',
+        mint: 'not-qualified',
+        retirement: 'not-qualified',
+    },
     limitations: [
-        'MintM and indexed object operations currently accept Inform only',
-        'SWITCHM qualified in isolated RTL replay; JS Namespace context handoff remains unsupported',
-        'Private context-local scratch and production bindings are not provisioned',
-        'No physical hardware acceptance or ISA/RTL changes',
+        'MintM and non-conversion setters accept Inform only',
+        'Conversions tested in isolated trusted-publication fixtures, not an admitted full image',
+        'Already-Outform MakeOutformM validation currently requires a completed descriptor',
+        'SWITCHM two-Namespace round trip is not yet qualified',
+        'Input inspection and result materialization use the isolated, tested CR5 tuple path',
+        'SR.GTWork at CR5[0] requires explicit per-Thread reservation; no saved Threads were changed',
+        'Target ascending Namespace only; no legacy simulator layout support or SRConfig import',
+        'No physical hardware acceptance; isolated source-M LOAD changes are separate evidence',
     ],
 };
+// Compiling an offline candidate must never imply that arbitrary current
+// writers satisfy the publication invariant. Installation builds fail closed.
+if (process.argv.includes('--require-qualified')) {
+    throw new Error('SR installation blocked: all-writer publication coverage is not qualified');
+}
 const out = path.join(root, 'generated-artifacts/security-regulator');
 fs.mkdirSync(out, {recursive: true});
 fs.writeFileSync(path.join(out, 'SecurityRegulator.candidate.bin'), bytes);

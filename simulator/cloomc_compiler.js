@@ -180,9 +180,9 @@ class CLOOMCCompiler {
                 } else if (api && api.methods && Object.hasOwn(api.methods, 'CREATE')) {
                     tuple = api.methods.CREATE;
                 }
-                if (!api || api.passkey !== 1 ||
+                if (!api || api.passkey !== 0 ||
                         JSON.stringify(tuple) !== JSON.stringify(rule.expectedTuple))
-                    throw new Error('Mint adapter requires passkey: 1 and the exact CREATE(allocation: U32, permissions: U32) -> Inform[RW] tuple at selector 0.');
+                    throw new Error('Mint adapter requires passkey: 0 for this release and the exact CREATE(allocation: U32, permissions: U32) -> Inform[RW] tuple at selector 0.');
                 enabled.add(adapter.target);
             } catch (error) {
                 errors.push({line: adapter.line, message: error.message});
@@ -828,7 +828,6 @@ class CLOOMCCompiler {
         let compactAbi;
         if (typed || parsed.passkeyRequired) {
             try {
-                if (!parsed.passkeyRequired) throw new Error('Typed ABI requires passkey required; at abstraction scope.');
                 const entries = [];
                 parsed.methods.forEach((m, selector) => {
                     if (!m.abiSignature || m.visibility === 'private' || m.aliasOf || selector > 126)
@@ -843,7 +842,7 @@ class CLOOMCCompiler {
                     entries.push([m.name, [selector, m.abiSignature.inputs, m.abiSignature.result]]);
                 });
                 entries.sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0);
-                compactAbi = {name:parsed.name, passkey:1, methods:Object.fromEntries(entries)};
+                compactAbi = {name:parsed.name, passkey:parsed.passkeyRequired ? 1 : 0, methods:Object.fromEntries(entries)};
             } catch (error) {
                 errors.push({line:0, message:error.message});
             }

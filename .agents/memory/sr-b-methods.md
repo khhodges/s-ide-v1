@@ -18,6 +18,16 @@ SetB leaves the selected GT unchanged on returned software rejection
 and return a nonzero fault code in DR1. HardFault retains the ISA fault path,
 without a rollback guarantee.
 
+The user approved SetB using the shared per-Thread SR.GTWork tuple: SAVE the
+input, set B in data after SAVE's stored-copy clearing, then reuse the
+M-assisted LOAD path and clear the tuple before normal RETURN.
+
+**Why:** The user selected “Agree with SetB” in the storage/API review.
+
+**How to apply:** No separate SetB workspace or materialization mechanism.
+Keep Inform-only candidate support distinct from future Outform qualification;
+approval does not certify the tuple refactor or native LOAD conformance.
+
 **Why:** The approved unchanged-GT rejection rule remains applicable to SetB.
 
 **How to apply:** Measure unchanged state at SR entry, after CALL effects;

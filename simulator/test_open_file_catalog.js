@@ -27,7 +27,10 @@ assert(shell.includes("_renderOpenFileList((document.getElementById('openFileSea
 assert(shell.includes("html += '<div class=\"of-item'"));
 assert(!shell.includes("'<button class=\"of-item'"));
 assert(shell.includes('_groupOpenFileEntries(_openFileCache, query)'));
-assert(shell.includes('<details class="of-group">'));
+assert(shell.includes('<details class="of-group"'));
+assert(html.includes('<dialog id="openFileDialog"'));
+assert(shell.includes('if (!dlg.open) dlg.showModal();'));
+assert(shell.includes('if (dlg && dlg.open) dlg.close();'));
 assert(shell.includes("(Number(b.date) || 0) - (Number(a.date) || 0)"));
 assert(shell.includes("date:l.compiled_at || 0"));
 assert(shell.includes("date:f.modified_at || 0"));

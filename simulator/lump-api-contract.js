@@ -54,7 +54,7 @@
             fail('invalid code/C-list extent');
         keys(api, ['name','passkey','methods','imports','symbolic_binding','contracts'], ['name','methods'], 'root');
         const typed = own(api, 'passkey');
-        if (typed && api.passkey !== 1) fail('passkey must be 1');
+        if (typed && api.passkey !== 0 && api.passkey !== 1) fail('passkey must be 0 or 1');
         if (typeof api.name !== 'string' || !NAME.test(api.name)) fail('invalid abstraction name');
         if (!object(api.methods)) fail('methods must be a name-keyed object, not a legacy array');
         const selectors = new Set();

@@ -10,6 +10,8 @@ class ChurchLoad(Elaboratable):
         self.cr_dst = Signal(4)
         self.index = Signal(32)
         self.null_clear = Signal()
+        self.source_m = Signal()
+        self.m_consume_mask = Signal(16)
         self.load_busy = Signal()
         self.load_complete = Signal()
         self.load_fault = Signal()
@@ -22,6 +24,7 @@ class ChurchLoad(Elaboratable):
         self.mload_direct = Signal()
         self.mload_direct_gt = Signal(32)
         self.mload_m_elevated = Signal()
+        self.mload_source_m = Signal()
 
         self.mload_busy = Signal()
         self.mload_done = Signal()
@@ -39,6 +42,7 @@ class ChurchLoad(Elaboratable):
         cr_dst_lat = Signal(4)
         index_lat  = Signal(32)
         null_clear_lat = Signal()
+        source_m_lat = Signal()
         structural_fault = Signal()
 
         m.d.comb += [
@@ -48,6 +52,7 @@ class ChurchLoad(Elaboratable):
             self.mload_direct.eq(null_clear_lat),
             self.mload_direct_gt.eq(0),
             self.mload_m_elevated.eq(0),
+            self.mload_source_m.eq(source_m_lat),
         ]
 
         with m.FSM(name="load_wrapper") as fsm:
@@ -58,6 +63,7 @@ class ChurchLoad(Elaboratable):
                         cr_dst_lat.eq(self.cr_dst),
                         index_lat.eq(self.index),
                         null_clear_lat.eq(self.null_clear),
+                        source_m_lat.eq(self.source_m & (self.cr_src != 6) & ~self.null_clear),
                         structural_fault.eq(
                             # CR6 is the sealed c-list capability and CR14
                             # is its machine-owned bound/code context.  The
@@ -89,6 +95,12 @@ class ChurchLoad(Elaboratable):
                 m.next = "IDLE"
 
         m.d.comb += [
+            # Consume at instruction acceptance, including structural failures.
+            # Direct NULL discard does not use source authority. CR6 is context.
+            self.m_consume_mask.eq(Mux(
+                fsm.ongoing("IDLE") & self.load_start & self.source_m &
+                (self.cr_src != 6) & ~self.null_clear,
+                Const(1, 16) << self.cr_src, 0)),
             self.load_busy.eq(~fsm.ongoing("IDLE")),
             self.load_complete.eq(fsm.ongoing("CALL_SUB") & self.mload_done),
             self.load_fault.eq(

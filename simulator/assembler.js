@@ -2077,7 +2077,9 @@ class ChurchAssembler {
                     this._checkPrivCR(crSrc, 'SAVE', lineNum);
                     imm = this._parseCompactIndex(parts.slice(3).join(' '), lineNum);
                 }
-                if (imm === 0) {
+                // CR5[0] is the reserved Thread tuple form. Runtime requires
+                // destination M and validates the canonical current heap.
+                if (imm === 0 && crSrc !== 5) {
                     this.errors.push({
                         line: lineNum + 1,
                         ...this._tokenCols(this._currentLineText, parts[3] || parts[2] || 'SAVE'),

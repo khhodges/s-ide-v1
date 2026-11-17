@@ -1,3 +1,4 @@
+- [Release without PassKeys](release-without-passkeys.md) — owner removed PassKeys from this release; supersedes earlier mandatory Mint/SR proof proposals.
 - [Next bitstream design scope](next-bitstream-design-scope.md) — separate two-Namespace/common-LUMP planning workspace; three-view Switch loop, no hardware authorization.
 - [Historical Amoeba-only test](amoeba-only-lazy-test.md) — original loader test; next FPGA candidate now starts with Amoeba and SecurityRegulator, all other code lazy.
 - [Amoeba read-only reclamation](amoeba-readonly-reclamation.md) — first reclaim step excludes mutable or modified bodies; continuation protection and slot identity remain required.
@@ -153,7 +154,5 @@
 - [Native memory queue delivery](native-memory-queue-delivery.md) — native CLOOMC service execution is required; host fixtures and documentation cannot substitute for the allocator.
 - [Embedded browser storage](embedded-browser-storage.md) — standalone page success does not prove iframe startup; never replace durable drafts with silent temporary storage.
 - [SWITCH review boundary](switch-review-boundary.md) — retain existing ISA/RTL; direct Namespace and indexed incoming Thread proposals were withdrawn.
-- [Indexed conversion review](sr-indexed-conversion-review.md) — DR1 selects caller CR[n] in the MakeOutformM alternative; feasibility and error semantics remain unverified.
+- [SecurityRegulator method decisions](sr-method-review-index.md) — caller-register conversion, SetB, SetNear/SetFar and unchanged-ISA review boundaries.
 - [Common API return status](api-return-status.md) — every API RETURN uses DR1=0 success or nonzero fault code; HardFault remains separate.
-- [SecurityRegulator B methods](sr-b-methods.md) — SetB uses DR1 selection; ResetB omitted because CALL clears B; conversions preserve attributes at SR entry.
-- [SecurityRegulator F methods](sr-f-methods.md) — SetNear/SetFar use DR1 caller-register selection, no DR2 value; encoding and rejection effects remain open.

@@ -24,3 +24,16 @@ browser automation input failure until the user reproduced it.
 **How to apply:** Test the review renderer and activity lock together, including
 Confirm, Reject, Tab, Enter and Escape. When document event logs are empty,
 inspect window capture guards before attributing the failure to the browser.
+
+Use browser-enforced modal focus ownership when a blocking dialog must resist
+background editor focus requests; `aria-modal` on an overlay alone does not
+make the rest of the document inert.
+
+**Why:** Catalog entries could remain clickable while the user reported its
+search field unselectable. Fresh-session typing worked, so it did not establish
+the cause in the affected session. Native modal containment can be verified
+independently by attempting to focus a background editor.
+
+**How to apply:** Verify typing, outside focus requests, Escape, explicit Close,
+reopening and focus restoration. Describe containment improvements separately
+from a confirmed diagnosis when the original session cannot be reproduced.

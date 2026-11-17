@@ -273,6 +273,19 @@ def register(app, backend):
         response.headers["Cache-Control"] = "no-store"
         return response
 
+    @app.get("/api/development-image/lump-sizes")
+    def development_image_lump_sizes():
+        try:
+            from server.development_memory_plan import resolve_library_sizes
+            with backend._namespace_commit_guard():
+                result = resolve_library_sizes(backend, request.args.getlist("name"))
+            response = jsonify(ok=True, **result)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            response = jsonify(ok=False, error=str(error), dataChanged=False)
+            response.status_code = 409
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
     @app.get("/api/development-image/inspect")
     def development_image_inspect():
         try:

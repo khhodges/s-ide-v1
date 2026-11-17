@@ -1,0 +1,137 @@
+{
+  "format": "sr-inspection-binding-review-v1",
+  "status": "unresolved-review-candidate",
+  "baselineSelection": "user-approved working baseline; not native admission",
+  "nativeReady": false,
+  "importableNamespaceDesign": false,
+  "scope": "Tracked requirements only. Not a compiled image, saved Namespace replacement, binding grant or authorization to install.",
+  "observedSavedInputs": [
+    {
+      "name": "Boot.Services",
+      "copy": "37c6f22c3540415885135de72f3a9ba1",
+      "designSha256": "a6641c42eb8164d685841ee3b75bce68bf97e5df95ee3836cd28c68bf62a227a",
+      "savedSlotCount": 64,
+      "role": "historical comparison only"
+    },
+    {
+      "name": "AliceMallory.Application",
+      "copy": "4f5a2e9f240c40908c902ca3ab79fbb7",
+      "designSha256": "2949c5e2f2a61c58b0c88c69805160f84e850fad08239208626646f1d6885225",
+      "savedSlotCount": 64,
+      "role": "unverified membership baseline only"
+    }
+  ],
+  "approvedTarget": {
+    "bootNamespace": "Boot.Services",
+    "bootSlotCount": 32,
+    "bootSlotCountApproval": "planning budget only; no saved or live Namespace resized",
+    "bootStarter": {"slot": 2, "name": "Boot.Thread", "words": 256},
+    "peerNamespace": "AliceMallory.Application",
+    "peerTargetSlotCount": null,
+    "reciprocalNamespaceReferencesRequired": true,
+    "fixedObjectSlots": {"1": "Namespace self-entry", "2": "starter Thread"},
+    "metadataSlot": 0,
+    "hardwareGroup": "Artix7",
+    "hardwareMembers": ["UART", "LED", "button", "timer", "Ethernet", "HDMI", "M-control"],
+    "consolidatedMintRequired": true,
+    "passKeysInRelease": false,
+    "separateMintCleanerExecutableRequired": false,
+    "physicalMemoryManager": {
+      "name": "ide.PhysicalMemoryManager",
+      "instances": 1,
+      "placementRule": "first LUMP in the common zone",
+      "sharedByBothNamespaces": true
+    },
+    "inspection": {
+      "owner": "SecurityRegulator",
+      "scope": "both Namespaces",
+      "permissions": "read-only inspection",
+      "hardwareBoundary": "object",
+      "nativeFieldGuardRequired": true,
+      "publicArbitraryReadMethod": false,
+      "newSubregionObjectsSolelyForInspection": false,
+      "peerThreadAccess": "explicit local object-bounded read-only bindings",
+      "peerThreadAccessApproval": "design only; no live grants or table enlargement",
+      "switchForInspection": false,
+      "newLiveGrantsAuthorized": false
+    }
+  },
+  "baselineThreadMembershipToReconcile": [
+    {"namespace": "Boot.Services", "slot": 2, "name": "Boot.Thread", "words": 256},
+    {"namespace": "AliceMallory.Application", "slot": 2, "name": "Boot.Thread", "words": 256},
+    {"namespace": "AliceMallory.Application", "slot": 11, "name": "Thread.2", "words": 256},
+    {"namespace": "AliceMallory.Application", "slot": 12, "name": "Thread.3", "words": 256}
+  ],
+  "peerThreadBindingRequirements": [
+    {"inspectionNamespace": "Boot.Services", "ownerNamespace": "AliceMallory.Application", "thread": "Boot.Thread", "baselineOwnerSlot": 2, "localSlot": null, "permissions": "R", "physicalBinding": null},
+    {"inspectionNamespace": "Boot.Services", "ownerNamespace": "AliceMallory.Application", "thread": "Thread.2", "baselineOwnerSlot": 11, "localSlot": null, "permissions": "R", "physicalBinding": null},
+    {"inspectionNamespace": "Boot.Services", "ownerNamespace": "AliceMallory.Application", "thread": "Thread.3", "baselineOwnerSlot": 12, "localSlot": null, "permissions": "R", "physicalBinding": null},
+    {"inspectionNamespace": "AliceMallory.Application", "ownerNamespace": "Boot.Services", "thread": "Boot.Thread", "baselineOwnerSlot": 2, "localSlot": null, "permissions": "R", "physicalBinding": null}
+  ],
+  "bootSlotBudgetLowerBound": {
+    "scope": "Current service inventory with explicit peer-Thread bindings; excludes unresolved support views",
+    "metadataSelfAndStarter": 3,
+    "reciprocalNamespace": 1,
+    "services": [
+      "ide.Amoeba", "ide.SecurityRegulator", "ide.SelfTest",
+      "ide.WukongCallHome", "ide.consolidatedMint", "ide.CapabilityTest",
+      "ide.PhysicalMemoryManager", "ide.Tunnel"
+    ],
+    "hardwareViews": ["ide.Artix7.UART", "ide.MControl"],
+    "peerThreadViews": 3,
+    "minimumEntriesBeforeSupportViews": 17,
+    "targetEntries": 32,
+    "fitsTarget": true,
+    "supportViewsReconciled": false,
+    "additionalArtix7GroupEntryCounted": false,
+    "planningEnlargementApproved": true,
+    "liveTableEnlargementAuthorized": false
+  },
+  "bootSupportViewPlanningAllowance": {
+    "scope": "Conservative one-entry-per-current-support-view allowance, not a final binding layout or additional executable LUMPs",
+    "views": [
+      {"name": "ide.SRWork", "permissions": "S"},
+      {"name": "ide.SRWork", "permissions": "RW"},
+      {"name": "ide.SRConfig", "permissions": "R"},
+      {"name": "ide.PhysicalMemoryState", "permissions": "RW"},
+      {"name": "ide.PhysicalMemoryPool", "permissions": "RW"},
+      {"name": "ide.MintBookkeeping", "permissions": "RW"},
+      {"name": "ide.MintResult", "permissions": "L"},
+      {"name": "ide.AmoebaTargets", "permissions": "L"},
+      {"name": "ide.AmoebaReceiver", "permissions": "R"},
+      {"name": "ide.AmoebaControl", "permissions": "W"}
+    ],
+    "provisionalAdditionalEntries": 10,
+    "provisionalAccountedEntries": 27,
+    "uncommittedContingencyEntries": 5,
+    "declaredFreeEntries": null,
+    "completeInventory": false,
+    "remainingReconciliation": [
+      "Exact Artix7 views for other hardware members and service imports",
+      "Amoeba UserThread and SystemThread execution bindings; read-only inspection grants do not authorize execution",
+      "Replace or bind legacy Amoeba transport/target imports under the selected receiver contract",
+      "Verify view base, extent, identity and ownership before any descriptor reuse",
+      "Complete declared capability-storage and live-cache coverage"
+    ]
+  },
+  "unresolved": [
+    "Finish native support-view accounting against the approved 32-slot planning budget; five contingency entries are not declared free",
+    "Native representation and binding of reciprocal Namespace references",
+    "Exact admitted artifact selections and physical placement",
+    "Namespace identity, physical table order and extent for each inspection context",
+    "Assign and validate the approved explicit local peer-Thread R bindings and reciprocal table views",
+    "Complete reference-storage inventory beyond these saved Thread declarations",
+    "Live cache coverage and maintenance-grant confinement",
+    "Native field-guard implementation and range-retention acceptance",
+    "Integrate the qualified destination-authorized SAVE inspection path into the complete MakeInformM method",
+    "Qualify LOAD source-M wiring and canonical SRWork home addressing without bypassing Namespace validation or accepting Outform LOAD",
+    "Native completed-binding proof and MakeInformM conversion"
+  ],
+  "prohibitedInferences": [
+    "Copy labels, directory IDs and design hashes are not native Namespace identity",
+    "Six logical table/Thread views do not authorize six new slots or LUMPs",
+    "The application-side saved count of 64 is not a newly approved target size",
+    "An approved 32-slot planning budget is not evidence that all required bindings already fit",
+    "This review candidate must not be imported as a runnable Namespace design"
+  ]
+}

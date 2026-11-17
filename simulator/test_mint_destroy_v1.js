@@ -34,9 +34,8 @@ function setup() {
         assert.deepEqual(a.errors||[],[]);
         return f.install(slot,a.buf.slice(1),caps);
     }
-    const verify=install(27,'pkverify',[]);
     const cleaner=install(28,'mint_cleaner',[gt(46,'RW'),gt(44,'RW')]);
-    const mint=install(30,'mint',[gt(43,'RW'),gt(43,'L'),gt(44,'RW'),verify.gt,gt(45,'RW'),cleaner.gt]);
+    const mint=install(30,'mint',[gt(43,'RW'),gt(43,'L'),gt(44,'RW'),gt(45,'RW'),cleaner.gt]);
     const callers=new Map();
     function invoke(domain,method,inputs={},caps={},afterStep=null) {
         const key=domain.slot+':'+method;
@@ -45,7 +44,7 @@ function setup() {
         const caller=callers.get(key);
         f.activate(caller);s.pc=1;s.halted=false;
         Object.assign(s.dr,inputs);
-        s.cr[2]={word0:gt(43,'R'),word1:MINTSTATE,word2:127,word3:0,m:0};
+        s.cr[2]={word0:0,word1:0,word2:0,word3:0,m:0};
         s.cr[3]={...s.cr[2]};
         for(const index of [1,4,7,8]) s.cr[index]={word0:0,word1:0,word2:0,word3:0,m:0};
         Object.assign(s.cr,caps);

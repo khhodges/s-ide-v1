@@ -9,7 +9,7 @@ const Thread = require('./thread_design');
 const sourcePath = __dirname + '/examples/amoeba_readonly_lifecycle.cloomc';
 const S = {amoeba:20, config:21, state:22, pool:23, entries:24, roots:25,
     receiver:26, control:27, system:28, user:29, systemRead:30, userRead:31,
-    entryA:32, entryB:33, results:34, calls:35, a:40, b:41};
+    entryA:32, entryB:33, results:34, calls:35, a:40, b:41, alias:55};
 const B = {code:0x2000, config:0x3000, state:0x3100, pool:0x3200,
     entries:0x3400, roots:0x3500, receiver:0x3600, control:0x3610,
     results:0x3700, calls:0x3800, absentA:0x3900, absentB:0x3a00,
@@ -82,6 +82,9 @@ function fixture({body = cycle, readonly = true, pin = null, targetBody,
     const absent = [descriptor(B.absentA,7,0xabc123), descriptor(B.absentB,11,0xdef456)];
     const resident = [descriptor(B.pool,7,0xabc123), descriptor(B.pool,11,0xdef456)];
     s.withNamespaceWrite('disposable read-only lifecycle fixture', () => {
+        // Adversarial provisioning only: a distinct saved reference reaches the
+        // same physical body. This is not an authorized live-image grant.
+        if (pin === 'alias') entry(S.alias,B.pool,size,7,0xabc123);
         entry(S.amoeba, B.code, program.lump.words.length);
         for (const [slot,base,length] of [
             [S.config,B.config,64], [S.state,B.state,64], [S.pool,B.pool,size],
@@ -129,6 +132,7 @@ function fixture({body = cycle, readonly = true, pin = null, targetBody,
         assert(s._formatThreadRootSentinel(base,layout,serviceGT,{image:true}));
     }
     if (pin === 'home') s.memory[B.user+layout.capsStart+1] = targetGT[0];
+    if (pin === 'alias') s.memory[B.user+layout.capsStart+1] = gt(S.alias,'R',7);
     if (pin === 'return' || pin === 'suspended') {
         const frame = layout.stackEnd-2;
         s.memory[B.user+frame-1] = targetGT[0];

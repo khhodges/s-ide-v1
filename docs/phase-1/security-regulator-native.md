@@ -1,5 +1,139 @@
 # Native SecurityRegulator candidate
 
+## Current implementation checkpoint after the method review
+
+The source now compiles ten public methods, including MakeInformM and
+MakeOutformM, plus a private seal-last publication primitive. This is an
+**offline, incomplete candidate**, not an installation-ready SR release.
+
+MakeInformM checks the protected descriptor's integrity, generation, local
+state and a repeated descriptor snapshot. In the isolated admitted-writer
+fixture, absent/unfinished publication returns status 8 with the original
+Outform untouched; stale generation returns 7; valid Inform returns unchanged.
+The publisher chooses a seal invalid for all three field pairs (old, mixed and
+new), writes fields, then seals last. It is private and does not perform
+receiver authentication or ownership admission on behalf of an installer.
+
+Result materialization now uses the reserved `SR.GTWork` word at CR5[0], clears
+it before normal RETURN, and no longer spills CR10. This is a candidate Thread
+layout requirement, not an automatic reservation in existing saved Threads.
+Input inspection also uses SR.GTWork through the explicitly authorized
+CR5.M SAVE extension. SRWork S/RW imports have been removed. The normal
+capability-home-zero prohibition remains in force for other destinations.
+Namespace reads now use target ascending descriptors and derive the span from
+slot 1's authority word. The import must itself name the canonical self slot,
+not a separate alias. SRConfig is removed. The candidate deliberately does
+not support the legacy descending simulator profile.
+
+Six reset-admitted full-core executions run the candidate instruction bytes
+through real CALL/RETURN: completed binding, already Inform, NULL, stale,
+absent and unfinished. They verify exact output token/cache attributes,
+unchanged target descriptors and cleared SR.GTWork. Only destination-local
+c-list words are bound; no instruction translation or debug CR injection
+is used. The simulator suite uses an explicit isolated ascending geometry
+adapter and disables its legacy UART alias for target Thread slot 2; that is
+not a production simulator migration or an identity resolver.
+
+The subsequently approved [fixed-profile installation proof](../phase-2/fixed-profile-installation-proof.md)
+now exercises native receive, C-list localization, seal-last publication,
+MakeInformM, execution and custody release for one exact compiled artifact.
+It does not qualify general InstallLumpM, live bindings or all-writer/reuse safety.
+
+MakeOutformM's already-Outform branch currently requires a valid descriptor;
+nonresident already-valid Outform acceptance is not yet qualified. Do not call
+the ten exports a complete implementation of every reviewed outcome.
+
+Publication approval requires coverage of bootstrap, installer, Mint and
+retirement writers. That coverage is not established for a complete image.
+The build report explicitly records the missing coverage and
+`--require-qualified` rejects installation qualification. No new runtime
+boolean supplied by callers is accepted as binding evidence.
+
+See [isolated LOAD evidence](../phase-2/sr-load-conformance-evidence.md).
+The older scratch layout and conversion-feasibility discussion below are
+historical baseline context where they conflict with this checkpoint.
+
+**Current release decision:** PassKeys are removed. Do not add a caller PassKey
+gate or a Mint service credential to this candidate. Ordinary capability checks
+and exclusive SR custody of raw M-control remain. This does not resolve the
+independent local-binding proof required for MakeInformM.
+
+**Identity decision:** The Namespace-qualified slot uniquely references the
+designed LUMP; the IDE already owns that assignment to its canonical dot.name.
+Lazy Load therefore does not need a separate LUMP-ID lookup. Equal slot
+numbers in different Namespaces do not identify the same object, and slot
+assignment alone does not prove that a resident binding is complete/current.
+The name must come from trusted metadata associated with the already-held
+Outform, not an unchecked name supplied alongside it by the caller.
+
+The proposed local path is: designed Namespace/slot → completed binding in the
+active Namespace → current generation. Preserve any exact revision
+constraints of the original reference; matching a name is not permission to
+substitute a newer revision. Conversion must recheck that the binding is
+current and preserve the input's entry attributes. Missing or unfinished
+bindings return nonzero with the original Outform unchanged, without fetching.
+
+This settles the identity key, not the native metadata access/publishing
+protocol. That protocol still needs specification and approval; no private
+witness-table implementation or new Namespace slots are authorized by this
+identity decision alone.
+
+**Provisioning clarification:** The user specifies that dot.name is
+pre-provisioned in the otherwise-empty four-word slot referenced by the
+Outform GT. Use that slot as the native source of identity, not a new external
+identity table or a caller-supplied name. “Empty” here means not yet holding
+the resident object's descriptor; it does not mean four zero words.
+
+**Earlier encoding discussion (not a separate request requirement):** A short dot.name may fit in the 16 bytes; the
+user also permits the IDE to keep an ID referring to the required LUMP.
+An ID is an allowed representation, avoiding variable name length and
+truncation, but its discovery is not required for slot-based Lazy Load.
+If used, the ID must identify the exact required artifact, not
+mean “latest version of this name.” Its allocation and word layout are still
+part of the mechanism proposal, not an existing implemented format.
+
+The existing Namespace specification and simulator use opaque restore words
+plus a cache token, with full identity outside the entry. Do not silently use
+that cache token as the approved exact-LUMP ID. ID presence alone does not
+establish that binding has completed.
+
+The complete proposed control flow is in
+[Outform tunnel loop](outform-tunnel-loop.md), including unavailable replies,
+already-resident objects, publication, conversion and original-operation
+resumption. It is a design, not evidence of implemented native execution.
+
+**Current direction — slot-based IDE delivery:** The user prefers not to add
+another binding-metadata mechanism in this iteration. Set aside the proposed
+retained native binding records. The IDE is to provide the required
+LUMP through the tunnel, rather than requiring a new native
+identity table or a separate ID exchange. The user's subsequent clarification
+settles the request key as Namespace plus slot. This revises the earlier
+ID-before-fetch proposal; it is
+not permission to substitute a simulator host lookup for native execution.
+
+Artifact delivery is distinct from completed local binding.
+The response must belong to the original request and Namespace context;
+a stale or unrelated response cannot authorize conversion. Receiving bytes
+alone does not prove that the matching object is installed. No implicit
+Lazy Load, PassKeys, new Namespace slots, live provisioning, or ISA/RTL changes
+are introduced by this direction.
+
+The simplified REQUEST/DELIVER protocol and native consumer are not implemented. The current
+editable Tunnel candidate exposes raw UART operations and explicitly lacks
+host protocol, framing and acknowledgement guarantees; its existence is not
+evidence of a working artifact-delivery service. Define the integration with the
+actual tunnel transport before claiming conversion acceptance. Missing or
+unfinished local binding must still return nonzero with the original Outform
+unchanged. Handling absent delivery replies must not manufacture success.
+
+The loop also includes explicit retirement of eligible unchanged read-only
+bodies, release through the shared PhysicalMemoryManager, allocation of another
+LUMP, and subsequent reload through the original Namespace/slot. Retirement
+preserves the slot assignment; it is not DESTROY. Mutable/modified bodies and
+required continuations remain protected. No upload/retirement exchange is
+needed for an unchanged artifact the IDE already holds. Native invalidation
+before physical reuse remains an implementation gate.
+
 This is an **offline implementation candidate**, not a complete SR release,
 live Namespace installation, or hardware qualification.
 
@@ -311,6 +445,52 @@ Only the approved software candidate/assembler encoding boundary changed.
 No ISA or RTL semantics, JS execution engine, live Namespace, saved image,
 or physical operation changed. The success claim is specifically the
 maintained RTL-model replay, not JS parity or production provisioning.
+
+#### Historical contract disposition before conversion implementation
+
+**Native inspection status:** the user authorized isolated SAVE conformance
+fixes after the [pre-fix boundary findings](../phase-2/sr-held-gt-inspection-boundary.md).
+Native SAVE now copies the source as a value under validated destination
+authority; source absence/staleness does not cause Namespace admission.
+The [SAVE evidence](../phase-2/save-conformance-review.md#implemented-and-checked)
+includes wrapper and guarded full-core SR scratch-pattern execution.
+This does not qualify the complete compiled SR API or prove local installation.
+Other ISA/RTL changes and live provisioning remain outside this authorization.
+
+These are required acceptance cases, **not passing conversion tests**:
+
+| Input / condition | Required result | Evidence / remaining gap |
+|---|---|---|
+| NULL | Same NULL, nonzero DR1 | Existing selector can detect NULL without loading it; conversion entry points are absent. |
+| Valid Outform to MakeOutformM | Exact unchanged Outform, DR1=0 | Keep-mask retention is available; native validity protocol still needs definition/implementation. |
+| Valid Inform to MakeInformM | Exact unchanged Inform, DR1=0 | Existing descriptor/version validation offers a building block, not an implemented conversion. |
+| Inform to MakeOutformM | Outform, identical non-representation attributes | Blocked at raw Outform installation. |
+| Outform with valid local binding to MakeInformM | Inform of that exact object, identical attributes | Requires proven native identity/binding lookup; no implicit fetch or version refresh. |
+| Missing / unfinished binding | Exact same Outform, nonzero DR1 | Must retain the original CR rather than re-materialize it; not implemented. |
+| Permissions, type, B, F and other attributes | Preserve SR-entry attributes except representation fields | SAVE clears B in the stored copy; entry B is normally zero after CALL. F is shared Namespace authority, not a token bit. A conversion must not mutate it or the binding. |
+| Selectors 0–4, 7–10 | Operate only on the chosen caller CR | Existing native selector tests cover these helper paths, not conversion acceptance. |
+| Selectors 5, 6, 11–15 or out of range | Nonzero DR1, all candidate inputs retained | Existing helper rejection tests apply; conversions remain unexported. |
+| Returned failure | Exact selected GT retained | Must avoid selected-CR writes before success; architectural HardFault has no rollback promise. |
+
+`hardware/test_sr_conversion_boundary.py` exercises the actual mLoad FSM for
+every allowed destination, multiple permission encodings, nonzero and maximum
+versions, and B-clear/B-set raw inputs. It asserts `OUTFORM_UNAUTH`, no CR,
+Thread-home, memory or version writes, no download start, and no success pulse.
+Only the scratch address is read: presence, absence and F of a target binding
+cannot affect this earlier gate. This proves containment of the attempted
+materialization, **not** software-status rejection or exact-attribute conversion.
+The test deliberately does not bypass ingress with a debug-port Outform result.
+
+Next decision: reconcile the approved conversion contract with the absence of
+an exposed Outform installation mechanism and specify native local-binding
+evidence. Any architecture proposal needs separate review; this report neither
+authorizes changes nor weakens the existing Outform authentication gate.
+
+SWITCHM's public indexed input compiles and its input/fault boundaries are
+tested. Its complete two-Namespace round trip still needs exact-candidate
+qualification; the earlier fixed-binding diagnostic is not that evidence.
+Physical hardware parity, safe production provisioning, non-Inform MintM and
+the two conversions are not claimed complete.
 
 ## Verification run
 

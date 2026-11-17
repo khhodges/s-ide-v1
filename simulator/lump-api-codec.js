@@ -108,7 +108,7 @@
                 ? {name,register:spec,kind:'value'}
                 : {name,register:spec.register,kind:'capability',secure_type:spec.type,rights:[...spec.rights]});
         }
-        if (api.passkey === 1) {
+        if (api.passkey === 0 || api.passkey === 1) {
             const typeNames = {2:'Inform',3:'Outform',4:'Abstract',5:'Object'};
             const descriptor = (name, spec, register) => spec === 1
                 ? {name, register, kind:'value'}
@@ -127,7 +127,7 @@
                     ...(result === 0 ? {} : {returns:descriptor('result', result,
                         result === 1 ? 'DR2' : 'CR1')})};
             });
-            return {name:api.name, passkey:1,
+            return {name:api.name, passkey:api.passkey,
                 ...(api.contracts ? {contracts:clone(api.contracts)} : {}),
                 returnConvention:{register:'DR1', description:'status; zero means success'},
                 capabilities, methods,

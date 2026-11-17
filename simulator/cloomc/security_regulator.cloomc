@@ -1,4 +1,4 @@
-; Native SR candidate. Only implemented methods are exported.
+; Native SR candidate; exports are not a completed full-image qualification.
 ; Not installed, bound into a live Namespace, or a complete SR release.
 ; Private imports and exact layout: see security-regulator-native.md.
 ; DR1: home/row input, then status (0 success, 2 unencodable index).
@@ -6,13 +6,13 @@
 ; CALL/RETURN architectural effects still apply.
 ; M-control full-word writes preserve entry CR6.M/CR14.M, adding only the
 ; operation's required bit. The instruction consumes that added authority.
-; No report delivery, host callback, ISA change or implicit recovery.
-; Conversion methods remain unexported: see the native conversion conflict
-; report in security-regulator-native.md. M does not permit raw Outform LOAD.
+; No report delivery, host callback, new opcode or implicit recovery.
+; Requires the separately approved isolated CR5.M tuple SAVE/LOAD semantics.
+; Conversion requires the approved protected-publication image invariant.
+; This source is not a live admission or proof of coverage for every writer.
 abstraction ide.SecurityRegulator {
 capabilities {
-    SELF E, ide.MControl W, ide.SRWork S, ide.SRWork RW,
-    ide.Namespace RW, ide.SRConfig R
+    SELF E, ide.MControl W, ide.Namespace RW
 }
 
 method LOADM() {
@@ -131,6 +131,16 @@ method SetFar() {
     _Select()
 }
 
+method MakeInformM() {
+    IADD DR10, DR0, #7
+    _Select()
+}
+
+method MakeOutformM() {
+    IADD DR10, DR0, #8
+    _Select()
+}
+
 ; Private helpers lower to intra-LUMP branches, not CALL. Private selectors
 ; contain zero dispatch entries and cannot be invoked through a public CALL.
 ; DR9 keeps selected CR; DR10 keeps operation. CR11 is the only CR scratch.
@@ -142,7 +152,11 @@ private method _Select() {
     BRANCHEQ bad_register
     MCMP DR9, #6
     BRANCHEQ bad_register
-    LOAD CR11, CR6, #2
+    LOAD CR11, CR6, #1
+    IADD DR6, DR0, #257
+    SHL DR6, DR6, #6
+    IADD DR6, DR6, #32
+    DWRITE DR6, CR11, #0
     MCMP DR9, #0
     BRANCHEQ selected_0
     MCMP DR9, #1
@@ -159,40 +173,44 @@ private method _Select() {
     BRANCHEQ selected_8
     MCMP DR9, #9
     BRANCHEQ selected_9
-    SAVE CR10, CR11, #1
+    SAVE CR10, CR5, #0
     BRANCH selected_read
 selected_0:
-    SAVE CR0, CR11, #1
+    SAVE CR0, CR5, #0
     BRANCH selected_read
 selected_1:
-    SAVE CR1, CR11, #1
+    SAVE CR1, CR5, #0
     BRANCH selected_read
 selected_2:
-    SAVE CR2, CR11, #1
+    SAVE CR2, CR5, #0
     BRANCH selected_read
 selected_3:
-    SAVE CR3, CR11, #1
+    SAVE CR3, CR5, #0
     BRANCH selected_read
 selected_4:
-    SAVE CR4, CR11, #1
+    SAVE CR4, CR5, #0
     BRANCH selected_read
 selected_7:
-    SAVE CR7, CR11, #1
+    SAVE CR7, CR5, #0
     BRANCH selected_read
 selected_8:
-    SAVE CR8, CR11, #1
+    SAVE CR8, CR5, #0
     BRANCH selected_read
 selected_9:
-    SAVE CR9, CR11, #1
+    SAVE CR9, CR5, #0
 selected_read:
-    LOAD CR11, CR6, #3
-    DREAD DR4, CR11, #62
-    DWRITE DR0, CR11, #62
+    DREAD DR4, CR5, #0
+    DWRITE DR0, CR5, #0
     BFEXT DR6, DR4, #25, #2
     MCMP DR6, #0
     BRANCHEQ null_input
     MCMP DR6, #1
+    BRANCHEQ selected_type_ok
+    MCMP DR10, #7
+    BRANCHLO unsupported_type
+    MCMP DR6, #2
     BRANCHNE unsupported_type
+selected_type_ok:
     _Descriptor()
 null_input:
     IADD DR1, DR0, #3
@@ -207,35 +225,59 @@ bad_register:
 }
 
 private method _Descriptor() {
+    ; Target profile only: ascending four-word descriptors, self at slot 1.
+    ; Inspect the imported view's token without a second scratch object.
+    LOAD CR11, CR6, #1
+    IADD DR6, DR0, #257
+    SHL DR6, DR6, #6
+    IADD DR6, DR6, #32
+    DWRITE DR6, CR11, #0
+    LOAD CR11, CR6, #2
+    SAVE CR11, CR5, #0
+    DREAD DR2, CR5, #0
+    DWRITE DR0, CR5, #0
+    BFEXT DR12, DR2, #0, #16
+    MCMP DR12, #1
+    BRANCHNE invalid_config
+    BFEXT DR12, DR2, #25, #2
+    MCMP DR12, #1
+    BRANCHNE invalid_config
+    ; The admitted self-entry bounds the table. No metadata size guess or
+    ; host catalog participates. Native LOAD validated its seal/generation.
+    DREAD DR8, CR11, #5
+    BFEXT DR8, DR8, #0, #21
+    IADD DR8, DR8, #1
     BFEXT DR6, DR4, #0, #16
-    LOAD CR11, CR6, #5
-    DREAD DR8, CR11, #0
     BFEXT DR2, DR8, #0, #2
     MCMP DR2, #0
     BRANCHNE invalid_config
-    MCMP DR8, #4
+    MCMP DR8, #12
     BRANCHLO invalid_config
     SHR DR2, DR8, #2
     MCMP DR6, DR2
     BRANCHHS bad_slot
-    SHL DR6, DR6, #2
-    ISUB DR8, DR8, #4
-    ISUB DR8, DR8, DR6
-    LOAD CR11, CR6, #4
+    MCMP DR6, #0
+    BRANCHEQ bad_slot
+    SHL DR8, DR6, #2
     DREAD DR5, CR11, #0, DR8
     DREAD DR7, CR11, #1, DR8
+    ; Zero is a valid physical location. Conversion uses publication validity,
+    ; never an all-zero-location heuristic.
+    MCMP DR10, #7
+    BRANCHHS descriptor_present
     ; All-zero entries have no live object identity.
     MCMP DR5, #0
     BRANCHNE present
     MCMP DR7, #0
     BRANCHEQ bad_slot
 present:
+descriptor_present:
     _Integrity()
 bad_slot:
     IADD DR1, DR0, #6
     _Reject()
 invalid_config:
-    HARDFAULT "SR: invalid private Namespace span configuration"
+    HARDFAULT "SR: invalid target Namespace self-view"
 }
 
 private method _Integrity() {
@@ -283,6 +325,10 @@ integrity_loop:
     BFEXT DR2, DR4, #16, #9
     MCMP DR2, DR3
     BRANCHNE stale_gt
+    MCMP DR10, #7
+    BRANCHEQ make_inform
+    MCMP DR10, #8
+    BRANCHEQ make_outform
     MCMP DR10, #1
     BRANCHEQ set_b
     MCMP DR10, #5
@@ -327,7 +373,48 @@ stale_gt:
     IADD DR1, DR0, #7
     _Reject()
 corrupt_descriptor:
+    MCMP DR10, #7
+    BRANCHLO corrupt_hardfault
+    ; Invalid seal is absent/unfinished publication, not permission to repair.
+    IADD DR1, DR0, #8
+    _Reject()
+corrupt_hardfault:
     HARDFAULT "SR: Namespace descriptor integrity mismatch"
+make_inform:
+    BFEXT DR2, DR4, #25, #2
+    MCMP DR2, #1
+    BRANCHEQ conversion_unchanged
+    ; A local completed binding may not be a Far descriptor.
+    BFEXT DR2, DR7, #31, #1
+    MCMP DR2, #0
+    BRANCHNE binding_unavailable
+    ; Recheck the snapshot before using it. Publication itself requires
+    ; exclusive trusted writer custody; these reads do not replace it.
+    DREAD DR2, CR11, #0, DR8
+    MCMP DR2, DR5
+    BRANCHNE binding_unavailable
+    DREAD DR2, CR11, #1, DR8
+    MCMP DR2, DR7
+    BRANCHNE binding_unavailable
+    DREAD DR2, CR11, #2, DR8
+    MCMP DR2, DR6
+    BRANCHNE binding_unavailable
+    IADD DR2, DR0, #1
+    BFINS DR4, DR2, #25, #2
+    _Materialize()
+make_outform:
+    BFEXT DR2, DR4, #25, #2
+    MCMP DR2, #2
+    BRANCHEQ conversion_unchanged
+    IADD DR2, DR0, #2
+    BFINS DR4, DR2, #25, #2
+    _Materialize()
+conversion_unchanged:
+    IADD DR1, DR0, #0
+    _Reject()
+binding_unavailable:
+    IADD DR1, DR0, #8
+    _Reject()
 }
 
 private method _Reject() {
@@ -340,16 +427,15 @@ keep_input:
 }
 
 private method _Materialize() {
-    LOAD CR11, CR6, #2
-    SAVE CR10, CR11, #2
-    LOAD CR11, CR6, #3
-    DWRITE DR4, CR11, #62
-    LOAD CR10, CR6, #1
-    LOAD CR11, CR6, #3
-    ; Preserve CR6/CR14 M, and authorize scratch CR11 once: 0x4840.
-    IADD DR6, DR0, #289
+    ; Candidate Thread ABI: SR.GTWork is explicitly reserved at CR5[0].
+    ; No CR10 spill: CR11 holds MControl; CR5 addresses the result word.
+    DWRITE DR4, CR5, #0
+    LOAD CR11, CR6, #1
+    ; Preserve CR6/CR14 context M and arm CR5 once: 0x4060.
+    IADD DR6, DR0, #257
     SHL DR6, DR6, #6
-    DWRITE DR6, CR10, #0
+    IADD DR6, DR6, #32
+    DWRITE DR6, CR11, #0
     MCMP DR9, #0
     BRANCHEQ result_0
     MCMP DR9, #1
@@ -366,42 +452,128 @@ private method _Materialize() {
     BRANCHEQ result_8
     MCMP DR9, #9
     BRANCHEQ result_9
-    LOAD CR10, CR11, #1
+    LOAD CR10, CR5, #0
     BRANCH materialized
 result_0:
-    LOAD CR0, CR11, #1
+    LOAD CR0, CR5, #0
     BRANCH materialized
 result_1:
-    LOAD CR1, CR11, #1
+    LOAD CR1, CR5, #0
     BRANCH materialized
 result_2:
-    LOAD CR2, CR11, #1
+    LOAD CR2, CR5, #0
     BRANCH materialized
 result_3:
-    LOAD CR3, CR11, #1
+    LOAD CR3, CR5, #0
     BRANCH materialized
 result_4:
-    LOAD CR4, CR11, #1
+    LOAD CR4, CR5, #0
     BRANCH materialized
 result_7:
-    LOAD CR7, CR11, #1
+    LOAD CR7, CR5, #0
     BRANCH materialized
 result_8:
-    LOAD CR8, CR11, #1
+    LOAD CR8, CR5, #0
     BRANCH materialized
 result_9:
-    LOAD CR9, CR11, #1
+    LOAD CR9, CR5, #0
 materialized:
-    MCMP DR9, #10
-    BRANCHEQ materialize_cleanup
-    DWRITE DR6, CR10, #0
-    LOAD CR10, CR11, #2
-materialize_cleanup:
-    DWRITE DR0, CR11, #62
-    DWRITE DR0, CR11, #63
+    DWRITE DR0, CR5, #0
     LOAD CR11, NULL
     IADD DR1, DR0, #0
     RETURNAL #1951
+}
+
+; Private publication primitive, NOT a public installation API.
+; Preconditions: trusted exact-artifact admission and ownership completed,
+; exclusive publisher custody, CR11 bound to the current Namespace.
+; DR4=new stored location, DR8=new stored authority, DR9=entry word offset.
+; No CALL/CHANGE, extra RAM, witness table or receiver action here.
+private method _PublishBinding() {
+    BFEXT DR1, DR9, #30, #2
+    MCMP DR1, #0
+    BRANCHNE publication_bad_offset
+    BFEXT DR1, DR9, #0, #2
+    MCMP DR1, #0
+    BRANCHNE publication_bad_offset
+    DREAD DR5, CR11, #0, DR9
+    DREAD DR7, CR11, #1, DR9
+    _PublicationCRC()
+publication_bad_offset:
+    HARDFAULT "SR: invalid publication descriptor offset"
+}
+
+private method _PublicationCRC() {
+    ; Same integrity32 as _Integrity, preserving publication inputs.
+    BFEXT DR12, DR5, #25, #7
+    SHL DR13, DR5, #7
+    BFINS DR13, DR12, #0, #7
+    IADD DR14, DR7, #0
+    BFINS DR14, DR0, #30, #2
+    BFEXT DR12, DR14, #19, #13
+    SHL DR14, DR14, #13
+    BFINS DR14, DR12, #0, #13
+    IADD DR15, DR0, #222
+    SHL DR15, DR15, #8
+    IADD DR15, DR15, #173
+    SHL DR15, DR15, #8
+    IADD DR15, DR15, #190
+    SHL DR15, DR15, #8
+    IADD DR15, DR15, #239
+    IADD DR6, DR0, #0
+    IADD DR11, DR0, #32
+publication_crc_loop:
+    BFEXT DR1, DR13, #0, #1
+    BFEXT DR2, DR14, #0, #1
+    BFEXT DR3, DR15, #0, #1
+    IADD DR1, DR1, DR2
+    IADD DR1, DR1, DR3
+    SHR DR6, DR6, #1
+    BFINS DR6, DR1, #31, #1
+    SHR DR13, DR13, #1
+    SHR DR14, DR14, #1
+    SHR DR15, DR15, #1
+    ISUB DR11, DR11, #1
+    MCMP DR11, DR0
+    BRANCHNE publication_crc_loop
+    BFEXT DR1, DR9, #30, #2
+    MCMP DR1, #0
+    BRANCHEQ publication_old
+    MCMP DR1, #1
+    BRANCHEQ publication_mixed
+    BFINS DR9, DR0, #30, #2
+    IADD DR1, DR0, #0
+publication_choose_invalid:
+    MCMP DR1, DR10
+    BRANCHEQ publication_next_invalid
+    MCMP DR1, DR4
+    BRANCHEQ publication_next_invalid
+    MCMP DR1, DR6
+    BRANCHEQ publication_next_invalid
+    ; Invalid for old, intermediate and final field pairs until seal-last.
+    DWRITE DR1, CR11, #2, DR9
+    DWRITE DR5, CR11, #0, DR9
+    DWRITE DR7, CR11, #1, DR9
+    DWRITE DR0, CR11, #3, DR9
+    DWRITE DR6, CR11, #2, DR9
+    LOAD CR11, NULL
+    IADD DR1, DR0, #0
+    RETURNAL #1951
+publication_next_invalid:
+    IADD DR1, DR1, #1
+    BRANCH publication_choose_invalid
+publication_old:
+    IADD DR10, DR6, #0
+    IADD DR5, DR4, #0
+    IADD DR1, DR0, #1
+    BFINS DR9, DR1, #30, #2
+    _PublicationCRC()
+publication_mixed:
+    IADD DR4, DR6, #0
+    IADD DR7, DR8, #0
+    IADD DR1, DR0, #2
+    BFINS DR9, DR1, #30, #2
+    _PublicationCRC()
 }
 
 private method _ClearSelected() {

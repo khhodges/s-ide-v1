@@ -51,6 +51,9 @@ class ChurchDRead(Elaboratable):
         self.dmem_addr    = Signal(32)
         self.dmem_rd_en   = Signal()
         self.dmem_rd_data = Signal(32)
+        # Combinational device admission, before issuing the memory request.
+        self.device_request = Signal()
+        self.device_fault = Signal()
         # Namespace-held M-bit MMIO register. The architectural register is
         # one 32-bit word; bits 0..15 carry CR0.M..CR15.M and bits 16..31 read
         # as zero.
@@ -172,9 +175,14 @@ class ChurchDRead(Elaboratable):
                 m.d.comb += [
                     self.busy.eq(1),
                     self.dmem_addr.eq(addr_reg),
-                    self.dmem_rd_en.eq(1),
+                    self.device_request.eq(addr_reg[30:32] == 1),
                 ]
-                m.next = "MEM_ACCESS_WAIT"
+                with m.If(self.device_request & self.device_fault):
+                    m.d.comb += [self.fault.eq(1), self.fault_type.eq(FaultType.PERM_R)]
+                    m.next = "IDLE"
+                with m.Else():
+                    m.d.comb += self.dmem_rd_en.eq(1)
+                    m.next = "MEM_ACCESS_WAIT"
 
             with m.State("MEM_ACCESS_WAIT"):
                 m.d.comb += [

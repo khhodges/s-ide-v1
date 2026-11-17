@@ -17,6 +17,28 @@ verification and authorized Namespace access. Describe unverified expansion
 categories explicitly as unknown, not supported. Resource descriptions grant
 no capability and authorize no hardware change.
 
+All Artix7 peripherals, including MControl, belong to one hardware security group.
+
+**Why:** The user explicitly confirmed “they are all one hardware security group”
+after agreeing to distinguish interface organization from capability access.
+
+**How to apply:** Present LED, Button, Timer, UART, Ethernet, HDMI and MControl
+under Artix7, not as separate security groups. Group membership alone does not
+grant every holder full-group RW or supersede SR-only M-control custody.
+Actual register mapping and bounded grants remain implementation decisions;
+this approval does not authorize ISA/RTL changes or hardware provisioning.
+
+The proposed single Artix7 MMIO interface must include named Ethernet and HDMI
+groups, alongside UART and the other ordinary peripherals.
+
+**Why:** The user explicitly requested Ethernet and HDMI while reviewing the
+consolidated hardware object.
+
+**How to apply:** Include them in the interface inventory without inventing
+register offsets or sizes. Existing Ethernet code and historical Display
+reservations do not establish a complete mapped, installed device interface.
+The total region size remains unresolved until those groups are defined.
+
 The user identified the board's memory-extension slot as an **SD slot**, not
 an external RAM socket.
 

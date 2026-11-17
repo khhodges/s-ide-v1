@@ -1,3 +1,8 @@
+> **Release override:** PassKeys are removed from this release. Earlier mandatory
+> PassKey wording below is historical design context. Current typed compilation
+> without a PassKey declaration emits `passkey: 0`; readers retain support for
+> historical `passkey: 1` artifacts without rewriting their bytes.
+
 # Compact Mint ABI — review proposal
 
 Status: conventions approved by the user on 2026-10-31; not implemented.

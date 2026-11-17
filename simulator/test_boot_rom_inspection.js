@@ -64,7 +64,7 @@ const rows = context._bootROMInspectionRows();
 assert.deepStrictEqual(
     JSON.parse(JSON.stringify(rows.map(row => [row.op, row.operands, row.word]))),
     [
-        ['LOAD', 'AL, CR15, CR15[0]', 0x077F8000],
+        ['LOAD', 'AL, CR15, CR6[63]', 0x077B03F0],
         ['CHANGE', 'AL, CR12, CR15, #1', 0x27678001],
         ['CALL', 'AL, CR0, #1', 0x17000001],
     ],
@@ -74,7 +74,7 @@ assert.strictEqual(context._showBootROMInspector(), true);
 assert(inserted.includes('NS[0] is the Boot.NS Namespace-table entry (data)'));
 assert(inserted.includes('not a saved LUMP identity'));
 assert(inserted.includes('not evidence of observed hardware execution'));
-assert(inserted.includes('0x077F8000'));
+assert(inserted.includes('0x077B03F0'));
 assert(inserted.includes('0x27678001'));
 assert(inserted.includes('0x17000001'));
 assert.strictEqual(binaryFetches, 0, 'opening slot zero performs no binary request');

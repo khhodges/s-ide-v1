@@ -458,7 +458,7 @@
             <td class="ns-entry-actions"><button class="btn btn-xs ns-inspect-btn" onclick="NamespaceDesignV1.inspect(${slot})">Inspect and resolve</button>${r.kind==='lump'?`<button class="btn btn-xs" style="background:#2d4a3e;color:#4ec9b0;border:1px solid rgba(78,201,176,0.35)" onclick="NamespaceDesignV1.assigned(${slot})">Open assigned LUMP</button>`:''}${select}${r.kind==='lump'?`<button class="btn btn-xs ns-identity-btn" style="background:#27233b;color:#c4a7ff;border:1px solid rgba(196,167,255,0.35);margin-left:5px;font-size:0.65rem;padding:1px 5px" onclick="NamespaceDesignV1.identity(${slot})">Identity</button>`:''}</td></tr>`;
         }
         html+='</tbody></table><p id="nsSaveLayoutNote" role="status"></p>';
-        if(state.profile==='phase1') html+=`<p>${esc(profileLabel())}: slot 0 metadata · 1 self · 2 entry Thread · 8 UART · 9 ide.Mint (requested E) · 14 nstab (requested RW) · 15 pkverify (requested E). Requested rights are design intent, not granted capabilities.</p><label>Total slots (including metadata) <input type="number" min="16" max="4096" value="${slotCount()}" onchange="NamespaceDesignV1.capacity(this.value)" ${state.saving?'disabled':''}></label><p>${slotCount()*4} table words / ${slotCount()*16} bytes · CR15 table-only limit ${slotCount()*4-1}. Unfinished placements remain non-executable.</p>`;
+        html+=`<p>Slot 0 metadata · 1 Namespace self · 2 entry Thread. Other entries are customized for this Namespace.</p><label>Total slots (including metadata) <input type="number" min="16" max="4096" step="1" value="${slotCount()}" onchange="NamespaceDesignV1.capacity(this.value)" ${state.saving?'disabled':''}></label><p>${slotCount()*4} table words / ${slotCount()*16} bytes · CR15 table-only limit ${slotCount()*4-1}. Resizing is an unsaved design edit; it does not bind or activate an image.</p>`;
         host.innerHTML=(document.getElementById('namespaceHeaderStatus')?'':designStatus())+html;
         refreshHeader();
         const saveButton=host.querySelector('#nsSaveBtn');
@@ -925,7 +925,7 @@
         finally { state.saving=false; render(); }
     }
     function capacity(value) {
-        if(state.saving || state.profile!=='phase1') return;
+        if(state.saving || !state.document || !['ascending','phase1'].includes(state.profile)) return;
         const n=Number(value);
         if(!Number.isInteger(n) || n<16 || n>4096 || state.document.rows.some(r=>r.slot>=n)) {
             state.error='Choose 16–4096 slots, including every occupied slot. No rows were removed.';

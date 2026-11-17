@@ -53,6 +53,8 @@ class ChurchDWrite(Elaboratable):
         self.dmem_addr    = Signal(32)
         self.dmem_wr_data = Signal(32)
         self.dmem_wr_en   = Signal()
+        self.device_request = Signal()
+        self.device_fault = Signal()
         self.m_bit_wr_en = Signal()
         self.m_bit_wr_word = Signal(16)
         # Asserted only while protected CR14 names the canonical Namespace
@@ -205,9 +207,12 @@ class ChurchDWrite(Elaboratable):
                     self.busy.eq(1),
                     self.dmem_addr.eq(addr_reg),
                     self.dmem_wr_data.eq(dr_data_reg),
-                    self.dmem_wr_en.eq(1),
-                    self.done.eq(1),
+                    self.device_request.eq(addr_reg[30:32] == 1),
                 ]
+                with m.If(self.device_request & self.device_fault):
+                    m.d.comb += [self.fault.eq(1), self.fault_type.eq(FaultType.PERM_W)]
+                with m.Else():
+                    m.d.comb += [self.dmem_wr_en.eq(1), self.done.eq(1)]
                 m.next = "IDLE"
 
             with m.State("MONITOR_CLEAR"):

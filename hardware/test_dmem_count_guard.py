@@ -93,8 +93,8 @@ def test_n_init_is_positive():
 def test_n_init_fits_in_one_byte():
     """The low-byte N_INIT sentinel encoding must match the current image."""
     n = _compute_n_init()
-    assert n == 641, f"unexpected N_INIT={n}"
-    assert n & 0xFF == 0x81, f"unexpected N_INIT low byte: 0x{n & 0xFF:02X}"
+    assert n == 2696, f"unexpected N_INIT={n}"
+    assert n & 0xFF == 0x88, f"unexpected N_INIT low byte: 0x{n & 0xFF:02X}"
 
 
 def test_n_init_matches_bridge_helper():
@@ -112,7 +112,8 @@ def test_reference_file_exists_and_matches():
 
     This test fails when WUKONG_DEMO_NAMESPACE or WUKONG_DEMO_CLIST changes
     without updating the reference — the same condition that would produce a
-    stale bitstream.  Fix: rebuild the bitstream, then run --write.
+    stale source expectation. Updating this expectation is not evidence of a
+    rebuilt bitstream; artifact provenance must be checked separately.
     """
     ref_path = os.path.join(_HERE, "wukong_dmem_count.ref")
     assert os.path.exists(ref_path), (
@@ -131,21 +132,21 @@ def test_reference_file_exists_and_matches():
     assert ref_n == current_n, (
         f"N_INIT changed: reference={ref_n}, current={current_n}\n"
         "WUKONG_DEMO_NAMESPACE or WUKONG_DEMO_CLIST has grown/shrunk.\n"
-        "Rebuild the bitstream, then: python3 hardware/check_dmem_count.py --write"
+        "Review the source change, then refresh the pre-synthesis reference."
     )
     assert ref_sha == current_sha, (
         f"DMEM content changed: SHA mismatch (N_INIT unchanged at {current_n})\n"
         "A word value changed without an N_INIT change.\n"
-        "Rebuild the bitstream, then: python3 hardware/check_dmem_count.py --write"
+        "Review the source change, then refresh the pre-synthesis reference."
     )
 
 
 def test_n_init_sentinel_byte_value():
     """Smoke-check the current N_INIT sentinel byte value."""
     n = _compute_n_init()
-    assert n & 0xFF == 0x81, (
+    assert n & 0xFF == 0x88, (
         f"N_INIT & 0xFF changed: now 0x{n & 0xFF:02X} (N_INIT={n}). "
-        "Update expected value here AND rebuild the Wukong bitstream."
+        "Review the source expectation; this does not authorize a hardware build."
     )
 
 
@@ -166,10 +167,10 @@ def test_namespace_and_clist_counts():
     """NAMESPACE and CLIST non-zero word counts are stable at design values."""
     ns_nonzero    = sum(1 for v in WUKONG_DEMO_NAMESPACE if v != 0)
     clist_nonzero = sum(1 for v in WUKONG_DEMO_CLIST if v != 0)
-    # 8-slot NS: slot 6/7 are resident LUMPs; the factory entry is SelfTest.
-    assert ns_nonzero == 22, (
-        f"WUKONG_DEMO_NAMESPACE non-zero word count changed: {ns_nonzero} (expected 22)"
+    # Current factory source includes the selected resident entries.
+    assert ns_nonzero == 31, (
+        f"WUKONG_DEMO_NAMESPACE non-zero word count changed: {ns_nonzero} (expected 31)"
     )
-    assert clist_nonzero == 7, (
-        f"WUKONG_DEMO_CLIST non-zero word count changed: {clist_nonzero} (expected 7)"
+    assert clist_nonzero == 8, (
+        f"WUKONG_DEMO_CLIST non-zero word count changed: {clist_nonzero} (expected 8)"
     )

@@ -73,8 +73,8 @@ def test_msave_nonzero_cr6_row_retains_existing_permission_fault_path():
     """The CR6 guard must not block ordinary nonzero c-list writes."""
     result = _run_msave(1, immutable_row0=True)
 
-    # Default operands lack B, so row 1 reaches the existing BIND gate.
-    assert result["fault"] == int(FaultType.BIND)
+    # NULL is not destination write authority, even though NULL source is data.
+    assert result["fault"] == int(FaultType.NULL_CAP)
     assert not any(result["writes"])
 
 

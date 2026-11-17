@@ -3709,7 +3709,7 @@ class ChurchSimulator {
 
     _newBootProgress(attemptId) {
         const instructions = [
-            { mnemonic: 'LOAD', change: 'LOAD CR15, CR15[0]', destinationRegister: 15, opcode: 0 },
+            { mnemonic: 'LOAD', change: 'LOAD CR15, CR6[63]', destinationRegister: 15, opcode: 0 },
             { mnemonic: 'CHANGE', change: 'CHANGE CR12, CR15[1]', destinationRegister: 12, opcode: 4 },
             { mnemonic: 'CALL', change: 'CALL CR0, #1', destinationRegister: 0, opcode: 2 },
         ];
@@ -3718,8 +3718,8 @@ class ChurchSimulator {
             bootRomAddress,
             word: this.encodeInstruction(
                 instruction.opcode, 14, instruction.destinationRegister,
-                bootRomAddress === 1 ? 15 : instruction.destinationRegister,
-                bootRomAddress === 1 ? 1 : 0),
+                bootRomAddress === 0 ? 6 : bootRomAddress === 1 ? 15 : instruction.destinationRegister,
+                bootRomAddress === 0 ? (63 << 4) : 1),
             mnemonic: instruction.mnemonic,
             instruction: instruction.change,
             destinationRegister: instruction.destinationRegister,
@@ -6988,7 +6988,7 @@ class ChurchSimulator {
         // destination path has its own admission/consumption contract.
         const source = this.cr[d.crSrc];
         const sourceMAuthorized = !!source && source.m === 1;
-        if (d.imm !== 0x4000 && d.crDst < 12 && this.bootComplete &&
+        if (d.imm !== 0x4000 && this.bootComplete &&
                 d.crSrc !== 6 && sourceMAuthorized) {
             source.m = 0;
         }
@@ -6996,6 +6996,11 @@ class ChurchSimulator {
     }
 
     _execLoadAccepted(d, sourceMAuthorized) {
+        if (sourceMAuthorized && this.bootComplete &&
+                (d.crDst === 6 || d.crDst === 14)) {
+            this.fault('PRIV_REG', 'LOAD: destination is a protected execution register');
+            return null;
+        }
         if (d.imm === 0x4000) {
             // Negative-zero operand is direct NULL, not an indexed read.
             if (d.crDst === 6 || d.crDst >= 12) {
@@ -7025,7 +7030,12 @@ class ChurchSimulator {
         }
         let clistLoc;
         let clistSize;
-        if (d.crSrc === 6) {
+        if (d.crSrc === 5 && sourceMAuthorized) {
+            // SR tuple readback uses exactly the CR5 data-word coordinate,
+            // not a header inferred from arbitrary tuple contents.
+            clistLoc = this.cr[5].word1 >>> 0;
+            clistSize = this.parseNSWord1(this.cr[5].word2).limit + 1;
+        } else if (d.crSrc === 6) {
             clistLoc = this.cr[d.crSrc].word1;
             clistSize = this._clistCountForCR(6);
         } else {
@@ -7051,6 +7061,23 @@ class ChurchSimulator {
             return null;
         }
         let slotGT = this.memory[clistLoc + d.imm] || 0;
+        if (sourceMAuthorized && d.crSrc !== 6 && this.bootComplete &&
+                this.parseGT(slotGT).type === 2) {
+            // M-assisted reference readback: no declared-slot resolver, LL,
+            // Namespace mutation or cached body authority.
+            if (this.parseGT(slotGT).malformed) {
+                this.fault('DOMAIN_PURITY', 'LOAD: malformed Outform value');
+                return null;
+            }
+            if (!this._writeCR(d.crDst, slotGT, {
+                word0_location: 0, word1_limit: 0, word3_cache_token: 0,
+            })) return null;
+            this.pc++;
+            this._emitTrace(this.physicalPC, TRACE_EV_LOAD_SHADOW, _loadOldGT);
+            this._emitTrace(this.physicalPC, TRACE_EV_LOAD_NEW, slotGT);
+            return {pc: this.pc - 1, instr: d,
+                desc: `LOAD CR${d.crDst}, [CR${d.crSrc} + ${d.imm}] -> Outform (unresolved)`};
+        }
         if (sourceMAuthorized && d.crSrc !== 6 && d.crDst < 12 &&
                 ChurchSimulator.isNullGT(slotGT)) {
             // ISA A.2: an authorized LOADM of stored NULL is a successful
@@ -7340,10 +7367,11 @@ class ChurchSimulator {
     _execSaveAccepted(d, destinationMAuthorized, sourceMAuthorized) {
         d = this._resolveCompactIndex(d);
         if (!d) return null;
+        const tupleSave = d.crSrc === 5 && destinationMAuthorized;
         // ISA rule: row 0 of every c-list is the resident identity credential.
         // This fault takes precedence over operand/permission checks; an
         // already accepted single-use M grant remains consumed.
-        if (d.imm === 0) {
+        if (d.imm === 0 && !tupleSave) {
             this.fault('IMMUTABLE_SELF_CAP',
                 `SAVE: CR${d.crSrc} c-list row 0 is the immutable SELF capability`);
             return null;
@@ -7356,6 +7384,55 @@ class ChurchSimulator {
             this.fault('PERM_L',
                 `SAVE: source CR${d.crDst} had M=0 when the instruction was accepted`);
             return null;
+        }
+        if (tupleSave) {
+            const heap = this.cr[5], thread = this.cr[12];
+            const hp = this.parseGT(heap.word0), tp = this.parseGT(thread.word0);
+            if (hp.type !== 1) {
+                this.fault(hp.type === 0 ? 'NULL_CAP' : 'OUTFORM_UNAUTH',
+                    'SAVE: Thread tuple destination must already be Inform');
+                return null;
+            }
+            const entry = this.readNSEntry(tp.index);
+            const layout = entry && this._threadLayoutAtBase(entry.word0_location);
+            // Validate without mLoad: mLoad may set a descriptor's G bit.
+            // A rejected tuple write must not mutate Namespace metadata.
+            if (hp.malformed) {
+                this.fault('DOMAIN_PURITY', 'SAVE: malformed Thread tuple GT');
+                return null;
+            }
+            if (!entry || !this.validateMAC(entry)) {
+                this.fault('SEAL', 'SAVE: invalid Thread descriptor seal');
+                return null;
+            }
+            if (hp.gt_seq !== this.parseNSWord1(entry.word1_limit).gtSeq) {
+                this.fault('VERSION', 'SAVE: stale Thread tuple GT');
+                return null;
+            }
+            if (!entry || !layout || d.imm !== 0 ||
+                    hp.type !== 1 || tp.type !== 1 ||
+                    hp.index !== tp.index || hp.gt_seq !== tp.gt_seq ||
+                    this.parseNSWord1(thread.word2).gtSeq !== tp.gt_seq ||
+                    this.parseNSWord1(thread.word2).limit !== this.parseNSWord1(entry.word1_limit).limit ||
+                    this.parseLumpHeader(this.memory[entry.word0_location]).lumpSize - 1 !==
+                        this.parseNSWord1(entry.word1_limit).limit ||
+                    entry.word0_location + this.parseNSWord1(entry.word1_limit).limit >= this.memory.length ||
+                    thread.word1 !== entry.word0_location ||
+                    heap.word1 !== entry.word0_location + layout.heapStart ||
+                    this.parseNSWord1(heap.word2).limit !== layout.heapWords - 1 ||
+                    this.parseNSWord1(heap.word2).gtSeq !== hp.gt_seq) {
+                this.fault('BOUNDS', 'SAVE: CR5 is not the current Thread SR.GTWork view');
+                return null;
+            }
+            if (this.parseNSWord1(heap.word2).f || this.parseNSWord1(thread.word2).f ||
+                    this.parseNSWord1(entry.word1_limit).f) {
+                this.fault('F_BIT', 'SAVE: Far Thread tuple destination');
+                return null;
+            }
+            const value = (this.cr[d.crDst].word0 & 0x7fffffff) >>> 0;
+            this._writeRuntimeWord(heap.word1, value);
+            this.pc++;
+            return {pc: this.pc - 1, instr: d, desc: `SAVE CR${d.crDst} -> SR.GTWork`};
         }
         const srcGT = this.cr[d.crDst].word0;
         // Source is a value. Validation of stored authority occurs when used,

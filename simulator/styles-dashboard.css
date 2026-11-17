@@ -2295,6 +2295,18 @@ a.next-step-link:hover {
     overflow-y: auto;
 }
 
+/* The catalog owns native modal focus, above background editor panels. */
+dialog#openFileDialog {
+    margin: 0;
+    width: 100%;
+    height: calc(100% - 52px);
+    max-width: none;
+    max-height: none;
+    border: 0;
+    color: var(--text-primary);
+}
+dialog#openFileDialog::backdrop { background: transparent; }
+
 .modal-title {
     font-size: 1rem;
     font-weight: 600;

@@ -44,7 +44,7 @@ for (const [, name, body] of methods) {
         assert.match(body, new RegExp(`^${label}:`, 'm'));
     }
 }
-assert.equal(faultCount, 43, 'Reviewed failures and remaining unsupported methods use HARDFAULT');
+assert.equal(faultCount, 37, 'Non-PassKey failures and remaining unsupported methods use HARDFAULT');
 
 for (const [, name, body] of methods) {
     assert.match(body, new RegExp(`^\\s*${name}_inputs:`),
@@ -63,10 +63,8 @@ for (const [, name, body] of methods) {
     for (const label of body.match(/TODO_\w+/g) || []) {
         assert.ok(label.startsWith(`TODO_${name}_`), `${label} must identify API method ${name}`);
     }
-    assert.match(body, new RegExp(`TPERM CR2, NULL\\s+BRANCHEQ TODO_${name}_INPUT_CREDENTIAL_NULL`));
+    assert.doesNotMatch(body, /INPUT_CREDENTIAL_NULL|PKVERIFY_NOT_APPROVED/);
     assert.doesNotMatch(body, /DREAD.*CR3|TPERM CR3, R/);
-    if (['CREATE','DESTROY'].includes(name))
-        assert.match(body, /LOAD CR3, CR6, #7\s+LOAD CR1, CR6, #4\s+CALL CR1, #0/);
     assert.match(body, new RegExp(`MCMP DR1, #1\\s+BRANCHNE TODO_${name}_RESULT_COMPLETION`));
     const result = body.slice(body.indexOf(`${name === 'CREATE' ? 'create' :
         name === 'DESTROY' ? 'destroy' : name === 'MakeOutform' ? 'outform' : 'inform'}_result:`));
@@ -79,7 +77,7 @@ for (const [, name, body] of methods) {
 const create = methods[0][2], destroy = methods[1][2];
 assert.doesNotMatch(create, /12-word|#257|CR4, #11|CR4, #10/);
 assert.match(create, /BFEXT DR4, DR2, #0, #3/);
-assert.match(create, /LOAD CR1, CR6, #4\s+CALL CR1, #0/);
+assert.doesNotMatch(create, /LOAD CR1, CR6, #4\s+CALL CR1, #0/);
 assert.match(create, /BRANCH create_v1_allocate/);
 assert.doesNotMatch(create, /TODO_CREATE_ALLOWANCE/);
 assert.match(create, /TPERM CR4, NULL\s+BRANCHNE TODO_CREATE_INPUT_DATA_SOURCE_NOT_NULL/);
@@ -125,7 +123,7 @@ function walk(start, dr, destination=[], namespace=[], corruptRead=-1) {
         if(line==='create_data_slot_return:') return 'create_data_slot_return';
         // Scalar validation ends here; real native tests exercise the escape
         // comparison. This small walker must not pretend to verify Passkeys.
-        if(line==='create_data_authorize:') return 'create_data_authorize';
+        if(line==='create_data_allocation_checks:') return 'create_data_allocation_checks';
         if(line.endsWith(':')) continue;
         const [op,...args]=line.replace(/,/g,'').split(/\s+/);
         const value=s=>s.startsWith('#')?Number(s.slice(1)):dr[s];
@@ -170,7 +168,7 @@ function requestGate(packed, permission=3) {
 for(let power=3;power<=31;power++) {
     const size=2**power;
     const {gate,dr}=requestGate(size+4);
-    assert.equal(gate,'create_data_authorize');
+    assert.equal(gate,'create_data_allocation_checks');
     assert.equal(dr.DR6,size,'accounting gets decoded allocation, not packed DR2');
     assert.equal(dr.DR2,size+4);
     assert.equal(dr.DR3,3);

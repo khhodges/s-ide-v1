@@ -2,6 +2,43 @@
 name: Next bitstream design scope
 description: Approved separate planning view and three-view Switch loop.
 ---
+Show the two distinct Namespaces vertically, not as side-by-side tabs.
+
+**Why:** The user explicitly requested above/below presentation because the
+Namespaces are different, not interchangeable views of the same table.
+
+**How to apply:** Keep each Namespace's named section and membership visible
+independently in the next-build planning workspace.
+
+The Glass must size each item proportionally to its actual memory allocation.
+
+**Why:** The user explicitly required each item to be right-sized relative to
+memory, not enlarged for visual prominence.
+
+**How to apply:** Use one common word scale for allocations and unallocated
+space; keep unknown sizes explicit rather than assigning decorative sizes.
+
+Use the agreed target-build preview as the next-build default; keep saved-layout
+inspection separate.
+
+**Why:** The user explicitly approved replacing the misleading older-snapshot
+preview, including its legacy Mint/MMIO inventory and required-span scaling.
+
+**How to apply:** Use the 128 KiB planning scale, not a claim of hardware
+capacity. Target requirements govern membership; verified saved artifacts may
+supply size evidence only. Do not silently adopt the saved application table
+size or turn unresolved storage into claimed free memory.
+
+MMIO contributes zero RAM words in the target memory plan.
+
+**Why:** The user explicitly corrected the hardware group's “size unresolved”
+display: “MMIO have zero size.”
+
+**How to apply:** Show zero RAM cost, not an unknown allocation. This does not
+zero device register ranges or capability bounds. Library size discovery must
+not require prior Namespace assignment: saved LUMPs can exist independently
+of bindings; their verified size does not establish a resolved binding.
+
 For this candidate, Genesis alone issues M authority, exclusively to
 SecurityRegulator. Use that mediated path; Namespace ownership and direct
 Amoeba M-control are not alternatives.
@@ -57,8 +94,9 @@ services review. This preserves the two initially resident executable identities
 implementation, tested startup or approval of additional grants. Native service
 qualification remains open.
 
-SecurityRegulator is to be Resident and locally addressable in both Namespaces,
-at slot 23 in the reviewed layout.
+SecurityRegulator is to be Resident and locally addressable in both Namespaces.
+Slot 23 was its earlier reviewed placement, not a fixed slot requirement;
+subsequent slot-order review customizes each Namespace independently.
 
 **Why:** The user proposed adding it to both Namespaces to avoid requiring a
 SWITCH before AppSystem can invoke the regulator that performs that SWITCH,
@@ -361,6 +399,193 @@ memory when switching. Propose relocated ranges without modifying saved inputs;
 unknown sizes block placement, and proposed addresses are not a generated or
 rebound executable image. Matching artifact references do not grant cross-root
 authority or imply permission to share mutable copies.
+
+Boot.Services now targets 16 slots: 64 words / 256 bytes for its table,
+including metadata and self-entry. This supersedes the earlier 64-slot choice.
+
+**Why:** The user said “We can use a NS of just 16 slots” and requested an
+audit against the original Boot.Services requirements.
+
+**How to apply:** Audit backing-object dependencies as well as executable
+membership before claiming a complete fit. Do not infer permission to activate
+or rebind from this sizing review, or equate table size with Namespace RAM.
+
+Retain Boot.Services Slot 2 Boot.Thread at 256 words / 1 KiB for planning.
+
+**Why:** The user explicitly approved this allocation in the item-by-item
+memory review; this was not acceptance of final stack-depth qualification.
+
+**How to apply:** Count it separately from the Namespace table and
+executable LUMPs. Verify final service call paths fit before claiming readiness.
+
+Retain LED_DEV in Boot.Services Slot 3 as external MMIO in the proposed design.
+
+**Why:** The user explicitly approved retaining it during the item-by-item
+memory review, not provisioning new grants or certifying the hardware mapping.
+
+**How to apply:** Display its device extent separately from application RAM;
+its Namespace entry is already included in the table allocation.
+
+Both co-resident Namespace tables must contain an entry for the other Namespace,
+as well as their own self-entry.
+
+**Why:** The user required that the second Namespace exist in the first and
+vice versa while reviewing the consolidated slot list.
+
+**How to apply:** Include reciprocal Namespace references in both design
+inventories; point to the existing peer table rather than allocate another copy.
+Do not infer identical peer-slot numbers or unrestricted cross-Namespace
+permissions. This is a design requirement, not evidence of live binding.
+
+For the proposed Boot.Services slot layout, order categories as: fixed slots 1–2;
+Hardware MMIO and Mint hand-crafted GTs; Amoeba and other Resident abstractions;
+Lazy abstractions; then free slots through the first supported size boundary.
+
+**Why:** The user explicitly defined this ordering while reviewing Boot.Services,
+replacing piecemeal slot approvals with a whole-list design review.
+
+**How to apply:** Distinguish Mint-created GT entries from the ide.Mint executable.
+Do not invent undefined GTs or treat the ordering proposal as permission to
+renumber live bindings. Account for added entries before finalizing slot numbers.
+
+Every Namespace table is different and customized case by case; only slots
+1–2 are fixed. Slot 1 is the Namespace self-entry and Slot 2 its starter Thread.
+
+**Why:** The user explicitly corrected the proposed universal fixed-Boot
+grouping: “only slots 1-2 are fixed”.
+
+**How to apply:** Do not copy Boot.Services membership, hardware entries,
+resident/lazy slot numbers, or capacity into other Namespaces by default.
+Describe Slot 0 metadata as a current format detail, not a third fixed object
+under this design rule. This decision alone does not authorize a format change.
+
+Namespace table capacity must be editable rather than fixed at 64 slots.
+
+**Why:** The user rejected the fixed editor limit after reviewing a Boot.Services
+inventory that fits 16 slots.
+
+**How to apply:** Permit explicit resizing with occupied-slot and format checks.
+Removing the restriction is not permission to resize a saved design automatically
+or to activate an image with stale bindings.
+
+The missing hand-crafted GT must match the Namespace self-entry with RW DATA
+permissions.
+
+**Why:** The user explicitly specified this capability during the slot-order
+review.
+
+**How to apply:** The user selected a GT referencing existing Slot 1, not a
+separate alias slot. Preserve its identity, version and extent; add RW DATA
+permissions to the GT, not the descriptor. It consumes no additional Namespace
+slot or backing RAM. The user approved Mint and SecurityRegulator as holders,
+each through its own C-list binding. This grants neither raw M to Mint nor
+authority to provision live bindings during the design review.
+
+Use the measured offline SecurityRegulator candidate size provisionally in the
+memory review, while leaving final fit unresolved.
+
+**Why:** The user approved using the measured 512-word / 2 KiB candidate rather
+than leaving its planning footprint entirely unspecified.
+
+**How to apply:** Label it provisional and incomplete, not a saved or installed
+artifact. Account for private scratch/configuration separately, and remeasure
+when the implementation changes; this is not a fixed final-size guarantee.
+
+For Mint consolidation, prefer the existing CR5 Thread heap for per-Thread
+working data instead of separate private-storage LUMPs.
+
+When showing the current Boot.Services design, show one Artix7 hardware entry
+and one consolidated Mint executable, not the obsolete separately saved device,
+PkVerify and MintCleaner rows.
+
+**Why:** The user corrected a slot-list response that substituted the old saved
+layout for the agreed design: “the Artix7 is missing and the mint is consolidated.”
+
+**How to apply:** Present the agreed design first; label persistence and binding
+status separately. Do not treat unfinished implementation as grounds to undo
+the agreed interface consolidation.
+
+**Why:** The user proposed avoiding private storage objects by using
+“CR5 the Thread.Heap” after discussing one consolidated Mint abstraction.
+
+**How to apply:** Separate per-call scratch from persistent allocator records
+and protected approval authority. CALL uses the current Thread, not an implicit
+Mint-owned Thread. Define explicit heap reservations and nested-call ownership;
+do not assume zero words are free or caller-writable data is trusted evidence.
+This is a design direction, not evidence that the saved Mint has been refactored.
+
+The common LUMP memory pool must have shared memory management across both
+Namespaces, not independent local allocator state. First-come, first-served
+request handling is the user's proposed direction, not a settled queue ABI.
+
+**Why:** The user said “using first come first served could work but the memory
+manager must be shared to avoid missmanagement.”
+
+**How to apply:** Keep one authoritative allocation record set and coordinate
+mutations across requests; scope ownership by Namespace and object, not bare
+local slot. Separate resident Amoeba/SR copies do not imply separate pool
+ownership. Do not claim an implemented cross-Namespace allocator from this
+design decision.
+
+For the demonstration, use one shared PhysicalMemoryManager LUMP, first in
+the common memory zone. Either Namespace may call it, exclusively, and each
+normal call runs to completion before the other enters.
+
+**Why:** The user explicitly selected PhysicalMemoryManager and this simple
+execution model. This supersedes the agent's proposal to make Mint itself
+the physical allocator; it does not undo consolidated Mint lifecycle code.
+
+**How to apply:** Keep one physical allocation state; do not invent concurrent
+queues or independent per-Namespace cursors for the demonstration. Bind both
+Namespaces to the shared service without inferring identical slot numbers
+or already-working cross-root CALL semantics. This specific shared-manager
+decision does not undo separate local Amoeba/SR copies. Placement means first
+LUMP in the common zone, not slot 1. No live installation is authorized.
+
+PhysicalMemoryManager excludes all allocated LUMPs, including itself as the
+first LUMP, from subsequent allocations.
+
+**Why:** The user explicitly corrected the narrower wording about excluding
+only the manager, bookkeeping and reserved regions.
+
+**How to apply:** Protect the entire extent, not only occupied code words; an
+absent lazy body does not release a reserved range. Keep other reserved regions
+excluded too. Initial free-space authority comes from the build as below.
+
+The bitstream/image build resolves all Namespace sizes and initial allocations
+before providing the common free-space address range to PhysicalMemoryManager.
+
+**Why:** The user explicitly assigned Namespace sizing and initial free-range
+calculation to the build, rather than runtime discovery.
+
+**How to apply:** Include all initial allocations, metadata, reservations and
+alignment when deriving the range. Block unresolved or overlapping layouts;
+do not infer availability from zero memory or empty Namespace slots. Runtime
+management begins with the exact build-provided range. This defines the build
+contract, not permission to run synthesis, provision or flash hardware.
+
+Mint's persistent bookkeeping belongs in a reserved region of its managed
+memory pool, not separate MintState/CleanerState storage LUMPs.
+
+**Why:** The user explicitly approved reserving pool metadata while consolidating
+Mint and moving temporary working data to the Thread heap.
+
+**How to apply:** Exclude metadata from issued allocation capabilities and
+allocatable capacity. Preserve allocation ownership and retained generation
+history across callers; size records for the supported workload. Approval of
+placement is not approval of an exact record layout, live provisioning, or
+putting trusted references in caller-writable heap.
+
+Mint's temporary Thread-heap workspace uses explicitly reserved per-call frames,
+with nested-call separation and normal-return heap-pointer restoration.
+
+**Why:** The user approved this workspace convention rather than a separate
+scratch LUMP or treating zero-filled heap words as available storage.
+
+**How to apply:** Check space before allocator mutation; measure the actual
+frame requirement from native code. Keep protected credentials and persistent
+bookkeeping outside caller-accessible frames. Normal-return restoration is
+not a HardFault cleanup or rollback guarantee.
 
 The Boot Namespace must hold MMIO and NS-GTs and run the abstractions as FPGA
 services. Other Namespaces provide their starter Thread at Slot 2. Amoeba is

@@ -57,7 +57,7 @@ def test_selectable_callhome_boot_enters_body_not_table():
 def test_boot_words_and_simulator_dispatch_contract():
     browser = (ROOT / "simulator/hw_binary.js").read_text().split("];", 1)[0]
     assert [int(v, 16) for v in re.findall(r"0x[0-9A-Fa-f]+", browser)] == BOOT_PROGRAM[:3]
-    assert BOOT_PROGRAM[:3] == [0x077f8000, 0x27678001, 0x17000001]
+    assert BOOT_PROGRAM[:3] == [0x077b03f0, 0x27678001, 0x17000001]
     subprocess.run(["node", "tests/simulator/sim_call_dispatch_required.js"],
                    cwd=ROOT, check=True, capture_output=True, text=True)
 
@@ -89,6 +89,9 @@ def _run(selector, entry, fault, *, nested):
     words[base] = 0xf9000803  # original 256-word allocation, cw=2, cc=3
     words[base+1:base+3] = [entry, 0x1f000000]
     rom = BOOT_PROGRAM[:]
+    # The frozen guarded profile admits this historical marker word but
+    # starts at PC 4. It does not execute the legacy bootstrap LOAD.
+    rom[0] = 0x077f8000
     rom[1] = 0x27000001  # guarded profile's approved boot-Thread CHANGE
     rom[2] = 0x17000000 | selector
     expected = [4, 8, (base+2)*4]

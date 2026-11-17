@@ -118,10 +118,10 @@
         const button = document.getElementById(id);
         if (!button) return;
         const state = eligibility(action);
-        // A disabled Save button swallows clicks without reporting why (most
-        // confusing immediately after opening a saved source asynchronously).
-        // Keep it clickable so save() can give the precise prerequisite.
-        const interactive = state.ok || action === 'save';
+        // Source may be loaded programmatically after this refresh, without an
+        // input event. Keep Compile/Save reachable and validate the exact current
+        // snapshot at invocation rather than trapping the editor in stale state.
+        const interactive = state.ok || action === 'save' || action === 'compile';
         button.disabled = !interactive || (action === 'save' && activeOperation === 'save');
         const base = button.dataset.actionBaseTooltip ||
             button.getAttribute('data-tooltip') || button.getAttribute('title') || button.textContent.trim();

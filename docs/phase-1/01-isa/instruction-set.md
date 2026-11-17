@@ -1927,6 +1927,27 @@ a NULL source provides no authority. The loaded GT retains its exact
 permission bits. M lifetime follows A.1; this is not an implementation or
 hardware-conformance claim.
 
+**Approved SR implementation extension:** an ordinary source-M LOAD may read
+an Outform as reference data without invoking Lazy Load. It retains the exact
+GT bits, installs no resident body address/authority, and does not resolve,
+publish, fetch, or refresh the reference. Source identity, generation, seal,
+bounds and register restrictions still apply; malformed capability domains
+remain rejected. This is separate from bootstrap elevation and does not give
+unresolved Outforms authority to access resident memory. Without source M,
+the existing Outform handling remains unchanged.
+
+For SR's reserved Thread tuple, CR5 source-M readback uses the same
+heap-relative word coordinate as DWRITE through CR5, without interpreting
+tuple contents as a LUMP header. The tuple must be explicitly reserved in the
+Thread design. LOAD itself does not erase arbitrary source words; the SR
+operation owns clearing `SR.GTWork` before its normal RETURN.
+
+Ordinary source M is latched and consumed at LOAD acceptance, including
+rejected operations. Predication-skipped instructions and direct NULL discard
+do not use source M. CR6's execution-context M and boot remain exceptions.
+This records the isolated native implementation direction, not physical-board
+acceptance or completion of all SR methods.
+
 **Approved result rule:** return the exact loaded GT in CR1 with CR1.M clear.
 M is not attached to that result and cannot be transferred with it. Normal
 RETURN separately reconstructs the caller's CR6 context and rearms CR6.M.
@@ -1975,6 +1996,18 @@ execution-context exception must not be generalized to all operands. The
 functional return above does not authorize arbitrary isolated-register reads.
 
 ### A.3 SAVEM — M-assisted Golden Token Save
+
+**Approved isolated SR tuple extension (17 November 2026):** When SAVE's
+destination is CR5 and CR5.M is set at acceptance, index zero addresses the
+explicitly reserved `SR.GTWork` word at the start of the current Thread heap,
+not capability-home zero. No other tuple index is admitted by this extension.
+Verify the current CR12 Thread identity, descriptor seal/generation, local
+state, canonical Thread header and exact CR5 heap base/limit before writing.
+Clear B in the stored copy, preserve the source register, and consume the
+accepted destination M even on rejection. Ordinary c-list home zero remains
+immutable. All operation inputs and Thread/Namespace context are latched.
+This authorization covers isolated implementation/testing, not live Thread
+reservation, installation, bitstream synthesis or flashing.
 
 **Function:** store one supplied GT into the selected destination capability
 home using the defined M-assisted SAVE semantics.

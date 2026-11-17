@@ -10499,13 +10499,17 @@ for (let dst = 12; dst <= 15; dst++) {
 }
 
 {
-    for (const target of ['SAVE CR2, CR6, #0', 'SAVE CR2, CR5, #0x0', 'SAVE CR2, CR4, #0b0']) {
+    for (const target of ['SAVE CR2, CR6, #0', 'SAVE CR2, CR7, #0x0', 'SAVE CR2, CR4, #0b0']) {
         const a = new ChurchAssembler();
         a.assemble(target);
         assert(`SAVE row-zero guard rejects ${target}`,
             a.errors.some(e => /immutable SELF owner capability/.test(e.message)),
             a.errors.map(e => e.message).join('; '));
     }
+    const tuple = new ChurchAssembler();
+    tuple.assemble('SAVE CR2, CR5, #0');
+    assert('CR5 reserved tuple form assembles; M is checked at runtime',
+        tuple.errors.length === 0, tuple.errors.map(e => e.message).join('; '));
 }
 
 {

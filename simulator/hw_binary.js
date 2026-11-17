@@ -1,5 +1,5 @@
 const HW_BOOT_PROGRAM = [
-    0x077F8000, // PC=0  LOAD   AL, CR15, CR15[0]   — refresh Namespace cap from slot 0 into CR15
+    0x077B03F0, // PC=0  LOAD   AL, CR15, CR6[63]   — explicit bootstrap Namespace reference
     0x27678001, // PC=1  CHANGE AL, CR12, CR15, #1  — load Boot.Thread (slot 1); establishes CR0–CR11
     0x17000001, // PC=2  CALL   AL, CR0,  #1        — dispatch Thread.CR0 startup method
 ];

@@ -36,6 +36,15 @@ screenshot. Preserve managed routing and include its dependencies in the Run gro
 Check embedded views too: a successful outer-page response does not establish
 that the Development Image iframe rendered.
 
+Restarting Development Image alone does not restore the root preview router:
+Introduction owns the shared root development route. A healthy artifact's
+assigned child port is not proof that the shared domain has a live router.
+
+**Why:** A recurrence returned public HTTP 502 while Flask and Development
+Image both served locally; starting Introduction restored the shared route.
+Check the selected Run action as well as the individual service states so
+the next Run does not omit that dependency again.
+
 Distinguish Replit's “Nothing to preview yet” placeholder from an app blank
 page or HTTP failure.
 **Why:** The user still saw that workspace placeholder while all app routes

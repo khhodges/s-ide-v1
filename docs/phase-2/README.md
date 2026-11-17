@@ -3,6 +3,11 @@
 These documents record agreed objectives, not completed implementation or
 authorization to install an image or program hardware.
 
+- **[Direct LUMP reception](direct-reception-contract.md)** — selected direction:
+  UART first, Ethernet through the same protected write interface, shared
+  allocator reservation and SR publication. The staged receiver remains a
+  regression reference; direct-path RTL authorization and implementation remain open.
+
 - **First priority: [Unified lazy-load lifecycle](../lazy-lifecycle-unified.md)** —
   authoritative Phase 2 FPGA/microcode and software-interface agreements.
 - **[All Phase 2 tests](test-checklist.md)** — consolidated acceptance inventory,

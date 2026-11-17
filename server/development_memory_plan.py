@@ -13,6 +13,22 @@ from server.namespace_design_v1 import api_size
 from server.development_image_view import add_lump_geometry
 
 
+def resolve_library_sizes(backend, names):
+    """Read verified library sizes without requiring Namespace membership."""
+    import re
+    if not names or len(names) > 64 or any(
+            not isinstance(name, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]{0,127}", name)
+            for name in names):
+        raise ValueError("Supply 1–64 exact abstraction names.")
+    rows = [dict(name=name, kind="lump", slot=i, policy="Resident")
+            for i, name in enumerate(dict.fromkeys(names))]
+    result = resolve_inspection(backend, dict(rows=rows))
+    # Synthetic indices are not Namespace assignments.
+    result["rows"] = [{k: v for k, v in row.items() if k not in ("slot", "policy", "location")}
+                      for row in result.pop("layoutRows")]
+    return result
+
+
 def resolve_layout(backend, inspection, document):
     """Use the Namespace allocator itself, not browser-invented placements."""
     from server.namespace_design_v1 import project

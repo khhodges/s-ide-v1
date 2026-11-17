@@ -28,12 +28,9 @@ function setup({method = 0, occupied = false, seq = 0, fresh = 1, issueOnly = fa
         8, 64, 7, 9, POOL * 4, HISTORY, SLOT, SLOT], STATE);
     sim.memory[STATE + HISTORY + SLOT] = seq | (fresh << 9);
     sim.memory.fill(0xdeadbeef, POOL, POOL + 64);
-    const verifySource = fs.readFileSync(`${__dirname}/cloomc/pkverify.cloomc`, 'utf8');
-    const verify = new Compiler().compile(verifySource, []);
-    assert.deepEqual(verify.errors, []);
-    const verifyImage = assembleLump(verify.methods.map(m => m.code));
-    const verifier = f.install(29, verifyImage.buf.slice(1));
-    const caps = [gt(43, 'RW'), gt(43, 'L'), gt(44, 'RW'), verifier.gt, gt(45, 'RW')];
+    // Component fixture deliberately has no Cleaner service; full CREATE
+    // stops at that boundary, not at a removed PassKey check.
+    const caps = [gt(43, 'RW'), gt(43, 'L'), gt(44, 'RW'), gt(45, 'RW')];
     let mint;
     if (issueOnly) {
         // Isolated issuance evidence: pre-provision the already-published entry
@@ -100,8 +97,8 @@ for (const [seq, fresh, next] of [[0, 1, 0], [0, 0, 1], [509, 0, 510]]) {
 {
     const f = setup();
     const fault = run(f);
-    assert(fault && fault.message === 'LOAD: c-list index 7 is out of bounds',
-        'legacy fixture lacks the approved Passkey reference and cannot certify V1: ' + JSON.stringify(fault));
+    assert(fault && fault.message === 'LOAD: c-list index 5 is out of bounds',
+        'component fixture lacks Cleaner and cannot certify full CREATE: ' + JSON.stringify(fault));
     assert.equal(f.sim.dr[1], 0);
     assert.equal(f.sim.cr[1].word0, 0);
     assert.notEqual(f.sim.cr[14].word1, f.caller.base);

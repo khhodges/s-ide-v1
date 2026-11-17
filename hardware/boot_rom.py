@@ -84,8 +84,10 @@ def make_gt(gt_type=GT_TYPE_NULL, perms=0, slot_id=0, gt_seq=0, b_flag=0):
 # Three-instruction sequence — hardware boot ROM, fixed in silicon.
 # The IDE defines what runs by writing an E-GT into Thread.caps[0] (thread[+244]).
 #
-#   [0] LOAD   AL, CR15, CR15[0]
-#         Load the full namespace capability from NS slot 0 into CR15.
+#   [0] LOAD   AL, CR15, CR6[63]
+#         Load the explicit Inform Namespace reference from the bootstrap
+#         c-list, then resolve its descriptor at legacy NS slot 0.
+#         The descriptor's location word is data, never a capability.
 #         Hardware provides a bootstrap CR15 at reset; this refreshes it
 #         from the uploaded boot image so the full namespace is live.
 #   [1] CHANGE AL, CR12, CR15, #1
@@ -101,8 +103,11 @@ def make_gt(gt_type=GT_TYPE_NULL, perms=0, slot_id=0, gt_seq=0, b_flag=0):
 # To configure: IDE calls setBootEntrySlot(ns_slot) which writes an E-GT for
 # the chosen abstraction into thread lump word (thread_base + THREAD_CAPS_OFFSET).
 # ---------------------------------------------------------------------------
+BOOT_NAMESPACE_ROW = 63
+BOOT_NAMESPACE_GT = make_gt(GT_TYPE_INFORM, PERM_MASK_L, 0, 0)
 BOOT_PROGRAM = [
-    encode_church(ChurchOpcode.LOAD,   CondCode.AL, cr_dst=15, cr_src=15, imm=0),
+    # LOAD's compact immediate encodes the word index above its mode nibble.
+    encode_church(ChurchOpcode.LOAD,   CondCode.AL, cr_dst=15, cr_src=6, imm=BOOT_NAMESPACE_ROW << 4),
     encode_church(ChurchOpcode.CHANGE, CondCode.AL, cr_dst=12, cr_src=15, imm=1),
     encode_church(ChurchOpcode.CALL,   CondCode.AL, cr_dst=0,  cr_src=0, imm=1),
 ]
@@ -601,6 +606,7 @@ DEMO_CLIST = make_demo_clist()   # default: SelfTest self-loop at idx 1
 
 while len(DEMO_CLIST) < 64:
     DEMO_CLIST.append(0)
+DEMO_CLIST[BOOT_NAMESPACE_ROW] = BOOT_NAMESPACE_GT
 
 
 # ---------------------------------------------------------------------------
@@ -927,6 +933,9 @@ WUKONG_DEMO_CLIST = make_demo_clist()   # idx 1 = Next.GT (SelfTest self-loop by
 WUKONG_DEMO_CLIST[0]  = make_gt(GT_TYPE_INFORM, PERM_MASK_E, CAPABILITY_TEST_NS_SLOT, 0)
 WUKONG_DEMO_CLIST[9]  = 0           # SlideRule E-GT cleared: NS slot 8 absent in Wukong 8-slot NS
 WUKONG_DEMO_CLIST[10] = 0           # Constants R-GT cleared: NS slot 9 absent in Wukong 8-slot NS
+while len(WUKONG_DEMO_CLIST) < 64:
+    WUKONG_DEMO_CLIST.append(0)
+WUKONG_DEMO_CLIST[BOOT_NAMESPACE_ROW] = BOOT_NAMESPACE_GT
 
 # ---------------------------------------------------------------------------
 # WukongCallHome LUMP c-list tail — cc=8, entries at the lump's last 8 words.

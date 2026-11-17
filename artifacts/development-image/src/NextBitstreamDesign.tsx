@@ -37,7 +37,6 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned}: Pro
   const [draft, setDraft] = useState<DraftInputs>(initialDraft.draft);
   useEffect(() => { rememberPlanningDraft({refA, refB, draft}); }, [refA, refB, draft]);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<Side>("A");
   const [pick, setPick] = useState<LumpPick | null>(null);
   const inspA = useNamespaceInspection(refA, entries, {planning: true, catalogLoading});
   const inspB = useNamespaceInspection(refB, entries, {planning: true, catalogLoading});
@@ -80,10 +79,11 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned}: Pro
   ], total, pending);
   const lazyScale = plan.notProvisioned.reduce((n, i) => Math.max(n, i.plannedWords ?? 0, i.binaryWords ?? 0), 0);
   const placed = plan.items.filter(i => i.start !== null);
-  const scale = plan.status === "incomplete" ? 0 : Math.max(plan.status === "fits" && total ? total : 0, plan.requiredWords ?? placed.reduce((n, i) => Math.max(n, i.start! + i.words!), 0));
+  const scale = Math.max(total ?? 0, plan.requiredWords ?? placed.reduce((n, i) => Math.max(n, i.start! + i.words!), 0));
   const scaleLabel = plan.status === "fits" ? `${scale.toLocaleString()}-word proposed total`
     : plan.status === "insufficient" ? `${scale.toLocaleString()}-word required span (exceeds proposed total)`
     : plan.status === "required-only" ? `${scale.toLocaleString()}-word required span — not hardware capacity`
+    : total ? `${scale.toLocaleString()}-word displayed span · unresolved layout; blank space is not proven free`
     : scale ? `${scale.toLocaleString()} words placed before first unresolved entry` : "Nothing placed";
 
   const nameOf = (key: string) => entries.find(entry => entry.selection_key === key)?.name;
@@ -95,7 +95,7 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned}: Pro
   const detailItems = relation && relation.members.length > 1
     ? relation.members.map(m => findItem({side: m.side, slot: m.slot})).filter((i): i is PlanItem => !!i)
     : picked ? [picked] : [];
-  const selectItem = (item: PlanItem) => { setTab(item.side); setPick({side: item.side, slot: item.slot}); };
+  const selectItem = (item: PlanItem) => { setPick({side: item.side, slot: item.slot}); };
   const offGlass = [...plan.items.filter(i => i.start === null)];
   const zoneLabel = (zone: Zone) => zone === "lumpZone" ? "Individual LUMPs (A and B copies)" :
     `${zone === "namespaceA" ? "A" : "B"}: ${nameOf(zone === "namespaceA" ? refA : refB) ?? REGION_LABELS[zone]} — table + Threads`;
@@ -112,7 +112,7 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned}: Pro
   }
 
   const glassHeight = 420, glassTop = 42, glassBottom = glassTop + glassHeight;
-  const shape = `M49 ${glassTop} H191 L181 ${glassBottom - 10} Q120 ${glassBottom + 17} 59 ${glassBottom - 10} Z`;
+  const shape = `M60 ${glassTop} H180 V${glassBottom} H60 Z`;
   const bad = plan.status === "incomplete" || plan.status === "unresolved" || plan.status === "overflow" || plan.status === "insufficient" || !!totalError;
 
   return (
@@ -122,7 +122,7 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned}: Pro
       </header>
 
       <div className="kiss-heading">
-        <div className="kiss-heading-controls">
+        <div className="kiss-heading-controls nb-heading-controls">
           <div className="kiss-selector kiss-heading-selector">
             <label htmlFor="nb-ref-a">Namespace A</label>
             <NamespacePicker id="nb-ref-a" label="Namespace A" value={refA} onChange={setRefA}
@@ -196,7 +196,7 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned}: Pro
                 </div>
               </div>
               <div className="kiss-panel-head nb-alt-head"><h2><span className="kiss-step">02</span>Co-resident Namespaces</h2><span className="kiss-status">Read-only saved LUMPs</span></div>
-              <NbNamespaceTabs tab={tab} onTab={setTab}
+              <NbNamespaceTabs
                 names={{A: refA ? nameOf(refA) ?? "" : "", B: refB ? nameOf(refB) ?? "" : ""}}
                 states={{A: inspA.state, B: inspB.state}} onRetry={side => (side === "A" ? inspA : inspB).retry()}
                 members={members} items={lumpItems} pick={pick} glassKey={glassKey} onPick={setPick} />
@@ -208,6 +208,7 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned}: Pro
                 <span className="kiss-water-caveat">{placed.length} placed · {offGlass.length} unresolved</span>
               </div>
               <p className="kiss-water-intro">A and B stay resident together and run sequentially with no memory replacement, so every Namespace table, Thread and LUMP copy has its own non-overlapping proposed range, sized from its saved allocation. Proposed addresses only — executables are not rebound or relocated, and no image is generated.</p>
+              <p className="kiss-water-intro">Exact memory scale: block height = allocated words ÷ displayed words × glass height. Equal widths; no minimum block height. Hover a block for words, bytes and percentage. Unknown sizes stay off-glass; lazy demand is separate.</p>
               <div className="nb-legend" aria-label="Legend">
                 <span><i style={{background: SIDE_COLORS.A}} />Namespace A</span><span><i style={{background: SIDE_COLORS.B}} />Namespace B</span><span><i className="nb-legend-rel" />same exact identity (separate copies)</span>
               </div>
@@ -227,6 +228,7 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned}: Pro
                     <path d={shape} fill="url(#nb-empty-glass)" stroke={bad ? "#ee9b70" : "#b9eee2"} strokeOpacity=".84" strokeWidth="2" />
                     {scale > 0 && <g clipPath="url(#nb-location-clip)">
                       <NbPlanGlass items={placed} scaleWords={scale} capacityWords={plan.status === "insufficient" ? total : null}
+                        freeStart={plan.status === "fits" ? plan.requiredWords : null}
                         top={glassTop} height={glassHeight} colorFor={colorFor} pick={pick} related={isRelated} onSelect={selectItem} />
                     </g>}
                     {scale > 0 && [0, .25, .5, .75, 1].map((fraction, index) => {

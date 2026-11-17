@@ -126,6 +126,15 @@ class ChurchCore(Elaboratable):
         # validation must not feed fault-stash data back into fault selection.
         self.device_write_data = Signal(32)
         self.device_write_request = Signal()
+        # Admission probes are independent of the fault-recovery memory mux.
+        self.device_read_probe = Signal()
+        self.device_write_probe = Signal()
+        self.device_read_address = Signal(32)
+        self.device_write_address = Signal(32)
+        self.device_read_fault = Signal()
+        self.device_write_fault = Signal()
+        self.device_read_accepted = Signal()
+        self.device_write_accepted = Signal()
 
         self.ns_addr = Signal(32)
         self.ns_rd_en = Signal()
@@ -248,6 +257,11 @@ class ChurchCore(Elaboratable):
 
         self.nia = Signal(32)
         self.flags = Signal(COND_FLAGS_LAYOUT)
+        # Read-only protected views for isolated receiver context binding.
+        # These are execution state outputs, never caller-written bus fields.
+        self.receiver_namespace_view = Signal(96)
+        self.receiver_code_view = Signal(96)
+        self.receiver_thread_view = Signal(96)
 
         # Read-only architectural snapshot buses.  Wukong uses these to emit
         # a complete state frame when execution is suspended; trace packets
@@ -387,7 +401,8 @@ class ChurchCore(Elaboratable):
         u_call = ChurchCall()
         u_return = ChurchReturn()
         u_tperm = ChurchTperm()
-        u_save = ChurchSave()
+        u_save = ChurchSave(resident_word_locations=self.expected_boot_guard is not None,
+                           capacity_words=self.memory_bytes // 4)
         u_load = ChurchLoad()
 
         m.submodules.u_registers = EnableInserter(
@@ -905,7 +920,9 @@ class ChurchCore(Elaboratable):
                 ~boot_microcode_active &
                 (church_op != ChurchOpcode.CHANGE) &
                 (church_op != ChurchOpcode.SWITCH) &
-                ~((church_op == ChurchOpcode.LOAD) & (u_decoder.immediate == 0x4000)) &
+                # LOAD owns source permission/NULL checks after acceptance,
+                # so a rejected M-assisted use still consumes its grant.
+                (church_op != ChurchOpcode.LOAD) &
                 # NULL and EXACT own their type checks in the TPERM unit.
                 # The generic NULL gate would reject the NULL query itself
                 # and attribute EXACT failures to the wrong pipeline stage.
@@ -1205,8 +1222,8 @@ class ChurchCore(Elaboratable):
             u_regs.m_switch_consume_en.eq(u_switch.m_consume_en if not self.iot_profile else 0),
             u_regs.m_switch_consume_target.eq(
                 u_switch.m_consume_target if not self.iot_profile else 0),
-            u_regs.m_save_consume_en.eq(u_save.m_consume_en),
-            u_regs.m_save_consume_target.eq(u_save.m_consume_target),
+            u_regs.m_save_consume_mask.eq(u_save.m_consume_mask),
+            u_regs.m_load_consume_mask.eq(u_load.m_consume_mask),
             # RETURN commits architecturally only after cLoad has rebuilt CR6.
             # At that exact write, clear all boundary M state and grant CR6.M.
             u_regs.m_return_commit_en.eq(
@@ -1445,6 +1462,9 @@ class ChurchCore(Elaboratable):
             self.imem_addr.eq(nia_reg),
             self.nia.eq(nia_reg),
             self.flags.eq(u_regs.flags),
+            self.receiver_namespace_view.eq(u_regs.cr15_namespace),
+            self.receiver_code_view.eq(u_regs.cr14_code),
+            self.receiver_thread_view.eq(u_regs.cr12_thread),
         ]
         for i in range(16):
             for w in range(3):
@@ -1476,8 +1496,8 @@ class ChurchCore(Elaboratable):
                     boot_cap_wr_data.eq(Cat(
                         C(0x1A000000, 32),  # word0_gt: GT_TYPE_INFORM, Church dom=1, L-perm ★v2.0
                         # 0x1A000000 = dom=1(Church) | perm=0b001(L) | GT_TYPE_INFORM<<25 | slot=0
-                        # L-perm is required so BOOT_PROGRAM[0]=LOAD CR15,CR15[0] passes
-                        # mload CHECK_L without needing the boot_microcode_active M-elevation window.
+                        # BOOT_PROGRAM refreshes this explicit bootstrap root
+                        # through CR6's reserved Namespace-reference row.
                         C(0,          32),  # word1_location = 0 (NS at dmem start)
                         C(18,         32),  # word2_w2: limit_offset=18 (slots 0-18)
                     )),
@@ -1802,6 +1822,7 @@ class ChurchCore(Elaboratable):
             u_save.cr_src.eq(cr_src),
             u_save.cr_dst.eq(cr_dst),
             u_save.index.eq(compact_index[:32]),
+            u_save.destination_m.eq(u_regs.m_bit_device_state.bit_select(cr_src, 1)),
             u_save.source_m.eq(
                 Mux(cr_dst == 12, u_regs.isolated_m_flags[0],
                     Mux(cr_dst == 13, u_regs.isolated_m_flags[1],
@@ -1811,6 +1832,7 @@ class ChurchCore(Elaboratable):
             ),
             u_save.cr_rd_data.eq(u_regs.cr_rd_data),
             u_save.cr15_namespace.eq(u_regs.cr15_namespace),
+            u_save.cr12_thread.eq(u_regs.cr12_thread),
             u_save.mem_wr_done.eq(1),
             u_save.mem_rd_data.eq(self.dmem_rd_data),
             u_save.mem_rd_valid.eq(self.dmem_rd_valid),
@@ -1826,6 +1848,7 @@ class ChurchCore(Elaboratable):
             u_dread.imm.eq(u_decoder.immediate),
             u_dread.cr_rd_data.eq(u_regs.cr_rd_data),
             u_dread.dmem_rd_data.eq(self.dmem_rd_data),
+            u_dread.device_fault.eq(self.device_read_fault),
             u_dread.m_bit_rd_word.eq(u_regs.m_bit_device_state),
             # DR read port for indexed-mode DRx: feed from register port 1
             u_dread.dr_rd_data.eq(u_regs.dr_rd_data3),
@@ -1851,6 +1874,7 @@ class ChurchCore(Elaboratable):
         )
         m.d.comb += [
             u_dwrite.start.eq(dwrite_start_sig),
+            u_dwrite.device_fault.eq(self.device_write_fault),
             u_dwrite.cr_src.eq(cr_src),
             u_dwrite.dr_src.eq(cr_dst),
             u_dwrite.imm.eq(u_decoder.immediate),
@@ -2159,6 +2183,9 @@ class ChurchCore(Elaboratable):
             u_load.cr_dst.eq(cr_dst),
             u_load.index.eq(compact_index[:32]),
             u_load.null_clear.eq(u_decoder.immediate == 0x4000),
+            u_load.source_m.eq(
+                u_regs.m_bit_device_state.bit_select(cr_src, 1) &
+                (boot_state_reg == BootState.COMPLETE) & ~boot_microcode_active),
         ]
 
         # Multi-cycle instructions own the fetched instruction and its NIA from
@@ -3457,6 +3484,7 @@ class ChurchCore(Elaboratable):
                 u_shared_mload.sub_index.eq(u_load.mload_index),
                 u_shared_mload.sub_direct.eq(u_load.mload_direct),
                 u_shared_mload.sub_direct_gt.eq(u_load.mload_direct_gt),
+                u_shared_mload.sub_source_m.eq(u_load.mload_source_m),
                 u_shared_mload.sub_m_elevated.eq(
                     u_load.mload_m_elevated
                     | (boot_state_reg != BootState.COMPLETE)
@@ -3759,6 +3787,21 @@ class ChurchCore(Elaboratable):
                 ]
         m.d.comb += [self.device_write_data.eq(u_dwrite.dmem_wr_data),
                      self.device_write_request.eq(u_dwrite.dmem_wr_en)]
+        m.d.comb += [
+            self.device_read_probe.eq(u_dread.device_request),
+            self.device_write_probe.eq(u_dwrite.device_request),
+            self.device_read_address.eq(u_dread.dmem_addr),
+            self.device_write_address.eq(u_dwrite.dmem_addr),
+            # A probe can remain visible while fault recovery owns the bus.
+            # Device side effects/responses require the actual routed request.
+            self.device_read_accepted.eq(
+                u_dread.dmem_rd_en & self.dmem_rd_en &
+                (self.dmem_addr == u_dread.dmem_addr)),
+            self.device_write_accepted.eq(
+                u_dwrite.dmem_wr_en & self.dmem_wr_en &
+                (self.dmem_addr == u_dwrite.dmem_addr) &
+                (self.dmem_wr_data == u_dwrite.dmem_wr_data)),
+        ]
         if self.fault_boot_binding is not None:
             # All event data is consumed from the frozen issuing engine. No
             # fault-event register bank is inserted between it and Boot homes.

@@ -5,8 +5,6 @@ const assert = require('node:assert/strict');
 const {setup, STATE, MINTSTATE, POOL, SLOT} = require('./test_mint_destroy_v1');
 const nil = () => ({word0:0,word1:0,word2:0,word3:0,m:0});
 const cases = [
-    ['missing credential', {2:nil()}, SLOT, 'TPERM CR2, NULL'],
-    ['missing proof', {3:nil()}, SLOT, 'TPERM CR3'],
     ['missing target', {7:nil()}, SLOT, 'TPERM CR7, NULL'],
     ['non-NULL CR4', {4:'cap'}, SLOT, 'TPERM CR4, NULL'],
     ['non-NULL CR8', {8:'cap'}, SLOT, 'TPERM CR8, NULL'],
@@ -41,4 +39,4 @@ for (const [name, overrides, slot, trace] of cases) {
         Array.from(s.memory.slice(base,base+length)),before[i],
         `${name}: no Namespace/history/queue/release/pool mutation`));
 }
-console.log('PASS V1 DESTROY eight native pre-mutation entry rejections (not lifecycle acceptance)');
+console.log('PASS V1 DESTROY six native pre-mutation entry rejections without PassKeys (not lifecycle acceptance)');

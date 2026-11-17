@@ -54,6 +54,9 @@ class ChurchMLoad(Elaboratable):
         self.sub_m_elevated = Signal()
         # CR6.M grants L access to its bounded c-list, not Namespace elevation.
         self.sub_cr6_l = Signal()
+        # Ordinary source M: L override and inert Outform readback only.
+        # Never feed this into the boot/Namespace bypass signal.
+        self.sub_source_m = Signal()
         # Read-only descriptor check used by the physical scheduler preflight.
         # It executes c-list/direct and Namespace validation but never clears a
         # G-bit or writes a CR/thread row.
@@ -124,6 +127,8 @@ class ChurchMLoad(Elaboratable):
         direct_gt_reg = Signal(32)
         m_elevated_reg = Signal()
         cr6_l_reg = Signal()
+        source_m_reg = Signal()
+        checking_source = Signal()
         src_cap = Signal(CAP_REG_LAYOUT)
         result_cap = Signal(CAP_REG_LAYOUT)
         fault_type_reg = Signal(5)  # 5 bits: FaultType values up to 0x18
@@ -198,7 +203,7 @@ class ChurchMLoad(Elaboratable):
         # the boot FSM and the 3-instruction BOOT_PROGRAM microcode window can
         # read uninitialized or out-of-range NS slots without a SEAL fault.
         m.d.comb += u_ns_gate.m_elevated.eq(
-            self.sub_m_elevated & Const(not self.resident_word_locations))
+            m_elevated_reg & Const(not self.resident_word_locations))
 
         m.d.comb += [
             self.mem_addr.eq(
@@ -232,6 +237,8 @@ class ChurchMLoad(Elaboratable):
                         direct_gt_reg.eq(self.sub_direct_gt),
                         m_elevated_reg.eq(self.sub_m_elevated),
                         cr6_l_reg.eq(self.sub_cr6_l & (self.sub_cr_src == 6)),
+                        source_m_reg.eq(self.sub_source_m & (self.sub_cr_src != 6)),
+                        checking_source.eq(0),
                         result_cap.eq(0),
                         fault_type_reg.eq(FaultType.NONE),
                         rd_armed.eq(0),
@@ -251,7 +258,7 @@ class ChurchMLoad(Elaboratable):
                     m.next = "CHECK_L"
 
             with m.State("CHECK_L"):
-                with m.If(src_is_null & ~self.sub_m_elevated):
+                with m.If(src_is_null & ~m_elevated_reg):
                     # M-elevated accesses (boot FSM states and BOOT_PROGRAM
                     # microcode window) bypass NULL_CAP.  After BOOT_PROGRAM[0]
                     # (LOAD CR15,CR15[0]) runs, CR15 holds a null GT (the NS slot 0
@@ -261,19 +268,38 @@ class ChurchMLoad(Elaboratable):
                     # NULL_CAP check is suppressed for M-elevated accesses.
                     m.d.sync += fault_type_reg.eq(FaultType.NULL_CAP)
                     m.next = "FAULT"
-                with m.Elif(~has_l_perm & ~cr6_l_reg & ~self.sub_m_elevated):
+                with m.Elif(~has_l_perm & ~cr6_l_reg & ~source_m_reg & ~m_elevated_reg):
                     m.d.sync += fault_type_reg.eq(FaultType.PERM_L)
                     m.next = "FAULT"
                 with m.Else():
                     m.next = "CHECK_BOUNDS"
 
             with m.State("CHECK_BOUNDS"):
-                with m.If(~bounds_ok & ~self.sub_m_elevated):
+                with m.If((~bounds_ok |
+                           ((src_view.word1_location + (index_reg << 2) + 3) > 0xFFFFFFFF))
+                          & ~m_elevated_reg):
                     # M-elevated accesses (boot FSM states and BOOT_PROGRAM microcode
                     # window) bypass c-list bounds so the boot ROM can read capability
                     # registers that haven't been fully initialised yet.
                     m.d.sync += fault_type_reg.eq(FaultType.BOUNDS)
                     m.next = "FAULT"
+                with m.Elif(source_m_reg):
+                    # Validate source identity as well as its cached bounds;
+                    # CR5's heap view must not be rebased to the Thread body.
+                    source_slot_ok = (
+                        (src_gt.slot_id != 0) &
+                        (((src_gt.slot_id << 2) + 3) <= ns_ns_w2.limit_offset)
+                        if self.resident_word_locations else
+                        (src_gt.slot_id <= ns_ns_w2.limit_offset[:16]))
+                    with m.If(src_gt.gt_type != GT_TYPE_INFORM):
+                        m.d.sync += fault_type_reg.eq(FaultType.INVALID_OP)
+                        m.next = "FAULT"
+                    with m.Elif(~source_slot_ok):
+                        m.d.sync += fault_type_reg.eq(FaultType.BOUNDS)
+                        m.next = "FAULT"
+                    with m.Else():
+                        m.d.sync += checking_source.eq(1)
+                        m.next = "START_GATE"
                 with m.Else():
                     m.next = "FETCH_GT"
 
@@ -291,7 +317,20 @@ class ChurchMLoad(Elaboratable):
                 with m.If(self.mem_rd_valid & rd_armed):
                     m.d.sync += rd_armed.eq(0)
                     m.d.sync += result_view.word0_gt.eq(self.mem_rd_data)
-                    with m.If(self.mem_rd_data[25:27] == GT_TYPE_ABSTRACT):
+                    with m.If(self.mem_rd_data[25:27] == GT_TYPE_NULL):
+                        m.d.sync += result_cap.eq(0)
+                        m.next = "UPDATE_THREAD"
+                    with m.Elif(source_m_reg &
+                                (self.mem_rd_data[25:27] == GT_TYPE_OUTFORM)):
+                        # Reference data only: keep exact bits and zero caches.
+                        # Never resolve, publish, fetch or acquire body authority.
+                        with m.If(self.mem_rd_data[27] & self.mem_rd_data[30] &
+                                  (self.mem_rd_data[28] | self.mem_rd_data[29])):
+                            m.d.sync += fault_type_reg.eq(FaultType.DOMAIN_PURITY)
+                            m.next = "FAULT"
+                        with m.Else():
+                            m.next = "UPDATE_THREAD"
+                    with m.Elif(self.mem_rd_data[25:27] == GT_TYPE_ABSTRACT):
                         # Stub: Abstract GT in a c-list slot has no NS entry or lump.
                         # INVALID_OP prevents ab_data[15:0] from being misinterpreted
                         # as a slot_id in the NS table.  Replace with Abstract Manager
@@ -337,7 +376,7 @@ class ChurchMLoad(Elaboratable):
 
             with m.State("CHECK_NS"):
                 with m.If(~ns_index_in_bounds &
-                          (Const(self.resident_word_locations) | ~self.sub_m_elevated)):
+                          (Const(self.resident_word_locations) | ~m_elevated_reg)):
                     # M-elevated accesses bypass the NS slot bounds check.
                     # The ns_gate still runs; slot_id out of range simply reads
                     # zeroed DMEM (no NS entry at that address) and returns
@@ -350,7 +389,8 @@ class ChurchMLoad(Elaboratable):
             with m.State("START_GATE"):
                 m.d.comb += [
                     u_ns_gate.ns_gate_start.eq(1),
-                    u_ns_gate.gt_word0.eq(result_view.word0_gt.as_value()),
+                    u_ns_gate.gt_word0.eq(Mux(checking_source,
+                        src_view.word0_gt.as_value(), result_view.word0_gt.as_value())),
                 ]
                 m.next = "WAIT_GATE"
 
@@ -362,21 +402,25 @@ class ChurchMLoad(Elaboratable):
                         FaultType.BOUNDS))
                     m.next = "FAULT"
                 with m.Elif(u_ns_gate.ns_gate_done):
-                    m.d.sync += [
-                        result_view.word1_location.eq(resolved_base),
-                        result_view.word2_w2.eq(resolved_authority),
-                    ]
-                    if self.enable_seal_check:
-                        m.d.sync += ns_w1_saved.eq(u_ns_gate.raw_w2)
-                        with m.If(validate_only_reg):
-                            m.next = "VALIDATE_COMPLETE"
-                        with m.Else():
-                            m.next = "RESET_GBIT"
-                    else:
-                        with m.If(validate_only_reg):
-                            m.next = "VALIDATE_COMPLETE"
-                        with m.Else():
-                            m.next = "UPDATE_THREAD"
+                    with m.If(checking_source):
+                        m.d.sync += checking_source.eq(0)
+                        m.next = "FETCH_GT"
+                    with m.Else():
+                        m.d.sync += [
+                            result_view.word1_location.eq(resolved_base),
+                            result_view.word2_w2.eq(resolved_authority),
+                        ]
+                        if self.enable_seal_check:
+                            m.d.sync += ns_w1_saved.eq(u_ns_gate.raw_w2)
+                            with m.If(validate_only_reg):
+                                m.next = "VALIDATE_COMPLETE"
+                            with m.Else():
+                                m.next = "RESET_GBIT"
+                        else:
+                            with m.If(validate_only_reg):
+                                m.next = "VALIDATE_COMPLETE"
+                            with m.Else():
+                                m.next = "UPDATE_THREAD"
 
             if self.enable_seal_check:
                 with m.State("RESET_GBIT"):
@@ -393,7 +437,8 @@ class ChurchMLoad(Elaboratable):
                     m.next = "UPDATE_THREAD"
 
             with m.State("UPDATE_THREAD"):
-                with m.If((cr_dst_reg <= 7) | (null_clear_reg & (cr_dst_reg <= 11))):
+                with m.If((cr_dst_reg <= 7) |
+                          ((null_clear_reg | source_m_reg) & (cr_dst_reg <= 11))):
                     m.d.comb += [
                         self.thread_wr_en.eq(1),
                         self.thread_wr_idx.eq(cr_dst_reg),

@@ -30,10 +30,10 @@ def _run_save(
     }
     dst_gt = dst_gt if dst_gt is not None else make_gt(
         GT_TYPE_INFORM, PERM_MASK_S, slot_id=2, b_flag=1)
-    dst_cap = _cap(dst_gt, far=dst_far)
+    dst_cap = _cap(dst_gt, location=0x2F0, far=dst_far)
     src_cap = _cap(source_gt)
     ns_location = 0x200
-    ns_word1 = 0
+    ns_word1 = 63
     ns_integrity = integrity32(ns_location, ns_word1)
 
     async def testbench(ctx):
@@ -42,6 +42,10 @@ def _run_save(
         ctx.set(dut.cr_dst, source_reg)
         ctx.set(dut.index, index)
         ctx.set(dut.source_m, source_m)
+        ctx.set(dut.cr15_namespace.as_value(), (0x4000 << 32) | (127 << 64))
+        observed["consume"].append(ctx.get(dut.m_consume_en))
+        if ctx.get(dut.m_consume_en):
+            observed["consume_targets"].append(ctx.get(dut.m_consume_target))
         await ctx.tick()
         ctx.set(dut.save_start, 0)
         # Decoder outputs are live and may already describe the next
@@ -52,7 +56,7 @@ def _run_save(
         if source_m_after_accept is not None:
             ctx.set(dut.source_m, source_m_after_accept)
 
-        for _ in range(32):
+        for _ in range(80):
             rd_addr = ctx.get(dut.cr_rd_addr)
             ctx.set(
                 dut.cr_rd_data.as_value(),
@@ -60,7 +64,7 @@ def _run_save(
             if ctx.get(dut.mem_rd_en):
                 addr = ctx.get(dut.mem_rd_addr)
                 offset = addr & 0xF
-                ns_word = {
+                ns_word = 0xf8000004 if addr == ns_location else {
                     0: ns_location,
                     4: ns_word1,
                     8: ns_integrity,
@@ -101,15 +105,12 @@ def test_isolated_save_rejects_m_zero_without_write_or_consumption():
     assert not any(result["consume"])
 
 
-def test_isolated_save_m_one_bypasses_source_bind_and_consumes_on_success():
+def test_isolated_save_m_one_authorizes_register_read_and_consumes_at_acceptance():
     result = _run_save(
         source_m=1,
         # B=0 proves accepted M bypasses the ordinary source export gate.
         source_gt=make_gt(GT_TYPE_INFORM, 0, slot_id=3, b_flag=0),
-        # F=1 proves the same accepted authority bypasses the remote-export
-        # gate without bypassing destination S.
         dst_gt=make_gt(GT_TYPE_INFORM, PERM_MASK_S, slot_id=2, b_flag=1),
-        dst_far=True,
         # Consumption is likewise tied to accepted M=1 even if the live bit
         # changes while the multi-cycle SAVE is in flight.
         source_m_after_accept=0)
@@ -137,7 +138,7 @@ def test_large_runtime_save_index_cannot_truncate_to_authorized_row():
         assert result["fault"] == FaultType.BOUNDS
         assert not result["complete"]
         assert not any(result["writes"])
-        assert not any(result["consume"])
+        assert any(result["consume"])
 
 
 def test_ordinary_save_still_rejects_far_export():
@@ -158,28 +159,28 @@ def test_isolated_save_still_requires_destination_s():
         dst_gt=make_gt(GT_TYPE_INFORM, 0, slot_id=2, b_flag=1))
     assert result["fault"] == int(FaultType.PERM_S)
     assert not any(result["writes"])
-    assert not any(result["consume"])
+    assert any(result["consume"])
 
 
-def test_isolated_save_m_does_not_bypass_destination_bind():
+def test_destination_s_does_not_require_destination_b():
     result = _run_save(
         source_m=1,
         source_gt=make_gt(GT_TYPE_INFORM, 0, slot_id=3),
         dst_gt=make_gt(
             GT_TYPE_INFORM, PERM_MASK_S, slot_id=2, b_flag=0))
-    assert result["fault"] == int(FaultType.BIND)
-    assert not any(result["writes"])
-    assert not any(result["consume"])
+    assert result["complete"]
+    assert any(result["writes"])
+    assert any(result["consume"])
 
 
-def test_isolated_save_failure_is_atomic_and_preserves_m():
+def test_prewrite_failure_does_not_write_and_consumes_used_m():
     result = _run_save(
         source_m=1,
         source_gt=make_gt(GT_TYPE_INFORM, 0, slot_id=3),
         index=4)
     assert result["fault"] == int(FaultType.BOUNDS)
     assert not any(result["writes"])
-    assert not any(result["consume"])
+    assert any(result["consume"])
 
 
 def test_successful_save_consumes_only_the_accepted_source_m_bit():
@@ -192,11 +193,10 @@ def test_successful_save_consumes_only_the_accepted_source_m_bit():
         await ctx.tick()
         ctx.set(dut.m_bit_device_wr_en, 0)
 
-        # Model a successful SAVE from CR13.
-        ctx.set(dut.m_save_consume_en, 1)
-        ctx.set(dut.m_save_consume_target, 1)
+        # Model acceptance of SAVE from CR13 (success or failure).
+        ctx.set(dut.m_save_consume_mask, 1 << 13)
         await ctx.tick()
-        ctx.set(dut.m_save_consume_en, 0)
+        ctx.set(dut.m_save_consume_mask, 0)
         observed["m_bits"] = ctx.get(dut.m_bit_device_state)
 
     sim = Simulator(dut)
@@ -205,3 +205,24 @@ def test_successful_save_consumes_only_the_accepted_source_m_bit():
     sim.run()
 
     assert observed["m_bits"] == 0xD000
+
+
+def test_acceptance_mask_consumes_source_and_destination_without_other_changes():
+    dut = ChurchRegisters()
+
+    async def bench(ctx):
+        ctx.set(dut.m_bit_device_wr_en, 1)
+        ctx.set(dut.m_bit_device_word, 0xffff)
+        await ctx.tick()
+        ctx.set(dut.m_bit_device_wr_en, 0)
+        ctx.set(dut.m_save_consume_mask, (1 << 13) | (1 << 11))
+        await ctx.tick()
+        ctx.set(dut.m_save_consume_mask, 0)
+        assert ctx.get(dut.m_bit_device_state) == 0xd7ff
+        await ctx.tick()
+        assert ctx.get(dut.m_bit_device_state) == 0xd7ff
+
+    sim = Simulator(dut)
+    sim.add_clock(1e-6)
+    sim.add_testbench(bench)
+    sim.run()

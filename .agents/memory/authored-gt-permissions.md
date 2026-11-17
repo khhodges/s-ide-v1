@@ -3,6 +3,17 @@ name: GT permission enforcement boundary
 description: IDE-instance leaf ownership controls authored definitions; runtime M-bit operations are separate.
 ---
 
+Do not equate standalone source compilation with acceptance by the IDE's
+trusted permission policy.
+
+**Why:** A candidate passed raw compiler/binary construction but failed in
+the IDE because its nested hardware-view identity had no trusted definition.
+Approving a dot.name did not establish its permission definition.
+
+**How to apply:** Include the trusted hierarchy policy in candidate acceptance
+checks before claiming IDE compilation succeeds. Keep syntax/encoding results
+separate from permission admission, physical binding and runtime execution.
+
 Each IDE instance owns its leaves in the global dot.name hierarchy and may establish or change their permissions. Human users need not be identified. This supersedes the earlier human-ownership and universally frozen-owner-permissions assumptions.
 
 The project's chosen IDE node is `ide`; `ide1` was used while investigating save persistence.

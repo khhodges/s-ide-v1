@@ -34,10 +34,8 @@
 ; CREATE / DESTROY retain source indices 0 / 1.
 ; MakeOutform / MakeInform are proposed additional entries, indices 2 / 3.
 ; Their CR7 target convention is a draft for review, not a deployed ABI.
-; Common input: CR2 = Genesis-provisioned B=0 Abstract Passkey.
-; CR3 is NOT caller proof data: Mint replaces it with its own approved reference.
-; Genesis installs the matching token in ide.MintApproval (C-list row 7).
-; PkVerify uses native EXACT; approval is separate from operation completion.
+; This release has no PassKey input, verifier call, or approval-reference row.
+; Ordinary capability, ownership, bounds, version and integrity checks remain.
 ; Common output: DR1=1 only after completed body, never assigned by a wrapper.
 ; CR1 is a non-NULL result GT except DESTROY, which requires architectural NULL.
 ; Preserve CR5/DR5 and architectural CR12..15 rules.
@@ -57,12 +55,12 @@
 ; Unsupported operations retain explicit hard-fault gates.
 
 abstraction ide.Mint {
-capabilities { SELF E, ide.MintState RW, ide.MintScratch L, ide.MintPool RW, ide.PkVerify E, ide.MintNamespace RW, ide.MintCleaner E, ide.MintApproval SL }
+capabilities { SELF E, ide.MintState RW, ide.MintScratch L, ide.MintPool RW, ide.MintNamespace RW, ide.MintCleaner E }
 
 method CREATE {
 CREATE_inputs:
     ; First implementation slice: case 4, DATA RW only.
-    ; CR2: Passkey GT. CR3: ignored caller input. CR4: NULL; no source payload.
+    ; CR2/CR3: no authorization inputs. CR4: NULL; no source payload.
     ; Allocate separate storage and zero EVERY word before issuing its GT.
     ; DR2 = power-of-two word size | 4 (low three bits).
     ; DR3 = 3: DATA permission bits W|R, NOT TPERM preset number 2.
@@ -74,10 +72,6 @@ CREATE_inputs:
     LOAD CR1, NULL
 create_data_inputs_after_clear:
     IADD DR1, DR0, #0
-create_data_credentials:
-    ; Normal credential/proof checks only. No all-ones token escape.
-    TPERM CR2, NULL
-    BRANCHEQ TODO_CREATE_INPUT_CREDENTIAL_NULL
 create_data_source_checks:
     TPERM CR4, NULL
     BRANCHNE TODO_CREATE_INPUT_DATA_SOURCE_NOT_NULL
@@ -96,23 +90,14 @@ create_data_scalar_checks:
     IADD DR7, DR6, #0
 create_data_power_loop:
     MCMP DR7, #1
-    BRANCHEQ create_data_authorize
+    BRANCHEQ create_data_allocation_checks
     BFEXT DR4, DR7, #0, #1
     MCMP DR4, #0
     BRANCHNE TODO_CREATE_INPUT_SIZE_NOT_POWER_TWO
     SHR DR7, DR7, #1
     BRANCH create_data_power_loop
-create_data_authorize:
-    ; Replace untrusted CR3 with the Genesis-approved reference before Verify.
-    ; Call through Mint's own E capability; source method 0 uses selector 1.
-    LOAD CR3, CR6, #7
-    LOAD CR1, CR6, #4
-    CALL CR1, #0
-    MCMP DR1, #1
-    BRANCHNE TODO_CREATE_PKVERIFY_NOT_APPROVED
-    ; Phase 1 uses PkVerify APPROVED as allocation approval: no separate quota gate.
-    ; Approval is not completed CREATE; pool/slot capacity checks still follow.
-    ; PkVerify preserves requested size DR6 and proof/reference CR2/CR3.
+create_data_allocation_checks:
+    ; No PassKey gate in this release; pool/slot capacity checks still follow.
     IADD DR1, DR0, #0
     LOAD CR1, NULL
     BRANCH create_v1_allocate
@@ -161,7 +146,7 @@ create_v1_reserve:
     IADD DR4, DR0, #1
     BFINS DR2, DR4, #10, #1
     DWRITE DR2, CR7, #0, DR10
-    LOAD CR1, CR6, #6
+    LOAD CR1, CR6, #5
     CALL CR1, #0
     MCMP DR1, #1
     BRANCHNE TODO_CREATE_RESULT_COMPLETION
@@ -504,7 +489,7 @@ create_data_slot_lambda:
     ; offset zero = slot zero. No caller-supplied Namespace authority.
     ; Single-threaded Phase 1: no CALL/CHANGE/SWITCH here, no rollback on fault.
     ; Four writes are not atomic; no new exclusion mechanism is claimed.
-    LOAD CR10, CR6, #5
+    LOAD CR10, CR6, #4
     LOAD CR1, NULL
     MCMP DR7, #2
     BRANCHLO TODO_CREATE_SLOT_RESERVATION
@@ -564,14 +549,10 @@ TODO_CREATE_SLOT_RESERVATION:
     HARDFAULT "Mint.CREATE: slot history does not match the reserved sequence"
 TODO_CREATE_SLOT_OCCUPIED:
     HARDFAULT "Mint.CREATE: reserved Namespace slot is not empty"
-TODO_CREATE_PKVERIFY_NOT_APPROVED:
-    HARDFAULT "Mint.CREATE: PkVerify did not return APPROVED"
 TODO_CREATE_DESCRIPTOR_INPUT_INVALID:
     HARDFAULT "Mint.CREATE: invalid allocator or slot-history input for descriptor"
 TODO_CREATE_DESCRIPTOR_RETIRED:
     HARDFAULT "Mint.CREATE: selected slot is retired and cannot be allocated"
-TODO_CREATE_INPUT_CREDENTIAL_NULL:
-    HARDFAULT "Mint.CREATE: missing Passkey"
 TODO_CREATE_INPUT_DATA_SOURCE_NOT_NULL:
     HARDFAULT "Mint.CREATE: DATA source CR4 must be NULL"
 TODO_CREATE_INPUT_CASE_NOT_DATA:
@@ -608,22 +589,13 @@ method DESTROY {
 DESTROY_inputs:
     ; ISOLATED V1 ONLY: private DATA RW allocated by MintCleaner.
     ; DR2 identifies the target slot; CR7 must match its exact current GT.
-    ; CR2 is the Genesis-provisioned Passkey; CR3 is replaced by Mint.
+    ; CR2/CR3 are not authorization inputs in this release.
     ; Non-DATA, resident/shared-flagged and non-owned allocations are rejected.
     ; Fixture provisioning excludes active/code/C-list aliases into this pool.
     ; No general active-use detector is claimed.
     LOAD CR1, NULL
 destroy_inputs_after_clear:
     IADD DR1, DR0, #0
-    TPERM CR2, NULL
-    BRANCHEQ TODO_DESTROY_INPUT_CREDENTIAL_NULL
-    LOAD CR3, CR6, #7
-    LOAD CR1, CR6, #4
-    CALL CR1, #0
-    MCMP DR1, #1
-    BRANCHNE TODO_DESTROY_PKVERIFY_NOT_APPROVED
-    IADD DR1, DR0, #0
-    LOAD CR1, NULL
     TPERM CR7, NULL
     BRANCHEQ TODO_DESTROY_INPUT_TARGET_NULL
     TPERM CR4, NULL
@@ -637,7 +609,7 @@ destroy_inputs_after_clear:
     BRANCHLO destroy_v1_bad
     IADD DR7, DR2, #0
     SHL DR13, DR7, #2
-    LOAD CR10, CR6, #5
+    LOAD CR10, CR6, #4
     DREAD DR11, CR10, #3, DR13
     BFEXT DR4, DR11, #25, #7
     MCMP DR4, #89
@@ -689,7 +661,7 @@ destroy_v1_compare:
     BRANCHNE destroy_v1_bad
     DREAD DR8, CR10, #0, DR13
 destroy_authorize:
-    LOAD CR1, CR6, #6
+    LOAD CR1, CR6, #5
     CALL CR1, #2
     MCMP DR1, #1
     BRANCHNE destroy_v1_bad
@@ -697,7 +669,7 @@ destroy_body:
     ; Validate slot/history and free queue BEFORE invalidation. Single-thread
     ; fixture only: no CALL/yield during descriptor writes.
     LOAD CR7, CR6, #1
-    LOAD CR10, CR6, #5
+    LOAD CR10, CR6, #4
     DREAD DR12, CR7, #6, DR0
     IADD DR12, DR12, DR7
     DREAD DR9, CR7, #0, DR12
@@ -724,7 +696,7 @@ destroy_body:
     DWRITE DR0, CR10, #2, DR13
     DWRITE DR0, CR10, #3, DR13
     DWRITE DR0, CR10, #1, DR13
-    LOAD CR1, CR6, #6
+    LOAD CR1, CR6, #5
     CALL CR1, #1
     MCMP DR1, #1
     BRANCHNE destroy_v1_bad
@@ -765,10 +737,6 @@ destroy_return:
 destroy_v1_bad:
     HARDFAULT "Mint.DESTROY V1: invalid, protected or non-owned target/state"
 
-TODO_DESTROY_INPUT_CREDENTIAL_NULL:
-    HARDFAULT "Mint.DESTROY: missing Passkey"
-TODO_DESTROY_PKVERIFY_NOT_APPROVED:
-    HARDFAULT "Mint.DESTROY: PkVerify did not return APPROVED"
 TODO_DESTROY_INPUT_TARGET_NULL:
     HARDFAULT "Mint.DESTROY: target is NULL"
 TODO_DESTROY_INPUT_CR4_NOT_NULL:
@@ -788,8 +756,6 @@ MakeOutform_inputs:
     BRANCH TODO_MakeOutform_CLEAR_RESULT_AUTHORITY
 outform_inputs_after_clear:
     IADD DR1, DR0, #0
-    TPERM CR2, NULL
-    BRANCHEQ TODO_MakeOutform_INPUT_CREDENTIAL_NULL
     TPERM CR7, NULL
     BRANCHEQ TODO_MakeOutform_INPUT_TARGET_NULL
     TPERM CR4, NULL
@@ -829,8 +795,6 @@ TODO_MakeOutform_INPUT_TYPE_AND_AUTHORITY:
 TODO_MakeOutform_BODY:
 TODO_MakeOutform_RESULT_TYPE_AND_IDENTITY:
     HARDFAULT "Mint.MakeOutform: not implemented in Phase 1 CREATE package"
-TODO_MakeOutform_INPUT_CREDENTIAL_NULL:
-    HARDFAULT "Mint.MakeOutform: missing Passkey"
 TODO_MakeOutform_INPUT_TARGET_NULL:
     HARDFAULT "Mint.MakeOutform: target is NULL"
 TODO_MakeOutform_INPUT_CR4_NOT_NULL:
@@ -850,8 +814,6 @@ MakeInform_inputs:
     BRANCH TODO_MakeInform_CLEAR_RESULT_AUTHORITY
 inform_inputs_after_clear:
     IADD DR1, DR0, #0
-    TPERM CR2, NULL
-    BRANCHEQ TODO_MakeInform_INPUT_CREDENTIAL_NULL
     TPERM CR7, NULL
     BRANCHEQ TODO_MakeInform_INPUT_TARGET_NULL
     TPERM CR4, NULL
@@ -891,8 +853,6 @@ TODO_MakeInform_REQUIRE_OUTFORM_AND_AUTHORITY:
 TODO_MakeInform_BODY:
 TODO_MakeInform_RESULT_TYPE_AND_IDENTITY:
     HARDFAULT "Mint.MakeInform: not implemented in Phase 1 CREATE package"
-TODO_MakeInform_INPUT_CREDENTIAL_NULL:
-    HARDFAULT "Mint.MakeInform: missing Passkey"
 TODO_MakeInform_INPUT_TARGET_NULL:
     HARDFAULT "Mint.MakeInform: target is NULL"
 TODO_MakeInform_INPUT_CR4_NOT_NULL:

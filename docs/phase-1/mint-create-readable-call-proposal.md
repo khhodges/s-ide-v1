@@ -86,7 +86,7 @@ Proposed rule semantics:
 2. Map only the exact token `RW` to unsigned integer 3.
 3. Compute `allocation = unsigned32(words OR 4)` without truncating input.
    Set `permissions = 3`. Never interpret rights strings as capability grants.
-4. Require the exact method tuple above and abstraction-level `passkey: 1`
+4. Require the exact method tuple above and abstraction-level `passkey: 0`
    from the selected canonical imported API. Resolve its declared C-list row
    through existing import/binding checks; never guess a row from a display name.
 5. Materialize allocation in DR2 and permissions in DR3 using supported

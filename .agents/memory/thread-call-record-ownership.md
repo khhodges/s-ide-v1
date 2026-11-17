@@ -3,6 +3,18 @@ name: Thread call-record ownership boundary
 description: Keep demonstration allocation cooperative and separate from ISA authority.
 ---
 
+Use the existing tuple store through CR5 for appropriate Thread-local service
+workspace; do not assume a separate Thread-memory-manager LUMP is required.
+
+**Why:** The user clarified that a Thread is a security block and that some
+CR5 use via the tuple store is acceptable.
+
+**How to apply:** Reserve records explicitly and coordinate nested calls
+within the Thread. Do not claim privacy between callees sharing CR5, move
+shared allocator state into per-Thread records, or treat caller-writable
+tuples as trusted evidence for privileged SR operations. This direction does
+not specify a new tuple API or authorize live provisioning.
+
 The call-record demonstration must not infer ownership from zero-filled heap
 words. Require explicit programmer reservation before allocating inside a pool.
 

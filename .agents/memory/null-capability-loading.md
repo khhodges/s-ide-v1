@@ -50,3 +50,22 @@ small, without a new opcode or GT type.
 it as an undecided proposal. This authorizes preparing the next build, not
 flashing the board or claiming physical acceptance. The ordinary indexed
 NULL-value path is a distinct conformance concern, not proof from direct-form tests.
+
+Legacy boot compatibility must not rely on a NULL-loaded Namespace retaining
+cached location/bounds.
+
+**Why:** Correct NULL clearing exposed a factory-ROM path that reached CHANGE
+with no Namespace authority. The target-profile native proof did not exercise
+that legacy startup route.
+
+**How to apply:** Establish a genuine Namespace capability in boot initialization;
+do not restore authority to NULL to satisfy old fixtures. Qualify legacy boot
+and the target reset-admitted path separately before claiming compatibility.
+
+The owner authorized bounded legacy boot initialization/fixture alignment to
+restore compatibility, without changing NULL semantics or immutable saved LUMPs.
+
+**Why:** A passing target-profile proof did not cover the factory boot path.
+
+**How to apply:** Keep legacy bootstrap references explicit and separately
+qualified; this approval does not authorize live provisioning or flashing.
