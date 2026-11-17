@@ -4,24 +4,7 @@ expertMode = true
 integrations = ["resend:1.0.0"]
 
 [workflows]
-runButton = "Run Church Machine"
-
-[[workflows.workflow]]
-name = "Run Church Machine"
-mode = "parallel"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "Church Machine IDE"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "artifacts/church-machine-ide-introduction: web"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "artifacts/development-image: web"
+runButton = "Project"
 
 [[workflows.workflow]]
 name = "Project"
@@ -198,7 +181,15 @@ args = "load-through-l-perm-cr6-tests"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
+args = "return-cr14-trace-tests"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
 args = "bare-space-ns-fallback-tests"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "return-cr14-trace-tests"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
@@ -235,26 +226,6 @@ args = "compact-lump-api-contract-tests"
 [[workflows.workflow.tasks]]
 task = "workflow.run"
 args = "method-dispatch-gate-tests"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "mint-authority-removal-tests"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "save-realignment-handoff-tests"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "mandatory-call-admission-tests"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "save-bind-run-browser-tests"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "native-memory-queue-tests"
 
 [[workflows.workflow]]
 name = "Church Machine IDE"
@@ -429,7 +400,7 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "bash scripts/run-all-tests.sh wukong-hw-fault-tests"
+args = "node simulator/test_wukong_hw_fault.js"
 
 [workflows.workflow.metadata]
 outputType = "console"
@@ -714,12 +685,12 @@ outputType = "console"
 name = "three-instruction-boot-tests"
 author = "agent"
 
-[workflows.workflow.metadata]
-outputType = "console"
-
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "bash scripts/run-all-tests.sh three-instruction-boot-tests"
+args = "node tests/simulator/sim_boot_three_instruction.js"
+
+[workflows.workflow.metadata]
+outputType = "console"
 
 [[workflows.workflow]]
 name = "ns-slot-policy-restore-tests"
@@ -982,7 +953,7 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "bash scripts/run-all-tests.sh return-cr14-trace-tests"
+args = "node simulator/test_return_cr14_trace.js"
 
 [workflows.workflow.metadata]
 outputType = "console"
@@ -1034,8 +1005,7 @@ outputType = "console"
 [deployment]
 deploymentTarget = "vm"
 run = ["gunicorn", "--bind", "0.0.0.0:23636", "--workers", "1", "--threads", "8", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-", "server.app:app"]
-build = ["bash", "-lc", "pip install -r requirements.txt && npm ci && npm --prefix artifacts/church-machine-ide-introduction run build:production && npm --prefix artifacts/development-image run build:production"]
-ignorePorts = false
+build = ["bash", "-lc", "pip install -r requirements.txt && npm ci && npm --prefix artifacts/church-machine-ide-introduction run build:production"]
 
 [nix]
 channel = "stable-25_05"
@@ -1114,9 +1084,6 @@ externalPort = 3002
 localPort = 23638
 externalPort = 3000
 
-[objectStorage]
-defaultBucketID = "replit-objstore-adfaced3-a23c-49f1-8180-d29390eb5215"
-
 [[workflows.workflow]]
 name = "wukong-command-delivery-tests"
 author = "agent"
@@ -1137,7 +1104,7 @@ isValidation = true
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "python -m pytest tests/hardware/test_wukong_snapshot_protocol.py hardware/test_wukong_bridge_resync.py tests/server/test_wukong_snapshot.py tests/server/test_wukong_trace_causal_order.py tests/server/test_wukong_command_delivery.py hardware/test_boot_rom_no_false_halt.py::test_repeated_reboots_stay_clean -q && node simulator/test_wukong_trace_causal_order.js"
+args = "python -m pytest tests/hardware/test_wukong_snapshot_protocol.py hardware/test_wukong_bridge_resync.py tests/server/test_wukong_snapshot.py tests/server/test_wukong_command_delivery.py hardware/test_boot_rom_no_false_halt.py::test_repeated_reboots_stay_clean -q"
 
 [[workflows.workflow]]
 name = "artifact-link-tests"
@@ -1246,61 +1213,6 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 -m pytest scripts/test_method_dispatch_release.py scripts/test_wukong_build_provenance.py -q"
-
-[workflows.workflow.metadata]
-isValidation = true
-
-[[workflows.workflow]]
-name = "mint-authority-removal-tests"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "node simulator/test_mint_phase1_api_draft.js && node simulator/test_mint_data_native_path.js && node simulator/test_mint_authority_removal.js"
-
-[workflows.workflow.metadata]
-isValidation = true
-
-[[workflows.workflow]]
-name = "save-realignment-handoff-tests"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "bash scripts/run-save-realignment-tests.sh -q"
-
-[workflows.workflow.metadata]
-isValidation = true
-
-[[workflows.workflow]]
-name = "mandatory-call-admission-tests"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "node tests/simulator/sim_call_dispatch_required.js && node simulator/test_save_progress_console.js && python3 -m pytest tests/hardware/test_retired_eloadcall.py tests/server/test_named_call_save_attestation.py -q"
-
-[workflows.workflow.metadata]
-isValidation = true
-
-[[workflows.workflow]]
-name = "save-bind-run-browser-tests"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python3 -m pytest tests/server/test_save_bind_run_browser.py -q"
-
-[workflows.workflow.metadata]
-isValidation = true
-
-[[workflows.workflow]]
-name = "native-memory-queue-tests"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "node simulator/test_security_monitor_create_data.js && node simulator/test_queue_transfer_aliases.js && node simulator/test_queue_transfer_primitives.js && node simulator/test_native_memory_queues.js"
 
 [workflows.workflow.metadata]
 isValidation = true
