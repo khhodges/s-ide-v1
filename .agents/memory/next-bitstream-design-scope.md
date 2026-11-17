@@ -2,6 +2,19 @@
 name: Next bitstream design scope
 description: Approved separate planning view and three-view Switch loop.
 ---
+## Review cadence and scope
+
+Lead the review and correction of the two Namespace builds one item at a time.
+Only pursue work that blocks the agreed dual-Namespace build.
+
+**Why:** The owner explicitly requested “1/1 we will review and correct these
+builds, you lead - no non blocking side tracks”.
+
+**How to apply:** Present a concrete current-versus-required discrepancy and
+its bounded correction; do not expand into unrelated SR completeness, legacy
+cleanup, or optional follow-ups. Keep draft corrections distinct from image
+activation, synthesis and hardware programming.
+
 Show the two distinct Namespaces vertically, not as side-by-side tabs.
 
 **Why:** The user explicitly requested above/below presentation because the
