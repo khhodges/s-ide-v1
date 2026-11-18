@@ -626,7 +626,7 @@ matching saved draft has been located.
 The next-build Boot.Services order after Artix7 is Amoeba at Slot 4,
 CapabilityTest at Slot 5, SelfTest at Slot 6, and WukongCallHome at Slot 7,
 followed by SecurityRegulator at Slot 8, consolidated Mint at Slot 9, and
-PhysicalMemoryManager at Slot 10 with Lazy policy.
+PhysicalMemoryManager at Slot 10 and Tunnel at Slot 11, both with Lazy policy.
 
 **Why:** The owner explicitly requested Amoeba followed by the first test's
 three-abstraction loop in that order, using the latest compiled LUMP in each case.
@@ -634,6 +634,8 @@ The owner confirmed that “SecurityMonitor” meant SecurityRegulator for this
 placement, and requested removal of PkVerify and MintCleaner from this design.
 The owner agreed to one PMM service in Boot.Services for the shared physical
 pool, rather than independent allocator states in both Namespaces.
+The owner approved Tunnel's placement as a compiled design selection, not as
+certification of its incomplete transport or remote-call behavior.
 
 **How to apply:** Select exact latest compiled artifacts when preparing these
 entries, preserving unrelated rows. This design selection does not certify the
