@@ -2,6 +2,13 @@
 
 **Status: implementation design for review.**
 
+**Native implementation note:** the first bounded candidate is now described
+in [the native build guide](amoeba-flag-native-build.md). It uses two Thread
+bindings, eight `(U32, GT)` entries per instance, and dirty-marker fail-stop
+publication. These are concrete first-build choices, not new universal ISA
+requirements. Native simulator evidence is separate from Namespace admission
+or FPGA qualification.
+
 The governing architecture is the
 [approved named-instance application design](amoeba-named-instance-application-review.md),
 approved on November 18, 2026. This document applies that architecture to
@@ -123,11 +130,12 @@ Reserved identity/import rows count against that capacity. The currently
 observed header has an 8-bit C-list count, so total rows cannot exceed 255;
 that is a format limit, not an approval of a particular queue capacity.
 
-**GT transport remains a release gate.** SAVE clears B in the stored copy;
+**GT transport decision:** the owner selected existing ISA behavior for this
+build. SAVE clears B in the stored copy;
 ordinary LOAD can resolve Outforms; M-assisted reads have their own validation
 rules. This design does not promise exact transport of every GT kind and
-condition. Select and document the supported contract before implementation
-is declared complete; do not silently alter the ISA or grant raw M to Amoeba.
+condition. The native build guide records the supported behavior and tests;
+do not silently alter the ISA or grant raw M to Amoeba.
 
 ## 5. Proposed FIFO layout and operations
 

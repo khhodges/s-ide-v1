@@ -1,0 +1,65 @@
+; Native named FIFO. No public Thread argument.
+; DR2 is compiled name: 0 Inbox (own), 1 Outbox (peer append only).
+; Put: DR3 message, CR1 payload; Take/Peek: DR3 message, CR1 payload result.
+; Info: DR2 count, DR3 capacity; all methods DR1 status.
+; Amoeba's snapshot occupies reserved CR5[1..3], not writable store GTs.
+; Existing SAVE/LOAD semantics apply, including B clearing and LOAD faults.
+; No yielding, network waiting, host implementation or automatic fault retry.
+abstraction ide.Flag {
+capabilities { SELF E, ide.Amoeba E }
+method Put() {
+    IADD DR4, DR0, #2
+    CALL CR6[ide.Amoeba], #1
+    MCMP DR1, #0
+    BRANCHNE put_fail
+    DREAD DR7, CR5, #2
+    MCMP DR7, #8
+    BRANCHHS put_full
+    IADD DR4, DR0, #1
+    DREAD DR8, CR5, #3
+    CALL CR6[ide.Amoeba], #2
+    RETURNAL #0
+put_full:
+    IADD DR1, DR0, #2
+put_fail:
+    RETURNAL #0
+}
+method Take() {
+    IADD DR4, DR0, #1
+    CALL CR6[ide.Amoeba], #1
+    MCMP DR1, #0
+    BRANCHNE take_fail
+    IADD DR4, DR0, #2
+    DREAD DR8, CR5, #3
+    CALL CR6[ide.Amoeba], #2
+    MCMP DR1, #0
+    BRANCHNE take_fail
+    RETURNAL #2
+take_fail:
+    IADD DR3, DR0, #0
+    RETURNAL #0
+}
+method Peek() {
+    IADD DR4, DR0, #1
+    CALL CR6[ide.Amoeba], #1
+    MCMP DR1, #0
+    BRANCHNE peek_fail
+    RETURNAL #2
+peek_fail:
+    IADD DR3, DR0, #0
+    RETURNAL #0
+}
+method Info() {
+    IADD DR4, DR0, #0
+    CALL CR6[ide.Amoeba], #1
+    MCMP DR1, #0
+    BRANCHNE info_fail
+    DREAD DR2, CR5, #2
+    IADD DR3, DR0, #8
+    RETURNAL #0
+info_fail:
+    IADD DR2, DR0, #0
+    IADD DR3, DR0, #0
+    RETURNAL #0
+}
+}

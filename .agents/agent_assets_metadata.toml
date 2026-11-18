@@ -2628,3 +2628,45 @@ mtime_ms = 1795018679995
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/08ce9e1d-c0b7-413e-b6a6-9460309fe7b7/7e572799-5b81-405a-a2d4-e5e2595f3c04"
 storage_version_token = "1795018701965015"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "Swr5MLENnVYg0ucwtu9VC"
+uri = "file://generated-artifacts/amoeba-flag/ide.Amoeba.1.287085a7.lump"
+type = "unspecified"
+title = "Amoeba LUMP"
+description = "Portable native candidate: Start, Retrieve and Save. Unbound; requires the private instance and Thread bindings in the build guide."
+logical_id = "48a630cf-6ec5-49dd-9231-30caa009ef20"
+content_hash = "sha256:ad9b643672c79218d7d91eebc9804255d74abb5bcb0b787018c4840d9d82a60f"
+size = 16384
+mtime_ms = 1795020000543
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/48a630cf-6ec5-49dd-9231-30caa009ef20/d8a7a476-f35c-4885-85a4-90af08e0934e"
+storage_version_token = "1795020052686690"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "ACUWCaC-EWDpPhcjuPLJP"
+uri = "file://generated-artifacts/amoeba-flag/ide.Flag.1.fa7c006d.lump"
+type = "unspecified"
+title = "Flag LUMP"
+description = "Portable native FIFO candidate: Put, Take, Peek and Info. Eight message/GT entries per configured Thread."
+logical_id = "054157ea-87dc-4776-9065-aaf6d1863feb"
+content_hash = "sha256:3777c821e1c254bb5c9f3b953f88c4913efcd8c603c3480b59405c9199507649"
+size = 4096
+mtime_ms = 1795020000543
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/054157ea-87dc-4776-9065-aaf6d1863feb/9a13faf4-bd18-404a-82d0-8dcbc9a5be40"
+storage_version_token = "1795020053706295"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "OQs7DSU_EpObTuPM3E55E"
+uri = "file://generated-artifacts/amoeba-flag-native.zip"
+type = "unspecified"
+title = "Amoeba and Flag build package"
+description = "Both LUMPs, source/API files, private storage template, binding guide, hashes and verification summary."
+logical_id = "ef363240-441c-4455-8773-f08862a8d8c4"
+content_hash = "sha256:f15371e7855b5a7fb3b28947d43cf642aff60b812966f9cb7ad6f7c8763925e0"
+size = 12886
+mtime_ms = 1795020041835
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/ef363240-441c-4455-8773-f08862a8d8c4/b8145fb0-f450-4db2-afa7-9845c58f7c34"
+storage_version_token = "1795020054890853"
+content_type = "application/octet-stream"

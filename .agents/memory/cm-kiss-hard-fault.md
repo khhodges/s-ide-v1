@@ -37,6 +37,17 @@ Every instruction must stand alone and execute as the ISA-specified fail-safe
 operation. Do not add implicit CALLs, initialization, preparation APIs, or
 companion instruction requirements to make an instruction work.
 
+For Amoeba and Flag, stale GTs must reach the ISA's HardFault condition without
+being hidden, refreshed, replaced, discarded, or retried by the abstraction.
+
+**Why:** The owner reaffirmed that fast faults expose programming errors so the
+programmer fixes their cause, specifically rejecting stale-GT repair.
+
+**How to apply:** Preserve native fault timing and evidence. Do not invent
+earlier ISA checks or suppress existing ones; if ordinary LOAD transports a
+stale GT unchanged, its invalid use must still fault. Empty/full FIFO results
+are ordinary conditions, not a mechanism for concealing invalid authority.
+
 **Why:** The user explicitly corrected the Thread-use investigation: “Do not
 assume or add any actions beyond those specified in the ISA” and “Each
 instruction is designed to stand alone and execute as a Fail-Safe operation.”

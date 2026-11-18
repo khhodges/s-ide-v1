@@ -929,3 +929,14 @@ distributed application and requested the Amoeba/Flag design for native CLOOMC.
 communication bindings. Method names, endpoint implementation, GT transport,
 and save mechanism in the release design remain proposals until settled;
 do not confuse a local native demonstration with working network transport.
+
+For the native Amoeba/Flag build, the owner selected existing ISA GT storage
+behavior rather than unrestricted exact preservation.
+
+**Why:** The owner explicitly chose “Use existing ISA behavior” after the
+SAVE B-clearing and LOAD resolution/validation consequences were explained.
+
+**How to apply:** Preserve native machine semantics and document the result;
+do not add M grants, raw DATA-to-GT conversion, or ISA changes to make Flag
+appear bit-preserving. Ordinary LOAD may carry a stale Inform unchanged until
+consumer use faults; do not impose M-assisted read rules on ordinary LOAD.

@@ -1,0 +1,234 @@
+; Native first-release profile: two compile-time Thread bindings, eight
+; (U32, GT) entries per instance. No host dispatch, M grant or ISA change.
+; DR2: name (0 own Inbox, 1 peer Outbox). DR4: access/operation selector.
+; Retrieve: DR4=0 metadata, 1 oldest tuple, 2 outgoing metadata.
+; Save: DR4=1 append, 2 consume; DR8 expected revision.
+; DR3/CR1: message/payload. Snapshot CR5[1..3]=head,count,revision.
+; DR1 statuses: 0 OK, 1 EMPTY, 2 FULL, 3 BAD_BINDING, 4 BAD_OPERATION,
+; 5 CONFLICT, 6 EXHAUSTED. Corrupt/interrupted state HARDFAULTs.
+; DR4..15 obey normal CALL preservation. Only result CR1 survives RETURN.
+; Reserve CR5[0] for SR and CR5[1..3] for this non-reentrant working tuple.
+; State and Entries bindings are distinct RW and LS GTs to the same
+; private 64-word instance LUMP. Never return these capabilities.
+; Runtime word layout: 0 header, 1 dirty, 2 revision, 3 head, 4 count,
+; 5..12 messages. C-list rows 1..8 payloads; row 0 immutable SELF.
+abstraction ide.Amoeba {
+capabilities {
+    SELF E, app.ThreadA, app.ThreadB,
+    app.FlagStateA RW, app.FlagEntriesA LS,
+    app.FlagStateB RW, app.FlagEntriesB LS,
+    app.EntryA E, app.EntryB E, Boot.Thread
+}
+
+main method Start() {
+start_dispatch:
+    LOAD CR7, CR6, #1
+    TPERM CR7, EXACT, CR12
+    BRANCHEQ start_a
+    LOAD CR7, CR6, #2
+    TPERM CR7, EXACT, CR12
+    BRANCHNE start_bad
+    LOAD CR0, CR6, #8
+    BRANCH start_call
+start_a:
+    LOAD CR0, CR6, #7
+start_call:
+    LOAD CR7, NULL
+    CALL CR0, #0
+    LOAD CR2, CR6, #9
+    CHANGE CR2
+    BRANCH start_dispatch
+start_bad:
+    HARDFAULT "Amoeba Start: unbound Thread"
+}
+
+method Retrieve() {
+    MCMP DR2, #1
+    BRANCHHI retrieve_binding
+    MCMP DR4, #2
+    BRANCHHI retrieve_operation
+    ; Outbox only exposes metadata for append, never receiver payloads.
+    MCMP DR2, #1
+    BRANCHNE retrieve_select
+    MCMP DR4, #2
+    BRANCHNE retrieve_binding
+retrieve_select:
+    LOAD CR7, CR6, #1
+    TPERM CR7, EXACT, CR12
+    BRANCHEQ retrieve_a
+    LOAD CR7, CR6, #2
+    TPERM CR7, EXACT, CR12
+    BRANCHNE retrieve_binding
+    IADD DR9, DR0, #5
+    MCMP DR2, #0
+    BRANCHEQ retrieve_load
+    IADD DR9, DR0, #3
+    BRANCH retrieve_load
+retrieve_a:
+    IADD DR9, DR0, #3
+    MCMP DR2, #0
+    BRANCHEQ retrieve_load
+    IADD DR9, DR0, #5
+retrieve_load:
+    LOAD CR8, CR6, DR9
+    IADD DR9, DR9, #1
+    LOAD CR9, CR6, DR9
+    DREAD DR10, CR8, #1
+    MCMP DR10, #0
+    BRANCHNE retrieve_dirty
+    DREAD DR8, CR8, #2
+    DREAD DR6, CR8, #3
+    DREAD DR7, CR8, #4
+    MCMP DR6, #8
+    BRANCHHS retrieve_dirty
+    MCMP DR7, #8
+    BRANCHHI retrieve_dirty
+    DWRITE DR6, CR5, #1
+    DWRITE DR7, CR5, #2
+    DWRITE DR8, CR5, #3
+    MCMP DR4, #1
+    BRANCHNE retrieve_ok
+    MCMP DR7, #0
+    BRANCHEQ retrieve_empty
+    DREAD DR3, CR8, #5, DR6
+    IADD DR9, DR6, #1
+    ; Ordinary LOAD faults on an empty row. Inspect only to recognize NULL;
+    ; non-NULL values still pass through the machine's native LOAD checks.
+    DREAD DR10, CR8, #55, DR9
+    MCMP DR10, #0
+    BRANCHNE retrieve_payload
+    LOAD CR1, NULL
+    BRANCH retrieve_ok
+retrieve_payload:
+    LOAD CR1, CR9, DR9
+retrieve_ok:
+    IADD DR1, DR0, #0
+    RETURNAL #2
+retrieve_empty:
+    IADD DR1, DR0, #1
+    BRANCH retrieve_fail
+retrieve_binding:
+    IADD DR1, DR0, #3
+    BRANCH retrieve_fail
+retrieve_operation:
+    IADD DR1, DR0, #4
+retrieve_fail:
+    IADD DR3, DR0, #0
+    RETURNAL #0
+retrieve_dirty:
+    HARDFAULT "Amoeba Retrieve: interrupted or corrupt instance"
+}
+
+method Save() {
+    MCMP DR2, #1
+    BRANCHHI save_binding
+    MCMP DR4, #1
+    BRANCHLO save_operation
+    MCMP DR4, #2
+    BRANCHHI save_operation
+    MCMP DR2, #1
+    BRANCHNE save_select
+    MCMP DR4, #1
+    BRANCHNE save_binding
+save_select:
+    LOAD CR7, CR6, #1
+    TPERM CR7, EXACT, CR12
+    BRANCHEQ save_a
+    LOAD CR7, CR6, #2
+    TPERM CR7, EXACT, CR12
+    BRANCHNE save_binding
+    IADD DR9, DR0, #5
+    MCMP DR2, #0
+    BRANCHEQ save_load
+    IADD DR9, DR0, #3
+    BRANCH save_load
+save_a:
+    IADD DR9, DR0, #3
+    MCMP DR2, #0
+    BRANCHEQ save_load
+    IADD DR9, DR0, #5
+save_load:
+    LOAD CR8, CR6, DR9
+    IADD DR9, DR9, #1
+    LOAD CR9, CR6, DR9
+    DREAD DR10, CR8, #1
+    MCMP DR10, #0
+    BRANCHNE save_dirty
+    DREAD DR10, CR8, #2
+    MCMP DR10, DR8
+    BRANCHNE save_conflict
+    ; Never wrap the revision used to validate working snapshots.
+    IADD DR11, DR10, #1
+    MCMP DR11, #0
+    BRANCHEQ save_exhausted
+    DREAD DR6, CR8, #3
+    DREAD DR7, CR8, #4
+    MCMP DR6, #8
+    BRANCHHS save_dirty
+    MCMP DR7, #8
+    BRANCHHI save_dirty
+    MCMP DR4, #2
+    BRANCHEQ save_take
+    MCMP DR7, #8
+    BRANCHEQ save_full
+    IADD DR9, DR6, DR7
+    MCMP DR9, #8
+    BRANCHLO save_put_index
+    ISUB DR9, DR9, #8
+save_put_index:
+    ; Dirty is set before either data or GT mutation. Faults never roll back.
+    IADD DR10, DR0, #1
+    DWRITE DR10, CR8, #1
+    DWRITE DR3, CR8, #5, DR9
+    IADD DR9, DR9, #1
+    SAVE CR1, CR9, DR9
+    IADD DR7, DR7, #1
+    DWRITE DR7, CR8, #4
+    BRANCH save_publish
+save_take:
+    MCMP DR7, #0
+    BRANCHEQ save_empty
+    IADD DR10, DR0, #1
+    DWRITE DR10, CR8, #1
+    DWRITE DR0, CR8, #5, DR6
+    IADD DR9, DR6, #1
+    LOAD CR10, NULL
+    SAVE CR10, CR9, DR9
+    IADD DR6, DR6, #1
+    MCMP DR6, #8
+    BRANCHLO save_take_head
+    IADD DR6, DR0, #0
+save_take_head:
+    ISUB DR7, DR7, #1
+    DWRITE DR6, CR8, #3
+    DWRITE DR7, CR8, #4
+save_publish:
+    DWRITE DR11, CR8, #2
+    DWRITE DR0, CR8, #1
+    IADD DR8, DR11, #0
+    IADD DR1, DR0, #0
+    RETURNAL #2
+save_empty:
+    IADD DR1, DR0, #1
+    BRANCH save_fail
+save_full:
+    IADD DR1, DR0, #2
+    BRANCH save_fail
+save_binding:
+    IADD DR1, DR0, #3
+    BRANCH save_fail
+save_operation:
+    IADD DR1, DR0, #4
+    BRANCH save_fail
+save_conflict:
+    IADD DR1, DR0, #5
+    BRANCH save_fail
+save_exhausted:
+    IADD DR1, DR0, #6
+save_fail:
+    IADD DR3, DR0, #0
+    RETURNAL #0
+save_dirty:
+    HARDFAULT "Amoeba Save: interrupted or corrupt instance"
+}
+}
