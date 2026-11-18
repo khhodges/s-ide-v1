@@ -1737,37 +1737,30 @@ function _repositoryPrimaryLumps(lumps) {
 
 // Called by the sort <select> when the user changes sort order.
 window._lumpSortChanged = function(val) {
+    if (!['name', 'recent', 'compiled', 'mtbf'].includes(val)) return;
     _lumpSortOrder = val;
     try { localStorage.setItem('lumpSortOrder', val); } catch(e) {}
+    const list = document.getElementById('lumpsListContent');
+    if (!list) return;
     const sel = document.getElementById('lumpPickerSelect');
-    const _rlc = window.LumpRegistry ? window.LumpRegistry.getServerList() : [];
-    if (!sel || !_rlc.length) return;
-    const sorted = _lumpsSorted(_rlc);
-    const e = _escHtml;
-    let opts = `<option value="">— pick a lump —</option>`;
-    for (const lump of sorted) {
-        const token   = lump.token || '????????';
-        const name    = lump.abstraction || 'Unknown';
-        const lt      = (lump.lump_type    || '').toLowerCase();
-        const ct      = (lump.content_type || '').toLowerCase();
-        const typ     = lump.typ;
-        const isFloat = (lump.ns_slot === null || lump.ns_slot === undefined);
-        const badge   = lt === 'boot'                     ? '[BOOT]'
-                      : lt === 'namespace' || typ === 10  ? '[NS]'
-                      : ct === 'outform'   || typ === 3   ? '[OTF]'
-                      : ct === 'thread'    || typ === 2   ? '[THR]'
-                      : ct === 'inform'                   ? '[INF]'
-                      : isFloat && lt !== 'boot'          ? '[SAVED]'
-                      : '';
-        const nsSlot  = !isFloat ? `NS ${lump.ns_slot}` : '';
-        const ver     = lump.version   ? `v${lump.version}`    : '';
-        const size    = lump.lump_size ? `${lump.lump_size}w`  : '';
-        const dateStr = _lumpDateStr(lump);
-        const label   = [name, ver, badge, nsSlot, size, dateStr].filter(Boolean).join('  ');
-        const chosen  = window.LumpRegistry?.getCurrent() === token ? ' selected' : '';
-        opts += `<option value="${e(token)}"${chosen}>${e(label)}</option>`;
+    const metadata = new Map((window.LumpRegistry?.getServerList() || [])
+        .map(row => [row.token, row]));
+    const cards = Array.from(list.querySelectorAll('.lump-item[data-lump-token]'));
+    const byToken = new Map(cards.map(card => [card.dataset.lumpToken, card]));
+    // Move existing nodes: retain filters, exact revisions and event listeners.
+    // Never refresh detail, consume pending selection or add library-only rows.
+    const sorted = _lumpsSorted(cards.map(card =>
+        metadata.get(card.dataset.lumpToken) || {token: card.dataset.lumpToken}));
+    const options = new Map(Array.from(sel?.options || []).map(option => [option.value, option]));
+    const selected = sel?.value;
+    for (const row of sorted) {
+        const card = byToken.get(row.token);
+        card.parentNode.appendChild(card);
+        const option = options.get(row.token);
+        if (option) sel.appendChild(option);
     }
-    sel.innerHTML = opts;
+    if (sel) sel.value = selected;
+    _setLumpRepositoryCollapsed(false);
 };
 
 // ── Live Lump Banner ─────────────────────────────────────────────────────────
