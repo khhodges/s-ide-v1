@@ -854,3 +854,12 @@ single-Thread access to networked shared state.
 ownership and exit as releasing it after the Amoeba save. Keep admission
 serialized at the authoritative Room; naming methods alone is not a locking
 implementation. Failure handling remains separate from normal enter/exit.
+
+HardFault overrides all software rules, including RTC and Room ownership.
+
+**Why:** The owner explicitly clarified that software conventions cannot defer
+or prevent HardFault.
+
+**How to apply:** Describe RTC and enter/save/exit as normal-execution rules,
+not fault atomicity. A HardFault may interrupt before save or exit; do not
+promise rollback, automatic unlock, or completion of faulted software.
