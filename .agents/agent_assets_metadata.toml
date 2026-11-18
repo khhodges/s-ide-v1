@@ -2670,3 +2670,17 @@ mtime_ms = 1795020617255
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/ef363240-441c-4455-8773-f08862a8d8c4/5166e58a-9b9e-4b48-91f5-096acb38b330"
 storage_version_token = "1795020626940542"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "QMdkKE7nrIsU7Vr9OByrj"
+uri = "file://docs/single-fpga-xpoint-starter.md"
+type = "text"
+title = "Single-FPGA Xpoint starter"
+description = "Design draft: one abstraction, many directed sender–receiver pairs, and no Namespace slot per pair."
+logical_id = "923c1046-e51f-4f03-afe7-31e1bd0d55f3"
+content_hash = "sha256:5930a6f0f0f94f9c0a8452e17c471d0bd4dde5d4fdc3a501ca8fb645432a574b"
+size = 5777
+mtime_ms = 1795030745556
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/923c1046-e51f-4f03-afe7-31e1bd0d55f3/b7f3b50b-2be1-4e35-bfcf-597306235a59"
+storage_version_token = "1795030752587752"
+content_type = "text/markdown"
