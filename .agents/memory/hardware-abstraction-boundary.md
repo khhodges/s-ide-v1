@@ -38,6 +38,18 @@ grant every holder full-group RW or supersede SR-only M-control custody.
 Actual register mapping and bounded grants remain implementation decisions;
 this approval does not authorize ISA/RTL changes or hardware provisioning.
 
+The next-build Artix7 interface must cover all device registers required by
+the selected applications, including WukongCallHome's LED and UART accesses.
+
+**Why:** The user explicitly rejected omission of needed devices. The latest
+retained demonstration uses an isolated starter top, not the complete Wukong
+device interface; its narrower inventory is not the next-build requirement.
+
+**How to apply:** Reconcile application accesses, hardware register mapping,
+and capability bindings together. Consolidating Namespace entries must preserve
+needed device behavior rather than treating the demonstration's omissions as
+approved removals.
+
 The proposed single Artix7 MMIO interface must include named Ethernet and HDMI
 groups, alongside UART and the other ordinary peripherals.
 
