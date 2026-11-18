@@ -791,3 +791,16 @@ if method code is shared. Do not replace private instance C-lists with one
 unpartitioned global payload array. Code sharing, instance access, capacity,
 GT transport and synchronization are separate decisions; no ISA change was
 approved by the request to compare alternatives.
+
+For this phase, Queue synchronization relies on methods running atomically
+to completion under the scheduling rules.
+
+**Why:** The owner explicitly chose run-to-completion methods to keep the
+current phase simple.
+
+**How to apply:** Keep queue methods bounded and non-yielding; do not add
+locks, semaphores or ISA atomic-queue operations merely for this phase's
+synchronization. The execution path must actually enforce non-interleaving;
+do not claim a source-level no-yield convention alone proves it. Ordinary
+full/empty returns remain explicit. Faults do not imply transactional rollback.
+This resolves synchronization policy, not unrestricted GT transport semantics.
