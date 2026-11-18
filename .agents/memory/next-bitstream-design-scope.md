@@ -719,3 +719,16 @@ authoritative per-object ledger. Keep them consistent with allocation,
 reclamation and relocation; stale or overlapping entries must not allow double
 allocation. Size classes, queue representation and synchronization remain
 design decisions, not approved implementation details.
+
+Namespace slots may be preset to match queued free objects, so a queue can
+offer a prepared slot-and-memory-block pair.
+
+**Why:** The owner explicitly extended the background free-object queue design
+to include preset slots.
+
+**How to apply:** Preserve Namespace-local identity and slot authority. If a
+preset slot reserves an extent, scanning must not offer that same extent as
+an unassigned gap: available for handoff is distinct from physically
+unreserved. Do not expose usable authority before authorized allocation.
+Representation, initialization and handoff synchronization remain unresolved;
+this does not approve new ISA fields or cross-Namespace slot reuse.
