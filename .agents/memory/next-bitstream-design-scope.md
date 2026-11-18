@@ -830,3 +830,16 @@ that identity through the function-to-Amoeba call. Names alone confer no
 authority. Define a controlled working-state and save boundary before claiming
 fault safety: changing live memory and then saving its GT is not a protected
 commit. Exact retrieval/save ABI and failure guarantees remain to be specified.
+
+The execution model uses local run-to-completion on each FPGA and explicit
+single-thread locking for a networked abstraction's shared state.
+The same instance name may identify independent state in different Threads.
+
+**Why:** The owner distinguished local RTC serialization from networked access;
+local serialization does not serialize requests arriving from other FPGAs.
+
+**How to apply:** Scope local instance lookup by originating Thread identity.
+For shared networked state, require exclusive ownership across retrieve,
+modify and save at the authoritative service, not merely a client-local lock.
+Lock granularity and failure/disconnection handling remain unspecified;
+do not infer lock expiry or safe automatic takeover.
