@@ -843,3 +843,14 @@ For shared networked state, require exclusive ownership across retrieve,
 modify and save at the authoritative service, not merely a client-local lock.
 Lock granularity and failure/disconnection handling remain unspecified;
 do not infer lock expiry or safe automatic takeover.
+
+Express networked exclusive ownership as the software abstraction
+`Room.door.enter` and `Room.door.exit`; no ISA changes.
+
+**Why:** The owner explicitly named the software entry/exit model for
+single-Thread access to networked shared state.
+
+**How to apply:** Treat successful enter as acquiring exclusive Thread
+ownership and exit as releasing it after the Amoeba save. Keep admission
+serialized at the authoritative Room; naming methods alone is not a locking
+implementation. Failure handling remains separate from normal enter/exit.
