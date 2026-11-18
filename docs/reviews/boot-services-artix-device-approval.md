@@ -94,6 +94,10 @@ colour pixel framebuffer.
   device-owned FPGA block RAM rather than ordinary Namespace RAM.
 - Review storage ownership, access mechanism, bounds and update behavior before
   implementation. No unrestricted display-memory access is implied.
+- Identify the capabilities permitted to write the text buffer and control the
+  display before implementation. Review display-writer isolation explicitly:
+  a functioning text console does not by itself establish a trusted display
+  path or prove the origin of what the human sees.
 - Verify board connector/pin support, video timing, clock generation, resource
   utilization and timing closure before claiming a working HDMI device.
 
@@ -110,6 +114,12 @@ WukongCallHome requires LED writes, UART TX writes and UART STATUS reads.
 It must work through the new device map and reviewed capability bindings.
 Button support is an additional owner requirement; the examined
 WukongCallHome source itself does not read Button.
+
+WukongCallHome is an LED/UART regression check, not an acceptance test for
+Button, Timer, receiver, Ethernet or HDMI. Each other included device requires
+its own execution checks within the whole-Namespace run, in addition to its
+unit and boundary tests. "WukongCallHome passes" must not be reported as proof
+that the entire device map works.
 
 The November 11 combined demonstration bitstream is a bounded receiver/loader
 demonstration, not the complete next-build peripheral baseline. Its missing
@@ -129,25 +139,54 @@ moving to the next device. No parallel unreviewed device additions.
 
 ### Required gate
 
-1. **Freeze the candidate:** record the Namespace document and slot table,
+1. **Verify the starting inventory:** before extending the design, reconcile
+   the owner's reviewed 32-slot/17-populated inventory against the actual saved
+   Namespace. Record every difference for owner resolution. Do not silently
+   resize, renumber or force the saved design to match the recalled counts.
+   An unresolved baseline blocks advancement.
+2. **Freeze the candidate:** record the Namespace document and slot table,
    exact LUMP identities/revisions, bindings, register map, RTL source identity
    and relevant test configuration.
-2. **Check structure and authority:** validate slots 0–3, geometry, residency,
+3. **Reconcile byte offsets, word indices and decoder addresses:** for every
+   device group, enumerate its exact aligned register addresses, byte offsets
+   from the Artix7 base, word indices, and applicable capability bases/limits.
+   Check these against the ISA's address calculation and bound comparisons
+   and the selected RTL decoder before binding. For example, Timer's byte
+   reservation `0x060–0x07F` contains eight aligned positions at offsets
+   `0x060, 0x064, …, 0x07C`, corresponding to Artix7 word indices
+   `0x18–0x1F`; this does not imply all eight registers are implemented.
+   Record which positions are implemented and which remain reserved.
+4. **Audit every moved-address reference:** enumerate references in the
+   candidate's source, exact compiled LUMPs and capability bindings to the
+   relocated UART/Button interfaces. Prove that the selected candidate uses
+   the reviewed new addresses; a passing access at a new address alone is
+   insufficient. A stale reference can hit a reserved hole or a different
+   live device, especially receiver commit at `0x40000028`. Preserve historical
+   binaries; corrections require explicitly selected replacement artifacts,
+   not rewriting history.
+5. **Check structure and authority:** validate slots 0–3, geometry, residency,
    bounds, alignment, non-overlapping device definitions, protected M-control,
    and every required application/device reference.
-3. **Test the new device:** cover reset state, normal operations, boundaries,
+6. **Test the new device:** cover reset state, normal operations, boundaries,
    prohibited accesses, invalid/reserved offsets and device-specific side
    effects. Verify that unused hardware is not advertised as working.
-4. **Run whole-Namespace execution:** boot the complete candidate; exercise
+   Explicitly test the receiver/Button boundary: transaction/commit at
+   `0x40000028`, rejection of accesses into the reserved gap
+   `0x4000002C–0x4000002F`, and the Button group beginning at `0x40000030`.
+   Include misaligned accesses and prove rejected accesses cannot commit a
+   receiver transaction or trigger another device's side effects.
+7. **Run whole-Namespace execution:** boot the complete candidate; exercise
    the Boot Thread, required services and all included device abstractions.
-   Include WukongCallHome's LED and UART sequence.
-5. **Run regression and interference checks:** repeat previously accepted
+   Include WukongCallHome's LED and UART sequence and separate execution
+   checks for every other included device. Record device-by-device coverage;
+   neither one application's success nor isolated unit tests close this gate.
+8. **Run regression and interference checks:** repeat previously accepted
    device tests and relevant scheduler, fault and capability-isolation checks.
    Specifically test shared UART receiver/application arbitration: neither
    byte loss nor protocol interleaving may be hidden.
-6. **Check resource impact:** report total and incremental FPGA logic, block
+9. **Check resource impact:** report total and incremental FPGA logic, block
    RAM, clocks and timing as applicable. Include HDMI/Ethernet backing storage.
-7. **Record the outcome:** pass, fail or blocked, with exact evidence and
+10. **Record the outcome:** pass, fail or blocked, with exact evidence and
    limitations. A failure or missing required device blocks acceptance; do not
    relabel the incomplete candidate as a fully tested Namespace.
 
