@@ -182,7 +182,8 @@ def validate(document):
             if any(not 0 < binding[key] <= 65535 for key in ("entrySlot", "actorSlot")):
                 raise ValueError("Prepared Thread slots must fit the GT index field (1–65535)")
         if kind == "mmio":
-            if any(type(row.get(k)) is not int or not 0 <= row[k] <= 0xffffffff for k in ("address", "limit")):
+            unresolved = all(k in row and row[k] is None for k in ("address", "limit"))
+            if not unresolved and any(type(row.get(k)) is not int or not 0 <= row[k] <= 0xffffffff for k in ("address", "limit")):
                 raise ValueError("Invalid MMIO address/limit")
         if kind == "namespace" and slot != 1:
             raise ValueError("Namespace self belongs at slot 1")
@@ -263,6 +264,9 @@ def project(document, lumps):
             row.update(location=0, limit=4 * document["slotCount"] - 1)
         elif row["kind"] == "mmio":
             row["location"] = row["address"]
+            if row["address"] is None:
+                row["unresolved"] = True
+                warnings.append(f"{row['name']}: MMIO register range is not defined; design only")
         elif row["kind"] == "thread":
             row["allocationWords"] = row["words"]
         elif row["policy"] == "Resident":
@@ -334,6 +338,9 @@ class DesignStore:
         if type(bind_now) is not bool:
             raise ValueError("bind must be an explicit boolean")
         document = self.validate_profile(copy.deepcopy(payload["document"]))
+        if bind_now and any(r["kind"] == "mmio" and r["address"] is None
+                            for r in document["rows"]):
+            raise ValueError("Define the MMIO register range before binding; design remains unchanged")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with open(str(self.path)+".lock", "a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)

@@ -19,6 +19,16 @@ no capability and authorize no hardware change.
 
 All Artix7 peripherals, including MControl, belong to one hardware security group.
 
+For the next-build Boot.Services design, the user explicitly authorized replacing
+the individual MMIO entries with Artix7 at Slot 3, immediately after slots 0–2.
+
+**Why:** The user requested the actual saved layout, not merely a proposed list,
+and is reviewing changes one item at a time.
+
+**How to apply:** Preserve unrelated slots and capacity during this step. Do not
+invent the combined register range or treat this design edit as binding,
+activation, or hardware authorization. This supersedes the older LED-only Slot 3.
+
 **Why:** The user explicitly confirmed “they are all one hardware security group”
 after agreeing to distinguish interface organization from capability access.
 
