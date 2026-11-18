@@ -670,3 +670,12 @@ rejecting cross-Namespace Thread references.
 **How to apply:** Keep the background Thread local to the service Namespace.
 Review its entry program and Amoeba connection before making
 it runnable; do not repurpose Boot.Thread's boot/fault continuation implicitly.
+
+The owner approved ide.MControl at Slot 14 as a separate hardware entry,
+address 0xFFFFFF1C and limit 0, outside the Artix7 device window.
+
+**Why:** M-control is separately controlled through SR's intended W capability;
+placement approval does not grant access or authorize hardware activation.
+
+**How to apply:** Preserve this separation. Review and authorize actual
+capability binding separately; the saved MMIO descriptor is not an access grant.
