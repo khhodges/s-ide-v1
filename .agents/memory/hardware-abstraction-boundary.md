@@ -17,7 +17,9 @@ verification and authorized Namespace access. Describe unverified expansion
 categories explicitly as unknown, not supported. Resource descriptions grant
 no capability and authorize no hardware change.
 
-All Artix7 peripherals, including MControl, belong to one hardware security group.
+Artix7's ordinary peripherals belong to one hardware group. The user subsequently
+approved treating M-control as a separate architectural security-control case,
+outside the ordinary Artix7 MMIO window.
 
 For the next-build Boot.Services design, the user explicitly authorized replacing
 the individual MMIO entries with Artix7 at Slot 3, immediately after slots 0–2.
@@ -32,8 +34,9 @@ activation, or hardware authorization. This supersedes the older LED-only Slot 3
 **Why:** The user explicitly confirmed “they are all one hardware security group”
 after agreeing to distinguish interface organization from capability access.
 
-**How to apply:** Present LED, Button, Timer, UART, Ethernet, HDMI and MControl
-under Artix7, not as separate security groups. Group membership alone does not
+**How to apply:** Present LED, Button, Timer, UART, Ethernet and HDMI
+under Artix7; retain M-control separately at its existing architectural address.
+Group membership alone does not
 grant every holder full-group RW or supersede SR-only M-control custody.
 Actual register mapping and bounded grants remain implementation decisions;
 this approval does not authorize ISA/RTL changes or hardware provisioning.
