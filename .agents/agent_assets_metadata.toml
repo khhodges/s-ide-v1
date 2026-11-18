@@ -2586,3 +2586,17 @@ mtime_ms = 1794865524252
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/3fa1a93d-b3a7-4495-a19d-78a1bd93e4cc/a801ce18-f6ba-4b74-a86d-a21737d80ac4"
 storage_version_token = "1794865870866957"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "1SOGqoDOjySXMa6hliPYt"
+uri = "file://docs/reviews/boot-services-artix-device-approval.md"
+type = "text"
+title = "Boot.Services — Artix7 Device Approval"
+description = "Review draft: MMIO map, separate M-control, text-console HDMI, and whole-Namespace acceptance after every device addition."
+logical_id = "b37e73f9-f29e-4859-8e87-f98aa98c553a"
+content_hash = "sha256:795baf6114d1d2b0d61daf7a477528a738a2dc73ea069a3a83a2ec3945b1725e"
+size = 9167
+mtime_ms = 1795000020863
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/b37e73f9-f29e-4859-8e87-f98aa98c553a/ab012c96-c5fe-457e-a9e7-b411f8c1de2a"
+storage_version_token = "1795000039116135"
+content_type = "text/markdown"

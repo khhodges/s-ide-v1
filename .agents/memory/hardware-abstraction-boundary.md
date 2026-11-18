@@ -53,6 +53,17 @@ and capability bindings together. Consolidating Namespace entries must preserve
 needed device behavior rather than treating the demonstration's omissions as
 approved removals.
 
+The owner agreed to text-console HDMI first and requires the full Namespace
+to be tested after each device abstraction is added, one device at a time.
+
+**Why:** Device-only tests do not establish that the combined Namespace still
+works. The owner requested a Markdown contract for approval before proceeding.
+
+**How to apply:** Use `docs/reviews/boot-services-artix-device-approval.md` for
+the pending review. Preserve whole-Namespace regression gates and separately
+identify software, RTL and physical evidence. Do not infer approval of the
+document or hardware operations from agreement with these requirements.
+
 The proposed single Artix7 MMIO interface must include named Ethernet and HDMI
 groups, alongside UART and the other ordinary peripherals.
 
