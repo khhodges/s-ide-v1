@@ -65,6 +65,18 @@ its bindings with the approved map, and review method arguments and semantics
 one at a time. The example method name does not settle its ABI, authorize
 hardware programming, or waive whole-Namespace regression testing.
 
+The owner approved consolidating application UART ownership in WukongCallHome,
+while retaining Tunnel as a separate transport service that calls the driver.
+Only the shared driver should hold the application UART register capability.
+
+**Why:** Both services currently use UART; duplicated raw-register access risks
+interleaved diagnostic and transport traffic. Whole-service consolidation is
+not required merely because they share a device.
+
+**How to apply:** Review whole-message serialization and coexistence with the
+hardware loader/receiver, not just TX-ready polling. This is the agreed target
+architecture, not evidence that the saved LUMPs or their bindings implement it.
+
 The owner agreed to text-console HDMI first and requires the full Namespace
 to be tested after each device abstraction is added, one device at a time.
 
