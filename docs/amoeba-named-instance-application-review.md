@@ -1,8 +1,18 @@
 # Amoeba-Mediated Named Instance Application
 
-**Status: design draft for review — not an implemented API or an executable specification.**
+**Status: approved governing design for all future releases.**
 
-This document records the proposed software organization for reusable function
+**Approval: November 18, 2026 — KJHH**
+
+> Approved for all future releases 11/18/2026 KJHH
+
+Approval establishes the design rules and review constraints in this document
+for all future releases. It does not claim an implemented API or executable
+specification. Mechanisms explicitly left undecided, particularly in §§9–10,
+remain unresolved; approval does not select those mechanisms or certify an
+existing implementation.
+
+This document records the approved software organization for reusable function
 abstractions, Thread-local instances, and networked exclusive access. It does
 not authorize changes to the ISA, saved Namespace bindings, or hardware.
 Examples are conceptual pseudocode, not accepted CLOOMC syntax.
@@ -361,7 +371,7 @@ These are review points, not permission to expand the ISA:
 
 ## 10. Review findings — mechanisms remain undecided
 
-These findings refine the requirements; they do not approve an ABI, working-copy
+These approved findings refine the requirements; they do not select an ABI, working-copy
 scheme, ownership token, takeover protocol, or retry mechanism.
 
 ### 10.1 Origin identity versus delegated authority

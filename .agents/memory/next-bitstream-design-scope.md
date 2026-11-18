@@ -863,3 +863,17 @@ or prevent HardFault.
 **How to apply:** Describe RTC and enter/save/exit as normal-execution rules,
 not fault atomicity. A HardFault may interrupt before save or exit; do not
 promise rollback, automatic unlock, or completion of faulted software.
+
+The named-instance application design and its review constraints were approved
+on 2026-11-18 for all future releases, not only this bitstream candidate.
+
+**Why:** The owner explicitly approved the reviewed document for all future
+releases after incorporating the authority, RTC, fencing and retry findings.
+
+**How to apply:** Follow
+`docs/amoeba-named-instance-application-review.md` as the governing design:
+name-based application, Amoeba-controlled saves, scoped authority distinct
+from origin identity, local RTC, software Room exclusion, and overriding
+HardFault. Earlier proposals in this topic are historical where superseded.
+Explicitly undecided mechanisms remain open; design approval is neither
+implementation certification nor hardware-operation authorization.

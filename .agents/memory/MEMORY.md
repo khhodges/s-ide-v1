@@ -1,5 +1,5 @@
 - [Release without PassKeys](release-without-passkeys.md) — owner removed PassKeys from this release; supersedes earlier mandatory Mint/SR proof proposals.
-- [Next bitstream design scope](next-bitstream-design-scope.md) — separate two-Namespace/common-LUMP planning workspace; three-view Switch loop, no hardware authorization.
+- [Next bitstream and instance design](next-bitstream-design-scope.md) — two-Namespace candidate scope; Amoeba named-instance design approved 2026-11-18 for all future releases.
 - [Historical Amoeba-only test](amoeba-only-lazy-test.md) — original loader test; next FPGA candidate now starts with Amoeba and SecurityRegulator, all other code lazy.
 - [Amoeba read-only reclamation](amoeba-readonly-reclamation.md) — first reclaim step excludes mutable or modified bodies; continuation protection and slot identity remain required.
 - [CM KISS rule](cm-kiss-hard-fault.md) — default to hard fault; correct first-occurrence causes instead of adding recovery strategies; hardware never changes versions.
