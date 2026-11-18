@@ -53,6 +53,18 @@ and capability bindings together. Consolidating Namespace entries must preserve
 needed device behavior rather than treating the demonstration's omissions as
 approved removals.
 
+Each device driver is to access its registers through its device-control
+register region. WukongCallHome is the foundation for LED and UART support
+and should be extended with necessary methods such as `SendMessage(vars)`.
+
+**Why:** The owner explicitly specified this driver direction after approving
+the MMIO contract, rather than replacing the existing LED/UART foundation.
+
+**How to apply:** Reuse and review WukongCallHome's existing behavior, reconcile
+its bindings with the approved map, and review method arguments and semantics
+one at a time. The example method name does not settle its ABI, authorize
+hardware programming, or waive whole-Namespace regression testing.
+
 The owner agreed to text-console HDMI first and requires the full Namespace
 to be tested after each device abstraction is added, one device at a time.
 
