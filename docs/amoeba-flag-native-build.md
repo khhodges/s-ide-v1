@@ -51,20 +51,26 @@ Amoeba's C-list:
 | Row | Declaration | Required binding |
 |---|---|---|
 | 0 | SELF E | Amoeba's local Enter GT |
-| 1 | app.ThreadA | Exact current-generation Thread A identity, no data grant |
-| 2 | app.ThreadB | Exact current-generation Thread B identity, no data grant |
-| 3 | app.FlagStateA RW | A's private instance backing object, DATA RW |
-| 4 | app.FlagEntriesA LS | The same A object, capability LS |
-| 5 | app.FlagStateB RW | B's distinct private instance backing object, DATA RW |
-| 6 | app.FlagEntriesB LS | The same B object, capability LS |
-| 7 | app.EntryA E | Thread A application entry, method 0 |
-| 8 | app.EntryB E | Thread B application entry, method 0 |
+| 1 | ide.ThreadA | Exact current-generation Thread A identity, no data grant |
+| 2 | ide.ThreadB | Exact current-generation Thread B identity, no data grant |
+| 3 | ide.FlagStateA RW | A's private instance backing object, DATA RW |
+| 4 | ide.FlagEntriesA LS | The same A object, capability LS |
+| 5 | ide.FlagStateB RW | B's distinct private instance backing object, DATA RW |
+| 6 | ide.FlagEntriesB LS | The same B object, capability LS |
+| 7 | ide.EntryA E | Thread A application entry, method 0 |
+| 8 | ide.EntryB E | Thread B application entry, method 0 |
 | 9 | Boot.Thread | Supervisor Thread for explicit CHANGE after application return |
 
 Flag has SELF E and ide.Amoeba E. No committed-storage capabilities may be
 given to Flag or ordinary application code. A/B must be distinct Thread
 identities and their backing objects must be distinct, non-overlapping objects.
 Bindings are destination-local derivatives; the exported originals stay zero.
+
+The owner approved these declarations under the local `ide` node. Earlier
+downloads used undefined foreign `app.*` names and failed IDE compilation;
+use the corrected source, not that earlier embedded copy. The offline artifact
+build now validates the actual trusted hierarchy and records canonical leaves.
+This does not create the declared objects or grant destination authority.
 
 The Start root identifies the current Thread with existing TPERM EXACT against
 CR12, calls its configured application entry, then yields to the configured

@@ -14,10 +14,10 @@
 ; 5..12 messages. C-list rows 1..8 payloads; row 0 immutable SELF.
 abstraction ide.Amoeba {
 capabilities {
-    SELF E, app.ThreadA, app.ThreadB,
-    app.FlagStateA RW, app.FlagEntriesA LS,
-    app.FlagStateB RW, app.FlagEntriesB LS,
-    app.EntryA E, app.EntryB E, Boot.Thread
+    SELF E, ide.ThreadA, ide.ThreadB,
+    ide.FlagStateA RW, ide.FlagEntriesA LS,
+    ide.FlagStateB RW, ide.FlagEntriesB LS,
+    ide.EntryA E, ide.EntryB E, Boot.Thread
 }
 
 main method Start() {

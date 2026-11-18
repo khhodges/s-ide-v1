@@ -17,6 +17,17 @@ separate from permission admission, physical binding and runtime execution.
 Each IDE instance owns its leaves in the global dot.name hierarchy and may establish or change their permissions. Human users need not be identified. This supersedes the earlier human-ownership and universally frozen-owner-permissions assumptions.
 
 The project's chosen IDE node is `ide`; `ide1` was used while investigating save persistence.
+The owner also explicitly approved local `ide` ownership for the Amoeba/Flag
+candidate's Thread A/B, state/entries A/B, and application-entry A/B bindings,
+replacing the assistant's undefined foreign `app` declarations.
+
+**Why:** The generated candidates failed IDE compilation because raw offline
+compilation had skipped trusted ownership checks.
+
+**How to apply:** Use local declarations for these candidate bindings, not
+new foreign definitions or inferred aliases. This approval does not establish
+ownership of arbitrary `app` imports or authorize runtime binding.
+
 **Why:** The user explicitly chose to restore `ide` to match the existing `ide.*` source.
 **How to apply:** Do not leave temporary test node names saved. The approved local
 Thread aliases include `ide.Thread.2` and `ide.Thread.3`, mapped to `ide.Thread2`

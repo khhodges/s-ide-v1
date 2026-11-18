@@ -6,6 +6,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const Compiler = require('../simulator/cloomc_compiler');
 const Builder = require('../simulator/lump_builder');
+const Ownership = require('../simulator/capability_tokens');
 const ROOT = path.resolve(__dirname, '..');
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const bytesOf = words => {
@@ -19,6 +20,18 @@ const payload = {name:'payload', register:'CR1', kind:'capability', rights:[]};
 function compileSource(source, contracts = false) {
     const compiled = new Compiler().compile(source, []);
     if (compiled.errors.length) throw Error(JSON.stringify(compiled.errors));
+    // Release artifacts must satisfy the same trusted ownership policy as
+    // /api/compile. Raw fixture compilation below is not release admission.
+    if (contracts) {
+        const hierarchy = JSON.parse(fs.readFileSync(path.join(ROOT, 'server/ide-hierarchy.json'), 'utf8'));
+        const configuration = Ownership.validateHierarchyConfiguration(hierarchy);
+        if (!configuration.ok) throw Error(configuration.error);
+        for (const cap of compiled.capabilities) {
+            const decision = Ownership.checkLeafOwnership(cap, hierarchy);
+            if (decision.error) throw Error(decision.error);
+            if (decision.canonical) cap.canonical_leaf = decision.canonical;
+        }
+    }
     const packed = Builder.buildLump(compiled);
     const api = Builder.buildApiDefinition(compiled, packed.words);
     if (contracts) {
