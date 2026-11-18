@@ -766,3 +766,16 @@ queues containing prepared objects. Service PMM work through the shared
 round-robin background Thread; do not infer a new dedicated Thread. Queue
 representation, synchronization, completion delivery and the proposed method
 signatures remain to be agreed.
+
+Use a simple general-purpose GT queue abstraction across PMM and other
+abstractions, supporting GTs of any kind, type or condition.
+
+**Why:** The owner requested a reusable queue rather than queue mechanisms
+specialized to each PMM use.
+
+**How to apply:** Keep queue transport separate from object interpretation
+and consumer policy. Use independent queue instances for distinct purposes,
+including PMM's dedicated work queue. Preserve GT authority and representation
+through normal machine rules; do not resolve, mint or upgrade GTs in the queue.
+Empty/full status must be distinguishable from payload values. Method
+signatures, storage permissions and synchronization remain design proposals.
