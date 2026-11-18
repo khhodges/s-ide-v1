@@ -8358,6 +8358,155 @@
         "signature": "8dbc128975e3dc5a075e1233f3959e9f367973c8cea4c2d92e237637c4b85f56"
       },
       "identity_hash": "f538647b03c0b0a97ac35284674d938f5b31488a653de7ee80b62d1a7b80eb23"
+    },
+    "84e82cd564162398c50bd4baf253881e02ffd3ffa9451664dd04d2d1111041da": {
+      "binary_hash": "84e82cd564162398c50bd4baf253881e02ffd3ffa9451664dd04d2d1111041da",
+      "dot_name": "ide.Amoeba",
+      "issue_n": 1,
+      "abstraction": "ide.Amoeba",
+      "filename": "ide.Amoeba.1.a96ff89a.lump",
+      "compiled_at": 1795020785.7355597,
+      "portable_binding": {
+        "calls": [],
+        "dependencies": [
+          {
+            "name": "SELF",
+            "rights": [
+              "E"
+            ],
+            "relocation_row": 0,
+            "symbolic_self": true
+          },
+          {
+            "name": "ide.ThreadA",
+            "rights": [],
+            "relocation_row": 1,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.ThreadB",
+            "rights": [],
+            "relocation_row": 2,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.FlagStateA",
+            "rights": [
+              "R",
+              "W"
+            ],
+            "relocation_row": 3,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.FlagEntriesA",
+            "rights": [
+              "L",
+              "S"
+            ],
+            "relocation_row": 4,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.FlagStateB",
+            "rights": [
+              "R",
+              "W"
+            ],
+            "relocation_row": 5,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.FlagEntriesB",
+            "rights": [
+              "L",
+              "S"
+            ],
+            "relocation_row": 6,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.EntryA",
+            "rights": [
+              "E"
+            ],
+            "relocation_row": 7,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.EntryB",
+            "rights": [
+              "E"
+            ],
+            "relocation_row": 8,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.BootThread",
+            "rights": [],
+            "relocation_row": 9,
+            "symbolic_self": false
+          }
+        ],
+        "owner": "ide.Amoeba",
+        "schema": "church.symbolic-lump-binding/v1"
+      },
+      "trust_origin": "trusted-home-ide",
+      "compiler_identity": "Trusted Home IDE compiler",
+      "compiler_version": "server-compile-v1",
+      "compiler_record": {
+        "binary_hash": "84e82cd564162398c50bd4baf253881e02ffd3ffa9451664dd04d2d1111041da",
+        "source_hash": "71ee1515be2033530791985aba4f3e5236a7402683c3b46caaf80a8efa853f84",
+        "language": "javascript",
+        "compiler_identity": "Trusted Home IDE compiler",
+        "compiler_version": "server-compile-v1",
+        "compact_compile_context": {
+          "compiler_sha256": "03dfd75aade83fe0bb6eec1c783d6511f541b577a5afba12ed4e7b84693fa166",
+          "inputs": {
+            "language": "auto",
+            "_resolved_call_api_authorities": {},
+            "_ide_hierarchy": {
+              "node": "ide",
+              "aliases": {
+                "Thread.2": "ide.Thread2",
+                "Thread.3": "ide.Thread3",
+                "ide.Thread.2": "ide.Thread2",
+                "ide.Thread.3": "ide.Thread3",
+                "Boot.Thread": "ide.BootThread"
+              },
+              "definitions": {}
+            }
+          },
+          "source_language": "javascript"
+        },
+        "hardfault_sites": [
+          {
+            "offset": 18,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "Amoeba Start: unbound Thread",
+            "method": "Start",
+            "sourceLine": 42
+          },
+          {
+            "offset": 79,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "Amoeba Retrieve: interrupted or corrupt instance",
+            "method": "Retrieve",
+            "sourceLine": 119
+          },
+          {
+            "offset": 173,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "Amoeba Save: interrupted or corrupt instance",
+            "method": "Save",
+            "sourceLine": 232
+          }
+        ],
+        "signing_scheme": "church-compiler-hmac-sha256/v2",
+        "signing_key_id": "compiler-signing-secret/v1",
+        "signature": "7aca296f5ab81c6651919514c38ed6a8a160d5edb2186dd849b85d4456b0e109"
+      },
+      "identity_hash": "07c7e3dfeb54dcdeb56978496c4b81ba6ccc256f8fb698642f2bbe4378d4371f"
     }
   }
 }

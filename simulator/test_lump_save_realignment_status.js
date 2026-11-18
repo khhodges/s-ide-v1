@@ -9,7 +9,7 @@ function mount(state, storage = new Map()) {
     const node = tag => ({
         tag, children: [], style: {}, attributes: {},
         setAttribute(key, value) { this.attributes[key] = value; },
-        append(child) { this.children.push(child); },
+        append(...children) { this.children.push(...children); },
         replaceChildren() { this.children = []; },
     });
     const context = {
@@ -114,4 +114,20 @@ for (const state of [
     assert.equal(unassigned.context._savedLumpRealignment.reason, 'namespace-unassigned');
     dismissAndCheck(unassigned);
 }
-console.log('PASS saved-revision notices: no success popup even without dismissal storage; pending/error dismissal, retry and execution state preserved');
+const peer = mount({pending:false, retryInput,
+    message:'LUMP saved successfully. Simulation preparation incomplete. Peer Namespace references are design-only and unbound; binding requires an approved physical reference implementation.'});
+assert.match(peer.host.children[0].textContent, /LUMP saved\./);
+assert.match(peer.host.children[0].textContent, /You do not need to save again/);
+assert.doesNotMatch(peer.host.children[0].textContent, /physical reference implementation/);
+assert(!peer.host.children.some(n => n.textContent === 'Retry simulation preparation'),
+    'unsupported peer design must not offer a retry that cannot help');
+const detail = peer.host.children.find(n => n.tag === 'details');
+assert(detail && detail.children[0].textContent === 'Technical details');
+assert.match(detail.children[1].textContent, /physical reference implementation/);
+assert.equal(peer.context._savedLumpRealignment.privateReady, undefined,
+    'simpler notice must not authorize execution');
+const css = fs.readFileSync(__dirname + '/styles-lumps.css', 'utf8');
+assert.match(css, /animation: lump-save-spin/);
+assert.match(css, /prefers-reduced-motion/);
+assert(!css.includes('animation:app-pulse 1.4s'), 'old dot must not override the working spinner');
+console.log('PASS saved-revision notices: saved/unsupported clarity, retained details, progress spinner and execution barrier');

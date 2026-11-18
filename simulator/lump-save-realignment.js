@@ -5,6 +5,11 @@
     const dismissalKey = 'savedLumpRealignmentDismissedNotice';
     const readyMessage = 'LUMP saved and exact bytes admitted for private simulation. Admission does not certify complete C-list binding. Use Bind Namespace Design explicitly when binding is needed, then prepare fresh simulation. Run and Step do not bind references.';
     const unassignedMessage = 'LUMP saved to the library. It is not assigned to a Namespace entry. No further action is required to keep this saved version. To use it in simulation, add it and its required objects to a Namespace design in Builder, then bind and prepare that design.';
+    function preparationMessage(detail) {
+        return /Peer Namespace references/i.test(detail)
+            ? 'LUMP saved. This Namespace design contains peer links that simulation does not support yet. You do not need to save again.'
+            : 'LUMP saved. Simulation is not ready. Review the Namespace design before retrying simulation preparation. You do not need to save again.';
+    }
     let retryInput = null;
     let dismissedNotice = null;
     let restoredNotice = false;
@@ -55,12 +60,20 @@
                     : 'Previous report: ') + state.message;
         }
         host.append(document.createTextNode(message+' '));
-        if (!state.pending && retryInput && state.reason !== 'namespace-unassigned') {
+        if (!state.pending && retryInput && state.reason !== 'namespace-unassigned' &&
+                state.reason !== 'peer-namespace-unsupported') {
             const button=document.createElement('button');
             button.textContent='Retry simulation preparation';
             button.title='Update the existing Namespace assignment to this saved revision and prepare the simulator. Does not compile, save another LUMP, or run the program.';
             button.onclick=()=>realign(retryInput.response,retryInput.metadata).catch(()=>{});
             host.append(button);
+        }
+        if (!state.pending && state.detail) {
+            const details = document.createElement('details');
+            const summary = document.createElement('summary');
+            summary.textContent = 'Technical details';
+            details.append(summary, document.createTextNode(state.detail));
+            host.append(details);
         }
         const close = document.createElement('button');
         close.type = 'button';
@@ -95,6 +108,14 @@
             restoredPending = root._savedLumpRealignment.pending === true;
             retryInput = root._savedLumpRealignment.retryInput || null;
             root._savedLumpRealignment.pending = false;
+            const oldPrefix = 'LUMP saved successfully. Simulation preparation incomplete. ';
+            if (root._savedLumpRealignment.message?.startsWith(oldPrefix)) {
+                const detail = root._savedLumpRealignment.message.slice(oldPrefix.length);
+                root._savedLumpRealignment.detail = detail;
+                root._savedLumpRealignment.message = preparationMessage(detail);
+                if (/Peer Namespace references/i.test(detail))
+                    root._savedLumpRealignment.reason = 'peer-namespace-unsupported';
+            }
             // Refresh the wording of already-persisted successful statuses too.
             if (root._savedLumpRealignment.privateReady === true) {
                 root._savedLumpRealignment.message = readyMessage;
@@ -233,9 +254,11 @@
             barrier(null);
             return artifact;
         } catch (error) {
-            barrier({pending:false,reason:error.code,
+            barrier({pending:false,reason:/Peer Namespace references/i.test(error.message)
+                    ? 'peer-namespace-unsupported' : error.code,
+                detail:error.message,
                 message:error.code === 'namespace-unassigned' ? unassignedMessage :
-                    `LUMP saved successfully. Simulation preparation incomplete. ${error.message}`});
+                    preparationMessage(error.message)});
             // A display refresh must not disguise a committed artifact as a
             // failed save or clear the stale-execution barrier.
             throw error;

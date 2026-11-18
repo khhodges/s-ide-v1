@@ -168,7 +168,8 @@ function harness(fail, records=[artifact]) {
         assert.equal(retained.pending,false);
         assert.equal(retained.retryInput.response.lump_version,artifact.lump_version,
             'retry must not adopt a later unchanged save sharing the filename/hash');
-        assert.match(retained.message,/LUMP saved successfully. Simulation preparation incomplete/);
+        assert.match(retained.message,/LUMP saved\. Simulation is not ready/);
+        assert(retained.detail, 'technical reason retained separately from save success');
     }
     const legacy=harness();
     const unassigned=harness();

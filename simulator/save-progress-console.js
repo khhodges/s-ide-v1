@@ -199,6 +199,7 @@
         if (p) {
             p.hidden = false;
             p.dataset.state = 'pending';
+            p.setAttribute('aria-busy', 'true');
             p._title.textContent = title || 'Save LUMP';
             p._state.textContent = 'In progress';
             p._close.hidden = true;
@@ -222,6 +223,7 @@
         session.allowed = (nodes || []).filter(Boolean);
         session.waitingFor = session.allowed.length ? 'your approval' : session.waitingFor;
         if (panel) panel.dataset.state = session.allowed.length ? 'approval' : 'pending';
+        if (panel) panel.setAttribute('aria-busy', session.allowed.length ? 'false' : 'true');
         tick();
         place();
         return true;
@@ -243,6 +245,7 @@
         setListeners(false);
         if (panel) {
             panel.dataset.state = outcome;
+            panel.setAttribute('aria-busy', 'false');
             panel._state.textContent = t[0];
             panel._close.hidden = false;
             panel._wait.textContent = 'Total ' + fmt(now() - s.startedAt);

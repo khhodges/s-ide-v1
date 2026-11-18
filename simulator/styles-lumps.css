@@ -7233,6 +7233,26 @@ td.lump-hex-reg-other { text-decoration: underline dotted; }
 td.lump-hex-reg.lump-hex-diff-changed { background: rgba(245, 158, 11, 0.14); box-shadow: inset 3px 0 0 rgb(var(--reg)), inset 0 -2px 0 rgba(var(--reg), 0.55); }
 
 /* Save LUMP progress console (save-progress-console.js) */
+@keyframes lump-save-spin { to { transform: rotate(360deg); } }
+.spc-panel[data-state="pending"] .spc-state::before,
+#savedLumpRealignmentStatus[data-state="pending"]::before,
+button[aria-busy="true"]::before {
+    content: "";
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    margin-right: 8px;
+    vertical-align: middle;
+    animation: lump-save-spin .8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+    .spc-panel[data-state="pending"] .spc-state::before,
+    #savedLumpRealignmentStatus[data-state="pending"]::before,
+    button[aria-busy="true"]::before { animation: none; }
+}
 .spc-panel { position:fixed; right:16px; bottom:16px; z-index:100000; width:min(420px,calc(100vw - 32px)); max-height:45vh; display:flex; flex-direction:column; background:#0d0d18; border:1px solid #2a2a4a; border-left:3px solid #daa520; border-radius:6px; box-shadow:0 8px 24px rgba(0,0,0,.5); color:#c8c8e0; font-size:.78rem; }
 .spc-panel[hidden] { display:none; }
 .spc-head { display:flex; align-items:center; gap:.6rem; padding:.5rem .75rem; background:#151526; border-bottom:1px solid #2a2a4a; }
@@ -7244,7 +7264,6 @@ td.lump-hex-reg.lump-hex-diff-changed { background: rgba(245, 158, 11, 0.14); bo
 .spc-entry { display:flex; gap:.6rem; padding:2px 0; }
 .spc-at { color:#55557a; min-width:4.2em; text-align:right; }
 .spc-ok .spc-msg { color:#86efac; } .spc-error .spc-msg { color:#fca5a5; } .spc-unknown .spc-msg { color:#fbbf24; font-weight:700; }
-.spc-panel[data-state="pending"] .spc-state::before { content:""; display:inline-block; width:6px; height:6px; margin-right:5px; border-radius:50%; background:#daa520; animation:app-pulse 1.4s ease-in-out infinite; }
 .spc-panel[data-state="approval"] { border-left-color:#7ec8e3; }
 .spc-panel[data-state="error"] { border-left-color:#f87171; } .spc-panel[data-state="unknown"] { border-left-color:#fbbf24; } .spc-panel[data-state="success"] { border-left-color:#3fb950; }
 html.spc-locked body { cursor:progress; }
