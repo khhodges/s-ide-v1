@@ -656,16 +656,17 @@ explicit peer-Thread R-view proposal and its three-entry planning allowance.
 The historical 17-entry lower bound is therefore not the current slot target.
 
 **How to apply:** Keep Thread inspection within its owning Namespace and do
-not manufacture foreign Thread access for SR. Leave the withdrawn Slot 13
-Thread reference unassigned. The separately approved, unbound Slot 12
+not manufacture foreign Thread access for SR. Do not restore the withdrawn
+foreign Thread reference at Slot 13. The separately approved, unbound Slot 12
 Namespace reference does not authorize peer-table or peer-Thread inspection;
 review its permitted role separately before any runtime binding.
 
-The SYSTEM/service Namespace needs a background Thread of its own.
+The SYSTEM/service Namespace needs a background Thread of its own. The owner
+approved local SYSTEM.Thread at Slot 13, resident, initially 256 words / 1 KiB.
 
 **Why:** The owner explicitly stated this requirement immediately after
 rejecting cross-Namespace Thread references.
 
 **How to apply:** Keep the background Thread local to the service Namespace.
-Review its placement, size, entry program and Amoeba connection before making
+Review its entry program and Amoeba connection before making
 it runnable; do not repurpose Boot.Thread's boot/fault continuation implicitly.
