@@ -622,3 +622,13 @@ reviewed layout.
 **How to apply:** Reconcile the exact Namespace identity and reviewed inventory
 before making changes. These counts are user-supplied intent, not proof that a
 matching saved draft has been located.
+
+The next-build Boot.Services order after Artix7 is Amoeba at Slot 4,
+CapabilityTest at Slot 5, SelfTest at Slot 6, and WukongCallHome at Slot 7.
+
+**Why:** The owner explicitly requested Amoeba followed by the first test's
+three-abstraction loop in that order, using the latest compiled LUMP in each case.
+
+**How to apply:** Select exact latest compiled artifacts when preparing these
+entries, preserving unrelated rows. This design selection does not certify the
+loop against relocated bindings or authorize execution or hardware programming.
