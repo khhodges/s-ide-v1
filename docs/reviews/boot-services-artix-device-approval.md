@@ -1,8 +1,12 @@
 # Boot.Services — Artix7 devices and incremental Namespace acceptance
 
-**Status: AWAITING OWNER APPROVAL**
+**Status: OWNER APPROVED — V1 MMIO**
 
-This document records the proposed next-build hardware interface and acceptance
+**Approval date:** 2026-11-18 (11/18/2026)  
+**Approved by:** KJHH  
+**Approval statement:** “Approved as V1 MMIO on 11/18/2026 KJHH”
+
+This document records the approved next-build hardware interface and acceptance
 rules. It does not claim implementation, testing, bitstream qualification or
 physical installation. Approval of this document does not authorize FPGA
 programming, live activation, or replacement of saved application binaries.
@@ -215,6 +219,6 @@ Approval does **not** certify the current saved Namespace, authorize hardware
 programming, or approve unspecified register semantics and application rewrites.
 Those details remain subject to their individual reviews.
 
-**Owner decision:** Pending.
+**Owner decision:** Approved as V1 MMIO on 2026-11-18 by KJHH.
 
 **Implementation state:** Not authorized by this document alone.
