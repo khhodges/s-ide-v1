@@ -906,3 +906,15 @@ notation, assign a register to the second heap without evidence, or treat
 compile-time resolution as freezing mutable state. Preserve machine authority
 and HardFault precedence. This clarification does not approve the assistant's
 Dijkstra flag/turn proposal.
+
+Flag's named instance accepts and returns variables in arrival order (FIFO),
+not as a single-message flag that rejects every second pending arrival.
+The public interface has no Thread argument; the ISA supplies that context.
+
+**Why:** The owner agreed to removing the invented Thread parameter, then
+specified ordered arrival and return for flagName.
+
+**How to apply:** Preserve queued variable tuples in accepted arrival order
+and distinguish consuming the oldest tuple from peeking. Capacity/full status
+must be explicit; no silent overwrite. Do not treat the earlier proposed
+single-message mailbox or Raise/Lower behavior as the settled FIFO contract.
