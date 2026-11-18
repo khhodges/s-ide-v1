@@ -804,3 +804,15 @@ synchronization. The execution path must actually enforce non-interleaving;
 do not claim a source-level no-yield convention alone proves it. Ordinary
 full/empty returns remain explicit. Faults do not imply transactional rollback.
 This resolves synchronization policy, not unrestricted GT transport semantics.
+
+The owner proposed Amoeba's `Thread.Self.List(name, GT)` as a per-Thread
+instance list, passing the selected instance as a variable to the function
+abstraction.
+
+**Why:** Separate reusable function code from private instance state rather
+than requiring a copy of executable Queue code for every instance.
+
+**How to apply:** Treat the name as a local lookup and the selected GT as
+explicit instance authority. Retain each instance's private C-list and
+run-to-completion method policy. This is a design direction, not an existing
+Thread API, approved storage layout, or resolution of GT transport semantics.
