@@ -122,5 +122,26 @@ console.log('PASS Namespace catalog: exact historical selection, slot authority,
     direct = await scope._resolveNamespaceCatalog([],rows);
     assert.equal(direct.assigned.length,0,'direct resolution rejects substituted bytes');
     assert.equal(direct.unavailable.length,1);
+    scope.fetch = async () => ({ok:true,json:async () => [old,newer]});
+    scope.window._lumpLibraryBrowsing = false;
+    scope.window.NamespaceDesignV1.state.document = null;
+    for (const rejects of [false,true]) {
+        scope.window.NamespaceDesignV1.load = async () => {
+            if (rejects) throw Error('Namespace unavailable');
+        };
+        current = null;
+        await scope.renderLumps();
+        assert.match(nodes.lumpsListContent.innerHTML,/option value="87654321"/,
+            'saved library picker survives missing or failed Namespace load');
+        assert.match(nodes.lumpsListContent.innerHTML,/Selected Namespace is unavailable/);
+        assert.doesNotMatch(nodes.lumpsListContent.innerHTML,/data-lump-token="/,
+            'unavailable Namespace never invents assigned cards');
+        assert.equal(current,null,'library availability does not select a default');
+    }
+    scope.window._lumpLibraryBrowsing = true;
+    scope.window.NamespaceDesignV1.load = () => {throw Error('library must not load Namespace');};
+    await scope.renderLumps();
+    assert.match(nodes.lumpsListContent.innerHTML,/option value="87654321"/);
+    assert.doesNotMatch(nodes.lumpsListContent.innerHTML,/Selected Namespace is unavailable/);
     console.log('PASS catalog rendering: Namespace scope, separate library, empty selection and shared cache');
 })().catch(error => {console.error(error); process.exitCode = 1;});

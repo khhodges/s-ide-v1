@@ -1198,23 +1198,16 @@ async function renderLumps(options) {
     listEl.innerHTML = '<div class="lumps-loading">Loading lumps...</div>';
 
     try {
+        const libraryBrowsing = window._lumpLibraryBrowsing === true;
         const design = window.NamespaceDesignV1;
-        if (design && design.state.active && !design.state.document) {
-            await design.load();
+        let namespaceUnavailable = false;
+        if (!libraryBrowsing && design && design.state.active && !design.state.document) {
+            try { await design.load(); }
+            catch (_) { namespaceUnavailable = true; }
             if (window._lumpRepositoryRequestId !== requestId) return;
-            if (!design.state.document) {
-                if (!ownsFocus()) {
-                    listEl.textContent = 'Selected Namespace is unavailable. Open Namespace and retry.';
-                    return;
-                }
-                window.LumpRegistry.setCurrent(null);
-                _showUnresolvedExecutedLump({absName: 'Selected Namespace', cw: null});
-                listEl.textContent = 'Selected Namespace is unavailable. Open Namespace and retry; no catalog default was selected.';
-                return;
-            }
+            namespaceUnavailable = namespaceUnavailable || !design.state.document;
         }
         const namespaceSnapshot = JSON.stringify(_namespaceCatalogRows());
-        const libraryBrowsing = window._lumpLibraryBrowsing === true;
         // A Namespace may remain pinned after a newer save archives its
         // revision. History supplies metadata, never selection authority.
         const r = await fetch('/api/lumps/list?include_archived=1');
@@ -1226,7 +1219,7 @@ async function renderLumps(options) {
         const pickerLumps = lumps.filter(row => row.archived !== true);
         if (window._lumpRepositoryRequestId !== requestId) return;
         if (namespaceSnapshot !== JSON.stringify(_namespaceCatalogRows())) return renderLumps(options);
-        const catalog = libraryBrowsing ? {assigned: [], unavailable: []}
+        const catalog = libraryBrowsing || namespaceUnavailable ? {assigned: [], unavailable: []}
             : await _resolveNamespaceCatalog(lumps, JSON.parse(namespaceSnapshot));
         if (window._lumpRepositoryRequestId !== requestId) return;
         if (namespaceSnapshot !== JSON.stringify(_namespaceCatalogRows())) return renderLumps(options);
@@ -1324,6 +1317,9 @@ async function renderLumps(options) {
             : 'Selected Namespace — exact assigned LUMPs only.'}</p>` +
             `<button type="button" class="lump-hs-btn" onclick="toggleLumpLibrary()">${libraryBrowsing
                 ? 'Back to selected Namespace' : 'Browse unassigned library separately'}</button>`;
+        if (namespaceUnavailable) {
+            html += '<p role="status">Selected Namespace is unavailable. You can still inspect any saved LUMP below. Open Namespace to retry its assignments; no assignment or execution state has changed.</p>';
+        }
         if (!libraryBrowsing && catalog.unavailable.length) {
             html += '<p role="status">Assigned artifacts unavailable or ambiguous: ' +
                 catalog.unavailable.map(row => _escHtml(`${row.name || 'LUMP'} (slot ${row.slot})`)).join(', ') +

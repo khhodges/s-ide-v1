@@ -19,7 +19,9 @@ explicitly requested all LUMPs in the dropdown.
 
 **How to apply:** Treat explicit dropdown selection as library inspection,
 not assignment or execution authority. Keep archived revisions in History and
-preserve exact Namespace assignments.
+preserve exact Namespace assignments. An unavailable selected Namespace must
+not block catalog inspection; report that failure separately without inventing
+assignments or requiring a successful Namespace load in library mode.
 
 The user's 2026-10-19 clarification supersedes earlier automatic-latest defaults:
 “the selected Namespace list is the master list NOT some unseen catalog.”
