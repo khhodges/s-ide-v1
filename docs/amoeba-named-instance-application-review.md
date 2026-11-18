@@ -53,15 +53,21 @@ The lookup key is:
 (originating Thread identity, instance name)
 ```
 
-Thread identity must include its Namespace context and distinguish different
-lifetimes of a reused Thread. Amoeba must retain that originating identity
-through nested calls; entering Queue must not make Queue the instance owner.
-The identity must come from an authoritative execution context, not an
-unverified caller-supplied label.
+By architectural definition, the ISA supplies the originating Thread across
+nested calls and checks the function's authority for the requested instance.
+Amoeba uses that existing foundation; it does not invent a separate origin
+authentication protocol. Entering Queue does not make Queue the instance owner.
+
+Each Thread is an individual with its own name and private instance variables,
+managed by Amoeba. Thread names and instance-variable names are distinct:
+different Threads may use the same instance-variable name without sharing state.
+Namespace context and Thread lifetime remain part of the existing machine
+identity rules, not substitutes based on caller-supplied labels.
 
 A name is a selector, not a capability. Authority remains in the GTs and
 machine checks. Knowing another Thread's instance name does not grant access.
-The means of carrying and verifying origin across calls remains an ABI question.
+The software ABI must use the existing ISA-defined identity and authority
+correctly, rather than introduce a new identity or authority mechanism.
 
 Authenticated, lifetime-distinct origin is necessary, but is not sufficient
 authorization. Origin selects **whose environment** is being consulted;
@@ -285,10 +291,11 @@ a string is an application-level lookup key, not itself a lambda-bound
 variable. The originating Thread context is an additional software environment;
 ordinary beta-reduction does not automatically supply it.
 
-The question “where does `τ` come from, and how is it authenticated?” is exactly
-the origin-identity ABI question in §2 and §9. Authenticating `τ` still does
-not establish the function's access rights: authorization is an additional
-judgment, not a consequence of environment lookup or beta-reduction.
+Here `τ` comes from the ISA-defined originating Thread, as clarified in §2.
+The ISA also provides the function-authority checks. These are machine
+semantics beyond pure beta-reduction, not missing mechanisms to add to the
+architecture. Amoeba associates the Thread's private named variables with
+that existing context.
 
 ### 8.3 Model state explicitly
 
@@ -353,9 +360,9 @@ instructions.
 
 These are review points, not permission to expand the ISA:
 
-1. **Origin and lookup:** authoritative Thread identity through nested calls;
-   lifetime distinction and scoped function authorization; name representation,
-   scope, missing-name behavior, and instance creation. Resolve this first.
+1. **Thread-local lookup:** name representation, scope, missing-name behavior,
+   and instance creation, using existing ISA-defined originating-Thread and
+   authority semantics. Do not redesign that machine foundation.
 2. **Amoeba ABI:** retrieval/save inputs, results, access permissions, and
    how working state is isolated from committed state.
 3. **Instance layout:** standard C-list capacity, bookkeeping, initialization,
@@ -374,27 +381,23 @@ These are review points, not permission to expand the ISA:
 These approved findings refine the requirements; they do not select an ABI, working-copy
 scheme, ownership token, takeover protocol, or retry mechanism.
 
-### 10.1 Origin identity versus delegated authority
+### 10.1 Clarification: use ISA-defined origin and authority
 
-For `Thread A → Queue → Service S → Amoeba`, authenticating A answers which
-environment is selected. It does not automatically authorize S to read or
-change every instance in that environment.
+For `Thread A → Queue → Service S → Amoeba`, the ISA defines the originating
+Thread and checks function authority. The earlier review treated this as a
+missing architectural mechanism; the owner's clarification supersedes that
+interpretation. No new origin token or delegated-authority subsystem is
+required by this design.
 
-A protected execution identity is not inherently ambient authority. It becomes
-ambient authority if Amoeba treats the identity alone as unrestricted access.
-The software contract must specify how an operation's authority is scoped,
-passed or checked across nested calls, and prevent substitution or escalation.
-An explicit attenuated internal capability is a candidate, not a selected ABI.
-The public name-based interface can remain unchanged.
+Amoeba manages each individual Thread's own named private instance variables.
+It must use existing machine checks, not replace them with name matching or
+grant unrestricted access merely because a name is known. Reusing a Thread
+slot must respect existing lifetime rules when managing instance bindings.
 
-Namespace context and Thread lifetime must be authenticated. A reused Thread
-slot must not inherit old instance access merely because the name and slot
-match. This is the same reuse-invalidation concern encountered in object
-generation management, applied to the instance environment.
-
-Unforgeable origin and lifetime distinction are therefore necessary, not an
-“if and only if” proof of safety: authorization and controlled publication
-must also hold. Neither a string name nor a protected identity replaces them.
+The implementation task is to map the Amoeba interface onto that foundation
+and verify its use. This architectural clarification is not evidence that
+the new Amoeba methods have already been implemented or tested. Controlled
+publication through Save remains a separate software responsibility.
 
 ### 10.2 Local RTC constrains method content
 
@@ -439,9 +442,10 @@ relationship to state publication and their retention period must be defined;
 a lost reply must not turn an already committed Enqueue into a second Enqueue.
 No exactly-once guarantee is established here.
 
-The review priority is authenticated, lifetime-distinct origin **plus scoped
-authority**, followed by the save boundary. Ownership fencing and retry identity
-can then be designed against those contracts rather than assumed solved by them.
+The implementation priority is Thread-local instance management and the save
+boundary, using existing ISA identity and authority. Network ownership fencing
+and retry identity remain separate software contracts, not reasons to redesign
+the local machine foundation.
 
 ## 11. Review summary
 

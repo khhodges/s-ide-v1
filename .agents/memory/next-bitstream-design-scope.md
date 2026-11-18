@@ -877,3 +877,17 @@ from origin identity, local RTC, software Room exclusion, and overriding
 HardFault. Earlier proposals in this topic are historical where superseded.
 Explicitly undecided mechanisms remain open; design approval is neither
 implementation certification nor hardware-operation authorization.
+
+The ISA already defines originating Thread identity across nested calls and
+checks function authority for the requested instance. Do not present these
+as missing architectural mechanisms requiring a new origin-token subsystem.
+
+**Why:** The owner explicitly corrected that interpretation after approval:
+other Threads are individuals, each with its own name and private instance
+variable managed by Amoeba.
+
+**How to apply:** Implement Amoeba's per-Thread named instance management on
+the existing ISA foundation and verify that mapping. Preserve the distinction
+between a Thread's name and its instance-variable names; identical instance
+names in different Threads do not share state. This clarification supersedes
+earlier origin-ABI speculation, not the need for controlled state publication.
