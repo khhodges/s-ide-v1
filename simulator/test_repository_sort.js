@@ -41,6 +41,22 @@ for (const [mode, expected] of [['name',['a','b']],['compiled',['b','a']],
 beta.click();
 assert.equal(clicks,1,'existing card listeners survive');
 assert.equal(picker.options[1].textContent,'Beta pinned','pinned labels survive');
+const extra = document.createElement('option');
+extra.value = 'outside';
+extra.textContent = 'Unassigned';
+picker.appendChild(extra);
+scope.window._lumpSortChanged('compiled');
+assert.deepEqual([...picker.options].map(o=>o.value),['','outside','b','a'],
+    'all-saved dropdown sorts independently of filtered cards');
+assert.deepEqual(order(),['b','a']);
+assert.equal(picker.value,'b');
+let picked;
+scope.window.lumpPickerChanged = token => {picked=token;};
+vm.runInContext(source.slice(source.indexOf('window.lumpLibraryPickerChanged ='),
+    source.indexOf('window._lumpSortChanged =')),scope);
+scope.window.lumpLibraryPickerChanged('outside');
+assert.equal(picked,'outside');
+assert.equal(scope.window._lumpLibraryBrowsing,true,'unassigned choice opens in library inspection mode');
 picker.remove();
 scope.window._lumpSortChanged('name');
 assert.deepEqual(order(),['a','b'],'cards sort even without a legacy picker');

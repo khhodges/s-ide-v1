@@ -62,7 +62,10 @@ console.log('PASS Namespace catalog: exact historical selection, slot authority,
     assert.equal(current,null,'unassigned pending/history tokens cannot select a replacement');
     assert.match(nodes.lumpsListContent.innerHTML,/Selected Namespace/);
     assert.match(nodes.lumpsListContent.innerHTML,/12345678/);
-    assert.doesNotMatch(nodes.lumpsListContent.innerHTML,/87654321/);
+    assert.match(nodes.lumpsListContent.innerHTML, /option value="87654321"/,
+        'all-saved picker includes unassigned latest artifact');
+    assert.doesNotMatch(nodes.lumpsListContent.innerHTML, /data-lump-token="87654321"/,
+        'Namespace cards still retain exact assigned membership');
     assert.match(nodes.lumpsDetailContent.textContent,/No replacement/);
     scope.window.LumpRegistry.consumePending = () => null;
     scope.window._lumpLibraryBrowsing = true;
@@ -72,7 +75,11 @@ console.log('PASS Namespace catalog: exact historical selection, slot authority,
     scope.window._lumpLibraryBrowsing = false;
     scope.window.NamespaceDesignV1.state.document = {rows:[]};
     await scope.renderLumps();
-    assert.doesNotMatch(nodes.lumpsListContent.innerHTML,/12345678|87654321/);
+    assert.match(nodes.lumpsListContent.innerHTML,/option value="87654321"/,
+        'empty Namespace still has all-saved picker');
+    assert.doesNotMatch(nodes.lumpsListContent.innerHTML,/data-lump-token="/);
+    assert.doesNotMatch(nodes.lumpsListContent.innerHTML,/option value="12345678"/,
+        'archived history remains outside all-saved picker');
     // Opening detail while the list is in flight must not strand the loader
     // or let the late list response replace the user's detail/History tab.
     scope.window.NamespaceDesignV1.state.document = {rows};

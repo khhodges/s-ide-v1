@@ -11,6 +11,16 @@ The inspection/navigation rules below do not override that build requirement.
 Related: [Catalog grouping and compilation provenance](attention-compilation-provenance.md)
 records the approved expandable source/revision grouping and date/time requirements.
 
+The repository inspection dropdown must expose all saved non-archived LUMPs,
+including unassigned artifacts, independently of the selected Namespace cards.
+
+**Why:** On 2026-11-18 the owner could not find the latest saved Amoeba and
+explicitly requested all LUMPs in the dropdown.
+
+**How to apply:** Treat explicit dropdown selection as library inspection,
+not assignment or execution authority. Keep archived revisions in History and
+preserve exact Namespace assignments.
+
 The user's 2026-10-19 clarification supersedes earlier automatic-latest defaults:
 “the selected Namespace list is the master list NOT some unseen catalog.”
 Namespace navigation follows its exact assigned artifact, never a catalog-selected

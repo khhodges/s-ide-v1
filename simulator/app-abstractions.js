@@ -1223,6 +1223,7 @@ async function renderLumps(options) {
             nextAction: 'Check the IDE connection, then click Refresh.',
         });
         let lumps = await r.json();
+        const pickerLumps = lumps.filter(row => row.archived !== true);
         if (window._lumpRepositoryRequestId !== requestId) return;
         if (namespaceSnapshot !== JSON.stringify(_namespaceCatalogRows())) return renderLumps(options);
         const catalog = libraryBrowsing ? {assigned: [], unavailable: []}
@@ -1328,7 +1329,7 @@ async function renderLumps(options) {
                 catalog.unavailable.map(row => _escHtml(`${row.name || 'LUMP'} (slot ${row.slot})`)).join(', ') +
                 '. Check the Namespace assignments; no replacement was selected.</p>';
         }
-        if (!lumps || lumps.length === 0) {
+        if ((!lumps || lumps.length === 0) && pickerLumps.length === 0) {
             html += '<div class="lumps-placeholder">No LUMPs available in this view.</div>';
         } else {
             // Show one top-level artifact per canonical dot name: the latest
@@ -1337,9 +1338,10 @@ async function renderLumps(options) {
             // shared with another row.
             const _primaryLumps = libraryBrowsing ? _repositoryPrimaryLumps(lumps) : lumps;
             const _sortedLumps = _lumpsSorted(_primaryLumps.length ? _primaryLumps : lumps);
-            html += `<select id="lumpPickerSelect" class="lump-picker-select" onchange="lumpPickerChanged(this.value)">`;
-            html += `<option value="">— pick a lump —</option>`;
-            for (const lump of _sortedLumps) {
+            html += `<label for="lumpPickerSelect">All saved LUMPs — inspection only</label>`;
+            html += `<select id="lumpPickerSelect" class="lump-picker-select" onchange="lumpLibraryPickerChanged(this.value)">`;
+            html += `<option value="">— pick any saved lump —</option>`;
+            for (const lump of _lumpsSorted(pickerLumps)) {
                 const token = lump.token || '????????';
                 const name  = lump.dot_name || lump.abstraction || 'Unknown';
                 const lt    = (lump.lump_type    || '').toLowerCase();
@@ -1354,7 +1356,8 @@ async function renderLumps(options) {
                             : isFloat && lt !== 'boot'                     ? '[SAVED]'
                             : '';
                 const nsSlot  = !isFloat ? `NS ${lump.ns_slot}` : '';
-                const ver     = lump.version ? `v${lump.version}` : '';
+                const ver     = lump.lump_version != null ? `revision ${lump.lump_version}` :
+                    lump.version ? `v${lump.version}` : '';
                 const size    = lump.lump_size ? `${lump.lump_size}w` : '';
                 const dateStr = _lumpDateStr(lump);
                 const _isStubList = (!isFloat
@@ -1736,6 +1739,11 @@ function _repositoryPrimaryLumps(lumps) {
 }
 
 // Called by the sort <select> when the user changes sort order.
+window.lumpLibraryPickerChanged = function(token) {
+    if (token) window._lumpLibraryBrowsing = true;
+    return window.lumpPickerChanged(token);
+};
+
 window._lumpSortChanged = function(val) {
     if (!['name', 'recent', 'compiled', 'mtbf'].includes(val)) return;
     _lumpSortOrder = val;
@@ -1756,9 +1764,11 @@ window._lumpSortChanged = function(val) {
     for (const row of sorted) {
         const card = byToken.get(row.token);
         card.parentNode.appendChild(card);
-        const option = options.get(row.token);
-        if (option) sel.appendChild(option);
     }
+    // The all-saved picker has broader membership than Namespace cards.
+    const pickerRows = Array.from(options.keys()).filter(Boolean)
+        .map(token => metadata.get(token) || {token});
+    for (const row of _lumpsSorted(pickerRows)) sel.appendChild(options.get(row.token));
     if (sel) sel.value = selected;
     _setLumpRepositoryCollapsed(false);
 };
