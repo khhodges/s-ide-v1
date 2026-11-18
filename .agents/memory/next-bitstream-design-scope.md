@@ -679,3 +679,18 @@ placement approval does not grant access or authorize hardware activation.
 
 **How to apply:** Preserve this separation. Review and authorize actual
 capability binding separately; the saved MMIO descriptor is not an access grant.
+
+Namespace slots are the permanent authoritative records of used physical
+memory. PMM must scan the relevant Namespace slots to determine used extents
+and the free gaps within its managed physical-memory range, rather than
+maintaining a second per-object allocation ledger.
+
+**Why:** The owner explicitly rejected the proposed PMM state records as
+duplicating Namespace tables, then confirmed that scanning each Namespace's
+slots is a PMM method. The proposed Slot 15 state object was withdrawn.
+
+**How to apply:** Treat the existing record-based allocator as an implementation
+to reconsider, not the approved design. Empty slots represent table capacity,
+not free physical extents. Account for all relevant Namespaces without
+inferring cross-Namespace application authority. This agreement establishes
+the design principle, not authorization to bind, activate or program hardware.
