@@ -157,3 +157,4 @@
 - [SWITCH review boundary](switch-review-boundary.md) — retain existing ISA/RTL; direct Namespace and indexed incoming Thread proposals were withdrawn.
 - [SecurityRegulator method decisions](sr-method-review-index.md) — caller-register conversion, SetB, SetNear/SetFar and unchanged-ISA review boundaries.
 - [Common API return status](api-return-status.md) — every API RETURN uses DR1=0 success or nonzero fault code; HardFault remains separate.
+- [Amoeba tuple store review](amoeba-tuple-store-review.md) — one Thread per context; Read/Write pairs CR5 data with C-list GT rows before generic Q and Flag.
