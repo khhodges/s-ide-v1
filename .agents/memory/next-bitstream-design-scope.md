@@ -732,3 +732,14 @@ an unassigned gap: available for handoff is distinct from physically
 unreserved. Do not expose usable authority before authorized allocation.
 Representation, initialization and handoff synchronization remain unresolved;
 this does not approve new ISA fields or cross-Namespace slot reuse.
+
+The agreed allocation model distinguishes three categories: used, queued,
+and free.
+
+**Why:** The owner explicitly consolidated the PMM discussion into these
+three kinds after approving preset slots for queued objects.
+
+**How to apply:** Used memory backs objects in use; queued memory is reserved
+by prepared slots and available for authorized handoff; free memory is
+unreserved within the managed range. Keep these categories disjoint. They
+are allocation categories, not authorization to add an ISA type or slot bit.
