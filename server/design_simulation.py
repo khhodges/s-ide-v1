@@ -10,7 +10,7 @@ import math
 from pathlib import Path
 import struct
 
-from server.namespace_design_v1 import validate, FORMAT
+from server.namespace_design_v1 import validate, FORMAT, require_no_unbound_peers
 from server.simulation_preparation import artifact_bindings, _validate_body, _localize_portable
 from server.symbolic_binding import embedded_api
 from server.namespace_ascending_image import generate_image, build_fresh_thread_lump
@@ -105,6 +105,7 @@ def api_only(raw):
 
 
 def stage(cfg, document, directory, entry_slot, *, saved_bound_bodies=None):
+    require_no_unbound_peers(document)
     from server import boot_image
     source_bindings = bindings(document, directory)
     # Linkers may attach diagnostics to their binding objects. Keep a separate

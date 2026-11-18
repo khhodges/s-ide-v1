@@ -442,8 +442,8 @@
             const location=r.kind==='namespace'?0:r.kind==='mmio'?r.address:current?projection.location:null;
             const limit=r.kind==='namespace'?slotCount()*4-1:r.kind==='mmio'?r.limit:current?projection.limit:null;
             const select=r.kind==='lump'?`<select aria-label="Load policy for slot ${slot}" onchange="NamespaceDesignV1.policy(${slot},this.value)" style="margin-left:5px;background:#0d0d1a;color:#d0d0e8;border:1px solid #6b5320;border-radius:3px;font-size:0.68rem;padding:1px 3px;"><option ${r.policy==='Resident'?'selected':''}>Resident</option><option ${r.policy==='Lazy'?'selected':''}>Lazy</option></select>`:
-                `<span class="ns-fixed-policy">${r.kind==='mmio'?'Resident I/O register':r.kind==='thread'?'Resident · Thread':'Bootstrap'}</span>`;
-            const clear=r.kind==='lump'&&!r.boot?`<button class="btn btn-xs" onclick="NamespaceDesignV1.clear(${slot})" style="background:#2e1a1a;color:#f87171;border:1px solid rgba(248,113,113,0.35);margin-right:4px;font-size:0.65rem;padding:1px 5px;">Clear</button>`:'';
+                `<span class="ns-fixed-policy">${r.kind==='mmio'?'Resident I/O register':r.kind==='thread'?'Resident · Thread':r.kind==='namespace-reference'?'Resident · Peer reference (unbound)':'Bootstrap'}</span>`;
+            const clear=['lump','namespace-reference'].includes(r.kind)&&!r.boot?`<button class="btn btn-xs" onclick="NamespaceDesignV1.clear(${slot})" style="background:#2e1a1a;color:#f87171;border:1px solid rgba(248,113,113,0.35);margin-right:4px;font-size:0.65rem;padding:1px 5px;">Clear</button>`:'';
             const selection=r.selection||{};
             const versionCell=root._nsRenderSavedVersionCell({slot,name:r.name,
                 lump_version:selection.revision,filename:selection.filename,
@@ -458,6 +458,10 @@
             <td class="ns-entry-actions"><button class="btn btn-xs ns-inspect-btn" onclick="NamespaceDesignV1.inspect(${slot})">Inspect and resolve</button>${r.kind==='lump'?`<button class="btn btn-xs" style="background:#2d4a3e;color:#4ec9b0;border:1px solid rgba(78,201,176,0.35)" onclick="NamespaceDesignV1.assigned(${slot})">Open assigned LUMP</button>`:''}${select}${r.kind==='lump'?`<button class="btn btn-xs ns-identity-btn" style="background:#27233b;color:#c4a7ff;border:1px solid rgba(196,167,255,0.35);margin-left:5px;font-size:0.65rem;padding:1px 5px" onclick="NamespaceDesignV1.identity(${slot})">Identity</button>`:''}</td></tr>`;
         }
         html+='</tbody></table><p id="nsSaveLayoutNote" role="status"></p>';
+        html+=`<button class="btn" onclick="NamespaceDesignV1.peerReference()" ${state.loading||state.saving?'disabled':''}>Add peer Namespace reference</button>`;
+        html+=` <button class="btn" onclick="NamespaceDesignV1.save(false)" ${state.loading||state.saving?'disabled':''}>Save design only</button>`;
+        if(state.document.rows.some(r=>r.kind==='namespace-reference'))
+            html+='<p>Peer references remain unbound. Save design only preserves these entries without attempting binding or image preparation.</p>';
         html+=`<p>Slot 0 metadata · 1 Namespace self · 2 entry Thread. Other entries are customized for this Namespace.</p><label>Total slots (including metadata) <input type="number" min="16" max="4096" step="1" value="${slotCount()}" onchange="NamespaceDesignV1.capacity(this.value)" ${state.saving?'disabled':''}></label><p>${slotCount()*4} table words / ${slotCount()*16} bytes · CR15 table-only limit ${slotCount()*4-1}. Resizing is an unsaved design edit; it does not bind or activate an image.</p>`;
         host.innerHTML=(document.getElementById('namespaceHeaderStatus')?'':designStatus())+html;
         refreshHeader();
@@ -702,6 +706,17 @@
                     `<label style="display:block;margin:10px 0">${label} <input aria-label="${label}" value="${field==='address'?hex(row[field]):esc(row[field])}" ${state.saving?'disabled':''} onchange="NamespaceDesignV1.setMmio(${row.slot},'${field}',this.value)"></label>`).join('')}
                 <p>Policy: ${esc(row.policy)}. Changes affect this Namespace draft only. Save the Namespace to retain them.</p>
                 <p>Opening this designer does not read or write the device.</p>`;
+        } else if(row.kind==='namespace-reference') {
+            const projected=!state.dirty && state.projection?.rows.find(r=>r.slot===row.slot);
+            const target=projected?.peerTarget;
+            content+=`<h4>Peer Namespace reference — unbound</h4>
+                <p>Target: ${esc(target?.name||row.name)} · ${esc(row.peer.profile)} · saved design ${esc(row.peer.designId)}</p>
+                ${target?`<p>Current target table: ${target.slotCount} slots / ${target.tableWords} words.
+                    Target fingerprint: ${esc(target.fingerprint)}. This is descriptive saved-design information, not a physical binding.</p>`:''}
+                ${projected?.peerError?`<p role="alert">${esc(projected.peerError)}</p>`:''}
+                <p>References an existing table. Allocates no duplicate table or executable LUMP.
+                Address, extent and access rights remain unbound; no runtime authority is granted.</p>
+                <button class="btn" onclick="NamespaceDesignV1.peerReference(${row.slot})" ${state.saving?'disabled':''}>Change peer target</button>`;
         } else if(row.kind==='namespace') {
             content+=`<h4>Namespace table target</h4><p>${slotCount()} slots; four words per
                 entry. Metadata: ${metadata().map(hex).join(' · ')}.</p>
@@ -777,9 +792,44 @@
     function clear(slot) {
         if(state.saving) return;
         const row=state.document.rows.find(r=>r.slot===slot);
-        if(!row || row.kind!=='lump' || row.boot) return;
-        if(!root.confirm(`Remove ${row.name} from this design? Its saved LUMP and installed image will not be deleted.`)) return;
+        if(!row || !['lump','namespace-reference'].includes(row.kind) || row.boot) return;
+        if(!root.confirm(`Remove ${row.name} from this design? ${row.kind==='namespace-reference'?'The referenced Namespace will not be deleted.':'Its saved LUMP and installed image will not be deleted.'}`)) return;
         state.document.rows=state.document.rows.filter(r=>r.slot!==slot);
+        changed();
+    }
+    async function peerReference(slot) {
+        if(state.loading || state.saving || !state.document) return;
+        const documentAtStart=state.document;
+        try {
+            await loadCopies();
+            if(state.document!==documentAtStart || state.loading || state.saving) return;
+            const existing=state.document.rows.find(r=>r.slot===slot);
+            if(existing && existing.kind!=='namespace-reference') return;
+            const targetSlot=existing?slot:Array.from({length:slotCount()-3},(_,i)=>i+3)
+                .find(s=>!state.document.rows.some(r=>r.slot===s));
+            if(targetSlot==null) throw Error('No free Namespace slot is available.');
+            const peers=copies.filter(c=>c.id!==state.designId);
+            dialog(`Peer Namespace reference · Slot ${targetSlot}`,
+                '<p>Choose an existing saved Namespace. This creates an unbound design reference, not another table or runtime grant.</p>'+
+                (peers.length?peers.map(c=>`<p><button class="btn" onclick="NamespaceDesignV1.setPeerReference(${targetSlot},'${esc(c.id)}')">${esc(c.name)}</button></p>`).join(''):
+                    '<p>No other saved Namespace designs are available.</p>'));
+        } catch(error) { state.error=error.message; render(); }
+    }
+    function setPeerReference(slot, identifier) {
+        if(state.loading || state.saving || !state.document || !Number.isInteger(slot) ||
+                slot<3 || slot>=slotCount()) return;
+        const peer=copies.find(c=>c.id===identifier && c.id!==state.designId);
+        const existing=state.document.rows.find(r=>r.slot===slot);
+        if(!peer || (existing && existing.kind!=='namespace-reference')) return;
+        if(state.document.rows.some(r=>r.slot!==slot && r.name===peer.name)) {
+            root.alert('This Namespace already has an entry with that name.'); return;
+        }
+        const row={slot,name:peer.name,kind:'namespace-reference',policy:'Resident',
+            sequence:existing?.sequence||0,boot:false,authoring:{kind:'entry'},
+            peer:{profile:peer.profile,designId:peer.id}};
+        state.document.rows=state.document.rows.filter(r=>r.slot!==slot).concat(row)
+            .sort((a,b)=>a.slot-b.slot);
+        document.getElementById('namespaceDesignDialog')?.remove();
         changed();
     }
     async function edit(slot, preferred) {
@@ -954,7 +1004,7 @@
             render();
         }
     }
-    root.NamespaceDesignV1={state,render,refreshHeader,load,reloadSaved,save,edit,inspect,source,assigned,authoring,thread,threadSize,setThread,clear,setProfile,snapshot,renderRows,policy,boot,addFromOriginal,identity,capacity,advanceSavedRevision,newSelfTestRevision,bindingPreview,preview,selectCopy,duplicateNamespace,designQuery,prepareLoad,openObjectEditor,setMmio,showInformation};
+    root.NamespaceDesignV1={state,render,refreshHeader,load,reloadSaved,save,edit,inspect,source,assigned,authoring,thread,threadSize,setThread,clear,setProfile,snapshot,renderRows,policy,boot,addFromOriginal,identity,capacity,advanceSavedRevision,newSelfTestRevision,bindingPreview,preview,selectCopy,duplicateNamespace,designQuery,prepareLoad,openObjectEditor,setMmio,showInformation,peerReference,setPeerReference};
     if(typeof document!=='undefined') {
         root.NamespaceDesignV1.selectShared=selectShared;
         root.NamespaceDesignV1.selectionKey=selectionKey;

@@ -16,6 +16,8 @@ from server.binding_cleanup import serialized
 
 @serialized("directory")
 def binding_report(document, directory, fingerprint, *, bind_now=True, progress=None):
+    from server.namespace_design_v1 import require_no_unbound_peers
+    require_no_unbound_peers(document)
     directory = Path(directory)
     lists, candidates, rows, bodies = [], [], [], {}
     for placement in document["rows"]:

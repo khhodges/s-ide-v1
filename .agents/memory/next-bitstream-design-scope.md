@@ -627,6 +627,7 @@ The next-build Boot.Services order after Artix7 is Amoeba at Slot 4,
 CapabilityTest at Slot 5, SelfTest at Slot 6, and WukongCallHome at Slot 7,
 followed by SecurityRegulator at Slot 8, consolidated Mint at Slot 9, and
 PhysicalMemoryManager at Slot 10 and Tunnel at Slot 11, both with Lazy policy.
+Slot 12 references the existing AliceMallory.Application Namespace table.
 
 **Why:** The owner explicitly requested Amoeba followed by the first test's
 three-abstraction loop in that order, using the latest compiled LUMP in each case.
@@ -636,6 +637,8 @@ The owner agreed to one PMM service in Boot.Services for the shared physical
 pool, rather than independent allocator states in both Namespaces.
 The owner approved Tunnel's placement as a compiled design selection, not as
 certification of its incomplete transport or remote-call behavior.
+The owner approved explicit design-only peer-reference support for Slot 12:
+no duplicate table, inferred physical address, runtime grant or activation.
 
 **How to apply:** Select exact latest compiled artifacts when preparing these
 entries, preserving unrelated rows. This design selection does not certify the

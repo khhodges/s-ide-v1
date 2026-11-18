@@ -145,7 +145,7 @@ def validate(document):
     for row in rows:
         if not isinstance(row, dict) or set(row) - {
             "slot", "name", "kind", "policy", "sequence", "selection", "boot",
-            "words", "address", "limit", "authoring", "preparedThread",
+            "words", "address", "limit", "authoring", "preparedThread", "peer",
         }:
             raise ValueError("Unexpected Namespace row fields")
         slot, name = row.get("slot"), row.get("name")
@@ -158,8 +158,20 @@ def validate(document):
         if type(row.get("sequence")) is not int or not 0 <= row["sequence"] <= 511:
             raise ValueError("Invalid Namespace generation")
         kind = row.get("kind")
-        if kind not in ("namespace", "thread", "mmio", "lump"):
+        if kind not in ("namespace", "namespace-reference", "thread", "mmio", "lump"):
             raise ValueError("Invalid member kind")
+        if kind == "namespace-reference":
+            peer = row.get("peer")
+            if (slot < 3 or not isinstance(peer, dict) or
+                    set(peer) != {"profile", "designId"} or
+                    peer["profile"] not in ("ascending", "phase1") or
+                    not isinstance(peer["designId"], str) or
+                    not re.fullmatch(r"[a-f0-9]{32}", peer["designId"])):
+                raise ValueError("Peer Namespace reference requires a named saved design")
+            if any(k in row for k in ("selection", "address", "limit", "words", "preparedThread")):
+                raise ValueError("Peer Namespace reference cannot allocate or bind an object")
+        elif "peer" in row:
+            raise ValueError("Only a peer Namespace reference can name a peer design")
         if "authoring" in row:
             validate_authoring(row["authoring"], kind)
         if row.get("policy") not in ("Resident", "Lazy", "Hardware"):
@@ -250,6 +262,12 @@ def api_size(row, lumps):
     return allocation, warning
 
 
+def require_no_unbound_peers(document):
+    if any(r.get("kind") == "namespace-reference" for r in document["rows"]):
+        raise ValueError("Peer Namespace references are design-only and unbound; "
+                         "binding and image preparation require an approved physical reference implementation")
+
+
 def project(document, lumps):
     validate(document)
     rows, cursor, warnings = [], 4 * document["slotCount"], []
@@ -262,6 +280,10 @@ def project(document, lumps):
         row["location"] = None
         if row["kind"] == "namespace":
             row.update(location=0, limit=4 * document["slotCount"] - 1)
+        elif row["kind"] == "namespace-reference":
+            row.update(limit=None, unresolved=True)
+            warnings.append(f"{row['name']}: Peer Namespace reference is unbound; "
+                            "no duplicate table allocated")
         elif row["kind"] == "mmio":
             row["location"] = row["address"]
             if row["address"] is None:
@@ -315,9 +337,31 @@ class DesignStore:
         legacy = json.loads(self.legacy_path.read_text())
         return validate(seed(legacy))
 
+    def peer_summary(self, row):
+        from server.namespace_design_copies import resolve_store
+        peer = row["peer"]
+        target = resolve_store(peer["profile"], peer["designId"], self.lumps, self.legacy_path)
+        if target.path.resolve() == self.path.resolve():
+            raise ValueError("Peer Namespace reference cannot target its own design")
+        # Read only the target document, never recurse through its references.
+        document = target.read_document()
+        metadata = json.loads((target.path.parent / "metadata.json").read_text())
+        return dict(name=metadata["name"], profile=peer["profile"], designId=peer["designId"],
+                    fingerprint=digest(document), slotCount=document["slotCount"],
+                    tableWords=document["slotCount"] * 4)
+
     def response(self, document):
+        projection = project(document, self.lumps)
+        for row in projection["rows"]:
+            if row["kind"] != "namespace-reference":
+                continue
+            try:
+                row["peerTarget"] = self.peer_summary(row)
+            except (OSError, ValueError, TypeError, KeyError) as exc:
+                row["peerError"] = str(exc)
+                projection["warnings"].append(f"{row['name']}: Peer target unavailable: {exc}")
         return dict(ok=True, document=document, fingerprint=digest(document),
-                    persisted=self.path.exists(), projection=project(document, self.lumps))
+                    persisted=self.path.exists(), projection=projection)
 
     def read(self, binding_preview=False):
         document = self.read_document()
@@ -338,6 +382,12 @@ class DesignStore:
         if type(bind_now) is not bool:
             raise ValueError("bind must be an explicit boolean")
         document = self.validate_profile(copy.deepcopy(payload["document"]))
+        if bind_now:
+            require_no_unbound_peers(document)
+        previous = self.read_document()
+        for row in document["rows"]:
+            if row["kind"] == "namespace-reference" and row not in previous["rows"]:
+                self.peer_summary(row)  # New/edited references must name an existing peer.
         if bind_now and any(r["kind"] == "mmio" and r["address"] is None
                             for r in document["rows"]):
             raise ValueError("Define the MMIO register range before binding; design remains unchanged")
