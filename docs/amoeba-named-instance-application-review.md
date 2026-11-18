@@ -53,6 +53,13 @@ A name is a selector, not a capability. Authority remains in the GTs and
 machine checks. Knowing another Thread's instance name does not grant access.
 The means of carrying and verifying origin across calls remains an ABI question.
 
+Authenticated, lifetime-distinct origin is necessary, but is not sufficient
+authorization. Origin selects **whose environment** is being consulted;
+authority determines **which operation this function may perform on which
+instance**. A nested service must not acquire unrestricted access to the
+originating Thread's instance list merely because that identity accompanies
+the call. See §10.1 for the review finding and unresolved mechanism.
+
 ## 3. Local Queue example
 
 The caller invokes:
@@ -144,6 +151,10 @@ the entire retrieve–modify–save operation, including its nested calls.
 Serializing each individual Amoeba method alone is insufficient.
 
 Methods must be bounded and non-yielding within that protected local operation.
+No blocking I/O or network wait may occur inside this local RTC region.
+Any device interaction included there must have bounded, nonblocking behavior.
+These restrictions govern normal execution: an instruction may still HardFault,
+and the hardware fault path overrides the region immediately.
 RTC must actually be enforced by the execution model, not assumed from a
 method's name or source-code style.
 
@@ -184,6 +195,13 @@ Repeated messages, owner identity, disconnects, and recovery require an
 explicit software protocol. A timeout alone does not prove the old owner
 cannot later save. No automatic lease, takeover, or unlock policy is approved
 by this draft.
+
+The Room host is a single point of availability and trusted admission authority.
+Local RTC on that host does not provide replicated availability or failover.
+If ownership may be reassigned while a previous owner can still act, the
+save path must reject that previous owner's writes (fencing). A timeout alone
+cannot provide this. Ownership generations are one possible software mechanism,
+not an approved takeover policy or a proposed GT-format change.
 
 ## 7. HardFault is above the software model
 
@@ -257,6 +275,11 @@ a string is an application-level lookup key, not itself a lambda-bound
 variable. The originating Thread context is an additional software environment;
 ordinary beta-reduction does not automatically supply it.
 
+The question “where does `τ` come from, and how is it authenticated?” is exactly
+the origin-identity ABI question in §2 and §9. Authenticating `τ` still does
+not establish the function's access rights: authorization is an additional
+judgment, not a consequence of environment lookup or beta-reduction.
+
 ### 8.3 Model state explicitly
 
 Pure lambda calculus has no primitive mutable store, GT permission check,
@@ -321,7 +344,8 @@ instructions.
 These are review points, not permission to expand the ISA:
 
 1. **Origin and lookup:** authoritative Thread identity through nested calls;
-   name representation, scope, missing-name behavior, and instance creation.
+   lifetime distinction and scoped function authorization; name representation,
+   scope, missing-name behavior, and instance creation. Resolve this first.
 2. **Amoeba ABI:** retrieval/save inputs, results, access permissions, and
    how working state is isolated from committed state.
 3. **Instance layout:** standard C-list capacity, bookkeeping, initialization,
@@ -335,7 +359,81 @@ These are review points, not permission to expand the ISA:
 7. **Save and reply failures:** distinguish saved state from confirmed delivery;
    define behavior without assuming rollback or automatic retry.
 
-## 10. Review summary
+## 10. Review findings — mechanisms remain undecided
+
+These findings refine the requirements; they do not approve an ABI, working-copy
+scheme, ownership token, takeover protocol, or retry mechanism.
+
+### 10.1 Origin identity versus delegated authority
+
+For `Thread A → Queue → Service S → Amoeba`, authenticating A answers which
+environment is selected. It does not automatically authorize S to read or
+change every instance in that environment.
+
+A protected execution identity is not inherently ambient authority. It becomes
+ambient authority if Amoeba treats the identity alone as unrestricted access.
+The software contract must specify how an operation's authority is scoped,
+passed or checked across nested calls, and prevent substitution or escalation.
+An explicit attenuated internal capability is a candidate, not a selected ABI.
+The public name-based interface can remain unchanged.
+
+Namespace context and Thread lifetime must be authenticated. A reused Thread
+slot must not inherit old instance access merely because the name and slot
+match. This is the same reuse-invalidation concern encountered in object
+generation management, applied to the instance environment.
+
+Unforgeable origin and lifetime distinction are therefore necessary, not an
+“if and only if” proof of safety: authorization and controlled publication
+must also hold. Neither a string name nor a protected identity replaces them.
+
+### 10.2 Local RTC constrains method content
+
+The entire retrieve–modify–save call chain must satisfy the local RTC contract.
+No normal yield, blocking I/O, or network wait may be hidden in a nested call.
+Network waiting must occur outside such a local region under a separately
+defined protocol; Room ownership can remain held across those regions.
+
+This does not prohibit HardFault or require its deferral. HardFault interrupts
+the operation regardless of its position in the chain, as specified in §7.
+
+### 10.3 Room authority and stale owners
+
+One authoritative Room provides a simple serialization point, but also a
+failure and trust boundary. Replication, host replacement, and automatic
+recovery are not implicit features of that design.
+
+If reassignment is introduced, fencing must be checked where changes are
+actually saved—not only when a request enters the Room. Otherwise a delayed
+previous owner could publish after a new owner has been admitted.
+The correct response to loss of the authoritative host remains unspecified;
+this draft grants no permission to take over solely because a timer expired.
+
+### 10.4 One operation context, three distinct identities
+
+A possible simplification is a common software operation context containing:
+
+| Component | Distinguishes | Required check |
+|---|---|---|
+| Originating Thread identity and generation | Different Thread lifetimes, including Namespace context | Reject access based on an obsolete or substituted origin. |
+| Room ownership generation | Different grants of exclusive ownership | Reject writes from an owner whose grant is no longer valid. |
+| Request ID, scoped to its origin | A new operation versus a retry of the same operation | Recognize a repeated committed request rather than executing it again. |
+
+This is a candidate organization, not a wire format or a change to the 32-bit
+GT. The components have different lifetimes and must not be collapsed into
+one generation counter without a demonstrated protocol.
+
+A generation token alone cannot provide retry idempotency. Duplicate handling
+requires retained commit/result information, an operation that is explicitly
+idempotent, or another specified mechanism. If commit records are used, their
+relationship to state publication and their retention period must be defined;
+a lost reply must not turn an already committed Enqueue into a second Enqueue.
+No exactly-once guarantee is established here.
+
+The review priority is authenticated, lifetime-distinct origin **plus scoped
+authority**, followed by the save boundary. Ownership fencing and retry identity
+can then be designed against those contracts rather than assumed solved by them.
+
+## 11. Review summary
 
 > Reusable function abstractions operate on named instances. Amoeba resolves
 > each name in the originating Thread's environment and controls state saves.
