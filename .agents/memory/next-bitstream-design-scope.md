@@ -707,3 +707,15 @@ Background execution does not itself make concurrent relocation safe.
 Scheduling, safe relocation boundaries and exact min/max semantics still
 require review. This is a runtime requirement, not a request for an agent task
 or authorization to implement or activate compaction.
+
+Maintain convenient queues of free blocks in commonly requested sizes,
+organized in the background to speed allocation.
+
+**Why:** The owner explicitly proposed popular-sized free-object queues after
+establishing Namespace-authoritative scanning and GC-coordinated compaction.
+
+**How to apply:** Treat queues as derived availability indexes, not a second
+authoritative per-object ledger. Keep them consistent with allocation,
+reclamation and relocation; stale or overlapping entries must not allow double
+allocation. Size classes, queue representation and synchronization remain
+design decisions, not approved implementation details.
