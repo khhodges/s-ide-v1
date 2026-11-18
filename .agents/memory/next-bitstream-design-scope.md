@@ -816,3 +816,17 @@ than requiring a copy of executable Queue code for every instance.
 explicit instance authority. Retain each instance's private C-list and
 run-to-completion method policy. This is a design direction, not an existing
 Thread API, approved storage layout, or resolution of GT transport semantics.
+
+The owner subsequently corrected the public application interface: pass only
+the instance name (alongside operation arguments); the function abstraction
+retrieves the instance and saves state changes directly through Amoeba.
+This supersedes exposing the instance GT as the public function argument.
+
+**Why:** The owner requires Amoeba to save state changes for safety, rather
+than leaving publication to the caller or allowing uncontrolled instance writes.
+
+**How to apply:** Keep instance lookup scoped to the calling Thread and preserve
+that identity through the function-to-Amoeba call. Names alone confer no
+authority. Define a controlled working-state and save boundary before claiming
+fault safety: changing live memory and then saving its GT is not a protected
+commit. Exact retrieval/save ABI and failure guarantees remain to be specified.
