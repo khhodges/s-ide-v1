@@ -645,3 +645,18 @@ entries, preserving unrelated rows. This design selection does not certify the
 loop against relocated bindings or authorize execution or hardware programming.
 Review application-to-PMM service access separately; copying a GT across
 Namespaces does not establish a valid call path or allocator coordination.
+
+Namespace independence is a security principle: do not add direct
+cross-Namespace Thread references or local read-only aliases of another
+Namespace's Threads.
+
+**Why:** The owner explicitly rejected the proposed peer Boot.Thread view
+after initially approving its slot. This correction supersedes the earlier
+explicit peer-Thread R-view proposal and its three-entry planning allowance.
+The historical 17-entry lower bound is therefore not the current slot target.
+
+**How to apply:** Keep Thread inspection within its owning Namespace and do
+not manufacture foreign Thread access for SR. Leave the withdrawn Slot 13
+Thread reference unassigned. The separately approved, unbound Slot 12
+Namespace reference does not authorize peer-table or peer-Thread inspection;
+review its permitted role separately before any runtime binding.
