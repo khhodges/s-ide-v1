@@ -891,3 +891,18 @@ the existing ISA foundation and verify that mapping. Preserve the distinction
 between a Thread's name and its instance-variable names; identical instance
 names in different Threads do not share state. This clarification supersedes
 earlier origin-ABI speculation, not the need for controlled state publication.
+
+Use the owner's Taxi model: Amoeba is the driver owning the computation as
+an execution context; passengers choose the route and functions. Amoeba sets
+the rules and sustains each Thread's individuality through two tuple heaps:
+data on CR5 and a second heap for function abstractions, both resolved at
+compile time for now.
+
+**Why:** The owner returned to this model to clarify the organization after
+the discussion of per-Thread flags.
+
+**How to apply:** Do not infer runtime string lookup from named-instance
+notation, assign a register to the second heap without evidence, or treat
+compile-time resolution as freezing mutable state. Preserve machine authority
+and HardFault precedence. This clarification does not approve the assistant's
+Dijkstra flag/turn proposal.

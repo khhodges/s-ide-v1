@@ -38,6 +38,29 @@ organization. The exact software ABI and its implementation still need review.
 
 ## 2. Names, instances, and authority
 
+### Taxi model and compile-time tuple environments
+
+Amoeba is the taxi driver: it owns the computation as an execution context,
+sets the software rules, and sustains each Thread's individuality. The
+passengers choose the route and the functions performed within those rules.
+This software ownership does not override ISA authority or HardFault.
+
+The current design uses two tuple heaps:
+
+- A data tuple heap on CR5.
+- A tuple heap for function abstractions.
+
+Both are resolved at compile time for this phase. Source-level names therefore
+need not imply runtime string lookup or a dynamic global registry. Mutable
+instance values remain runtime state; compile-time resolution does not freeze
+their values or bypass machine authority checks.
+
+The second heap's register assignment and the exact tuple layouts are not
+specified by this clarification. It introduces no new ISA instruction and
+does not select the previously discussed Dijkstra-flag proposal.
+
+### Thread-local instance bindings
+
 Conceptually, each Thread has:
 
 ```text
