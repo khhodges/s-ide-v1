@@ -779,3 +779,15 @@ including PMM's dedicated work queue. Preserve GT authority and representation
 through normal machine rules; do not resolve, mint or upgrade GTs in the queue.
 Empty/full status must be distinguishable from payload values. Method
 signatures, storage permissions and synchronization remain design proposals.
+
+Each Queue instance holds a private, standard-sized C-list and requires its
+own LUMP instance.
+
+**Why:** The owner explicitly established per-instance C-list custody while
+asking for organization alternatives with and without ISA changes.
+
+**How to apply:** Preserve independent instance storage and ownership even
+if method code is shared. Do not replace private instance C-lists with one
+unpartitioned global payload array. Code sharing, instance access, capacity,
+GT transport and synchronization are separate decisions; no ISA change was
+approved by the request to compare alternatives.
