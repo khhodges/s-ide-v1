@@ -918,3 +918,14 @@ specified ordered arrival and return for flagName.
 and distinguish consuming the oldest tuple from peeking. Capacity/full status
 must be explicit; no silent overwrite. Do not treat the earlier proposed
 single-message mailbox or Raise/Lower behavior as the settled FIFO contract.
+
+The requested application model gives participating Threads Amoeba as their
+execution root and at least one Flag FIFO for communication.
+
+**Why:** The owner consolidated the individual Thread model into a concurrent,
+distributed application and requested the Amoeba/Flag design for native CLOOMC.
+
+**How to apply:** Preserve private per-Thread state with explicit authorized
+communication bindings. Method names, endpoint implementation, GT transport,
+and save mechanism in the release design remain proposals until settled;
+do not confuse a local native demonstration with working network transport.

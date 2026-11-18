@@ -2614,3 +2614,17 @@ mtime_ms = 1795013953359
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/0d1699e5-bbf4-4b87-9554-46cc1ecaeb6e/558d1bcb-6145-473e-9b7b-6ed111ee4def"
 storage_version_token = "1795013960131683"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "lBs8eJCU60uuPb1UNdOfo"
+uri = "file://docs/amoeba-flag-next-release-design.md"
+type = "text"
+title = "Amoeba & Flag — Next Release Design"
+description = "Native CLOOMC design covering methods, FIFO tuples, Thread communication, save boundaries, and acceptance evidence."
+logical_id = "08ce9e1d-c0b7-413e-b6a6-9460309fe7b7"
+content_hash = "sha256:20134c2a344b6fdfd56692e3ff5bc4155ac509b90a1f6b7132bfcce237bd267a"
+size = 14812
+mtime_ms = 1795018679995
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/08ce9e1d-c0b7-413e-b6a6-9460309fe7b7/7e572799-5b81-405a-a2d4-e5e2595f3c04"
+storage_version_token = "1795018701965015"
+content_type = "text/markdown"
