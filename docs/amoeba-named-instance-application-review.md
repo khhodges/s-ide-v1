@@ -1,0 +1,348 @@
+# Amoeba-Mediated Named Instance Application
+
+**Status: design draft for review — not an implemented API or an executable specification.**
+
+This document records the proposed software organization for reusable function
+abstractions, Thread-local instances, and networked exclusive access. It does
+not authorize changes to the ISA, saved Namespace bindings, or hardware.
+Examples are conceptual pseudocode, not accepted CLOOMC syntax.
+
+## 1. Purpose and agreed direction
+
+Separate reusable executable code from the persistent state of each instance:
+
+- A function abstraction implements operations.
+- Each instance has its own state LUMP and private, standard-sized C-list.
+- Amoeba manages the originating Thread's named instance references and saves
+  changes to instance state.
+- The public function call supplies an instance **name**, not an instance GT.
+  Other operation arguments still pass normally.
+- The function retrieves and saves directly through Amoeba; its caller does
+  not perform the save.
+- Local execution follows run-to-completion (RTC).
+- Networked shared state uses software `Room.door.enter` and `Room.door.exit`.
+- **HardFault overrides all software rules.**
+
+No new instruction or implicit contextual CALL behavior is required by this
+organization. The exact software ABI and its implementation still need review.
+
+## 2. Names, instances, and authority
+
+Conceptually, each Thread has:
+
+```text
+Thread.Self.List(name, GT)
+```
+
+This associates a local instance name with a capability to its state. It is
+not a global registry and is not yet a specified machine storage layout.
+
+The lookup key is:
+
+```text
+(originating Thread identity, instance name)
+```
+
+Thread identity must include its Namespace context and distinguish different
+lifetimes of a reused Thread. Amoeba must retain that originating identity
+through nested calls; entering Queue must not make Queue the instance owner.
+The identity must come from an authoritative execution context, not an
+unverified caller-supplied label.
+
+A name is a selector, not a capability. Authority remains in the GTs and
+machine checks. Knowing another Thread's instance name does not grant access.
+The means of carrying and verifying origin across calls remains an ABI question.
+
+## 3. Local Queue example
+
+The caller invokes:
+
+```text
+Queue.Enqueue("PMM.Work", itemGT)
+Queue.Dequeue("PMM.Work")
+Queue.Peek("PMM.Work")
+Queue.GetInfo("PMM.Work")
+```
+
+The proposed method family is illustrative; its register signatures and
+capacity are not yet fixed.
+
+Internally, the operation has this shape:
+
+```text
+Queue.Enqueue(name, itemGT):
+    working = Amoeba.Retrieve(name)
+    if working.queue is full:
+        return FULL
+    append itemGT to working.queue
+    Amoeba.Save(name, working)
+    return SUCCESS
+```
+
+`Retrieve` and `Save` are provisional interface names. This pseudocode assumes
+successful retrieval and save; a rejected retrieval or save must not report
+operation success. HardFault takes the hardware fault path instead.
+
+For Dequeue, the removed item is delivered as a successful result only after
+the changed queue has been saved. Empty and full are explicit ordinary results:
+they are not inferred from a NULL payload.
+
+The common API convention remains **DR1 = 0 for success, nonzero for ordinary
+failure**. HardFault is distinct from an ordinary status return.
+
+### Instance storage
+
+Each Queue instance retains its own C-list and queue bookkeeping, such as
+head, tail, and count. The function code is reusable; it does not implicitly
+select one global mutable queue.
+
+This replaces the proposal to pass an instance GT in the public call. GTs may
+still be used internally through authorized Amoeba operations.
+
+### Save is a real boundary, not a notification
+
+Amoeba must control publication of changed state. Returning unrestricted
+write access to committed memory, allowing the function to modify it, and
+then saving its GT would not establish this boundary.
+
+A working copy or an equivalent controlled-update mechanism is needed.
+The mechanism is **not yet selected**. In particular, this draft does not
+promise an atomic multiword save, persistent storage across power loss,
+rollback, or crash recovery merely because it uses the word “Save.”
+
+## 4. Telecommunications example: one name, many Threads
+
+```text
+Connection A Thread:
+    Queue.Enqueue("ReceiveQueue", packetA)
+
+Connection B Thread:
+    Queue.Enqueue("ReceiveQueue", packetB)
+```
+
+Amoeba resolves these as:
+
+```text
+(Thread A, "ReceiveQueue") → A's instance
+(Thread B, "ReceiveQueue") → B's instance
+```
+
+The same application code and function abstraction serve both connections.
+Each Thread has independent persistent instance state without generating
+connection-specific names in application code.
+
+On one FPGA the Threads take turns. Across multiple FPGAs, independent
+instances may execute in parallel. Identical names do not imply shared state.
+Explicitly sharing an instance is a separate authority and synchronization
+decision. Code reuse does not itself authorize cross-Namespace physical
+sharing of executable LUMPs or mutable state.
+
+## 5. Local run-to-completion
+
+For this phase, normal scheduling must not interleave competing access during
+the entire retrieve–modify–save operation, including its nested calls.
+Serializing each individual Amoeba method alone is insufficient.
+
+Methods must be bounded and non-yielding within that protected local operation.
+RTC must actually be enforced by the execution model, not assumed from a
+method's name or source-code style.
+
+This prevents normal scheduling races on one FPGA. It does not provide
+network-wide exclusion, fault atomicity, or immunity from HardFault.
+
+## 6. Networked abstraction: Room and its door
+
+A shared networked instance requires exclusive access beyond each FPGA's
+local RTC:
+
+```text
+Room.door.enter(roomName)
+    Retrieve the protected instance through Amoeba
+    Apply the operation
+    Save changes through Amoeba
+Room.door.exit(roomName)
+```
+
+These are software operations, not instructions.
+
+- Successful `enter` admits one owning Thread.
+- Other contenders wait or receive an explicitly defined non-admission result.
+- Ownership covers retrieval, modification, and save.
+- Normal `exit` releases ownership after a successful save.
+- The authoritative Room serializes admission and release using local RTC.
+  A client-local lock cannot protect against other FPGAs.
+
+Waiting need not mean spinning inside a local RTC method: the software waiting
+protocol remains to be specified and must allow the owner to make progress.
+
+A Room may protect one shared instance so unrelated instances can proceed
+independently; exact lock granularity remains a review choice. The enclosing
+network operation can span multiple local RTC calls while Room ownership
+remains held.
+
+Repeated messages, owner identity, disconnects, and recovery require an
+explicit software protocol. A timeout alone does not prove the old owner
+cannot later save. No automatic lease, takeover, or unlock policy is approved
+by this draft.
+
+## 7. HardFault is above the software model
+
+**HardFault overrides RTC, Room ownership, and Amoeba's operation sequence.**
+Software may not postpone it to reach Save or Exit.
+
+| Fault point | What may be concluded |
+|---|---|
+| Before Save | The operation did not complete successfully; retained-state safety depends on the working-state mechanism. |
+| During Save | Completion or all-or-nothing publication cannot be assumed without a specified save implementation. |
+| After Save, before Exit | State may be saved while Room ownership remains held. |
+| After Save, before reply delivery | The caller may not know whether its operation committed. |
+
+HardFault implies neither rollback nor automatic unlock. It does not authorize
+resuming the faulted operation. Hardware fault handling remains authoritative;
+subsequent software must handle the resulting state under a separately defined
+policy. Network retries must not silently duplicate a successful operation.
+
+## 8. Relationship to lambda calculus
+
+### 8.1 Abstraction and application
+
+The untyped lambda calculus has three term forms:
+
+```text
+t ::= x | λx.t | t t
+```
+
+They represent variables, abstraction, and application. Its central reduction
+rule is capture-avoiding substitution:
+
+```text
+(λx.e) v  →β  e[x := v]
+```
+
+The design follows the separation of a reusable function from its arguments:
+
+```text
+Enqueue = λname. λitem. body(name, item)
+
+Enqueue "PMM.Work" itemGT
+```
+
+Applying the function binds `name` and `item` to the supplied values. It does
+not require another copy of the function body for each queue.
+
+The displayed `body` includes software effects and is therefore not, as
+written, a pure lambda-calculus term. The connection is structural; it is not
+a claim that Church specified this particular object, capability, or locking API.
+
+### 8.2 Environments explain Thread-local names
+
+An environment-based evaluator represents bindings using an environment.
+For this design, write the instance environment as:
+
+```text
+Γτ(name) = instance GT
+```
+
+Here `τ` is the originating Thread identity. Thus:
+
+```text
+ΓA("ReceiveQueue") ≠ ΓB("ReceiveQueue")
+```
+
+is entirely consistent: one textual name can have different bindings in
+different environments.
+
+This is analogous to scoped variable binding, but the instance name passed as
+a string is an application-level lookup key, not itself a lambda-bound
+variable. The originating Thread context is an additional software environment;
+ordinary beta-reduction does not automatically supply it.
+
+### 8.3 Model state explicitly
+
+Pure lambda calculus has no primitive mutable store, GT permission check,
+network lock, or HardFault. To describe this system accurately, introduce an
+explicit store `Σ` and result:
+
+```text
+applyOperation(τ, name, arguments, Σ) = (result, Σ')
+```
+
+Conceptually:
+
+```text
+instance = Γτ(name)
+workingState = retrieve(Σ, instance)
+(result, changedState) = operation(arguments, workingState)
+Σ' = save(Σ, instance, changedState)
+```
+
+This state-transformer model separates the computation of a new value from
+publication of that value. It can be represented using functions and encoded
+pairs, but that mathematical representation alone does not implement safe
+memory publication.
+
+A pure queue transition can be written:
+
+```text
+enqueue(item, Q) = (SUCCESS, Q followed by item)   if space exists
+enqueue(item, Q) = (FULL, Q)                     otherwise
+dequeue([])     = (EMPTY, [])
+dequeue(x::xs)  = (SUCCESS(x), xs)
+```
+
+`EMPTY` and `SUCCESS(NULL)` are distinct results. These equations specify
+abstract queue behavior, not bit-preserving GT transport on the machine.
+
+### 8.4 Authority, locking, and faults are additional semantics
+
+Capability validation determines whether an operation is permitted. Room
+adds exclusive ownership of shared state. HardFault adds an overriding
+termination/transfer path. None follows from beta-reduction alone.
+
+In particular, the confluence property of pure lambda calculus is **not**
+a proof that mutable networked operations are race-free. That claim requires
+the RTC and Room protocols, and proofs or tests of their actual implementation.
+
+The Curry–Howard correspondence also does not make an executable capability
+grant a proof of all application invariants. A typed specification could
+express preconditions and results, but such a formal proof is not supplied here.
+
+### 8.5 Relationship to the existing architecture document
+
+See [Lambda Calculus Reference Architecture](lambda-calculus-architecture.md)
+for the project's earlier hardware correspondence discussion. This review
+document uses the mathematical distinctions above explicitly and does not
+adopt historical instruction examples or boot layouts as current authority.
+It does not require the ISA's instruction named LAMBDA or revive retired
+instructions.
+
+## 9. Unresolved implementation contracts
+
+These are review points, not permission to expand the ISA:
+
+1. **Origin and lookup:** authoritative Thread identity through nested calls;
+   name representation, scope, missing-name behavior, and instance creation.
+2. **Amoeba ABI:** retrieval/save inputs, results, access permissions, and
+   how working state is isolated from committed state.
+3. **Instance layout:** standard C-list capacity, bookkeeping, initialization,
+   and compatibility between an instance and its function abstraction.
+4. **GT transport:** existing SAVE clears B; ordinary LOAD may resolve
+   Outforms; M-assisted reads have their own validation rules. The generic
+   queue must not claim unrestricted exact preservation without resolving this.
+5. **RTC enforcement:** the complete local call chain and its boundedness.
+6. **Room protocol:** ownership identity, admission, waiting, release,
+   duplicate requests, and fault/disconnection handling.
+7. **Save and reply failures:** distinguish saved state from confirmed delivery;
+   define behavior without assuming rollback or automatic retry.
+
+## 10. Review summary
+
+> Reusable function abstractions operate on named instances. Amoeba resolves
+> each name in the originating Thread's environment and controls state saves.
+> Local operations use RTC; shared networked operations use software Room
+> entry and exit. HardFault overrides every software convention. No ISA
+> changes are proposed.
+
+The lambda-calculus foundation is abstraction, binding, and application.
+Mutable state, authority, synchronization, and fault behavior are explicit
+extensions whose implementation must be validated separately.
