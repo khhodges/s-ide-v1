@@ -612,3 +612,13 @@ duplicating complete standalone boot environments for A and B is not that model.
 **How to apply:** Treat these as next-bitstream architecture requirements, not
 evidence of an implemented scheduler, authorized hardware change, or permission
 to overwrite historical saved Namespace layouts.
+
+The user recalls the reviewed Namespace as having 32 slots with 17 populated.
+
+**Why:** The user explicitly restated those counts when returning to the design
+after environment recovery; older saved designs must not substitute for that
+reviewed layout.
+
+**How to apply:** Reconcile the exact Namespace identity and reviewed inventory
+before making changes. These counts are user-supplied intent, not proof that a
+matching saved draft has been located.
