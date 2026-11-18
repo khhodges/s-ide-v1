@@ -743,3 +743,15 @@ three kinds after approving preset slots for queued objects.
 by prepared slots and available for authorized handoff; free memory is
 unreserved within the managed range. Keep these categories disjoint. They
 are allocation categories, not authorization to add an ISA type or slot bit.
+
+The background Thread participates in the round-robin cycle shared by all
+Threads and each Namespace.
+
+**Why:** The owner explicitly specified the background Thread's scheduling
+relationship to the rest of the machine.
+
+**How to apply:** Do not invent a separate background scheduler or assume
+idle-only execution or lower scheduling priority. GC, compaction and queue
+preparation must fit that shared scheduling model while preserving Namespace
+isolation. Exact scheduling granularity and safe relocation handoff still
+require design review.
