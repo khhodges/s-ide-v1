@@ -694,3 +694,16 @@ to reconsider, not the approved design. Empty slots represent table capacity,
 not free physical extents. Account for all relevant Namespaces without
 inferring cross-Namespace application authority. This agreement establishes
 the design principle, not authorization to bind, activate or program hardware.
+
+PMM's proposed Compact(min, max) method runs as background runtime work
+coordinated with garbage collection.
+
+**Why:** The owner explicitly specified background execution and GC coordination
+when discussing moving objects to compact memory.
+
+**How to apply:** Design reclamation and relocation as coordinated operations
+using authoritative Namespace slots, not independent allocation ledgers.
+Background execution does not itself make concurrent relocation safe.
+Scheduling, safe relocation boundaries and exact min/max semantics still
+require review. This is a runtime requirement, not a request for an agent task
+or authorization to implement or activate compaction.
