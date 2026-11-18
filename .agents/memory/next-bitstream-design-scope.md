@@ -755,3 +755,14 @@ idle-only execution or lower scheduling priority. GC, compaction and queue
 preparation must fit that shared scheduling model while preserving Namespace
 isolation. Exact scheduling granularity and safe relocation handoff still
 require design review.
+
+PMM work items go on a Dijkstra queue used by and dedicated to PMM.
+
+**Why:** The owner explicitly specified this queue when requesting the PMM
+method design.
+
+**How to apply:** Distinguish the PMM work-request queue from the size-class
+queues containing prepared objects. Service PMM work through the shared
+round-robin background Thread; do not infer a new dedicated Thread. Queue
+representation, synchronization, completion delivery and the proposed method
+signatures remain to be agreed.
