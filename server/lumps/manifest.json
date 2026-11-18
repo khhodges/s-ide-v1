@@ -7287,7 +7287,7 @@
   {
     "token": "20add2b0",
     "abstraction": "ide.Amoeba",
-    "filename": "ide.Amoeba.1.a96ff89a.lump",
+    "filename": "ide.Amoeba_v2.lump",
     "lump_version": 2,
     "compiled_at": 1795020785.7355597,
     "operation_id": "afea4afa-09b3-4ad5-83ef-f1cef05cb2a5",
@@ -7367,6 +7367,93 @@
       "signing_scheme": "church-compiler-hmac-sha256/v2",
       "signing_key_id": "compiler-signing-secret/v1",
       "signature": "7aca296f5ab81c6651919514c38ed6a8a160d5edb2186dd849b85d4456b0e109"
+    },
+    "archived": true,
+    "binary_hash": "84e82cd564162398c50bd4baf253881e02ffd3ffa9451664dd04d2d1111041da"
+  },
+  {
+    "token": "20add2b0",
+    "abstraction": "ide.Amoeba",
+    "filename": "ide.Amoeba.1.a96ff89a.lump",
+    "lump_version": 3,
+    "compiled_at": 1795021573.6844022,
+    "operation_id": "e7015686-4fef-49cd-85f2-4f4ce0c46bb6",
+    "output_variants": {
+      "api": {
+        "sha256": "84e82cd564162398c50bd4baf253881e02ffd3ffa9451664dd04d2d1111041da",
+        "bytes": 2048,
+        "file_bytes": 794,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/053a15b0b296c894d50d8b554c16b35c75075b725416615a7f183d9b6e38911b/api?compressed=1"
+      },
+      "compact": {
+        "sha256": "66546aa2159d1a25344cb4b448cb86455a45eba6c94352bfcc0a0c0fabbfc80b",
+        "bytes": 8192,
+        "file_bytes": 1771,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/053a15b0b296c894d50d8b554c16b35c75075b725416615a7f183d9b6e38911b/compact?compressed=1"
+      },
+      "full": {
+        "sha256": "af54b0298cee8c674fe933d25a0463d1a0529c6f8a3e28aee77e97b85ed8d611",
+        "bytes": 8192,
+        "file_bytes": 2528,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/053a15b0b296c894d50d8b554c16b35c75075b725416615a7f183d9b6e38911b/full?compressed=1"
+      }
+    },
+    "variant_primary_hash": "84e82cd564162398c50bd4baf253881e02ffd3ffa9451664dd04d2d1111041da",
+    "variant_bundle_id": "053a15b0b296c894d50d8b554c16b35c75075b725416615a7f183d9b6e38911b",
+    "variant_compiler_record": {
+      "binary_hash": "84e82cd564162398c50bd4baf253881e02ffd3ffa9451664dd04d2d1111041da",
+      "source_hash": "71ee1515be2033530791985aba4f3e5236a7402683c3b46caaf80a8efa853f84",
+      "language": "javascript",
+      "compiler_identity": "Trusted Home IDE compiler",
+      "compiler_version": "server-compile-v1",
+      "compact_compile_context": {
+        "compiler_sha256": "84071c03d25dc72888efdaf13d12ed39375d962693893c667e0e222c5e993a35",
+        "inputs": {
+          "language": "auto",
+          "_resolved_call_api_authorities": {},
+          "_ide_hierarchy": {
+            "node": "ide",
+            "aliases": {
+              "Thread.2": "ide.Thread2",
+              "Thread.3": "ide.Thread3",
+              "ide.Thread.2": "ide.Thread2",
+              "ide.Thread.3": "ide.Thread3",
+              "Boot.Thread": "ide.BootThread"
+            },
+            "definitions": {}
+          }
+        },
+        "source_language": "javascript"
+      },
+      "hardfault_sites": [
+        {
+          "offset": 18,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "Amoeba Start: unbound Thread",
+          "method": "Start",
+          "sourceLine": 42
+        },
+        {
+          "offset": 79,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "Amoeba Retrieve: interrupted or corrupt instance",
+          "method": "Retrieve",
+          "sourceLine": 119
+        },
+        {
+          "offset": 173,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "Amoeba Save: interrupted or corrupt instance",
+          "method": "Save",
+          "sourceLine": 232
+        }
+      ],
+      "signing_scheme": "church-compiler-hmac-sha256/v2",
+      "signing_key_id": "compiler-signing-secret/v1",
+      "signature": "89dca97831caab0565a379d8c1e68ec9c7ab2fb538e29fd44f6091d4290ee7ba"
     }
   }
 ]

@@ -8365,7 +8365,7 @@
       "issue_n": 1,
       "abstraction": "ide.Amoeba",
       "filename": "ide.Amoeba.1.a96ff89a.lump",
-      "compiled_at": 1795020785.7355597,
+      "compiled_at": 1795021573.6844022,
       "portable_binding": {
         "calls": [],
         "dependencies": [
@@ -8461,7 +8461,7 @@
         "compiler_identity": "Trusted Home IDE compiler",
         "compiler_version": "server-compile-v1",
         "compact_compile_context": {
-          "compiler_sha256": "03dfd75aade83fe0bb6eec1c783d6511f541b577a5afba12ed4e7b84693fa166",
+          "compiler_sha256": "84071c03d25dc72888efdaf13d12ed39375d962693893c667e0e222c5e993a35",
           "inputs": {
             "language": "auto",
             "_resolved_call_api_authorities": {},
@@ -8504,7 +8504,7 @@
         ],
         "signing_scheme": "church-compiler-hmac-sha256/v2",
         "signing_key_id": "compiler-signing-secret/v1",
-        "signature": "7aca296f5ab81c6651919514c38ed6a8a160d5edb2186dd849b85d4456b0e109"
+        "signature": "89dca97831caab0565a379d8c1e68ec9c7ab2fb538e29fd44f6091d4290ee7ba"
       },
       "identity_hash": "07c7e3dfeb54dcdeb56978496c4b81ba6ccc256f8fb698642f2bbe4378d4371f"
     }
