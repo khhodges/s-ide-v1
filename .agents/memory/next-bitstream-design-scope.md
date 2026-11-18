@@ -660,3 +660,12 @@ not manufacture foreign Thread access for SR. Leave the withdrawn Slot 13
 Thread reference unassigned. The separately approved, unbound Slot 12
 Namespace reference does not authorize peer-table or peer-Thread inspection;
 review its permitted role separately before any runtime binding.
+
+The SYSTEM/service Namespace needs a background Thread of its own.
+
+**Why:** The owner explicitly stated this requirement immediately after
+rejecting cross-Namespace Thread references.
+
+**How to apply:** Keep the background Thread local to the service Namespace.
+Review its placement, size, entry program and Amoeba connection before making
+it runnable; do not repurpose Boot.Thread's boot/fault continuation implicitly.
