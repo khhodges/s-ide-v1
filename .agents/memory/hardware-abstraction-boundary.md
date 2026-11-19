@@ -102,6 +102,16 @@ The V1 MMIO approval subsequently established the overall reservation at
 base 0x40000000 with inclusive word-offset limit 0x3FF (4 KiB, zero RAM cost).
 Individual group implementation and installed-bitstream evidence remain separate.
 
+Artix7's information dialog should show its defined device map, not blank
+generic MMIO editing inputs. Important missing configuration must remain visible.
+
+**Why:** The owner approved removing the draft-fields editor but explicitly
+required that important missing information not be hidden.
+
+**How to apply:** Surface missing or mismatched Namespace address/limit values
+as a concise notice outside collapsed sections. Keep reserved and pending device
+definitions explicit; viewing the map must not silently update the saved entry.
+
 The user identified the board's memory-extension slot as an **SD slot**, not
 an external RAM socket.
 

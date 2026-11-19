@@ -19,10 +19,19 @@ context.row = row;
 vm.runInContext('definitionTarget(row)', context);
 for (const value of ['LEDs','Button inputs','Application UART','Timer','Ethernet','HDMI text console',
     '0x40000000','0x4000000F','0x40000100','0x400002FF','0xFFFFFF1C',
-    'TRANSACTION / COMMIT','Reserved areas','address not saved','zero ordinary RAM']) {
+    'TRANSACTION / COMMIT','Reserved areas','Missing address and limit','zero ordinary RAM']) {
     assert(rendered.html.includes(value), value);
 }
 assert.equal(JSON.stringify(row), before, 'Viewing the map must not change the draft');
+assert(!rendered.html.includes('<input'));
+assert(rendered.html.indexOf('Namespace configuration incomplete') < rendered.html.indexOf('Artix7 · approved'));
+context.row = {...row,address:0x40000000,limit:0x3ff};
+vm.runInContext('definitionTarget(row)', context);
+assert(!rendered.html.includes('Namespace configuration incomplete'));
+context.row = {...row,address:0x40000040,limit:7};
+vm.runInContext('definitionTarget(row)', context);
+assert(rendered.html.includes('differ from the approved map'));
+assert(!rendered.html.includes('<input'));
 context.row = {...row,name:'Other device'};
 vm.runInContext('definitionTarget(row)', context);
 assert(rendered.html.includes('MMIO Designer'));

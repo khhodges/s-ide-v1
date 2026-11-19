@@ -734,13 +734,20 @@
         let content=`<p>${esc(status)} · NS[${row.slot}] · ${esc(row.kind)}</p>`;
         if(row.kind==='mmio') {
             const artix=row.name==='Artix7';
-            if(artix) content+=artixDeviceMap()+`<details><summary>Namespace draft fields · ${row.address==null?'address not saved':hex(row.address)}</summary><p>The approved map above is independent of these saved/draft fields. Viewing it does not fill or save them.</p>`;
-            content+=`<h4>${artix?'Edit draft fields':'MMIO Designer'}</h4>
+            if(artix) {
+                const missing=['address','limit'].filter(field=>row[field]==null);
+                const mismatch=!missing.length && (row.address!==0x40000000 || row.limit!==0x3ff);
+                if(missing.length || mismatch) content+=`<p role="status" style="border-left:3px solid #e9c46a;padding:10px;background:#e9c46a12"><b>Namespace configuration incomplete.</b> ${
+                    missing.length?`Missing ${missing.join(' and ')} in this Namespace entry.`:
+                    `This entry has address ${hex(row.address)} and limit ${hex(row.limit)}, which differ from the approved map.`}
+                    Expected address <code>0x40000000</code>, limit <code>0x000003FF</code>.
+                    Reconcile and save the Namespace entry before using it for a build. Viewing this map does not change saved values or activate hardware.</p>`;
+                content+=artixDeviceMap();
+            } else content+=`<h4>MMIO Designer</h4>
                 ${[['address','Address'],['limit','Limit (word offset)'],['sequence','Sequence']].map(([field,label])=>
                     `<label style="display:block;margin:10px 0">${label} <input aria-label="${label}" value="${field==='address'?hex(row[field]):esc(row[field])}" ${state.saving?'disabled':''} onchange="NamespaceDesignV1.setMmio(${row.slot},'${field}',this.value)"></label>`).join('')}
                 <p>Policy: ${esc(row.policy)}. Changes affect this Namespace draft only. Save the Namespace to retain them.</p>
                 <p>Opening this designer does not read or write the device.</p>`;
-            if(artix) content+='</details>';
         } else if(row.kind==='namespace-reference') {
             const projected=!state.dirty && state.projection?.rows.find(r=>r.slot===row.slot);
             const target=projected?.peerTarget;
