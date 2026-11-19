@@ -4,7 +4,7 @@ expertMode = true
 integrations = ["resend:1.0.0"]
 
 [workflows]
-runButton = "Project"
+runButton = "IDE Preview"
 
 [[workflows.workflow]]
 name = "Project"
@@ -1208,3 +1208,20 @@ args = "python3 -m pytest scripts/test_method_dispatch_release.py scripts/test_w
 
 [workflows.workflow.metadata]
 isValidation = true
+
+[[workflows.workflow]]
+name = "IDE Preview"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Church Machine IDE"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "artifacts/development-image: web"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "artifacts/church-machine-ide-introduction: web"

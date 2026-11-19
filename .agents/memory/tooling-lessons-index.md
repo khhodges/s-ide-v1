@@ -9,6 +9,7 @@ Consult the relevant lesson before changing these tools:
 - [Spreadsheet preview caches](spreadsheet-preview-caches.md): cached formula results for delivered workbooks.
 - [Python ABI dependencies](python-abi-dependencies.md): serving interpreter versus package installation interpreter.
 - [TypeScript test transpilation](typescript-test-transpilation.md): CLI availability does not imply the legacy JS compiler API.
+- [Preview startup boundary](preview-startup-boundary.md): normal Run must not fan out tests; align managed ports without assuming Nix cancellation means corrupt configuration.
 
 **Why:** These environment-specific constraints are not reliably discoverable
 from application source alone.
