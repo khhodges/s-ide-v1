@@ -62,10 +62,14 @@ async function run() {
     assert.match(bootChoice.host.innerHTML, /Set ide.Amoeba as boot target/);
     assert.match(bootChoice.host.innerHTML, /aria-pressed="false"/);
     assert.doesNotMatch(bootChoice.host.innerHTML, /Set Boot.Thread as boot target/);
+    assert.equal((bootChoice.host.innerHTML.match(/⚡/g)||[]).length, 0, 'unselected rows show slot numbers, not bolts');
     bootChoice.api.boot(9);
+    assert.equal((bootChoice.host.innerHTML.match(/⚡/g)||[]).length, 1, 'only the selected row has a bolt');
     bootChoice.api.boot(11);
     assert.deepEqual(Array.from(bootChoice.api.state.document.rows.filter(r=>r.boot), r=>r.slot), [11]);
     assert.match(bootChoice.host.innerHTML, /Current boot target: ide.Amoeba/);
+    assert.equal((bootChoice.host.innerHTML.match(/⚡/g)||[]).length, 1, 'moving the target moves the single marker');
+    assert.match(bootChoice.host.innerHTML, />9<\/button>/, 'previous target returns to its slot number');
     bootChoice.api.boot(2);
     assert.equal(bootChoice.api.state.document.rows.find(r=>r.slot===11).boot, true);
     bootChoice.api.state.saving=true;
@@ -75,7 +79,26 @@ async function run() {
     await bootChoice.api.save(false);
     assert.equal(bootChoice.api.state.dirty, false);
     assert.equal(bootChoice.api.state.document.rows.find(r=>r.slot===11).boot, true);
-    console.log('PASS visible lightning buttons, single boot target, guarded selection and design-only save');
+    console.log('PASS single lightning marker, numbered alternatives, guarded selection and design-only save');
+    const copiesRoot = __dirname + '/../server/lumps/design-drafts/copies';
+    if (fs.existsSync(copiesRoot)) {
+        for (const directory of fs.readdirSync(copiesRoot)) {
+            const file = copiesRoot + '/' + directory + '/design.json';
+            if (!fs.existsSync(file)) continue;
+            const source = fs.readFileSync(file, 'utf8');
+            const saved = JSON.parse(source);
+            const view = harness('ascending', true);
+            await view.api.load();
+            view.api.state.document = saved;
+            view.scope.updateNamespace();
+            const targets = saved.rows.filter(row => row.boot);
+            assert.equal((view.host.innerHTML.match(/⚡/g)||[]).length, targets.length);
+            for (const row of targets)
+                assert(view.host.innerHTML.includes('Current boot target: ' + row.name));
+            assert.equal(fs.readFileSync(file, 'utf8'), source, 'rendering never changes saved designs');
+        }
+        console.log('PASS saved Namespace markers match each design without modifying assignments');
+    }
     for (const profile of ['ascending', 'phase1']) {
         const resizing = harness(profile, true);
         await resizing.api.load();
