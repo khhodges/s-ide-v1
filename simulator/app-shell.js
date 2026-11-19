@@ -2708,6 +2708,21 @@ function selectLumpType(type) {
 }
 
 let _viewLocked = false;
+function _setViewHashWithoutFocus(viewId) {
+    const nextHash = '#' + viewId;
+    if (window.location.hash === nextHash) return;
+    const oldURL = window.location.href;
+    // Fragment navigation moves browser focus and dismisses native selects.
+    // Startup can finish while the operator is already using the Target menu.
+    // Record the route without navigating to the element with that ID.
+    window.history.pushState(window.history.state, '', nextHash);
+    const newURL = window.location.href;
+    // Preserve the route notification used by embedded views and history links.
+    setTimeout(function() {
+        window.dispatchEvent(new HashChangeEvent('hashchange', {oldURL, newURL}));
+    }, 0);
+}
+
 function switchView(viewId) {
     if (_viewLocked) return;
     // S-IDE v1: guard — redirect debug-only views to tutorial unless ?debug=1
@@ -2764,7 +2779,7 @@ function switchView(viewId) {
     if (viewId !== currentView) previousView = currentView;
     currentView = viewId;
     if (typeof _updateFaultToolbarBadge === 'function') _updateFaultToolbarBadge();
-    window.location.hash = viewId;
+    _setViewHashWithoutFocus(viewId);
     try { localStorage.setItem('church_lastView', viewId); } catch(e) {}
     const backBtn = document.getElementById('backBtn');
     if (backBtn) backBtn.style.display = previousView ? 'inline-flex' : 'none';
