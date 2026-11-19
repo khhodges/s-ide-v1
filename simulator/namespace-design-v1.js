@@ -697,15 +697,50 @@
         }
         row[field]=number; changed();
     }
+    function artixDeviceMap() {
+        const groups=[
+            ['LEDs','000','00F','000–003','4','Physical LED outputs only'],
+            ['LUMP receiver','01C','02B','007–00A','4','Defined registers below'],
+            ['Button inputs','030','03F','00C–00F','4','Register assignments / polarity pending'],
+            ['Application UART','040','05F','010–017','8','TX, STATUS, RX, control assignments pending'],
+            ['Timer','060','07F','018–01F','8','Ticks, time and alarm assignments pending'],
+            ['Ethernet','100','1FF','040–07F','64','Reserved control window; interface pending'],
+            ['HDMI text console','200','2FF','080–0BF','64','Reserved; 80 × 30 text-console objective']
+        ];
+        const table=(heads,rows)=>`<div style="overflow-x:auto;margin:12px 0"><table style="width:100%;border-collapse:collapse;text-align:left;font-size:12px"><thead><tr>${heads.map(h=>`<th scope="col" style="padding:8px;border-bottom:1px solid #777">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td style="padding:8px;border-bottom:1px solid #333;vertical-align:top">${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+        return `<h4>Artix7 · approved V1 MMIO map</h4>
+            <p>Base <code>0x40000000</code> · inclusive word-offset limit <code>0x3FF</code><br>
+            4 KiB hardware window · 1,024 register positions · <b>zero ordinary RAM</b></p>
+            <p>Approved November 18, 2026. Address reservations are not proof of implementation in the loaded bitstream. All address ranges below are inclusive byte addresses; word indices are relative to Artix7.</p>
+            <h4>Devices</h4>
+            ${table(['Device','Byte addresses','Word indices / positions','Definition'],groups.map(([name,start,end,indices,count,note])=>[name,`<code>0x40000${start}<br>–0x40000${end}</code>`,`<code>${indices}</code><br>${count} positions`,note]))}
+            <h4>LUMP receiver registers</h4>
+            ${table(['Register','Byte address','Byte offset','Word index'],[
+                ['DATA','0x4000001C','0x01C','0x007'],['STATE','0x40000020','0x020','0x008'],
+                ['SELECTOR','0x40000024','0x024','0x009'],['TRANSACTION / COMMIT','0x40000028','0x028','0x00A']])}
+            <p><b>0x40000028 is receiver commit, not Button.</b> Buttons begin at 0x40000030.</p>
+            <details><summary>Reserved areas · no assigned device behavior</summary>
+            ${table(['Byte addresses','Purpose'],[
+                ['0x40000010–0x4000001B','Reserved'],['0x4000002C–0x4000002F','Gap after receiver'],
+                ['0x40000080–0x400000FF','Reserved; not M-control'],['0x40000300–0x40000FFF','Expansion']])}
+            <p>Reserved or unimplemented accesses must fail explicitly; no simulated fallback.</p></details>
+            <h4>Separate hardware · ide.MControl</h4>
+            <p><code>0xFFFFFF1C</code> · limit <code>0</code> · one 32-bit word · Boot.Services NS[14]. Outside Artix7, separately controlled for SecurityRegulator; no Artix7 alias.</p>
+            <p>HDMI character storage (4,800 bytes), font storage and Ethernet packet buffers require separate memory budgets. Their control windows do not allocate backing storage.</p>
+            <p>Source: <a href="/docs/reviews/boot-services-artix-device-approval.md" target="_blank" rel="noopener">Approved V1 MMIO definition</a>. Opening this map does not bind, activate, read or write hardware.</p>`;
+    }
     function definitionTarget(row) {
         const status=state.dirty?'Current unsaved design':'Current Namespace design';
         let content=`<p>${esc(status)} · NS[${row.slot}] · ${esc(row.kind)}</p>`;
         if(row.kind==='mmio') {
-            content+=`<h4>MMIO Designer</h4>
+            const artix=row.name==='Artix7';
+            if(artix) content+=artixDeviceMap()+`<details><summary>Namespace draft fields · ${row.address==null?'address not saved':hex(row.address)}</summary><p>The approved map above is independent of these saved/draft fields. Viewing it does not fill or save them.</p>`;
+            content+=`<h4>${artix?'Edit draft fields':'MMIO Designer'}</h4>
                 ${[['address','Address'],['limit','Limit (word offset)'],['sequence','Sequence']].map(([field,label])=>
                     `<label style="display:block;margin:10px 0">${label} <input aria-label="${label}" value="${field==='address'?hex(row[field]):esc(row[field])}" ${state.saving?'disabled':''} onchange="NamespaceDesignV1.setMmio(${row.slot},'${field}',this.value)"></label>`).join('')}
                 <p>Policy: ${esc(row.policy)}. Changes affect this Namespace draft only. Save the Namespace to retain them.</p>
                 <p>Opening this designer does not read or write the device.</p>`;
+            if(artix) content+='</details>';
         } else if(row.kind==='namespace-reference') {
             const projected=!state.dirty && state.projection?.rows.find(r=>r.slot===row.slot);
             const target=projected?.peerTarget;
