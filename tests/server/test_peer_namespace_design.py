@@ -26,6 +26,21 @@ def reference():
                 peer={"profile": "ascending", "designId": PEER})
 
 
+def test_peer_blocker_names_every_row_and_explains_real_limitation():
+    from server.namespace_design_v1 import require_no_unbound_peers
+    candidate = document()
+    candidate["rows"] += [reference(), dict(reference(), slot=15, name="Other.Application")]
+    with pytest.raises(ValueError) as failure:
+        require_no_unbound_peers(candidate)
+    message = str(failure.value)
+    assert "NS[12] AliceMallory.Application" in message
+    assert "NS[15] Other.Application" in message
+    assert "does not implement runtime binding" in message
+    assert "not an invalid row or a missing approval" in message
+    assert "Save design only" in message
+    assert "retrying unchanged will not resolve" in message
+
+
 @pytest.fixture
 def stores(tmp_path):
     copies = tmp_path / "design-drafts" / "copies"

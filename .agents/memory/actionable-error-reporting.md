@@ -9,6 +9,17 @@ Every visible error must state what operation failed, preserve the server or val
 
 **How to apply:** Parse structured error bodies defensively, avoid inventing semantics from status codes, include actual/expected values for identity failures, and give operation-specific retry, reload, rebuild, or re-approval guidance.
 
+Binding blockers must identify the exact Namespace and affected slot/name, and
+distinguish an unimplemented builder capability from invalid user input or
+missing approval. Report independently completed save steps explicitly.
+
+**Why:** The user reiterated “tell me the problem ALWAYS” when a peer-Namespace
+blocker hid the affected row behind vague “approved implementation” wording.
+
+**How to apply:** Keep the real restriction intact, explain what implementation
+is missing, and offer design-only saving where supported. Never imply retrying
+or approving the same input will supply missing runtime functionality.
+
 Thread faults should explain the specific failed execution prerequisite, not
 only the generic BOUNDS category. Distinguish empty starting contexts from
 invalid frames using fault-time evidence; never infer historical state from

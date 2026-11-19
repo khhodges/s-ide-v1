@@ -954,7 +954,11 @@
         // Remove provisional results and present one actionable explanation.
         root.NamespaceBindingWindows?.invalidate();
         dialog('Namespace binding blocked',
-            `<p role="alert">${esc(message)}</p>`+
+            `<p><strong>Namespace: ${esc(profileLabel())}</strong></p>`+
+            `<p role="alert" style="white-space:pre-wrap">${esc(message)}</p>`+
+            (/Peer Namespace references are design-only and unbound/.test(message)
+                ? '<button class="btn" onclick="document.getElementById(\'namespaceDesignDialog\').remove();NamespaceDesignV1.save(false)">Save design only</button><p>This saves the Namespace draft without binding, preparing an image, or running anything.</p>'
+                : '')+
             (/changed in another tab|Saved design changed/.test(message)
                 ? '<button class="btn" onclick="NamespaceDesignV1.reloadSaved()">Reload saved design</button><p>Reload does not save, bind, or run anything. Unsaved Namespace edits are never overwritten.</p>'
                 : ''));
@@ -992,6 +996,7 @@
         // must not leave a pre-bind image available for reuse either.
         if (bindNow) root.DesignSimulation?.bindingChanged();
         state.saving=true; state.bindingNow=bindNow; state.error=''; render();
+        let nodeVerified=false;
         try {
             if(bindNow){
                 root.NamespaceBindingWindows?.progress({type:'started'});
@@ -1003,14 +1008,18 @@
                 if(bindNow) showBindingFailure(message); else state.error=message;
                 return;
             }
+            nodeVerified=true;
             const result = await request('PUT',{fingerprint:state.fingerprint,document:clone(state.document),bind:bindNow});
             acceptSavedResult(result, bindNow);
         }
         catch(e) { const stale=/changed in another tab|Saved design changed/.test(e.message);
             const message=stale
             ? 'The saved Namespace changed after this tab loaded it. Binding did not run. Click Reload saved design, then Run to test the saved Factory Build, or Bind again if you intended to create new bindings. Your local draft is retained; no executable image or hardware was changed.'
-            : e.message+
-            ' Check the IDE node status above: its save is separate and may already have completed. '+
+            : e.message+'\n\n'+
+            (/Peer Namespace references are design-only and unbound/.test(e.message)
+                ? 'This request did not save or bind the Namespace. '
+                : 'Namespace save/binding was not confirmed. ')+
+            (nodeVerified?'The separate IDE node setting was verified saved. ':'The IDE node save step was not confirmed. ')+
             'No executable image was changed. Your Namespace draft is retained.';
             if(bindNow) showBindingFailure(stale ? e.message+'. '+message : message); else state.error=message;
         }

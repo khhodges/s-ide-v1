@@ -277,9 +277,17 @@ def api_size(row, lumps):
 
 
 def require_no_unbound_peers(document):
-    if any(r.get("kind") == "namespace-reference" for r in document["rows"]):
-        raise ValueError("Peer Namespace references are design-only and unbound; "
-                         "binding and image preparation require an approved physical reference implementation")
+    peers = [r for r in document["rows"] if r.get("kind") == "namespace-reference"]
+    if peers:
+        entries = "; ".join(f"NS[{r['slot']}] {r['name']}" for r in peers)
+        raise ValueError(
+            f"Cannot bind peer Namespace reference(s): {entries}.\n"
+            "Problem: Peer Namespace references are design-only and unbound. "
+            "The current image builder does not implement runtime binding to another Namespace table. "
+            "This is a builder limitation, not an invalid row or a missing approval.\n"
+            "Next action: use Save design only to retain these references. "
+            "Binding and image preparation require peer-Namespace runtime support to be implemented; "
+            "retrying unchanged will not resolve this.")
 
 
 def project(document, lumps):
