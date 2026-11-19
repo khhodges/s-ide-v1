@@ -100,6 +100,16 @@ The user selected a **separate AppSystem LUMP**, not an application-entry method
 in shared Amoeba. AppSystem remains Lazy and must be loaded by Boot-side Amoeba
 before the first application Namespace dispatch.
 
+The owner confirmed that ide.AppSystem is intentionally a LUMP still to
+implement, not a mistaken name for an existing artifact.
+
+**Why:** Clarifying its missing compilation must not lead to silently removing
+the planned component or substituting another LUMP.
+
+**How to apply:** Keep its Lazy design entry and show its size as unknown until
+compiled. This missing lazy size must not block displaying known resident
+memory; it does not establish that the executable application is ready.
+
 **Why:** The user explicitly selected the separate-LUMP option in the native
 services review. This preserves the two initially resident executable identities.
 
