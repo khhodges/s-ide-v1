@@ -116,7 +116,7 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned}: Pro
   const bad = plan.status === "incomplete" || plan.status === "unresolved" || plan.status === "overflow" || plan.status === "insufficient" || !!totalError;
 
   return (
-    <main className="kiss-workbench" hidden={hidden}>
+    <main className="kiss-workbench" style={{minHeight: 0}} hidden={hidden}>
       <header className="kiss-top kiss-top-embedded">
         <p className="kiss-preview">Next Bitstream Design — co-residency layout draft only. Proposed addresses; nothing is relocated, rebound, built, saved, or sent.</p>
       </header>

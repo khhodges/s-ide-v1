@@ -33,7 +33,7 @@ export default function App() {
       <TargetBuildPreview hidden={mode !== "target"} canReturn={!!returnKey} onReturn={() => void returnToDesigner()} onSavedLayout={() => setMode("saved")} />
     </div>
     <div hidden={mode !== "saved"}>
-      <div className="kiss-workbench"><p className="kiss-api-message">Two-Namespace design — choose Namespace A and Namespace B below. Planning only; nothing is saved or sent.{" "}
+      <div className="kiss-workbench" style={{minHeight: 0}}><p className="kiss-api-message">Two-Namespace design — choose Namespace A and Namespace B below. Planning only; nothing is saved or sent.{" "}
         <button type="button" onClick={() => setMode("target")}>Fixed target preview</button></p></div>
       <NextBitstreamDesign returnKey={returnKey} hidden={mode !== "saved"} onReturned={() => setMode("image")} />
     </div>
