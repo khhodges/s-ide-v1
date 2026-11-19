@@ -404,13 +404,13 @@
             : state.persisted === true ? 'Saved design'
             : state.persisted === false ? 'Generated defaults — not saved' : 'Saved status unknown';
         const status = state.loading || state.saving || state.persisted !== true ? 'unknown' : state.dirty ? 'draft' : 'saved';
-        const note = state.designId ? 'Independent copy · test/approval status is not inherited.'
+        const note = state.designId ? ''
             : profileLabel().replace(/^[^—]*—\s*/, '');
         return `<div id="namespaceDesignStatus" class="nr-state" role="status"
                 aria-label="${esc(profileLabel())} · ${label}"
                 title="${esc(origin)}${state.dirty?' Local changes have not been saved.':''}${state.dirty || state.persisted === false?' Save explicitly; binding remains a separate action.':''}">
             <span class="nr-saved" data-status="${status}">${status==='saved'?icon('check'):''}${label}</span>
-            <span class="nr-state-note">${esc(note)}</span>
+            ${note ? `<span class="nr-state-note">${esc(note)}</span>` : ''}
             </div><div class="nr-file-actions" role="group" aria-label="Saved design actions">
             <button type="button" id="reloadNamespaceSaved" onclick="NamespaceDesignV1.reloadSaved()" ${state.loading || state.saving?'disabled':''}>${icon('reload')}Reload saved design</button>
             <button type="button" id="duplicateNamespace" onclick="NamespaceDesignV1.duplicateNamespace()" ${state.loading || state.saving?'disabled':''}>${icon('copy')}Duplicate Namespace</button></div>`;

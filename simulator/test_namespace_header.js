@@ -47,7 +47,9 @@ w.state.loading = true;
 assert.match(status().textContent, /Loading design/);
 w.state.loading = false; w.state.persisted = true;
 w.state.designId = 'a'.repeat(32);
-assert.match(status().textContent, /Independent copy · test\/approval status is not inherited/);
+assert.doesNotMatch(status().textContent, /Independent copy|test\/approval status/);
+assert.equal(doc.querySelector('#namespaceDesignStatus .nr-state-note'), null,
+    'Copied design omits the note element rather than reserving a blank line');
 w.state.active = false; w._nsState = {abstractions:[]};
 assert.match(status().textContent, /Saved assignments/);
 assert.equal(doc.querySelector('#duplicateNamespace'), null, 'No unsupported legacy duplication');
