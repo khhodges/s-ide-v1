@@ -112,6 +112,17 @@ required that important missing information not be hidden.
 as a concise notice outside collapsed sections. Keep reserved and pending device
 definitions explicit; viewing the map must not silently update the saved entry.
 
+Known Artix7 address/limit values belong to the hardware definition, not manual
+user input. Resolve omitted fields from the approved V1 definition during
+Namespace preparation; reject conflicting explicit values instead of replacing them.
+
+**Why:** The owner rejected the “configuration incomplete” warning for already
+defined hardware and authorized fixing the definition-to-Namespace connection.
+
+**How to apply:** Reading may resolve omitted fields without writing the file;
+normal draft save persists them. Preserve separate hardware binding/activation
+approval and do not assume that other named hardware has this same map.
+
 The user identified the board's memory-extension slot as an **SD slot**, not
 an external RAM socket.
 

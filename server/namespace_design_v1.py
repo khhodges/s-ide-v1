@@ -14,6 +14,10 @@ from server.boot_image import THREAD_SUPPORTED_BODY_WORDS
 
 FORMAT = "ascending-nst-metadata-slot0-v1"
 PHASE1_FORMAT = "phase1-nst-metadata-slot0-v1"
+
+# Approved V1 hardware definition, not a RAM allocation or activation grant.
+# Source: docs/reviews/boot-services-artix-device-approval.md, section 2.
+ARTIX7_MMIO_V1 = {"address": 0x40000000, "limit": 0x3FF}
 PINS = [
     (7, "WukongCallHome", "WukongCallHome.1.7084172e.lump",
      "549aa4138bf722b48c2ff304ec628af0139d70685ea99e66dfb3200ad0055738", 20, "232f0de4"),
@@ -194,6 +198,16 @@ def validate(document):
             if any(not 0 < binding[key] <= 65535 for key in ("entrySlot", "actorSlot")):
                 raise ValueError("Prepared Thread slots must fit the GT index field (1–65535)")
         if kind == "mmio":
+            if name == "Artix7":
+                for field, expected in ARTIX7_MMIO_V1.items():
+                    actual = row.get(field)
+                    if actual is not None and (type(actual) is not int or actual != expected):
+                        raise ValueError(
+                            f"Artix7 hardware definition conflict: {field} must be "
+                            f"0x{expected:08X}; the supplied value was not replaced")
+                # Old drafts omitted hardware-owned fields. Resolve them from
+                # the definition on read/preparation and persist on normal save.
+                row.update(ARTIX7_MMIO_V1)
             unresolved = all(k in row and row[k] is None for k in ("address", "limit"))
             if not unresolved and any(type(row.get(k)) is not int or not 0 <= row[k] <= 0xffffffff for k in ("address", "limit")):
                 raise ValueError("Invalid MMIO address/limit")
