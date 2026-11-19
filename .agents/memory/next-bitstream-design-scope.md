@@ -106,9 +106,11 @@ implement, not a mistaken name for an existing artifact.
 **Why:** Clarifying its missing compilation must not lead to silently removing
 the planned component or substituting another LUMP.
 
-**How to apply:** Keep its Lazy design entry and show its size as unknown until
-compiled. This missing lazy size must not block displaying known resident
-memory; it does not establish that the executable application is ready.
+**How to apply:** Keep its Lazy design entry. Unknown Lazy/LL sizes do not block
+the bitstream layout and must not create a page-level layout warning. Mention
+the unimplemented/unknown-size fact only when its Namespace row is selected on
+this page. Do not assign a guessed size or count it as resident memory. This
+layout rule does not establish that the executable application is ready.
 
 **Why:** The user explicitly selected the separate-LUMP option in the native
 services review. This preserves the two initially resident executable identities.
