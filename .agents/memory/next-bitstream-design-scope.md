@@ -107,9 +107,10 @@ implement, not a mistaken name for an existing artifact.
 the planned component or substituting another LUMP.
 
 **How to apply:** Keep its Lazy design entry. Unknown Lazy/LL sizes do not block
-the bitstream layout and must not create a page-level layout warning. Mention
-the unimplemented/unknown-size fact only when its Namespace row is selected on
-this page. Do not assign a guessed size or count it as resident memory. This
+the bitstream layout and must not create a page-level layout warning. The owner
+subsequently requested that A/B information show all known slots, LUMP sizes,
+and unresolved rows without requiring selection; keep detailed resolution
+reasons expandable. Do not assign a guessed size or count it as resident memory. This
 layout rule does not establish that the executable application is ready.
 
 The three memory-planning zones sum established sizes from the latest verified

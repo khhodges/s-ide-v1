@@ -15,6 +15,7 @@ import type { PendingInput, PlanItem, Zone } from "./nb-plan";
 import { useNamespaceInspection } from "./use-namespace-inspection";
 import NbNamespaceTabs, { SIDE_COLORS } from "./NbNamespaceTabs";
 import NbPlanGlass from "./NbPlanGlass";
+import NbPlanInventory from "./NbPlanInventory";
 import PlanningInfo from "./PlanningInfo";
 import { BUILD_ZONES, ZONE_TITLES, zoneGlassItems } from "./nb-zone-view";
 
@@ -108,6 +109,9 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
   };
   const glassItems = zoneGlassItems(plan.items, selectedZone);
   const zoneMembers = selectedZone ? placed.filter(item => item.zone === selectedZone) : [];
+  const inventory = [...plan.items, ...plan.notProvisioned, ...plan.external]
+    .filter(item => !selectedZone || item.zone === selectedZone)
+    .sort((a, b) => a.side.localeCompare(b.side) || a.slot - b.slot);
   const offGlass = [...plan.items.filter(i => i.start === null)];
   const zoneLabel = (zone: Zone) => zone === "lumpZone" ? "Individual LUMPs (A and B copies)" :
     `${zone === "namespaceA" ? "A" : "B"}: ${nameOf(zone === "namespaceA" ? refA : refB) ?? REGION_LABELS[zone]} — table + Threads`;
@@ -198,14 +202,12 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
                 {selectedZone ? <>
                   <button type="button" onClick={() => { setSelectedZone(null); setPick(null); }}>Show all zones</button>
                   <p>{plan.zoneWords[selectedZone]?.toLocaleString() ?? "Not loaded"} known words · {zoneMembers.length} allocations · addresses in build order.</p>
-                  <ul>{zoneMembers.map(item => <li key={`${item.side}:${item.slot}`}>
-                    <button type="button" onClick={() => selectItem(item)}>{item.side} · {item.name}</button>
-                    <span>{item.words!.toLocaleString()} words · {hexWord(item.start!)}–{hexWord(item.start! + item.words! - 1)}</span>
-                  </li>)}</ul>
                 </> : <p>{plan.requiredWords?.toLocaleString() ?? "Not loaded"} known words.
                   Build order: A table and Threads → B table and Threads → resident LUMPs.
                   The three glass sections use that order from word 0 upward, on one proportional scale.
                   Select a zone to see each of its allocations.</p>}
+                <p>{inventory.length} known slots · {inventory.filter(i => i.lazy).length} lazy entries · {inventory.filter(i => i.problem && i.kind !== "namespace-reference").length} unresolved rows. Unknown sizes are excluded from allocated totals.</p>
+                <NbPlanInventory items={inventory} onSelect={selectItem} />
               </section>
               <div className="nb-check" aria-live="polite">
                 {totalError && <p className="nb-error">{totalError}</p>}
@@ -328,7 +330,15 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
                     </dl>
                   </> : <>
                     <span className="kiss-device-kicker">NEXT BITSTREAM</span>
-                    <span className="kiss-device-type">Select a LUMP row or a block in the glass to see its proposed range and saved source address.</span>
+                    <strong>{selectedZone ? ZONE_TITLES[selectedZone] : "A + B known layout"}</strong>
+                    <span className="kiss-device-type">A: {nameOf(refA) || "Unassigned"}<br />B: {nameOf(refB) || "Unassigned"}</span>
+                    <dl className="kiss-inline-details">
+                      <dt>Known resident</dt><dd>{plan.knownResidentWords.toLocaleString()} words</dd>
+                      <dt>Known lazy demand</dt><dd>{plan.lazyWords.toLocaleString()} words · not resident</dd>
+                      <dt>Displayed slots</dt><dd>{inventory.length}</dd>
+                      <dt>Unresolved rows</dt><dd>{inventory.filter(i => i.problem && i.kind !== "namespace-reference").length}</dd>
+                    </dl>
+                    <span className="kiss-device-type">Known slots and sizes are listed below the zone rows. Select an entry for its source address and resolution details.</span>
                   </>}
                 </aside>
               </div>
