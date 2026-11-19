@@ -2,6 +2,16 @@
 name: Namespace public names
 description: Use exact dropdown names for Namespace profiles in the IDE and reports.
 ---
+The two-Namespace planning view must expose Namespace A and Namespace B
+selection as its normal entry view, rather than showing a fixed target first.
+
+**Why:** The owner interpreted hiding those choices behind saved-layout
+inspection as removing selection and explicitly requested restoration.
+
+**How to apply:** Keep the fixed target preview available separately. Preserve
+the single-image preparation flow and do not treat planning choices as approval
+to bind, save, load, or send an image.
+
 The Namespace dropdown names are the public naming authority. Use their exact
 wording in profile banners, inspection views, and user-facing reports; do not
 substitute internal keys or aliases such as NewLayout or Legacy Namespace.
