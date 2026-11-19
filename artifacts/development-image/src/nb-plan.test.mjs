@@ -28,18 +28,38 @@ assert.equal(p.planCoResidency([design("A"), design("B")], 639).status, "insuffi
 // Proportional exact sizes: 64 vs 128 word LUMPs -> 1:2.
 const b2 = plan.items.find(i => i.side === "B" && i.slot === 2), b3 = plan.items.find(i => i.side === "B" && i.slot === 3);
 assert.equal(g.extentToY(b3.start, b3.words, 640, 0, 420).h / g.extentToY(b2.start, b2.words, 640, 0, 420).h, 2);
-// Unknown size: unresolved, later entries blocked, no required span.
+// Unknown sizes stay inspectable but do not block the known allocation layout.
 plan = p.planCoResidency([{side: "A", rows: [ns, lump(2, null), lump(3, 64)], layoutSource: "saved-design-layout"}], 10000);
-assert.equal(plan.status, "unresolved"); assert.equal(plan.requiredWords, null);
-assert.equal(plan.items.find(i => i.slot === 3).start, null, "blocked after unresolved");
+assert.equal(plan.status, "fits"); assert.equal(plan.requiredWords, 128);
+assert.equal(plan.items.find(i => i.slot === 3).start, 64, "known entry placed after unknown");
+assert.equal(plan.items.find(i => i.slot === 2).words, null);
+assert.deepEqual(plan.zoneWords, {namespaceA:64, namespaceB:0, lumpZone:64});
 // Lazy LUMP without allocation: not provisioned, not unresolved.
 plan = p.planCoResidency([{side: "A", rows: [ns, lump(4, 0, {policy: "Lazy"})], layoutSource: "saved-design-layout"}], null);
 assert.equal(plan.notProvisioned.length, 1); assert.equal(plan.status, "required-only");
 // Namespace authority range (non design layout) is not a table extent.
 plan = p.planCoResidency([{side: "A", rows: [{...ns, allocationWords: 16384}], layoutSource: "saved-locations"}], null);
-assert.equal(plan.status, "unresolved"); assert.equal(plan.items[0].words, null);
+assert.equal(plan.status, "required-only"); assert.equal(plan.items[0].words, null);
 // Overflow.
 plan = p.planCoResidency([{side: "A", rows: [lump(1, 0x80000000), lump(2, 0x80000000), lump(3, 1)], layoutSource: "saved-design-layout"}], null);
 assert.equal(plan.status, "overflow");
 assert.equal(p.planCoResidency([], 100).status, "empty");
+// A peer reference occupies its existing table slot, not a second table body.
+plan = p.planCoResidency([
+  {side:"A", layoutSource:"saved-design-layout", rows:[
+    {...ns, allocationWords:256}, {...th, allocationWords:256},
+    {...th, slot:13, allocationWords:256},
+    {slot:12, name:"B", kind:"namespace-reference", unresolved:true},
+    lump(4,512), lump(8,1024)]},
+  {side:"B", layoutSource:"saved-design-layout", rows:[
+    {...ns, allocationWords:256}, {...th, allocationWords:256},
+    {...th,slot:11,allocationWords:256}, {...th,slot:12,allocationWords:256},
+    lump(22,512), lump(23,1024), lump(24,null,{policy:"Lazy",unresolved:true,resolutionError:"Not implemented"})]}
+], 32768);
+assert.deepEqual(plan.zoneWords,{namespaceA:768,namespaceB:1024,lumpZone:3072});
+assert.equal(plan.requiredWords,4864);
+assert.equal(plan.items.filter(i=>i.start!==null).length,11);
+assert.equal(plan.status,"fits");
+assert.equal(plan.notProvisioned[0].problem,"Not implemented");
+assert.equal(p.overlaps(plan.items),false);
 console.log("PASS co-resident plan: disjoint, separate copies, capacity, unresolved, overflow, immutable inputs");

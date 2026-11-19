@@ -41,7 +41,7 @@ export default function NbNamespaceTabs({names, states, onRetry, members, items,
                         aria-pressed={active} aria-label={`Select ${m.name}, Namespace ${m.side} slot ${m.slot}`}
                         onClick={() => onPick({side: m.side, slot: m.slot})}>{m.name}</button>
                       <span className={`nb-badge nb-badge-${shared(m) ? "AB" : m.side}`}>{shared(m) ? "A+B" : m.side}</span></td>
-                    <td className="kiss-kind" title={m.error}>{m.error ? `unresolved: ${m.error}` : m.lazy ? (m.plannedWords == null ? "not supplied" : `${m.plannedWords.toLocaleString()} lazy`) : (m.words ?? m.plannedWords) == null ? "not supplied" : (m.words ?? m.plannedWords)!.toLocaleString()}</td>
+                    <td className="kiss-kind">{m.lazy ? (m.error || m.plannedWords == null ? "LL" : `${m.plannedWords.toLocaleString()} lazy`) : m.error ? "Not allocated" : (m.words ?? m.plannedWords) == null ? "not supplied" : (m.words ?? m.plannedWords)!.toLocaleString()}</td>
                     <td className="kiss-kind">{m.binaryWords == null ? "—" : m.binaryWords.toLocaleString()}</td>
                     <td className="kiss-kind" title={m.identity ?? "No exact artifact identity recorded"}>{m.identity ?? "unproven"}</td>
                   </tr>;

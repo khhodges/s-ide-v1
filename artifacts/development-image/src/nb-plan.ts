@@ -17,7 +17,7 @@ export type PendingInput = {side: Side; state: "loading" | "error"; message?: st
 export type PlanItem = {
   side: Side; slot: number; name: string; kind: string; zone: Zone;
   words: number | null; sourceStart: number | null;
-  start: number | null; // proposed; null when blocked by an earlier unresolved size
+  start: number | null; // proposed known-size layout; unknown entries stay unplaced
   problem?: string;
   lazy?: boolean; plannedWords?: number | null; binaryWords?: number | null;
 };
@@ -45,6 +45,11 @@ function classify(side: Side, row: Slot, layoutSource?: string): {bucket: "item"
   const item: PlanItem = {side, slot: row.slot, name: row.name, kind, zone, words, sourceStart: wordValue(row.location), start: null,
     plannedWords: pos(row.plannedWords), binaryWords: pos(row.geometry?.sizeWords)};
   if (kind === "mmio") return {bucket: "external", item};
+  if (kind === "namespace-reference") {
+    item.words = null;
+    item.problem = "Reference to an existing Namespace table; no additional resident allocation.";
+    return {bucket: "item", item};
+  }
   const policy = row.policy ?? row.load_policy;
   const resolutionProblem = row.unresolved ? row.resolutionError || "Latest verified compilation could not be resolved." : undefined;
   if (kind === "lump" && (policy === "Lazy" || row.resident === false)) {
@@ -81,17 +86,15 @@ export function planCoResidency(inputs: PlanInput[], totalWords: number | null, 
   let cursor: number | null = 0, overflow = false;
   for (const item of items) {
     if (cursor === null) continue;
-    if (item.problem || item.words === null) { cursor = null; continue; }
+    if (item.problem || item.words === null) continue;
     if (cursor + item.words - 1 > MAX_WORD_ADDRESS) { overflow = true; cursor = null; continue; }
     item.start = cursor;
     cursor += item.words;
   }
-  const unresolved = items.filter(i => i.problem);
   const zoneWords = {namespaceA: null, namespaceB: null, lumpZone: null} as Record<Zone, number | null>;
   for (const zone of Object.keys(zoneWords) as Zone[]) {
-    const members = items.filter(i => i.zone === zone);
-    if (members.every(i => !i.problem && i.words !== null))
-      zoneWords[zone] = members.reduce((n, i) => n + i.words!, 0);
+    const members = items.filter(i => i.zone === zone && !i.problem && i.words !== null);
+    zoneWords[zone] = members.reduce((n, i) => n + i.words!, 0);
   }
   for (const input of pending) zoneWords[input.side === "A" ? "namespaceA" : "namespaceB"] = null;
   if (pending.length) zoneWords.lumpZone = null;
@@ -104,7 +107,6 @@ export function planCoResidency(inputs: PlanInput[], totalWords: number | null, 
       : `Namespace ${p.side} failed to load${p.message ? `: ${p.message}` : ""}. No fit is claimed and it is not treated as empty.`);
   }
   else if (!items.length) status = "empty";
-  else if (unresolved.length) { status = "unresolved"; messages.push(`${unresolved.length} resident entr${unresolved.length === 1 ? "y has" : "ies have"} no established size; later entries are not placed and no fit is claimed.`); }
   else if (overflow) { status = "overflow"; messages.push("Required allocation exceeds the 32-bit word address range. Plan is invalid."); }
   else if (totalWords === null) { status = "required-only"; messages.push("No proposed total memory: showing the required span only, not a hardware capacity."); }
   else if (requiredWords! > totalWords) { status = "insufficient"; messages.push(`Plan needs ${requiredWords!.toLocaleString()} words; proposed total is ${totalWords.toLocaleString()} (short by ${(requiredWords! - totalWords).toLocaleString()}).`); }

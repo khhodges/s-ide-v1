@@ -112,6 +112,18 @@ the unimplemented/unknown-size fact only when its Namespace row is selected on
 this page. Do not assign a guessed size or count it as resident memory. This
 layout rule does not establish that the executable application is ready.
 
+The three memory-planning zones sum established sizes from the latest verified
+saved compilations, ignoring unknown or unfinished entries for placement.
+Unknown entries remain inspectable; they are not assigned guessed sizes.
+
+**Why:** The owner explicitly requested “define what is certain” rather than
+block whole zones on unfinished references such as ide.AppSystem.
+
+**How to apply:** Continue placing known entries after unknown ones. A peer
+Namespace reference uses the already-counted target table, not an additional
+body. Label results as known-layout totals, not full executable readiness;
+failed/loading Namespace fetches must still be distinguished from empty data.
+
 **Why:** The user explicitly selected the separate-LUMP option in the native
 services review. This preserves the two initially resident executable identities.
 

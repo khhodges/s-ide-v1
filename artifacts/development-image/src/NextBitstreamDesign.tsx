@@ -22,7 +22,7 @@ const EMPTY: DraftInputs = {total: "", namespaceA: "", namespaceB: "", lumpZone:
 const STATUS_TEXT = {
   incomplete: "Incomplete — selected input not loaded",
   empty: "No resident entries", unresolved: "Unresolved — no fit claim", overflow: "Invalid — address overflow",
-  insufficient: "Does not fit proposed total", "required-only": "Required span only", fits: "Fits proposed total (arithmetic)",
+  insufficient: "Known allocations exceed total", "required-only": "Known allocation span", fits: "Known allocations fit (arithmetic)",
 };
 
 type Props = {returnKey: string; hidden?: boolean; onReturned?: () => void; onPreview?: () => void};
@@ -78,14 +78,15 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
     ...(inA ? [{side: "A" as Side, rows: rowsA, layoutSource: inA.layoutSource}] : []),
     ...(inB ? [{side: "B" as Side, rows: rowsB, layoutSource: inB.layoutSource}] : []),
   ], total, pending);
-  const lazyScale = plan.notProvisioned.reduce((n, i) => Math.max(n, i.plannedWords ?? 0, i.binaryWords ?? 0), 0);
+  const knownLazy = plan.notProvisioned.filter(item => !item.problem && item.plannedWords !== null);
+  const lazyScale = knownLazy.reduce((n, i) => Math.max(n, i.plannedWords ?? 0, i.binaryWords ?? 0), 0);
   const placed = plan.items.filter(i => i.start !== null);
   const scale = Math.max(total ?? 0, plan.requiredWords ?? placed.reduce((n, i) => Math.max(n, i.start! + i.words!), 0));
   const scaleLabel = plan.status === "fits" ? `${scale.toLocaleString()}-word proposed total`
     : plan.status === "insufficient" ? `${scale.toLocaleString()}-word required span (exceeds proposed total)`
-    : plan.status === "required-only" ? `${scale.toLocaleString()}-word required span — not hardware capacity`
+    : plan.status === "required-only" ? `${scale.toLocaleString()}-word known layout — not hardware capacity`
     : total ? `${scale.toLocaleString()}-word displayed span · unresolved layout; blank space is not proven free`
-    : scale ? `${scale.toLocaleString()} words placed before first unresolved entry` : "Nothing placed";
+    : scale ? `${scale.toLocaleString()} words of known allocations` : "Nothing placed";
 
   const nameOf = (key: string) => entries.find(entry => entry.selection_key === key)?.name;
   const sameRef = refA && refA === refB;
@@ -154,7 +155,7 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
                 <PlanningInfo title="Memory planning">
                   <p>Two-Namespace planning only — nothing is bound, built, saved, or sent.</p>
                   <p>Planning sizes come from the latest verified <b>saved</b> compilation of each LUMP (read-only), not fresh compiler output. Compilation and binding may change the final layout.{planningNote ? ` ${planningNote}` : ""}</p>
-                  <p>Zones are derived from saved allocations and cannot be edited, so they can never disagree with planned ranges. Only the proposed total is yours to set (decimal or 0x hex words).</p>
+                  <p>Zones sum only known allocations from the latest verified saved compilations. Unknown or unfinished entries do not reserve space or stop placement. Peer references point to existing tables, not extra copies. These totals describe the known layout, not a complete executable image. Only the proposed total is yours to set (decimal or 0x hex words).</p>
                 </PlanningInfo>
                 <span className="kiss-status">Unapproved draft</span></div>
               <div className="kiss-table-scroll" role="region" aria-label="Planned zones">
@@ -167,7 +168,7 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
                       <td className="kiss-kind">0x00000000</td>
                     </tr>
                     {(["namespaceA", "namespaceB", "lumpZone"] as Zone[]).map((zone, i) => {
-                      const first = plan.items.find(item => item.zone === zone);
+                      const first = plan.items.find(item => item.zone === zone && item.start !== null);
                       return <tr key={zone}>
                         <td>{String(i + 1).padStart(2, "0")}</td>
                         <td><span className="kiss-slot-color" style={{"--kiss-lump-color": ZONE_COLORS[zone]} as CSSProperties} aria-hidden="true" />{zoneLabel(zone)}<span className="kiss-tag">derived</span></td>
@@ -183,11 +184,11 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
                 {plan.messages.map(msg => <p key={msg} className={bad ? "nb-error" : undefined}>{msg}</p>)}
                 <dl>
                   <dt>Plan status</dt><dd>{STATUS_TEXT[plan.status]}</dd>
-                  <dt>Required</dt><dd>{plan.requiredWords === null ? "Unresolved" : `${plan.requiredWords.toLocaleString()} words`}</dd>
+                  <dt>Known layout size</dt><dd>{plan.requiredWords === null ? "Unresolved" : `${plan.requiredWords.toLocaleString()} words`}</dd>
                   <dt>Proposed total</dt><dd>{total === null ? "Unspecified" : `${total.toLocaleString()} words`}</dd>
                   <dt>Unallocated</dt><dd>{plan.status === "fits" ? `${(total! - plan.requiredWords!).toLocaleString()} words (arithmetic only)` : "Not assessed"}</dd>
                   <dt>Known resident</dt><dd>{plan.knownResidentWords.toLocaleString()} words with established sizes</dd>
-                  <dt>Lazy demand</dt><dd>{plan.notProvisioned.length} lazy LUMPs · {plan.lazyWords.toLocaleString()} runtime words{plan.lazyUnresolved ? ` · ${plan.lazyUnresolved} unresolved` : ""} (not resident)</dd>
+                  <dt>Known lazy demand</dt><dd>{plan.lazyWords.toLocaleString()} runtime words (not resident)</dd>
                   <dt>App RAM target</dt><dd>{plan.appTargetWords.toLocaleString()} words / 128 KiB provisional — {plan.targetStatus === "fits" ? "required span fits" : plan.targetStatus === "exceeds" ? "required span exceeds" : "not assessed"}</dd>
                   <dt>Staging</dt><dd>{plan.stagingWords.toLocaleString()} words / 16 KiB reviewed reservation, outside application RAM</dd>
                   <dt>External MMIO</dt><dd>{plan.external.length} (outside RAM plan)</dd>
@@ -211,7 +212,7 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
                   <p>A and B stay resident together and run sequentially with no memory replacement, so every Namespace table, Thread and LUMP copy has its own non-overlapping proposed range, sized from its saved allocation. Proposed addresses only — executables are not rebound or relocated, and no image is generated.</p>
                   <p>Exact memory scale: block height = allocated words ÷ displayed words × glass height. Equal widths; no minimum block height. Hover a block for words, bytes and percentage. Unknown sizes stay off-glass; lazy demand is separate.</p>
                 </PlanningInfo>
-                <span className="kiss-water-caveat">{placed.length} placed · {offGlass.length} unresolved</span>
+                <span className="kiss-water-caveat">{placed.length} known allocations</span>
               </div>
               <div className="nb-legend" aria-label="Legend">
                 <span><i style={{background: SIDE_COLORS.A}} />A</span><span><i style={{background: SIDE_COLORS.B}} />B</span><span><i className="nb-legend-rel" />same exact identity (separate copies)</span>
@@ -254,14 +255,14 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
                         <button type="button" className="kiss-slot-button" aria-pressed={pick?.side === item.side && pick.slot === item.slot}
                           style={{"--kiss-lump-color": SIDE_COLORS[item.side]} as CSSProperties} onClick={() => selectItem(item)}>{item.side} · {item.name}</button>
                         <span>{item.kind === "mmio" ? "external MMIO"
-                    : item.lazy ? (item.problem ? `lazy — ${item.problem}` : `lazy — ${item.plannedWords!.toLocaleString()} runtime words, not resident`)
-                    : item.problem ? item.problem : `${item.words!.toLocaleString()} words known — address blocked by earlier unresolved`}</span>
+                    : item.lazy ? (item.problem ? "LL · not resident" : `lazy — ${item.plannedWords!.toLocaleString()} runtime words, not resident`)
+                    : item.problem ? "Reference / unfinished entry · not allocated" : `${item.words!.toLocaleString()} words known — address overflow`}</span>
                       </li>)}
                     </ul>}
-                  {plan.notProvisioned.length > 0 && <div className="nb-lazy" aria-label="Lazy LUMP demand, not resident">
+                  {knownLazy.length > 0 && <div className="nb-lazy" aria-label="Lazy LUMP demand, not resident">
                     <span className="kiss-step">LAZY DEMAND · NOT RESIDENT</span>
-                    <svg viewBox={`0 0 240 ${plan.notProvisioned.length * 14 + 4}`} className="kiss-water-svg" role="group" aria-label="Lazy runtime words compared to binary words">
-                      {plan.notProvisioned.map((item, i) => {
+                    <svg viewBox={`0 0 240 ${knownLazy.length * 14 + 4}`} className="kiss-water-svg" role="group" aria-label="Lazy runtime words compared to binary words">
+                      {knownLazy.map((item, i) => {
                         const y = 2 + i * 14, full = 150;
                         const bw = lazyScale && item.binaryWords ? item.binaryWords / lazyScale * full : 0;
                         const rw = lazyScale && item.plannedWords && !item.problem ? item.plannedWords / lazyScale * full : 0;
@@ -277,7 +278,6 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
                     </svg>
                     <p className="kiss-meta">Filled: compact runtime words. Dashed: full binary words. Proportional to the largest lazy LUMP; never placed in resident memory.</p>
                   </div>}
-                  {(offGlass.some(item => item.problem) || plan.lazyUnresolved > 0) && <p className="kiss-meta">Entries with missing or invalid artifacts remain listed with their exact reason. No size is invented. After correcting the library, refresh sizes to resolve them.</p>}
                 </div>
                 <aside className="kiss-device-card" aria-label="Selected entry details">
                   {picked ? <>

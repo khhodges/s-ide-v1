@@ -26,9 +26,9 @@ assert.equal(plan.notProvisioned[0].binaryWords, 1500);
 // Lazy failure: specific reason.
 plan = p.planCoResidency([inp("A", [ns, lazy(2, null, {unresolved: true, plannedWords: null, geometry: null, resolutionError: "no verified compilation of x.lump@2"})])], null);
 assert.equal(plan.notProvisioned[0].problem, "no verified compilation of x.lump@2"); assert.equal(plan.lazyUnresolved, 1);
-// Unknown resident blocks later addresses; known sizes still counted.
+// Unknown resident does not block known layout; its reason remains inspectable.
 plan = p.planCoResidency([inp("A", [ns, res(1, null, {unresolved: true, plannedWords: null, resolutionError: "hash mismatch"}), res(2, 40)])], 10_000);
-assert.equal(plan.status, "unresolved"); assert.equal(plan.items.find(i => i.slot === 2).start, null);
+assert.equal(plan.status, "fits"); assert.equal(plan.items.find(i => i.slot === 2).start, 64);
 assert.equal(plan.items.find(i => i.slot === 2).words, 40); assert.equal(plan.knownResidentWords, 104);
 assert.equal(plan.items.find(i => i.slot === 1).problem, "hash mismatch");
 // Exact identity and count: same identity in A+B -> 2 disjoint copies; different hash -> not associated.
