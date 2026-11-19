@@ -1,10 +1,10 @@
-modules = ["haskell-ghc9.10", "python-3.11", "nodejs-20", "postgresql-16", "python-3.12"]
+modules = ["haskell-ghc9.8", "python-3.11", "nodejs-20", "haskell-ghc9.4", "postgresql-16", "python3"]
 [agent]
 expertMode = true
 integrations = ["resend:1.0.0"]
 
 [workflows]
-runButton = "IDE Preview"
+runButton = "Project"
 
 [[workflows.workflow]]
 name = "Project"
@@ -219,6 +219,14 @@ args = "compact-lump-api-contract-tests"
 task = "workflow.run"
 args = "method-dispatch-gate-tests"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "mint-authority-removal-tests"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "save-realignment-handoff-tests"
+
 [[workflows.workflow]]
 name = "Church Machine IDE"
 author = "agent"
@@ -392,7 +400,7 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "node simulator/test_wukong_hw_fault.js"
+args = "bash scripts/run-all-tests.sh wukong-hw-fault-tests"
 
 [workflows.workflow.metadata]
 outputType = "console"
@@ -677,12 +685,12 @@ outputType = "console"
 name = "three-instruction-boot-tests"
 author = "agent"
 
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "node tests/simulator/sim_boot_three_instruction.js"
-
 [workflows.workflow.metadata]
 outputType = "console"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "bash scripts/run-all-tests.sh three-instruction-boot-tests"
 
 [[workflows.workflow]]
 name = "ns-slot-policy-restore-tests"
@@ -1210,18 +1218,23 @@ args = "python3 -m pytest scripts/test_method_dispatch_release.py scripts/test_w
 isValidation = true
 
 [[workflows.workflow]]
-name = "IDE Preview"
-mode = "parallel"
+name = "mint-authority-removal-tests"
 author = "agent"
 
 [[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "Church Machine IDE"
+task = "shell.exec"
+args = "node simulator/test_mint_phase1_api_draft.js && node simulator/test_mint_data_native_path.js && node simulator/test_mint_authority_removal.js"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[workflows.workflow]]
+name = "save-realignment-handoff-tests"
+author = "agent"
 
 [[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "artifacts/development-image: web"
+task = "shell.exec"
+args = "bash scripts/run-save-realignment-tests.sh -q"
 
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "artifacts/church-machine-ide-introduction: web"
+[workflows.workflow.metadata]
+isValidation = true
