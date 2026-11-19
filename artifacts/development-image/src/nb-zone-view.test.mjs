@@ -21,5 +21,8 @@ for(const zone of ["namespaceA","namespaceB","lumpZone"]){
   assert.equal(view.filter(x=>x.kind==="zone").length,2);
 }
 assert.deepEqual(zoneGlassItems([],null),[]);
+const named = zoneGlassItems(items, null, {A:"Boot.Services", B:"AliceMallory.Application"});
+assert.deepEqual(named.map(i=>i.name),["Boot.Services","AliceMallory.Application","Resident LUMPs"]);
+assert.deepEqual(named.map(i=>[i.start,i.words]),[[0,768],[768,1024],[1792,3072]]);
 assert.equal(JSON.stringify(items),frozen);
 console.log("PASS zone overview, member expansion, build ordering, totals, immutable inputs");

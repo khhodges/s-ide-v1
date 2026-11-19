@@ -34,6 +34,7 @@ export default function NbPlanGlass({items, scaleWords, capacityWords, freeStart
         <title>{`${item.name} · ${item.words!.toLocaleString()} words / ${(item.words! * 4).toLocaleString()} bytes · ${(item.words! / scaleWords * 100).toFixed(3)}% of displayed span`}</title>
         <rect x="60" y={y} width="120" height={h} style={{strokeWidth: 0, opacity: active ? 1 : rel ? .85 : pick ? .3 : .72}} />
         {h >= 10 && <text x="64" y={y + Math.min(h - 2, 9)}>{tag ? `${tag} · ` : ""}{item.name.length > 20 ? item.name.slice(0, 19) + "…" : item.name}</text>}
+        {item.kind === "zone" && h >= 26 && <text x="64" y={y + 21}>{item.words!.toLocaleString()} words</text>}
       </g>;
     })}
     {capacityWords !== null && capacityWords < scaleWords && (() => {

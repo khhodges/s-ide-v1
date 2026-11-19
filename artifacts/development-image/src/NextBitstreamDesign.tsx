@@ -43,6 +43,7 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
   const [pick, setPick] = useState<LumpPick | null>(null);
   const [selectedZone, setSelectedZone] = useState<Zone | null>(null);
   useEffect(() => { setSelectedZone(null); setPick(null); }, [refA, refB]);
+  useEffect(() => { if (!hidden) { setSelectedZone(null); setPick(null); } }, [hidden]);
   const inspA = useNamespaceInspection(refA, entries, {planning: true, catalogLoading});
   const inspB = useNamespaceInspection(refB, entries, {planning: true, catalogLoading});
   useEffect(() => { setPick(prev => prev?.side === "A" ? null : prev); }, [refA]);
@@ -107,7 +108,7 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
     if (item.start !== null) setSelectedZone(item.zone);
     setPick({side: item.side, slot: item.slot});
   };
-  const glassItems = zoneGlassItems(plan.items, selectedZone);
+  const glassItems = zoneGlassItems(plan.items, selectedZone, {A: nameOf(refA), B: nameOf(refB)});
   const zoneMembers = selectedZone ? placed.filter(item => item.zone === selectedZone) : [];
   const inventory = [...plan.items, ...plan.notProvisioned, ...plan.external]
     .filter(item => !selectedZone || item.zone === selectedZone)
