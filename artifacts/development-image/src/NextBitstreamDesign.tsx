@@ -24,9 +24,9 @@ const STATUS_TEXT = {
   insufficient: "Does not fit proposed total", "required-only": "Required span only", fits: "Fits proposed total (arithmetic)",
 };
 
-type Props = {returnKey: string; hidden?: boolean; onReturned?: () => void};
+type Props = {returnKey: string; hidden?: boolean; onReturned?: () => void; onPreview?: () => void};
 
-export default function NextBitstreamDesign({returnKey, hidden, onReturned}: Props) {
+export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPreview}: Props) {
   const [entries, setEntries] = useState<CatalogEntry[]>([]);
   const [catalogError, setCatalogError] = useState("");
   const [catalogLoading, setCatalogLoading] = useState(true);
@@ -117,11 +117,7 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned}: Pro
 
   return (
     <main className="kiss-workbench" style={{minHeight: 0}} hidden={hidden}>
-      <header className="kiss-top kiss-top-embedded">
-        <p className="kiss-preview">Next Bitstream Design — co-residency layout draft only. Proposed addresses; nothing is relocated, rebound, built, saved, or sent.</p>
-      </header>
-
-      <div className="kiss-heading">
+      <div className="kiss-heading nb-design-toolbar">
         <div className="kiss-heading-controls nb-heading-controls">
           <div className="kiss-selector kiss-heading-selector">
             <label htmlFor="nb-ref-a">Namespace A</label>
@@ -136,7 +132,9 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned}: Pro
         </div>
         <button type="button" className="kiss-primary" onClick={() => void switchToDesigner()} disabled={!returnKey}
           aria-label="Switch to Namespace Designer" title="Return to the shared Namespace designer; this draft stays here">Switch → Namespace Designer</button>
+        <button type="button" onClick={onPreview}>Fixed target preview</button>
       </div>
+      <p className="kiss-preview">Two-Namespace planning only — nothing is bound, built, saved, or sent.</p>
       {error && <p className="kiss-api-error" role="alert">{error} No saved data was changed.</p>}
       {catalogError && <p className="kiss-api-error" role="alert">{catalogError} References are read-only. <button type="button" onClick={() => setCatalogRefresh(v => v + 1)}>Retry catalog</button></p>}
       {catalogLoading && <p className="kiss-api-message" role="status">Reading saved Namespace references…</p>}

@@ -268,6 +268,15 @@
 .kiss-workbench .nb-picker-option:hover, .kiss-workbench .nb-picker-option:focus { background:#354960; color:#fff; }
 .kiss-workbench .nb-picker-option[aria-pressed="true"] { color:#f0ce7d; }
 .nb-picker-scroll { text-align:center; padding:4px; color:#f0ce7d; }
+.kiss-workbench .nb-design-toolbar { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto; align-items:start; gap:12px; padding:12px 0 8px; }
+.kiss-workbench .nb-design-toolbar .nb-heading-controls { display:contents; }
+.kiss-workbench .nb-design-toolbar > button { min-height:36px; }
+@media (max-width: 800px) {
+  .kiss-workbench .nb-design-toolbar { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+}
+@media (max-width: 480px) {
+  .kiss-workbench .nb-design-toolbar { grid-template-columns:minmax(0,1fr); }
+}
 
 .kiss-workbench .nb-alt-head { border-top:1px solid var(--kiss-line); }
 .kiss-workbench .nb-tablist { display:flex; gap:0; border-bottom:1px solid var(--kiss-line); }

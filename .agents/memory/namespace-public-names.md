@@ -5,6 +5,14 @@ description: Use exact dropdown names for Namespace profiles in the IDE and repo
 The two-Namespace planning view must expose Namespace A and Namespace B
 selection as its normal entry view, rather than showing a fixed target first.
 
+The owner's next-build goal is for this page's memory glass to reflect the
+two selected Namespaces A and B. Keep both selectors and the Switch/preview
+buttons on one compact desktop row; wrap only when the viewport requires it.
+
+**Why:** The owner asked to focus on this page and reclaim its unused top space
+before further memory-layout work. A fixed target illustration is not a
+substitute for the selected pair's layout.
+
 **Why:** The owner interpreted hiding those choices behind saved-layout
 inspection as removing selection and explicitly requested restoration.
 
