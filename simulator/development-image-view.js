@@ -6,6 +6,48 @@
     const VIEW = 'development-image';
     const APP = '/development-image/';
     let selection = '';
+    let selectionEpoch = 0;
+    let simulationMessage = 'Run or Step prepares the selected saved Namespace for private simulation. FPGA Load is a separate action.';
+    function renderSimulation(message) {
+        if (message) simulationMessage = message;
+        const host = document.getElementById('developmentImageSimulationStatus');
+        if (host) host.textContent = simulationMessage;
+    }
+    function changedSelection(next) {
+        if (selection !== next) {
+            selectionEpoch++;
+            root.DesignSimulation?.stop();
+            root.DesignSimulation?.invalidate();
+            simulationMessage = 'Selection changed. Run or Step will prepare this selected Namespace, not the previous image.';
+        }
+        selection = next;
+        renderSimulation();
+    }
+    async function selectForSimulation() {
+        const ticket = selectionEpoch, exact = selection;
+        if (!exact) throw Error('Select a saved Namespace in Development Image before running.');
+        let key = exact;
+        if (!/^namespace:/.test(key)) {
+            const response = await fetch('/api/development-image/catalog', {cache:'no-store'});
+            const result = await response.json();
+            if (!response.ok) throw Error(result.error || 'Cannot read the saved Namespace catalog.');
+            key = result.entries?.find(entry => entry.id === exact)?.selection_key;
+        }
+        if (!key || !/^namespace:(ascending|phase1|copy:[a-f0-9]{32})$/.test(key))
+            throw Error('This selection is historical or uses the legacy image format. Select a saved Namespace supported by private simulation. No other image will run.');
+        if (ticket !== selectionEpoch || !isActive()) throw Error('Development Image selection changed. Nothing ran.');
+        if (!root.NamespaceDesignV1?.selectShared) throw Error('Namespace preparation is unavailable. Reload the IDE.');
+        await root.NamespaceDesignV1.selectShared(key);
+        if (ticket !== selectionEpoch || !isActive()) throw Error('Development Image selection changed during preparation. Nothing ran.');
+        if (!root.NamespaceDesignV1.state.document) await root.NamespaceDesignV1.load();
+        if (ticket !== selectionEpoch || !isActive()) throw Error('Development Image selection changed during loading. Nothing ran.');
+        return true;
+    }
+    function stop() {
+        selectionEpoch++;
+        root.stopSim();
+        renderSimulation('Simulation stopped. Pending selection or preparation cannot run.');
+    }
     // One-shot, in-memory user request from Build Approval. Never derived from
     // the URL, so reloads and selections cannot start preparation.
     let pendingLoad = null;
@@ -55,9 +97,9 @@
     }
     function show(namespace) {
         if (typeof namespace === 'string') {
-            selection = namespace;
+            changedSelection(namespace);
             root.NamespaceSelection?.remember(selection);
-        } else selection = root.NamespaceSelection?.current() ?? root.NamespaceSelection?.read() ?? selection;
+        } else changedSelection(root.NamespaceSelection?.current() ?? root.NamespaceSelection?.read() ?? selection);
         load(false);
         if (!isActive()) root.switchView(VIEW); else syncHash();
     }
@@ -98,7 +140,7 @@
         const wrapped = function(viewId) {
             const result = original.apply(this, arguments);
             if (viewId === VIEW && isActive()) {
-                selection = root.NamespaceSelection?.read() ?? selection;
+                changedSelection(root.NamespaceSelection?.read() ?? selection);
                 load(false); syncHash();
             }
             return result;
@@ -115,7 +157,7 @@
             if (isActive() && views.includes(route.view)) root.switchView(route.view);
             return;
         }
-        if (route.namespace) selection = route.namespace;
+        if (route.namespace) changedSelection(route.namespace);
         show();
     });
 
@@ -129,7 +171,7 @@
         } else if (data.type === 'development-image:load-accepted') {
             if (pendingLoad && data.requestId === pendingLoad.requestId) pendingLoad = null;
         } else if (data.type === 'development-image:selection' && typeof data.namespace === 'string') {
-            selection = data.namespace;
+            changedSelection(data.namespace);
             syncHash();
             deliverLoad();
         } else if (data.type === 'development-image:height' && Number.isFinite(data.height)) {
@@ -140,6 +182,7 @@
     });
 
     root.DevelopmentImageView = {show, openDesigner, openFromNamespace, requestLoad,
+        isActive, selectForSimulation, renderSimulation, stop,
         pendingLoad: () => pendingLoad, parseHash, routeFor, frameSrc,
         selection: () => selection};
 })(window);

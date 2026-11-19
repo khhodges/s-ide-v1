@@ -2901,7 +2901,7 @@ function switchView(viewId) {
 
 const _TOOLBAR_SIM_VIEWS = new Set([
     'dashboard','pipeline','namespace','abstractions','editor','repl',
-    'memory','gc','gt-view','trace','hello-mum'
+    'memory','gc','gt-view','trace','hello-mum','development-image'
 ]);
 const _TOOLBAR_CONFIG_VIEWS = new Set(['builder','lumps','devices','github']);
 

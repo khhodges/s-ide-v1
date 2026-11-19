@@ -8,7 +8,7 @@ for(const f of ['development-image-view.js','namespace-design-v1.js','app-shell.
     assert(html.includes(f+'?v=sha256-'+tag(f)),f+' cache key matches served bytes');
 assert(html.indexOf('development-image-view.js')>html.indexOf('app-shell.js')&&html.indexOf('development-image-view.js')<html.indexOf('namespace-design-v1.js'));
 const view=html.slice(html.indexOf('<div id="development-image" class="view">'));
-assert(/^<div id="development-image" class="view">\s*<div class="panel">\s*<div class="panel-title">Development Image<\/div>\s*<iframe id="developmentImageFrame"/.test(view),'same panel title format as Namespace');
+assert(/^<div id="development-image" class="view">\s*<div class="panel">\s*<div class="panel-title">Development Image<\/div>\s*<p id="developmentImageSimulationStatus"[\s\S]*?<\/p>\s*<iframe id="developmentImageFrame"/.test(view),'panel title and visible simulation status before review frame');
 assert(html.includes(`id="hamItem-development-image" onclick="switchView('development-image');closeHamburger()"`),'menu action in shell');
 assert(html.includes(`id="hamItem-memory-glass" onclick="DevelopmentImageView.show();closeHamburger()">Memory Map (Glass)</button>`),'Memory Glass menu preserves the selected Namespace through the shared view');
 const shell=fs.readFileSync(dir+'/app-shell.js','utf8');

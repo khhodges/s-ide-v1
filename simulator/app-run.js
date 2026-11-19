@@ -916,7 +916,7 @@ function _bootNIARows(bootStep) {
 }
 
 async function stepSim() {
-    if (window.NamespaceDesignV1?.state.active) return window.DesignSimulation.command('step');
+    if (window.DevelopmentImageView?.isActive() || window.NamespaceDesignV1?.state.active) return window.DesignSimulation.command('step');
     if (_idx1AdmissionInFlight) return;
     if (!window.TargetState.authorize('simulator', { id: 'simulator-state' }).ok) return;
     if (!_requireCommittedImageForExecution('Step')) return;
@@ -1811,7 +1811,7 @@ function onRunBtnClick() {
 }
 
 function prepareAndRunSavedArtifact(propagateError) {
-    if (window.NamespaceDesignV1?.state.active) return window.DesignSimulation.command('prepare');
+    if (window.DevelopmentImageView?.isActive() || window.NamespaceDesignV1?.state.active) return window.DesignSimulation.command('prepare');
     // Compatibility entry point: preparation never approves, activates or runs.
     return Promise.resolve().then(() => {
         if (!window.SimulationPreparation) throw new Error('Simulation preparation is unavailable.');
@@ -2281,7 +2281,7 @@ async function _applyPendingSimLoad() {
 }
 
 async function runSimGo(preserveView, options) {
-    if (window.NamespaceDesignV1?.state.active) return window.DesignSimulation.command('run');
+    if (window.DevelopmentImageView?.isActive() || window.NamespaceDesignV1?.state.active) return window.DesignSimulation.command('run');
     if (_idx1AdmissionInFlight) return;
     if (!window.TargetState.authorize('simulator', { id: 'simulator-state' }).ok) return;
     if (!_bootHasCommittedImage()) {
@@ -2847,7 +2847,7 @@ function finishWalk() {
     updateDashboard();
 }
 async function walkToggle() {
-    if (window.NamespaceDesignV1?.state.active) return window.DesignSimulation.command('walk');
+    if (window.DevelopmentImageView?.isActive() || window.NamespaceDesignV1?.state.active) return window.DesignSimulation.command('walk');
     if (walkRunning) {
         finishWalk();
         return;
@@ -2889,7 +2889,7 @@ async function walkToggle() {
 }
 
 async function walkNext() {
-    if (window.NamespaceDesignV1?.state.active) return window.DesignSimulation.command('step');
+    if (window.DevelopmentImageView?.isActive() || window.NamespaceDesignV1?.state.active) return window.DesignSimulation.command('step');
     if (_idx1AdmissionInFlight) return;
     if (!walkRunning || !sim.bootComplete) {
         finishWalk();
@@ -3618,7 +3618,7 @@ async function _startBootLumpPrefetch() {
 }
 
 function runSim(preserveView) {
-    if (window.NamespaceDesignV1?.state.active) return window.DesignSimulation.command('run');
+    if (window.DevelopmentImageView?.isActive() || window.NamespaceDesignV1?.state.active) return window.DesignSimulation.command('run');
     if (_idx1AdmissionInFlight) return;
     if (!window.TargetState.authorize('simulator', { id: 'simulator-state' }).ok) return;
     if (!_requireCommittedImageForExecution('Run')) return;
@@ -6266,7 +6266,7 @@ async function runLazyLoadTest() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 function resetSim() {
-    if (window.NamespaceDesignV1?.state.active) return window.DesignSimulation.command('reset');
+    if (window.DevelopmentImageView?.isActive() || window.NamespaceDesignV1?.state.active) return window.DesignSimulation.command('reset');
     if (!window.TargetState.authorize('simulator', { id: 'simulator-state' }).ok) return false;
     // Reset only the private retained image, with no shared-cache fallback.
     if (!_ensureCommittedImageForBoot('Reset')) return false;
@@ -6308,7 +6308,7 @@ function resetSim() {
 
 // Reset is stopped; the explicitly combined action requests exactly one Step.
 function resetAndStep() {
-    if (window.NamespaceDesignV1?.state.active) {
+    if (window.DevelopmentImageView?.isActive() || window.NamespaceDesignV1?.state.active) {
         return window.DesignSimulation.command('reset').then(ok =>
             ok ? window.DesignSimulation.command('step') : false);
     }

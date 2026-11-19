@@ -135,6 +135,7 @@
         }
         const host = document.getElementById('designSimulationPanel');
         if (host) host.innerHTML = markup();
+        root.DevelopmentImageView?.renderSimulation(message);
         refreshDisplays();
     }
     function stop() {
@@ -412,7 +413,7 @@
     function reset() {
         if(!ready()) return;
         stop();
-        try { machine=create(frozenWords,provenance);displayMachine(machine);steps=0;message='Reset to the same verified image and entry Thread.'; }
+        try { machine=create(frozenWords,provenance);displayMachine(machine,{preserveView:!!root.DevelopmentImageView?.isActive()});steps=0;message='Reset to the same verified image and entry Thread.'; }
         catch(error) {machine=null;message='Private reset blocked: '+error.message;}
         render();
     }
@@ -422,12 +423,16 @@
             if(action==='stop') { stop(); return true; }
             if(root.TargetState && !root.TargetState.authorize('simulator',{id:'simulator-state'}).ok)
                 throw Error('Select the Simulator target before executing this design.');
+            if (root.DevelopmentImageView?.isActive()) {
+                try { await root.DevelopmentImageView.selectForSimulation(); }
+                finally { actionIntent=intent; }
+            }
             if(action==='walk' && running) { stop(); return true; }
             const selected=selection();
             checkViewedTarget(selected);
             if(typeof sim!=='undefined' && sim!==machine && (sim.running || sim.walkActive) && typeof stopSim==='function') stopSim();
             actionIntent=++intent;
-            if(!machine || !same(owner)) await prepare(true);
+            if(!machine || !same(owner)) await prepare(true, {preserveView:!!root.DevelopmentImageView?.isActive()});
             if(actionIntent!==intent) throw Error('Execution was stopped while preparation was pending. No instruction ran.');
             if(!same(selected)) throw Error('Selection changed before execution.');
             if(action==='prepare') return true;

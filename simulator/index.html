@@ -653,7 +653,7 @@
                               data-tooltip="Active configured Thread — open controls">Thread.1 · 1/1 · running</span>
                         <div class="run-wrap" id="runWrap">
                             <button class="btn btn-success sim-icon-btn" id="btnRunSim" onclick="onRunBtnClick()" data-tooltip="Run current simulator bytes without preparing or changing saved artifacts · double-click for options">&#x1F3C3;</button>
-                            <button class="btn btn-danger sim-icon-btn" id="btnStopSim" onclick="stopSim()" style="display:none;" data-tooltip="Stop — Halt execution immediately">&#x23F9;</button>
+                        <button class="btn btn-danger sim-icon-btn" id="btnStopSim" onclick="window.DevelopmentImageView?.isActive() ? DevelopmentImageView.stop() : stopSim()" style="display:none;" data-tooltip="Stop — Halt execution immediately">&#x23F9;</button>
                             <div class="run-popover" id="runPopover" style="display:none;">
                                 <div class="run-popover-title">Run Settings <button class="run-close-btn" onclick="hideRunPopover()" title="Close">&times;</button></div>
                                 <label class="run-label">Batch size <span class="run-hint">(1 keeps progress and the current instruction visible)</span></label>
@@ -3757,7 +3757,7 @@ python3 server/local_bridge.py /dev/ttyUSB2 57600 8766 --ide=https://lab.cloomc.
     <script defer src="app-startup-wizard.js?v=sha256-c9ca39b9633d"></script>
     <script src="lump-registry.js?v=sha256-750a8c261af2"></script>
     <script src="target-state.js?v=sha256-5c980f1de9d9"></script>
-    <script src="app-shell.js?v=sha256-862b28671cec"></script>
+    <script src="app-shell.js?v=sha256-a6cc640a1783"></script>
     <script src="app-tools.js?v=sha256-51daf085db3f"></script>
     <script src="thread-frame-decoder.js?v=sha256-923870b179d9"></script>
     <script src="app-cr-display.js?v=sha256-1081ddf02623"></script>
@@ -3775,9 +3775,9 @@ python3 server/local_bridge.py /dev/ttyUSB2 57600 8766 --ide=https://lab.cloomc.
     <script src="namespace-binding-windows.js?v=sha256-49ea23bd9b20"></script>
     <link rel="stylesheet" href="breakpoint-inspector.css?v=sha256-ce2b11b57a59">
     <script src="breakpoint-inspector.js?v=sha256-72e74713d889"></script>
-    <script src="design-simulation.js?v=sha256-35c7e05323f7"></script>
+    <script src="design-simulation.js?v=sha256-054a94a5ec0c"></script>
     <script src="namespace-selection.js?v=sha256-7bc7fff31bf4"></script>
-    <script src="development-image-view.js?v=sha256-4aa845460a65"></script>
+    <script src="development-image-view.js?v=sha256-e387ca3ddaa3"></script>
     <script src="namespace-design-v1.js?v=sha256-efa6d836e7cd"></script>
     <script src="namespace-ide-node.js?v=sha256-94708018f5d1"></script>
     <script src="lump_admission.js?v=sha256-096fa959d8de"></script>
@@ -3802,7 +3802,7 @@ python3 server/local_bridge.py /dev/ttyUSB2 57600 8766 --ide=https://lab.cloomc.
     <script src="lump_save_handler.js?v=sha256-7d0b65c6b93b"></script>
     <script src="lump_lease_ui.js?v=sha256-622b3d8a575c"></script>
     <script src="whats-new-feed.js?v=sha256-4f1499720d0d"></script>
-    <script src="app-run.js?v=sha256-8ab5ed3a20c7"></script>
+    <script src="app-run.js?v=sha256-37127e599dfe"></script>
     <script src="app-simulation-preparation.js?v=sha256-9d1aea440929"></script>
     <script src="lump-save-realignment.js?v=sha256-6ee9c68f727b"></script>
     <script src="compile-progress.js?v=sha256-f38e2911f69c"></script>
@@ -4262,6 +4262,7 @@ python3 server/local_bridge.py /dev/ttyUSB2 57600 8766 --ide=https://lab.cloomc.
 <div id="development-image" class="view">
     <div class="panel">
         <div class="panel-title">Development Image</div>
+        <p id="developmentImageSimulationStatus" role="status" style="white-space:pre-wrap">Run or Step prepares the selected saved Namespace for private simulation. FPGA Load is a separate action.</p>
         <iframe id="developmentImageFrame" title="Development Image — saved Namespace review and FPGA send" style="display:block;width:100%;min-height:70vh;border:0;background:transparent"></iframe>
     </div>
 </div>

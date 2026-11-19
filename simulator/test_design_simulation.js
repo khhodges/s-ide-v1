@@ -66,6 +66,25 @@ function harness(defect) {
     return {api:scope.DesignSimulation,scope,calls,instances,panel,status,toolbar,timers};
 }
 (async()=>{
+    const development=harness('boot');
+    const visible=[];
+    development.scope.DevelopmentImageView={
+        isActive:()=>true,
+        selectForSimulation:async()=>{visible.push('selected');},
+        renderSimulation:message=>visible.push(message)
+    };
+    development.scope.switchView=()=>{throw Error('Development Image must remain visible');};
+    await development.api.command('step');
+    assert.equal(visible[0],'selected');
+    assert.equal(development.instances.length,1);
+    assert(visible.some(message=>message.includes('loaded and verified')));
+    await development.api.command('reset');
+    development.scope.DevelopmentImageView.selectForSimulation=async()=>{
+        development.api.stop();
+        throw Error('NS[12] AliceMallory.Application: peer runtime binding is not implemented');
+    };
+    assert.equal(await development.api.command('run'),false);
+    assert(visible.some(message=>message.includes('NS[12] AliceMallory.Application')));
     // Fresh-session Prepare/Reset must report the displayed private machine,
     // not architectural ownership or stale flags in the legacy controller.
     const display=harness('boot');
@@ -96,7 +115,7 @@ function harness(defect) {
     function bindResult(h, status='complete') {
         const state=h.scope.NamespaceDesignV1.state;
         Object.assign(h.scope, {root:h.scope,state,clone:value=>JSON.parse(JSON.stringify(value)),
-            invalidatePreview(){}, showBindingFailure(){},
+            invalidatePreview(){}, publishSelection(){}, showBindingFailure(){},
             NamespaceBindingWindows:{show(){}}});
         vm.runInContext(designCode.slice(designCode.indexOf('    function accept(data)'),
             designCode.indexOf('    async function load()'))+
