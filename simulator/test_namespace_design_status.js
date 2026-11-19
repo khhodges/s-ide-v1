@@ -55,6 +55,27 @@ function harness(initialProfile, persisted) {
 }
 
 async function run() {
+    const bootChoice = harness('ascending', true);
+    await bootChoice.api.load();
+    bootChoice.api.state.document.rows.push({slot:11,name:'ide.Amoeba',kind:'lump',policy:'Resident'});
+    bootChoice.scope.updateNamespace();
+    assert.match(bootChoice.host.innerHTML, /Set ide.Amoeba as boot target/);
+    assert.match(bootChoice.host.innerHTML, /aria-pressed="false"/);
+    assert.doesNotMatch(bootChoice.host.innerHTML, /Set Boot.Thread as boot target/);
+    bootChoice.api.boot(9);
+    bootChoice.api.boot(11);
+    assert.deepEqual(Array.from(bootChoice.api.state.document.rows.filter(r=>r.boot), r=>r.slot), [11]);
+    assert.match(bootChoice.host.innerHTML, /Current boot target: ide.Amoeba/);
+    bootChoice.api.boot(2);
+    assert.equal(bootChoice.api.state.document.rows.find(r=>r.slot===11).boot, true);
+    bootChoice.api.state.saving=true;
+    bootChoice.api.boot(9);
+    assert.equal(bootChoice.api.state.document.rows.find(r=>r.slot===11).boot, true);
+    bootChoice.api.state.saving=false;
+    await bootChoice.api.save(false);
+    assert.equal(bootChoice.api.state.dirty, false);
+    assert.equal(bootChoice.api.state.document.rows.find(r=>r.slot===11).boot, true);
+    console.log('PASS visible lightning buttons, single boot target, guarded selection and design-only save');
     for (const profile of ['ascending', 'phase1']) {
         const resizing = harness(profile, true);
         await resizing.api.load();

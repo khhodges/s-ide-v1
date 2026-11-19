@@ -4264,7 +4264,7 @@ function _namespaceHeaderIcon(name) {
         external: '<path d="M15 3h6v6m-11 5L21 3m-3 10v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
         attention: '<path d="m10.3 3.9-8.2 14.2A2 2 0 0 0 3.8 21h16.4a2 2 0 0 0 1.7-2.9L13.7 3.9a2 2 0 0 0-3.4 0ZM12 9v4m0 4h.01"/>',
         plus: '<path d="M12 5v14M5 12h14"/>',
-        boot: '<path d="M9 10l5 5-5 5M4 4v7a4 4 0 0 0 4 4h12"/>'
+        boot: '<path d="M13 2L4 14h7l-1 8 10-12h-7l1-8z"/>'
     };
     return paths[name] ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>` : '';
 }

@@ -449,7 +449,7 @@
                 lump_version:selection.revision,filename:selection.filename,
                 token:selection.token,binary_hash:selection.binaryHash},null,slot);
             html+=`<tr id="ns-row-${slot}" class="ns-row" data-ns-slot="${slot}">
-            <td class="ns-idx-cell" style="white-space:nowrap">${clear}<span class="ns-boot-btn${r.boot?' boot-entry-active':''}" onclick="NamespaceDesignV1.boot(${slot})">${r.boot?'⚡':slot}</span></td>
+            <td class="ns-idx-cell" style="white-space:nowrap">${clear}<span>${slot}</span>${r.kind==='lump'?` <button type="button" class="ns-boot-btn${r.boot?' boot-entry-active':''}" style="border:1px solid currentColor;background:transparent" aria-label="${esc(r.boot?'Current boot target: '+r.name:'Set '+r.name+' as boot target')}" aria-pressed="${!!r.boot}" title="${esc(r.boot?'Current lightning-bolt entry':'Set '+r.name+' as lightning-bolt entry (save design to keep)')}" onclick="event.stopPropagation();NamespaceDesignV1.boot(${slot})" ${state.saving?'disabled':''}>⚡</button>`:''}</td>
             ${versionCell}
             <td class="ns-label ns-label-clickable" style="cursor:pointer;text-decoration:underline dotted" onclick="NamespaceDesignV1.source(${slot})">${esc(r.name)}</td>
             <td style="cursor:pointer;text-decoration:underline dotted;color:#4ec9b0" onclick="NamespaceDesignV1.inspect(${slot})">${hex(location)}</td>
