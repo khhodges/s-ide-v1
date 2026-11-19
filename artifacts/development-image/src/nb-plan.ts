@@ -28,7 +28,7 @@ export type Plan = {
   status: PlanStatus; messages: string[];
   /** Sum of every resident size that IS known, even when addresses are blocked. */
   knownResidentWords: number;
-  /** Lazy runtime demand: separate, never resident, never part of requiredWords. */
+  /** LL runtime reservation in zone 3; counted in the span, never startup residency. */
   lazyWords: number; lazyUnresolved: number;
   stagingWords: number; appTargetWords: number;
   targetStatus: "fits" | "exceeds" | "not-assessed";
@@ -40,7 +40,7 @@ function classify(side: Side, row: Slot, layoutSource?: string): {bucket: "item"
   const kind = rowKind(row);
   const raw = row.allocationWords;
   const words = typeof raw === "number" && Number.isSafeInteger(raw) && raw > 0 ? raw : null;
-  const zone: Zone = kind === "lump" ? "lumpZone" : side === "A" ? "namespaceA" : "namespaceB";
+  const zone: Zone = side === "A" ? "namespaceA" : "namespaceB";
   const pos = (v: unknown) => typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : null;
   const item: PlanItem = {side, slot: row.slot, name: row.name, kind, zone, words, sourceStart: wordValue(row.location), start: null,
     plannedWords: pos(row.plannedWords), binaryWords: pos(row.geometry?.sizeWords)};
@@ -53,7 +53,8 @@ function classify(side: Side, row: Slot, layoutSource?: string): {bucket: "item"
   const policy = row.policy ?? row.load_policy;
   const resolutionProblem = row.unresolved ? row.resolutionError || "Latest verified compilation could not be resolved." : undefined;
   if (kind === "lump" && (policy === "Lazy" || row.resident === false)) {
-    item.lazy = true; item.words = null; // lazy demand is never resident
+    item.lazy = true; item.zone = "lumpZone";
+    item.words = resolutionProblem ? null : item.plannedWords ?? null; // planning reservation, not startup residency
     if (resolutionProblem) item.problem = resolutionProblem;
     else if (item.plannedWords == null) item.problem = "Runtime requirement not supplied; no size is assumed.";
     return {bucket: "lazy", item};
@@ -77,8 +78,9 @@ export function planCoResidency(inputs: PlanInput[], totalWords: number | null, 
     for (const row of input.rows) {
       const {bucket, item} = classify(input.side, row, input.layoutSource);
       (bucket === "item" ? items : bucket === "external" ? external : notProvisioned).push(item);
+      if (bucket === "lazy") items.push(item);
     }
-  // Deterministic: A tables/Threads, B tables/Threads, then LUMP pool (A then B), by slot.
+  // A table/Threads/residents, B table/Threads/residents, then known LL reservations.
   const zoneRank: Record<Zone, number> = {namespaceA: 0, namespaceB: 1, lumpZone: 2};
   items.sort((a, b) => zoneRank[a.zone] - zoneRank[b.zone] || a.side.localeCompare(b.side) ||
     (KIND_ORDER[a.kind] ?? 2) - (KIND_ORDER[b.kind] ?? 2) || a.slot - b.slot);
@@ -111,7 +113,7 @@ export function planCoResidency(inputs: PlanInput[], totalWords: number | null, 
   else if (totalWords === null) { status = "required-only"; messages.push("No proposed total memory: showing the required span only, not a hardware capacity."); }
   else if (requiredWords! > totalWords) { status = "insufficient"; messages.push(`Plan needs ${requiredWords!.toLocaleString()} words; proposed total is ${totalWords.toLocaleString()} (short by ${(requiredWords! - totalWords).toLocaleString()}).`); }
   else status = "fits";
-  const knownResidentWords = items.reduce((n, i) => n + (i.problem ? 0 : i.words ?? 0), 0);
+  const knownResidentWords = items.reduce((n, i) => n + (i.problem || i.lazy ? 0 : i.words ?? 0), 0);
   const lazyWords = notProvisioned.reduce((n, i) => n + (i.problem ? 0 : i.plannedWords ?? 0), 0);
   const lazyUnresolved = notProvisioned.filter(i => i.problem).length;
   const complete = status === "fits" || status === "required-only" || status === "insufficient";

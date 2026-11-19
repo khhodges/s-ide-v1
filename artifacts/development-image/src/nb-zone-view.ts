@@ -2,7 +2,7 @@ import type { PlanItem, Zone } from "./nb-plan";
 
 export const BUILD_ZONES: Zone[] = ["namespaceA", "namespaceB", "lumpZone"];
 export const ZONE_TITLES: Record<Zone, string> = {
-  namespaceA: "A · table + Threads", namespaceB: "B · table + Threads", lumpZone: "Resident LUMPs",
+  namespaceA: "A · startup residents", namespaceB: "B · startup residents", lumpZone: "LL LUMPs",
 };
 
 /** Keep the full-image scale and addresses when expanding one selected zone. */

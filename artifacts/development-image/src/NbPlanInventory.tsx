@@ -19,7 +19,7 @@ export default function NbPlanInventory({items, onSelect}: {
         <td>{item.kind === "mmio" ? "External MMIO"
           : item.kind === "namespace-reference" ? "Existing table reference"
           : item.problem ? "Unresolved"
-          : item.lazy ? "Lazy"
+          : item.lazy ? (item.start === null ? "LL · not placed" : `LL reservation · ${hexWord(item.start)}–${hexWord(item.start + item.words! - 1)}`)
           : item.start === null ? "Not placed"
           : `${hexWord(item.start)}–${hexWord(item.start + item.words! - 1)}`}
           {item.problem && <details><summary>Details</summary>{item.problem}</details>}

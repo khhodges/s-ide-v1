@@ -137,6 +137,18 @@ without losing the known-size bitstream layout.
 expanding a zone. Retain other zones as aggregate context, and never treat
 view selection as permission to change saved allocations or build an image.
 
+The opening glass stacks A, B, then **LL LUMPs**, bottom to top. Each Namespace
+zone includes its table, Threads and initially resident LUMPs. The third zone
+uses known LL runtime requirements, not resident LUMP sizes.
+
+**Why:** The owner corrected “3 is LL lumps not Resident!” and explicitly
+approved counting resident LUMPs within A and B on 2026-11-19.
+
+**How to apply:** Include LL planning reservations in the displayed span while
+keeping startup-resident totals separate. Unknown LL rows remain visible with
+no guessed size. This supersedes the earlier resident-only third-zone model;
+it does not authorize saving allocations, activation or hardware changes.
+
 **Why:** The user explicitly selected the separate-LUMP option in the native
 services review. This preserves the two initially resident executable identities.
 

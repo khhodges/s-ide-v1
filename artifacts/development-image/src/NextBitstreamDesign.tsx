@@ -97,7 +97,7 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
   const sameRef = refA && refA === refB;
   const isRelated = (item: PlanItem) => !!relation && relation.members.some(m => m.side === item.side && m.slot === item.slot);
   const colorFor = (item: PlanItem) => item.kind === "zone" ? ZONE_COLORS[item.zone] : SIDE_COLORS[item.side];
-  const findItem = (p: LumpPick | null) => p ? [...plan.items, ...plan.notProvisioned, ...plan.external].find(i => i.side === p.side && i.slot === p.slot) : undefined;
+  const findItem = (p: LumpPick | null) => p ? [...plan.items, ...plan.external].find(i => i.side === p.side && i.slot === p.slot) : undefined;
   const picked = findItem(pick);
   const detailItems = relation && relation.members.length > 1
     ? relation.members.map(m => findItem({side: m.side, slot: m.slot})).filter((i): i is PlanItem => !!i)
@@ -110,12 +110,12 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
   };
   const glassItems = zoneGlassItems(plan.items, selectedZone, {A: nameOf(refA), B: nameOf(refB)});
   const zoneMembers = selectedZone ? placed.filter(item => item.zone === selectedZone) : [];
-  const inventory = [...plan.items, ...plan.notProvisioned, ...plan.external]
+  const inventory = [...plan.items, ...plan.external]
     .filter(item => !selectedZone || item.zone === selectedZone)
     .sort((a, b) => a.side.localeCompare(b.side) || a.slot - b.slot);
   const offGlass = [...plan.items.filter(i => i.start === null)];
-  const zoneLabel = (zone: Zone) => zone === "lumpZone" ? "Individual LUMPs (A and B copies)" :
-    `${zone === "namespaceA" ? "A" : "B"}: ${nameOf(zone === "namespaceA" ? refA : refB) ?? REGION_LABELS[zone]} — table + Threads`;
+  const zoneLabel = (zone: Zone) => zone === "lumpZone" ? "LL LUMPs — known runtime space" :
+    `${zone === "namespaceA" ? "A" : "B"}: ${nameOf(zone === "namespaceA" ? refA : refB) ?? REGION_LABELS[zone]} — table + Threads + resident LUMPs`;
 
   async function switchToDesigner() {
     try {
@@ -204,9 +204,10 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
                   <button type="button" onClick={() => { setSelectedZone(null); setPick(null); }}>Show all zones</button>
                   <p>{plan.zoneWords[selectedZone]?.toLocaleString() ?? "Not loaded"} known words · {zoneMembers.length} allocations · addresses in build order.</p>
                 </> : <p>{plan.requiredWords?.toLocaleString() ?? "Not loaded"} known words.
-                  Build order: A table and Threads → B table and Threads → resident LUMPs.
+                  Build order: A table, Threads and resident LUMPs → B table, Threads and resident LUMPs → LL LUMPs.
                   The three glass sections use that order from word 0 upward, on one proportional scale.
                   Select a zone to see each of its allocations.</p>}
+                <p>Zone 3 reserves known LL runtime space; these LUMPs are not loaded at startup.</p>
                 <p>{inventory.length} known slots · {inventory.filter(i => i.lazy).length} lazy entries · {inventory.filter(i => i.problem && i.kind !== "namespace-reference").length} unresolved rows. Unknown sizes are excluded from allocated totals.</p>
                 <NbPlanInventory items={inventory} onSelect={selectItem} />
               </section>
@@ -219,7 +220,7 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
                   <dt>Proposed total</dt><dd>{total === null ? "Unspecified" : `${total.toLocaleString()} words`}</dd>
                   <dt>Unallocated</dt><dd>{plan.status === "fits" ? `${(total! - plan.requiredWords!).toLocaleString()} words (arithmetic only)` : "Not assessed"}</dd>
                   <dt>Known resident</dt><dd>{plan.knownResidentWords.toLocaleString()} words with established sizes</dd>
-                  <dt>Known lazy demand</dt><dd>{plan.lazyWords.toLocaleString()} runtime words (not resident)</dd>
+                  <dt>LL zone</dt><dd>{plan.lazyWords.toLocaleString()} runtime words reserved (not startup resident)</dd>
                   <dt>App RAM target</dt><dd>{plan.appTargetWords.toLocaleString()} words / 128 KiB provisional — {plan.targetStatus === "fits" ? "required span fits" : plan.targetStatus === "exceeds" ? "required span exceeds" : "not assessed"}</dd>
                   <dt>Staging</dt><dd>{plan.stagingWords.toLocaleString()} words / 16 KiB reviewed reservation, outside application RAM</dd>
                   <dt>External MMIO</dt><dd>{plan.external.length} (outside RAM plan)</dd>
@@ -244,12 +245,12 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
                 <div><span className="kiss-step">PROPOSED CO-RESIDENT LAYOUT</span><h4 id="nb-glass-title">Next bitstream memory glass</h4></div>
                 <PlanningInfo title="Memory glass">
                   <p>A and B stay resident together and run sequentially with no memory replacement, so every Namespace table, Thread and LUMP copy has its own non-overlapping proposed range, sized from its saved allocation. Proposed addresses only — executables are not rebound or relocated, and no image is generated.</p>
-                  <p>Exact memory scale: block height = allocated words ÷ displayed words × glass height. Equal widths; no minimum block height. Hover a block for words, bytes and percentage. Unknown sizes stay off-glass; lazy demand is separate.</p>
+                  <p>Exact memory scale: block height = planned words ÷ displayed words × glass height. A and B include their startup resident LUMPs. Zone 3 is known LL runtime space, not startup-loaded content. Unknown sizes stay off-glass.</p>
                 </PlanningInfo>
                 <span className="kiss-water-caveat">{placed.length} known allocations</span>
               </div>
               <div className="nb-legend" aria-label="Legend">
-                <span><i style={{background: SIDE_COLORS.A}} />A</span><span><i style={{background: SIDE_COLORS.B}} />B</span><span><i style={{background: ZONE_COLORS.lumpZone}} />LUMPs</span>
+                <span><i style={{background: SIDE_COLORS.A}} />A</span><span><i style={{background: SIDE_COLORS.B}} />B</span><span><i style={{background: ZONE_COLORS.lumpZone}} />LL LUMPs</span>
               </div>
               <div className="kiss-glass-layout">
                 <div className="kiss-glass-figure">
@@ -283,9 +284,9 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
                     </>}
                   </svg>
                   <div className="kiss-glass-zero">word 0 · {STATUS_TEXT[plan.status]}</div>
-                  {(offGlass.length > 0 || plan.notProvisioned.length > 0 || plan.external.length > 0) &&
+                  {(offGlass.length > 0 || plan.external.length > 0) &&
                     <ul className="nb-unplaced" aria-label="Entries not placed">
-                      {[...offGlass, ...plan.notProvisioned, ...plan.external].map(item => <li key={`${item.side}:${item.slot}`}>
+                      {[...offGlass, ...plan.external].map(item => <li key={`${item.side}:${item.slot}`}>
                         <button type="button" className="kiss-slot-button" aria-pressed={pick?.side === item.side && pick.slot === item.slot}
                           style={{"--kiss-lump-color": SIDE_COLORS[item.side]} as CSSProperties} onClick={() => selectItem(item)}>{item.side} · {item.name}</button>
                         <span>{item.kind === "mmio" ? "external MMIO"
