@@ -96,6 +96,7 @@ def resolve_inspection(backend, inspection):
     rows = result.get("layoutRows", result["rows"])
     for row in rows:
         if row["kind"] != "lump":
+            add_lump_geometry([row], backend.LUMPS_DIR)
             continue
         name = row["name"]
         if name not in cache:
@@ -111,8 +112,10 @@ def resolve_inspection(backend, inspection):
             row.pop(key, None)
         row.update(resolved)
         if row.get("resolutionError"):
+            row.update(binaryStatus="unresolved", binaryReason=row["resolutionError"])
             errors.append(f"Slot {row['slot']} {name}: {row['resolutionError']}")
         else:
+            row.update(binaryStatus="resolved", binaryReason=None)
             row["unresolved"] = False
             if (row.get("policy") or row.get("load_policy")) not in ("Lazy", "Empty"):
                 row["allocationWords"] = row["plannedWords"]

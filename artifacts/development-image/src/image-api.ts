@@ -1,6 +1,8 @@
 export type LumpGeometry = {sizeWords: number; sizeBytes: number; codeWords: number; codeBytes: number; clistRows: number};
 export type Slot = {
   geometry?: LumpGeometry | null;
+  binaryStatus?: "resolved" | "not-applicable" | "unresolved";
+  binaryReason?: string | null;
   slot: number; name: string; kind: string; type?: string;
   location: number | null; limit?: number | string; allocationWords: number | null;
   policy?: string; load_policy?: string; resident?: boolean; token?: string;

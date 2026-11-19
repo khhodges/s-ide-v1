@@ -20,6 +20,7 @@ export type PlanItem = {
   start: number | null; // proposed known-size layout; unknown entries stay unplaced
   problem?: string;
   lazy?: boolean; plannedWords?: number | null; binaryWords?: number | null;
+  binaryStatus?: Slot["binaryStatus"]; binaryReason?: string | null;
 };
 export type PlanStatus = "incomplete" | "empty" | "unresolved" | "overflow" | "insufficient" | "required-only" | "fits";
 export type Plan = {
@@ -43,7 +44,8 @@ function classify(side: Side, row: Slot, layoutSource?: string): {bucket: "item"
   const zone: Zone = side === "A" ? "namespaceA" : "namespaceB";
   const pos = (v: unknown) => typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : null;
   const item: PlanItem = {side, slot: row.slot, name: row.name, kind, zone, words, sourceStart: wordValue(row.location), start: null,
-    plannedWords: pos(row.plannedWords), binaryWords: pos(row.geometry?.sizeWords)};
+    plannedWords: pos(row.plannedWords), binaryWords: pos(row.geometry?.sizeWords),
+    binaryStatus: row.binaryStatus, binaryReason: row.binaryReason};
   if (kind === "mmio") return {bucket: "external", item};
   if (kind === "namespace-reference") {
     item.words = null;

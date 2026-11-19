@@ -63,24 +63,41 @@ def lump_geometry(data, byte_order=">"):
 def add_lump_geometry(rows, lumps_dir, image=None):
     from server.namespace_inspector import _artifact
     for row in rows:
-        if row["kind"] != "lump":
+        kind = row["kind"]
+        reference = row.get("selection") or row
+        row["geometry"] = None
+        row["binaryStatus"] = "unresolved"
+        row["binaryReason"] = "No valid exact binary is available."
+        if kind in ("mmio", "namespace-reference") or (
+                kind in ("namespace", "thread") and not reference.get("filename")):
+            row["binaryStatus"] = "not-applicable"
+            row["binaryReason"] = (
+                "External device registers; no stored binary." if kind == "mmio" else
+                "Reference to an existing table; no separate binary." if kind == "namespace-reference" else
+                "No separate saved binary is assigned; runtime allocation is reported separately.")
             continue
         geometry = None
-        if image is not None:
+        if image is not None and kind == "lump":
             start, words = row.get("location"), row.get("allocationWords")
             if type(start) is int and type(words) is int and start >= 0 and words > 0:
                 geometry = lump_geometry(image[start * 4:(start + words) * 4], "<")
         else:
-            reference = row.get("selection") or row
             evidence = _artifact(reference, lumps_dir)
+            row["binaryReason"] = evidence.get("message", row["binaryReason"])
             expected = reference.get("binaryHash") or reference.get("binary_hash")
             if evidence.get("structurallyValid") and (not expected or evidence.get("verified")):
                 g = evidence["geometry"]
-                if g["type"] == 0:
+                if g["type"] == {"lump": 0, "namespace": 1, "thread": 2}.get(kind):
                     geometry = dict(sizeWords=g["allocatedWords"], sizeBytes=evidence["byteSize"],
                                     codeWords=g["codeWords"], codeBytes=g["codeWords"] * 4,
                                     clistRows=g["capabilityWords"])
+                else:
+                    row["binaryReason"] = "The saved binary type does not match this entry."
+            elif not evidence.get("structurallyValid") and evidence.get("exists"):
+                row["binaryReason"] = "The saved binary has invalid geometry."
         row["geometry"] = geometry
+        if geometry is not None:
+            row.update(binaryStatus="resolved", binaryReason=None)
     return rows
 
 

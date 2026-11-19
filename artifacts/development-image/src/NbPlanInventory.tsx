@@ -15,7 +15,12 @@ export default function NbPlanInventory({items, onSelect}: {
         <td>{item.kind === "mmio" || item.kind === "namespace-reference" ? "0 additional RAM"
           : (item.lazy ? item.plannedWords : item.words)?.toLocaleString() ?? "Unknown"}
           {item.lazy && <div className="kiss-meta">LL · not resident</div>}</td>
-        <td>{item.binaryWords?.toLocaleString() ?? "Unknown"}</td>
+        <td>{item.binaryWords?.toLocaleString() ??
+          (item.binaryStatus === "not-applicable" || item.kind === "mmio" || item.kind === "namespace-reference"
+            ? "Not applicable" : "Unresolved")}
+          {item.binaryWords == null && item.binaryReason &&
+            <div className="kiss-meta">{item.binaryReason}</div>}
+        </td>
         <td>{item.kind === "mmio" ? "External MMIO"
           : item.kind === "namespace-reference" ? "Existing table reference"
           : item.problem ? "Unresolved"

@@ -184,5 +184,8 @@ def test_namespace_glass_resolves_and_places_slot22_but_exposes_missing_slot23(t
     assert "No saved compilation exists" in rows[23]["resolutionError"]
     assert rows[1]["allocationWords"] == 256
     assert rows[2]["location"] == 256
+    assert rows[1]["binaryStatus"] == rows[2]["binaryStatus"] == "not-applicable"
+    assert rows[22]["binaryStatus"] == "resolved"
+    assert rows[23]["binaryStatus"] == "unresolved"
     assert result["layoutResolved"]
     assert document == before and source["rows"] == before["rows"]
