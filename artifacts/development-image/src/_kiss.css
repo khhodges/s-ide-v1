@@ -268,6 +268,9 @@
 .kiss-workbench .nb-picker-option:hover, .kiss-workbench .nb-picker-option:focus { background:#354960; color:#fff; }
 .kiss-workbench .nb-picker-option[aria-pressed="true"] { color:#f0ce7d; }
 .nb-picker-scroll { text-align:center; padding:4px; color:#f0ce7d; }
+.kiss-workbench .nb-info { border-radius:50%; width:24px; height:24px; padding:0; flex:0 0 24px; color:#e4bf62; font-weight:bold; }
+.kiss-workbench .nb-info-dialog { width:min(580px, calc(100% - 32px)); max-height:85vh; overflow:auto; margin:0 auto; bottom:auto; }
+.kiss-workbench .nb-info-dialog form { text-align:right; }
 .kiss-workbench .nb-design-toolbar { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto; align-items:start; gap:12px; padding:12px 0 8px; }
 .kiss-workbench .nb-design-toolbar .nb-heading-controls { display:contents; }
 .kiss-workbench .nb-design-toolbar > button { min-height:36px; }

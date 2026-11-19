@@ -15,6 +15,7 @@ import type { PendingInput, PlanItem, Zone } from "./nb-plan";
 import { useNamespaceInspection } from "./use-namespace-inspection";
 import NbNamespaceTabs, { SIDE_COLORS } from "./NbNamespaceTabs";
 import NbPlanGlass from "./NbPlanGlass";
+import PlanningInfo from "./PlanningInfo";
 
 const ZONE_COLORS: Record<Zone, string> = {namespaceA: SIDE_COLORS.A, namespaceB: SIDE_COLORS.B, lumpZone: "#e9c46a"};
 const EMPTY: DraftInputs = {total: "", namespaceA: "", namespaceB: "", lumpZone: ""};
@@ -120,12 +121,12 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
       <div className="kiss-heading nb-design-toolbar">
         <div className="kiss-heading-controls nb-heading-controls">
           <div className="kiss-selector kiss-heading-selector">
-            <label htmlFor="nb-ref-a">Namespace A</label>
+            <label htmlFor="nb-ref-a">A</label>
             <NamespacePicker id="nb-ref-a" label="Namespace A" value={refA} onChange={setRefA}
               loading={catalogLoading} options={entries.map(entry => ({value: entry.selection_key!, label: entry.name}))} />
           </div>
           <div className="kiss-selector kiss-heading-selector">
-            <label htmlFor="nb-ref-b">Namespace B</label>
+            <label htmlFor="nb-ref-b">B</label>
             <NamespacePicker id="nb-ref-b" label="Namespace B" value={refB} onChange={setRefB}
               loading={catalogLoading} options={entries.map(entry => ({value: entry.selection_key!, label: entry.name}))} />
           </div>
@@ -134,7 +135,6 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
           aria-label="Switch to Namespace Designer" title="Return to the shared Namespace designer; this draft stays here">Switch → Namespace Designer</button>
         <button type="button" onClick={onPreview}>Fixed target preview</button>
       </div>
-      <p className="kiss-preview">Two-Namespace planning only — nothing is bound, built, saved, or sent.</p>
       {error && <p className="kiss-api-error" role="alert">{error} No saved data was changed.</p>}
       {catalogError && <p className="kiss-api-error" role="alert">{catalogError} References are read-only. <button type="button" onClick={() => setCatalogRefresh(v => v + 1)}>Retry catalog</button></p>}
       {catalogLoading && <p className="kiss-api-message" role="status">Reading saved Namespace references…</p>}
@@ -144,15 +144,19 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
           {p.state === "error" && <> <button type="button" onClick={() => (p.side === "A" ? inspA : inspB).retry()}>Retry {p.side}</button></>}
         </p>)}
       </div>}
-      <p className="kiss-api-message">Planning sizes come from the latest verified <b>saved</b> compilation of each LUMP (read-only), not fresh compiler output. Compilation and binding may change the final layout.{planningNote ? ` ${planningNote}` : ""}</p>
       {sameRef && <p className="kiss-api-message" role="status">Namespace A and B reference the same saved Namespace. They are planned as two separate resident copies with disjoint memory.</p>}
 
       <div className="kiss-layout kiss-layout-single">
         <section className="kiss-panel" aria-labelledby="nb-title">
           <div className="kiss-slot-visual-row">
             <div className="kiss-slot-column">
-              <div className="kiss-panel-head"><h2 id="nb-title"><span className="kiss-step">01</span>Co-resident memory plan</h2><span className="kiss-status">Unapproved draft</span></div>
-              <p className="kiss-meta">Zones are derived from saved allocations and cannot be edited, so they can never disagree with planned ranges. Only the proposed total is yours to set (decimal or 0x hex words).</p>
+              <div className="kiss-panel-head"><h2 id="nb-title"><span className="kiss-step">01</span>Co-resident memory plan</h2>
+                <PlanningInfo title="Memory planning">
+                  <p>Two-Namespace planning only — nothing is bound, built, saved, or sent.</p>
+                  <p>Planning sizes come from the latest verified <b>saved</b> compilation of each LUMP (read-only), not fresh compiler output. Compilation and binding may change the final layout.{planningNote ? ` ${planningNote}` : ""}</p>
+                  <p>Zones are derived from saved allocations and cannot be edited, so they can never disagree with planned ranges. Only the proposed total is yours to set (decimal or 0x hex words).</p>
+                </PlanningInfo>
+                <span className="kiss-status">Unapproved draft</span></div>
               <div className="kiss-table-scroll" role="region" aria-label="Planned zones">
                 <table>
                   <thead><tr><th scope="col">Zone</th><th scope="col">Contents</th><th scope="col">Words</th><th scope="col">Proposed start</th></tr></thead>
@@ -203,12 +207,14 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
             <section className="kiss-water-map" aria-labelledby="nb-glass-title">
               <div className="kiss-water-heading">
                 <div><span className="kiss-step">PROPOSED CO-RESIDENT LAYOUT</span><h4 id="nb-glass-title">Next bitstream memory glass</h4></div>
+                <PlanningInfo title="Memory glass">
+                  <p>A and B stay resident together and run sequentially with no memory replacement, so every Namespace table, Thread and LUMP copy has its own non-overlapping proposed range, sized from its saved allocation. Proposed addresses only — executables are not rebound or relocated, and no image is generated.</p>
+                  <p>Exact memory scale: block height = allocated words ÷ displayed words × glass height. Equal widths; no minimum block height. Hover a block for words, bytes and percentage. Unknown sizes stay off-glass; lazy demand is separate.</p>
+                </PlanningInfo>
                 <span className="kiss-water-caveat">{placed.length} placed · {offGlass.length} unresolved</span>
               </div>
-              <p className="kiss-water-intro">A and B stay resident together and run sequentially with no memory replacement, so every Namespace table, Thread and LUMP copy has its own non-overlapping proposed range, sized from its saved allocation. Proposed addresses only — executables are not rebound or relocated, and no image is generated.</p>
-              <p className="kiss-water-intro">Exact memory scale: block height = allocated words ÷ displayed words × glass height. Equal widths; no minimum block height. Hover a block for words, bytes and percentage. Unknown sizes stay off-glass; lazy demand is separate.</p>
               <div className="nb-legend" aria-label="Legend">
-                <span><i style={{background: SIDE_COLORS.A}} />Namespace A</span><span><i style={{background: SIDE_COLORS.B}} />Namespace B</span><span><i className="nb-legend-rel" />same exact identity (separate copies)</span>
+                <span><i style={{background: SIDE_COLORS.A}} />A</span><span><i style={{background: SIDE_COLORS.B}} />B</span><span><i className="nb-legend-rel" />same exact identity (separate copies)</span>
               </div>
               <div className="kiss-glass-layout">
                 <div className="kiss-glass-figure">
