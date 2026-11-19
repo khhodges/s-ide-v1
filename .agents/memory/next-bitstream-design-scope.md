@@ -124,6 +124,18 @@ Namespace reference uses the already-counted target table, not an additional
 body. Label results as known-layout totals, not full executable readiness;
 failed/loading Namespace fetches must still be distinguished from empty data.
 
+Zone selection is the memory-glass navigation model: with no selected zone,
+show three proportional zones and the known total with build-order details
+below. Selecting a zone shows its member allocations individually and its
+details below the zone rows; deselecting restores the three-zone overview.
+
+**Why:** The owner requested zone-level overview and LUMP-by-LUMP inspection
+without losing the known-size bitstream layout.
+
+**How to apply:** Keep the same word-address scale and ordered ranges when
+expanding a zone. Retain other zones as aggregate context, and never treat
+view selection as permission to change saved allocations or build an image.
+
 **Why:** The user explicitly selected the separate-LUMP option in the native
 services review. This preserves the two initially resident executable identities.
 

@@ -16,6 +16,7 @@ import { useNamespaceInspection } from "./use-namespace-inspection";
 import NbNamespaceTabs, { SIDE_COLORS } from "./NbNamespaceTabs";
 import NbPlanGlass from "./NbPlanGlass";
 import PlanningInfo from "./PlanningInfo";
+import { BUILD_ZONES, ZONE_TITLES, zoneGlassItems } from "./nb-zone-view";
 
 const ZONE_COLORS: Record<Zone, string> = {namespaceA: SIDE_COLORS.A, namespaceB: SIDE_COLORS.B, lumpZone: "#e9c46a"};
 const EMPTY: DraftInputs = {total: "", namespaceA: "", namespaceB: "", lumpZone: ""};
@@ -39,6 +40,8 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
   useEffect(() => { rememberPlanningDraft({refA, refB, draft}); }, [refA, refB, draft]);
   const [error, setError] = useState("");
   const [pick, setPick] = useState<LumpPick | null>(null);
+  const [selectedZone, setSelectedZone] = useState<Zone | null>(null);
+  useEffect(() => { setSelectedZone(null); setPick(null); }, [refA, refB]);
   const inspA = useNamespaceInspection(refA, entries, {planning: true, catalogLoading});
   const inspB = useNamespaceInspection(refB, entries, {planning: true, catalogLoading});
   useEffect(() => { setPick(prev => prev?.side === "A" ? null : prev); }, [refA]);
@@ -91,13 +94,20 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
   const nameOf = (key: string) => entries.find(entry => entry.selection_key === key)?.name;
   const sameRef = refA && refA === refB;
   const isRelated = (item: PlanItem) => !!relation && relation.members.some(m => m.side === item.side && m.slot === item.slot);
-  const colorFor = (item: PlanItem) => SIDE_COLORS[item.side];
+  const colorFor = (item: PlanItem) => item.kind === "zone" ? ZONE_COLORS[item.zone] : SIDE_COLORS[item.side];
   const findItem = (p: LumpPick | null) => p ? [...plan.items, ...plan.notProvisioned, ...plan.external].find(i => i.side === p.side && i.slot === p.slot) : undefined;
   const picked = findItem(pick);
   const detailItems = relation && relation.members.length > 1
     ? relation.members.map(m => findItem({side: m.side, slot: m.slot})).filter((i): i is PlanItem => !!i)
     : picked ? [picked] : [];
-  const selectItem = (item: PlanItem) => { setPick({side: item.side, slot: item.slot}); };
+  const toggleZone = (zone: Zone) => { setSelectedZone(current => current === zone ? null : zone); setPick(null); };
+  const selectItem = (item: PlanItem) => {
+    if (item.kind === "zone") { toggleZone(item.zone); return; }
+    if (item.start !== null) setSelectedZone(item.zone);
+    setPick({side: item.side, slot: item.slot});
+  };
+  const glassItems = zoneGlassItems(plan.items, selectedZone);
+  const zoneMembers = selectedZone ? placed.filter(item => item.zone === selectedZone) : [];
   const offGlass = [...plan.items.filter(i => i.start === null)];
   const zoneLabel = (zone: Zone) => zone === "lumpZone" ? "Individual LUMPs (A and B copies)" :
     `${zone === "namespaceA" ? "A" : "B"}: ${nameOf(zone === "namespaceA" ? refA : refB) ?? REGION_LABELS[zone]} — table + Threads`;
@@ -167,9 +177,13 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
                       <td><input className="nb-input" aria-label="Proposed total memory in words" placeholder="unspecified" value={draft.total} onChange={e => setDraft(prev => ({...prev, total: e.target.value}))} /></td>
                       <td className="kiss-kind">0x00000000</td>
                     </tr>
-                    {(["namespaceA", "namespaceB", "lumpZone"] as Zone[]).map((zone, i) => {
+                    {BUILD_ZONES.map((zone, i) => {
                       const first = plan.items.find(item => item.zone === zone && item.start !== null);
-                      return <tr key={zone}>
+                      return <tr key={zone} className="nb-zone-row" tabIndex={0}
+                        aria-label={`Select ${ZONE_TITLES[zone]} zone`} aria-selected={selectedZone === zone}
+                        onClick={() => toggleZone(zone)} onKeyDown={event => {
+                          if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleZone(zone); }
+                        }}>
                         <td>{String(i + 1).padStart(2, "0")}</td>
                         <td><span className="kiss-slot-color" style={{"--kiss-lump-color": ZONE_COLORS[zone]} as CSSProperties} aria-hidden="true" />{zoneLabel(zone)}<span className="kiss-tag">derived</span></td>
                         <td className="kiss-kind">{pending.some(p => zone === "lumpZone" || zone === (p.side === "A" ? "namespaceA" : "namespaceB")) ? "Not loaded" : plan.zoneWords[zone] === null ? "Missing artifact — see details" : plan.zoneWords[zone]!.toLocaleString()}</td>
@@ -179,6 +193,20 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
                   </tbody>
                 </table>
               </div>
+              <section className="nb-zone-details" aria-label="Zone details">
+                <strong>{selectedZone ? ZONE_TITLES[selectedZone] : "Known bitstream layout"}</strong>
+                {selectedZone ? <>
+                  <button type="button" onClick={() => { setSelectedZone(null); setPick(null); }}>Show all zones</button>
+                  <p>{plan.zoneWords[selectedZone]?.toLocaleString() ?? "Not loaded"} known words · {zoneMembers.length} allocations · addresses in build order.</p>
+                  <ul>{zoneMembers.map(item => <li key={`${item.side}:${item.slot}`}>
+                    <button type="button" onClick={() => selectItem(item)}>{item.side} · {item.name}</button>
+                    <span>{item.words!.toLocaleString()} words · {hexWord(item.start!)}–{hexWord(item.start! + item.words! - 1)}</span>
+                  </li>)}</ul>
+                </> : <p>{plan.requiredWords?.toLocaleString() ?? "Not loaded"} known words.
+                  Build order: A table and Threads → B table and Threads → resident LUMPs.
+                  The three glass sections use that order from word 0 upward, on one proportional scale.
+                  Select a zone to see each of its allocations.</p>}
+              </section>
               <div className="nb-check" aria-live="polite">
                 {totalError && <p className="nb-error">{totalError}</p>}
                 {plan.messages.map(msg => <p key={msg} className={bad ? "nb-error" : undefined}>{msg}</p>)}
@@ -202,7 +230,10 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
               <NbNamespaceTabs
                 names={{A: refA ? nameOf(refA) ?? "" : "", B: refB ? nameOf(refB) ?? "" : ""}}
                 states={{A: inspA.state, B: inspB.state}} onRetry={side => (side === "A" ? inspA : inspB).retry()}
-                members={members} items={lumpItems} pick={pick} glassKey={glassKey} onPick={setPick} />
+                members={members} items={lumpItems} pick={pick} glassKey={glassKey} onPick={next => {
+                  const item = findItem(next);
+                  if (item) selectItem(item); else setPick(next);
+                }} />
             </div>
 
             <section className="kiss-water-map" aria-labelledby="nb-glass-title">
@@ -215,7 +246,7 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
                 <span className="kiss-water-caveat">{placed.length} known allocations</span>
               </div>
               <div className="nb-legend" aria-label="Legend">
-                <span><i style={{background: SIDE_COLORS.A}} />A</span><span><i style={{background: SIDE_COLORS.B}} />B</span><span><i className="nb-legend-rel" />same exact identity (separate copies)</span>
+                <span><i style={{background: SIDE_COLORS.A}} />A</span><span><i style={{background: SIDE_COLORS.B}} />B</span><span><i style={{background: ZONE_COLORS.lumpZone}} />LUMPs</span>
               </div>
               <div className="kiss-glass-layout">
                 <div className="kiss-glass-figure">
@@ -232,7 +263,7 @@ export default function NextBitstreamDesign({returnKey, hidden, onReturned, onPr
                     </defs>
                     <path d={shape} fill="url(#nb-empty-glass)" stroke={bad ? "#ee9b70" : "#b9eee2"} strokeOpacity=".84" strokeWidth="2" />
                     {scale > 0 && <g clipPath="url(#nb-location-clip)">
-                      <NbPlanGlass items={placed} scaleWords={scale} capacityWords={plan.status === "insufficient" ? total : null}
+                      <NbPlanGlass items={glassItems} scaleWords={scale} capacityWords={plan.status === "insufficient" ? total : null}
                         freeStart={plan.status === "fits" ? plan.requiredWords : null}
                         top={glassTop} height={glassHeight} colorFor={colorFor} pick={pick} related={isRelated} onSelect={selectItem} />
                     </g>}

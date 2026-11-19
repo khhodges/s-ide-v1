@@ -25,14 +25,15 @@ export default function NbPlanGlass({items, scaleWords, capacityWords, freeStart
       const active = pick?.side === item.side && pick.slot === item.slot;
       const rel = !active && related(item);
       const select = () => onSelect(item);
-      const tag = item.kind === "lump" ? item.side : `${item.side} ${item.kind === "namespace" ? "TABLE" : item.kind.toUpperCase()}`;
+      const tag = item.kind === "zone" ? "" : item.kind === "lump" ? item.side : `${item.side} ${item.kind === "namespace" ? "TABLE" : item.kind.toUpperCase()}`;
       return <g key={`${item.side}:${item.slot}`} role="button" tabIndex={0} aria-pressed={active}
+        data-zone={item.zone} data-kind={item.kind}
         aria-label={`Select ${item.name}, Namespace ${item.side} ${item.kind}, proposed words ${item.start} to ${item.start! + item.words! - 1}`}
         onClick={select} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(); } }}
         className={`kiss-region nb-plan-block nb-kind-${item.kind}${active || rel ? " is-selected" : ""}`} style={{"--kiss-lump-color": colorFor(item)} as CSSProperties}>
         <title>{`${item.name} · ${item.words!.toLocaleString()} words / ${(item.words! * 4).toLocaleString()} bytes · ${(item.words! / scaleWords * 100).toFixed(3)}% of displayed span`}</title>
         <rect x="60" y={y} width="120" height={h} style={{strokeWidth: 0, opacity: active ? 1 : rel ? .85 : pick ? .3 : .72}} />
-        {h >= 10 && <text x="64" y={y + Math.min(h - 2, 9)}>{tag} · {item.name.length > 20 ? item.name.slice(0, 19) + "…" : item.name}</text>}
+        {h >= 10 && <text x="64" y={y + Math.min(h - 2, 9)}>{tag ? `${tag} · ` : ""}{item.name.length > 20 ? item.name.slice(0, 19) + "…" : item.name}</text>}
       </g>;
     })}
     {capacityWords !== null && capacityWords < scaleWords && (() => {
