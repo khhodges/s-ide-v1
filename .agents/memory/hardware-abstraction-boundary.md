@@ -98,7 +98,9 @@ consolidated hardware object.
 **How to apply:** Include them in the interface inventory without inventing
 register offsets or sizes. Existing Ethernet code and historical Display
 reservations do not establish a complete mapped, installed device interface.
-The total region size remains unresolved until those groups are defined.
+The V1 MMIO approval subsequently established the overall reservation at
+base 0x40000000 with inclusive word-offset limit 0x3FF (4 KiB, zero RAM cost).
+Individual group implementation and installed-bitstream evidence remain separate.
 
 The user identified the board's memory-extension slot as an **SD slot**, not
 an external RAM socket.
