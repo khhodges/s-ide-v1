@@ -1,0 +1,106 @@
+; One reusable Queue for all build-time local instances.
+; DR2 compiled name, DR3 U32 message, CR1 GT payload; DR1 status.
+; No committed storage GT is present in this C-list.
+; Fixed first-release schema: four (U32,GT) cells, head/count metadata.
+abstraction ide.Queue {
+capabilities { SELF E, ide.Amoeba E }
+method Enqueue() {
+    IADD DR4, DR0, #0
+    IADD DR5, DR0, #0
+    CALL CR6[ide.Amoeba], #0
+    DREAD DR6, CR5, #2
+    DREAD DR7, CR5, #3
+    MCMP DR6, #4
+    BRANCHHS put_corrupt
+    MCMP DR7, #4
+    BRANCHHI put_corrupt
+    BRANCHEQ put_full
+    IADD DR5, DR6, DR7
+    MCMP DR5, #4
+    BRANCHLO put_index
+    ISUB DR5, DR5, #4
+put_index:
+    IADD DR7, DR7, #1
+    DWRITE DR7, CR5, #3
+    IADD DR4, DR0, #1
+    CALL CR6[ide.Amoeba], #1
+    RETURNAL #0
+put_full:
+    IADD DR1, DR0, #2
+    RETURNAL #0
+put_corrupt:
+    HARDFAULT "QUEUE_201 invalid queue metadata"
+}
+method Dequeue() {
+    IADD DR4, DR0, #0
+    IADD DR5, DR0, #0
+    CALL CR6[ide.Amoeba], #0
+    DREAD DR6, CR5, #2
+    DREAD DR7, CR5, #3
+    MCMP DR6, #4
+    BRANCHHS take_corrupt
+    MCMP DR7, #4
+    BRANCHHI take_corrupt
+    MCMP DR7, #0
+    BRANCHEQ take_empty
+    IADD DR5, DR6, #0
+    IADD DR4, DR0, #1
+    CALL CR6[ide.Amoeba], #0
+    ; Clear operation preserves the already-read result in CR1/DR3.
+    IADD DR6, DR6, #1
+    MCMP DR6, #4
+    BRANCHLO take_head
+    IADD DR6, DR0, #0
+take_head:
+    ISUB DR7, DR7, #1
+    DWRITE DR6, CR5, #2
+    DWRITE DR7, CR5, #3
+    IADD DR4, DR0, #2
+    CALL CR6[ide.Amoeba], #1
+    RETURNAL #2
+take_empty:
+    IADD DR1, DR0, #1
+    IADD DR3, DR0, #0
+    RETURNAL #0
+take_corrupt:
+    HARDFAULT "QUEUE_201 invalid queue metadata"
+}
+method Peek() {
+    IADD DR4, DR0, #0
+    IADD DR5, DR0, #0
+    CALL CR6[ide.Amoeba], #0
+    DREAD DR6, CR5, #2
+    DREAD DR7, CR5, #3
+    MCMP DR6, #4
+    BRANCHHS peek_corrupt
+    MCMP DR7, #4
+    BRANCHHI peek_corrupt
+    MCMP DR7, #0
+    BRANCHEQ peek_empty
+    IADD DR5, DR6, #0
+    IADD DR4, DR0, #1
+    CALL CR6[ide.Amoeba], #0
+    RETURNAL #2
+peek_empty:
+    IADD DR1, DR0, #1
+    IADD DR3, DR0, #0
+    RETURNAL #0
+peek_corrupt:
+    HARDFAULT "QUEUE_201 invalid queue metadata"
+}
+method GetInfo() {
+    IADD DR4, DR0, #0
+    IADD DR5, DR0, #0
+    CALL CR6[ide.Amoeba], #0
+    DREAD DR6, CR5, #2
+    DREAD DR2, CR5, #3
+    MCMP DR6, #4
+    BRANCHHS info_corrupt
+    MCMP DR2, #4
+    BRANCHHI info_corrupt
+    IADD DR3, DR0, #4
+    RETURNAL #0
+info_corrupt:
+    HARDFAULT "QUEUE_201 invalid queue metadata"
+}
+}

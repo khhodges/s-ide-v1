@@ -169,6 +169,9 @@ register_suite "method-dispatch-rtl-release" \
 register_suite "amoeba-readonly-lifecycle-tests" \
     'node simulator/test_amoeba_readonly_lifecycle.js'
 
+register_suite "amoeba-named-instance-tests" \
+    'node simulator/test_amoeba_named.js && node simulator/test_amoeba_named_rtc.js && node simulator/test_amoeba_named_root.js && node scripts/test_amoeba_named_artifacts.js'
+
 register_suite "mandatory-call-admission-tests" \
     'node tests/simulator/sim_call_dispatch_required.js && node simulator/test_save_progress_console.js && python3 -m pytest tests/hardware/test_retired_eloadcall.py tests/server/test_named_call_save_attestation.py -q'
 

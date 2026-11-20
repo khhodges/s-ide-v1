@@ -11,6 +11,31 @@ The owner selected local named instances plus generic Queue, with instances prov
 
 **How to apply:** Use a real working-state/Save boundary and identifiable HardFault diagnostics for invalid or incomplete publication. Never accept mixed data/GT state as valid. Do not promise rollback, automatic retry, or continued availability of the previous version. Preserve native fault causes and immediate HardFault precedence. These scope decisions do not authorize live replacement or hardware changes.
 
+The first candidate's local RTC evidence is conditional on a resident cooperative
+execution profile, not a general interrupt-exclusion mechanism. A closed native
+call graph and capability provisioning are part of that evidence.
+
+**Why:** Non-yielding service code alone cannot exclude an enabled timer,
+host-dispatched lazy service, mutable executable, or differently bound function;
+adding an ISA interlock or silently masking live interrupts is outside approval.
+
+**How to apply:** Requalify the exact destination image and scheduler before
+adoption. Do not promote isolated RTC evidence to physical or arbitrary-code
+certification, or grant unreviewed functions Amoeba E as though it were
+method/name-restricted authority.
+
+For a bounded local transaction, Outform payload retrieval must not enter
+external resolution. Validate actual valid-slot Outforms as well as missing
+targets, and reject host Namespace-handler overrides in native-only evidence.
+
+**Why:** Ordinary LOAD of a valid-slot Outform can suspend awaiting external
+bytes even with no abstraction registry; checking only nonexistent slots hides
+that path. Namespace handlers can also replace resident code execution.
+
+**How to apply:** The local candidate fails with a diagnostic HardFault before
+resolving Outforms, leaving the queued tuple intact. Preserve global native
+LOAD behavior; resolving payloads outside RTC requires a separate design.
+
 Each Amoeba execution context manages one Thread, not an A/B pair. Its private named tuple store is the starting point for generic Q and Dijkstra Flag abstractions.
 
 **Why:** In the 2026-11-18 review the owner corrected the fixed two-Thread model and preferred generic abstractions for long-term value, while accepting the specialised FIFO as a tradeoff.
