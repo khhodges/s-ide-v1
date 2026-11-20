@@ -31,6 +31,12 @@ The owner subsequently narrowed the focus to releasing the taxi: avoid the retai
 
 The human-speed taxi demonstration must include a UART/Ethernet I/O task alongside time-of-day, button, and LED interactions.
 
+The MMI (man-machine interface) must use the same task-abstraction model: interaction state belongs to task instances, and waiting for human input uses event registration and taxi release.
+
+**Why:** The owner explicitly extended the common model to the MMI.
+
+**How to apply:** Model ordinary human interactions as task trips, not Thread-blocking dialogs or special Amoeba UI logic. Keep machine-level emergency/debug control boundaries distinct from normal interaction tasks.
+
 **Why:** The owner explicitly added communications I/O to the demonstration scope.
 
 **How to apply:** Include communications receive/transmit and programmed waiting in the proposed demonstration. Do not interpret this requirement as approval to program hardware or as proof that both physical transports are already available.
