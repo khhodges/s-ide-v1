@@ -7,8 +7,9 @@ const out=path.resolve(__dirname,'../generated-artifacts/taxi-demo');
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 async function build(){
     fs.mkdirSync(out,{recursive:true});
-    const sources={queue:S.queueSource(),root:S.rootSource(Thread.layout(512,128).heapWords),task:S.taskSource()};
-    const programs={},manifest={status:'blocked-unqualified-development-draft',installed:false,artifacts:[]};
+    const sources=S.sources(Thread.layout(512,128).heapWords);
+    const programs={},manifest={status:'isolated-native-demonstration',installed:false,
+        qualification:'Disposable simulator only; not live adoption or physical qualification',artifacts:[]};
     for(const [key,source]of Object.entries(sources)){
         const a=compileSource(source);
         programs[key]={words:a.words,cc:a.cc,cw:a.cw};

@@ -4,12 +4,12 @@ const Simulator=require('./simulator');
 const Thread=require('./thread_design');
 const Sources=require('./taxi_sources');
 const SLOT={queue:40,root0:41,root1:42,thread0:43,thread1:44,state:45,
-    events:46,output:47,rootState0:48,rootState1:49,task:50,own:60};
+    events:46,output:47,rootState0:48,rootState1:49,task:50,own:60,gate:66,display:72};
 const BASE={state:4096,events:4160,output:4224,rootState0:4288,
-    rootState1:4352,own:4608,thread0:8192,thread1:8704,code:16384};
+    rootState1:4352,display:4416,own:4608,thread0:8192,thread1:8704,code:16384};
 function fixture({transform={},priorities=[3,3,2,2,1,1],statuses=[1,1,1,1,1,1],artifacts=null,probeTask=null}={}){
     const s=new Simulator(),layout=Thread.layout(512,128),programs={};
-    const raw={queue:Sources.queueSource(),root:Sources.rootSource(layout.heapWords),task:Sources.taskSource()};
+    const raw=Sources.sources(layout.heapWords);
     for(const [key,source]of Object.entries(raw))programs[key]=artifacts?artifacts[key]:
         require('../scripts/build_amoeba_flag').compileSource(transform[key]?transform[key](source):source);
     const gt=(slot,rights='')=>s.createGT(0,slot,
@@ -19,7 +19,7 @@ function fixture({transform={},priorities=[3,3,2,2,1,1],statuses=[1,1,1,1,1,1],a
         s.withNamespaceWrite('isolated native taxi provisioning',()=>
             s.writeNSEntry(slot,base,words.length-1,0,0,1,0,words[0]&255,0));
     }
-    for(const name of ['state','events','output','rootState0','rootState1'])
+    for(const name of ['state','events','output','rootState0','rootState1','display'])
         install(SLOT[name],BASE[name],Array(64).fill(0));
     for(let i=0;i<Sources.COUNT;i++){
         install(SLOT.own+i,BASE.own+i*64,Array(64).fill(0));
@@ -41,8 +41,10 @@ function fixture({transform={},priorities=[3,3,2,2,1,1],statuses=[1,1,1,1,1,1],a
     for(let i=0;i<2;i++)code('root'+i,SLOT['root'+i],programs.root,
         [probeTask===null?0:gt(SLOT.task+probeTask,'E'),gt(SLOT.queue,'E'),gt(SLOT['root'+i],'LS'),
             gt(SLOT['rootState'+i],'RW'),gt(SLOT['thread'+(1-i)])]);
+    for(let i=0;i<6;i++)code('gate'+i,SLOT.gate+i,programs['gate'+i],
+        [gt(SLOT.queue,'E'),gt(SLOT.task+i,'E')]);
     for(let i=0;i<6;i++)code('task'+i,SLOT.task+i,programs.task,
-        [gt(SLOT.own+i,'RW'),gt(SLOT.queue,'E'),gt(SLOT.events,'R'),gt(SLOT.output,'RW'),
+        [gt(SLOT.own+i,'RW'),gt(SLOT.gate+i,'E'),gt(SLOT.events,'R'),gt(i===4?SLOT.display:SLOT.output,'RW'),
             i===4?gt(SLOT.state,'R'):0]);
     for(let i=0;i<2;i++){
         const base=BASE['thread'+i],p=installed['root'+i],words=Array(512).fill(0);
@@ -77,12 +79,20 @@ function fixture({transform={},priorities=[3,3,2,2,1,1],statuses=[1,1,1,1,1,1],a
     const trips=[];
     function step(){
         assert(!s.awaitingLump,'external resolution forbidden');
+        assert(!s.mElevation&&!s.lambdaActive&&!s.lambdaCachedFrame,'no privileged or Lambda context');
+        assert(!s.irqState.timerArmed&&!s.irqState.irqActive&&!s.irqState.savedContext,
+            'resident cooperative profile excludes IRQ context');
+        assert(!s._lazySuspended&&!s._pendingResolves.size&&!s.petNameMemory.size,
+            'resident cooperative profile excludes lazy/pet-name services');
         const slot=s.cr[14].word0&65535,thread=s.cr[12].word0&65535;
         if(slot>=SLOT.task&&slot<SLOT.task+6&&s.pc===programs.task.words[1]-1){
             assert(s.dr.every(x=>x===0),'trip entry must have clean DRs');
             for(const r of [0,1,2,3,4,7,8,9,10,11])
                 assert(Object.values(s.cr[r]).every(x=>x===0),'entire transient descriptor cleared');
             const base=BASE['thread'+(thread-SLOT.thread0)];
+            assert(s.memory.slice(base+1,base+17).every(x=>x===0),'DR homes reset');
+            for(const r of [0,1,2,3,4,7,8,9,10,11])
+                assert.equal(s.memory[base+layout.capsStart+r],0,'transient GT home reset');
             assert(s.memory.slice(base+layout.heapStart,base+layout.heapEnd+1).every(x=>x===0));
             assert.equal(s.cr[5].word1,base+layout.heapStart);
             assert.equal(s.cr[5].word2,layout.heapWords-1);
@@ -90,6 +100,10 @@ function fixture({transform={},priorities=[3,3,2,2,1,1],statuses=[1,1,1,1,1,1],a
             assert.equal(s.cr[6].word0>>>0,gt(slot,'E'));
             assert.equal(s.cr[6].m,1);
             assert.equal(s.cr[14].word1,installed['task'+(slot-SLOT.task)].base);
+            assert.equal(s.cr[12].word0>>>0,gt(thread),'Thread identity retained without data rights');
+            assert(s.sto>=layout.stackStart&&s.sto<layout.stackEnd,'machine stack remains in its zone');
+            assert.equal(s.memory[base+s.sto+1]>>>0,installed['root'+(thread-SLOT.thread0)].gt,
+                'saved caller identity belongs to this taxi root');
             assert.equal(s.cr[14].m,1);
             for(const r of [12,13,15])assert.equal(s.cr[r].m,0);
             for(const r of [13,15])assert(Object.values(s.cr[r]).every(x=>x===0));
@@ -115,7 +129,8 @@ function fixture({transform={},priorities=[3,3,2,2,1,1],statuses=[1,1,1,1,1,1],a
         return {fault,trips:trips.slice(-30),events:Array.from(s.memory.slice(BASE.events+1,BASE.events+7)),
             acknowledgements:s.memory[BASE.output+10],ackLed:s.memory[BASE.output+11],
             txReady:s.memory[BASE.events+9],
-            output:Array.from(s.memory.slice(BASE.output,BASE.output+6)),
+            output:Array.from(s.memory.slice(BASE.output,BASE.output+6), (v,i)=>i===4?s.memory[BASE.display+4]:v),
+            observation:Array.from(s.memory.slice(BASE.display+12,BASE.display+18)),
             tasks:Array.from({length:6},(_,i)=>({
                 id:i,status:s.memory[BASE.state+i*8],priority:s.memory[BASE.state+i*8+1],
                 event:s.memory[BASE.state+i*8+2],trips:s.memory[BASE.state+i*8+4],

@@ -5,8 +5,6 @@ const artifacts=require('../generated-artifacts/taxi-demo/programs.json');
 // detached values. Only device-input delivery and bounded CPU advancement escape.
 window.TaxiDemo=Object.freeze({
     create(){
-        throw Error('Taxi demonstration qualification is in progress: the CR5 boundary is corrected and native tests pass; final state audit and browser/package verification remain.');
-        /* Retain the draft controller for the resumed implementation.
         const f=fixture({artifacts});
         return Object.freeze({
             advance(count=2500){
@@ -19,6 +17,5 @@ window.TaxiDemo=Object.freeze({
             event:(id,value)=>f.event(id,value),
             snapshot:()=>f.snapshot()
         });
-        */
     }
 });

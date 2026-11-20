@@ -93,7 +93,7 @@
       <li><b>Devices:</b> TOD clock (event 1), push button (2), UART/Ethernet receive carrying an LED command 0/1 (3), and transmit readiness (5). The MMI task (4) is a native task that processes button events; nothing in this page handles it.</li>
       <li><b>Generations coalesce:</b> each event is a generation counter plus a latest value. Clicking five times before a task runs is seen as one change with the newest value — not a packet FIFO.</li>
       <li><b>Disposable state:</b> reset discards the entire simulated machine. No FPGA bitstream, hardware, or core files are touched.</li>
-      <li><b>Snapshot-only observation:</b> this page reads detached snapshots and can only deliver device events and advance the CPU. There is no memory or write access.</li>
+      <li><b>Snapshot-only observation:</b> this page reads detached snapshots and can only deliver device events and advance the CPU. The native MMI has a read-only scheduler binding and a separate display buffer, not the LED command mailbox.</li>
     </ul>
   </section>
 </main>

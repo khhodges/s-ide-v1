@@ -246,10 +246,11 @@ next_trip:
     SAVE CR1, CR7, #1
     LOAD CR7, CR6, #4
     DREAD DR2, CR7, #0
-    DWRITE DR0, CR7, #1
     CALL CR6[ide.ReadyQueue], #2
     MCMP DR1, #0
     BRANCHNE root_bad
+    LOAD CR7, CR6, #4
+    DWRITE DR0, CR7, #1
 idle:
     LOAD CR2, CR6, #5
     CHANGE CR2
@@ -356,4 +357,34 @@ wait:
     RETURNAL #0
 }
 }`; }
-module.exports={COUNT,STRIDE,queueSource,rootSource,taskSource,cleanup};
+// Passenger-facing entry points deliberately omit Claim/Finish/Poll/Submit.
+// Each instance is bound to exactly one passenger SELF and signal event.
+function gateSource(id) {
+    const signal=[0,4,6,4,0,0][id];
+    return `abstraction ide.TaxiPassengerGate${id} {
+capabilities { SELF E, ide.Queue E, ide.Passenger E }
+method Denied() { HARDFAULT "Root-only queue operation" }
+method Wait() {
+    MCMP DR2, #${id}
+    BRANCHNE invalid_wait
+    LOAD CR1, CR6, #2
+    CALL CR6[ide.Queue], #1
+    RETURNAL #0
+invalid_wait:
+    HARDFAULT "Wait belongs to another passenger"
+}
+method DeniedFinish() { HARDFAULT "Root-only queue operation" }
+method DeniedPoll() { HARDFAULT "Root-only queue operation" }
+method Signal() {
+    MCMP DR3, #${signal}
+    BRANCHNE invalid_signal
+    ${signal ? 'CALL CR6[ide.Queue], #4\n    RETURNAL #0' : 'HARDFAULT "Passenger has no signal authority"'}
+invalid_signal:
+    HARDFAULT "Passenger has no authority for this event"
+}
+}`; }
+function sources(heapWords) {
+    return {queue:queueSource(),root:rootSource(heapWords),task:taskSource(),
+        ...Object.fromEntries(Array.from({length:COUNT},(_,i)=>['gate'+i,gateSource(i)]))};
+}
+module.exports={COUNT,STRIDE,queueSource,rootSource,taskSource,cleanup,gateSource,sources};

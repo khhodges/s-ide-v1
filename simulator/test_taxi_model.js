@@ -48,8 +48,21 @@ assert.equal(f.snapshot().acknowledgements,2);
 f.event(1);f.event(2);settle(f,30000);
 assert.equal(f.snapshot().tasks[0].count,1,'TOD advances private state');
 assert.equal(f.snapshot().tasks[4].count,1,'MMI processes human event natively');
-assert(f.trips.filter(t=>t.task===3).some(t=>t.thread===0));
-assert(f.trips.filter(t=>t.task===3).some(t=>t.thread===1),'same instance can reenter another Thread');
+// Deliver at a known native root boundary, not a timing-dependent CPU budget.
+const migrate=fixture();settle(migrate);
+for(const taxi of [0,1]){
+    let reached=false;
+    for(let i=0;i<5000;i++){
+        if((migrate.s.cr[14].word0&65535)===SLOT.root0+taxi &&
+            migrate.s.pc===migrate.programs.root.words[1]-1){reached=true;break;}
+        migrate.step();
+    }
+    assert(reached);
+    const before=migrate.trips.length;migrate.event(3,taxi);
+    settle(migrate);
+    assert(migrate.trips.slice(before).some(t=>t.task===3&&t.thread===taxi),
+        'same instance reenters the chosen available Thread without migrating its stack');
+}
 console.log('PASS native priority/FIFO, two taxis, RX/LED/ACK, TX backpressure, TOD and MMI');
 
 // Same-priority later publication order, not fixed task-index order.
