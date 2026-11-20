@@ -2740,3 +2740,17 @@ mtime_ms = 1795182563213
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/a4ff9330-22fe-4699-88ff-5189628a7fc2/c94dde02-dfb8-467a-a4aa-0f1f46b1aff2"
 storage_version_token = "1795189163850334"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "-AxyK1-Mqof88b8sBgF95"
+uri = "file://generated-artifacts/taxi-demo/foundation-status.txt"
+type = "text"
+title = "Taxi foundation findings"
+description = "Native proof results, exact CR5 stack-access reproducer, cleanup inventory and the decision needed before continuing."
+logical_id = "8dd0c3eb-0d25-4154-9947-9253aa61b886"
+content_hash = "sha256:414d7b522aaa370683471c4adcfbc722c040ec2136ae41b29f2b0e54e3867d1f"
+size = 6439
+mtime_ms = 1795208503465
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/8dd0c3eb-0d25-4154-9947-9253aa61b886/10a9ef4f-e255-45ef-a792-565d9b2ba16c"
+storage_version_token = "1795208541698696"
+content_type = "text/plain"

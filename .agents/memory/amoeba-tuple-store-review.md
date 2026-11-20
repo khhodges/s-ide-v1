@@ -59,6 +59,12 @@ Cleanup acceptance requires an exhaustive state-disposition inventory, not a bes
 
 **How to apply:** Classify every relevant state element and attach a test; distinguish preserved SELF and protected root state from cleared, inaccessible or faulting state. Capability-inaccessibility is not physical erasure. Verify the actual native queue and wake discipline, not host substitutes.
 
+Do not infer Thread isolation from a narrowed CR5 descriptor or a successful scratch-clearing test. Prove forbidden accesses to private stack/frame memory with native data instructions before relying on cleanup.
+
+**Why:** Taxi foundation testing found that declared heap bounds and actual data-access validation can disagree; normal task trips and complete heap zeroing still passed while a saved caller frame was readable and writable.
+
+**How to apply:** Require explicit out-of-heap DREAD/DWRITE negatives alongside positive in-heap tests. Treat a discrepancy as a qualification blocker, not permission to alter ISA or claim an untested hardware defect.
+
 **Why:** The owner rejected the complexity implied by a shared Amoeba enumerating multiple Threads and separate data/capability store views. The task instance supplies the task variables; the GT identifies and authorizes that instance, rather than carrying the variable values itself.
 
 **How to apply:** Use this as the current conceptual direction, not the shared multi-Thread candidate as the intended architecture. Keep task state encapsulated behind SELF and distinguish root dispatch from generic tuple storage. The owner requested comments, not implementation; exact instance binding and work completion/consumption semantics still need agreement before recoding.
