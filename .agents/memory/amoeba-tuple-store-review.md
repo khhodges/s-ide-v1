@@ -23,6 +23,12 @@ The owner specifies Run-To-Completion as the rule resolving queue race hazards i
 
 Task pauses are explicitly programmed events. At a pause, the task abstraction chooses either to retain its taxi while waiting, or join the event queue and release the taxi for other work.
 
+The human-speed taxi demonstration must include a UART/Ethernet I/O task alongside time-of-day, button, and LED interactions.
+
+**Why:** The owner explicitly added communications I/O to the demonstration scope.
+
+**How to apply:** Include communications receive/transmit and programmed waiting in the proposed demonstration. Do not interpret this requirement as approval to program hardware or as proof that both physical transports are already available.
+
 **Why:** The owner clarified that waiting need not retain a Thread, but releasing it is a task-level choice rather than automatic preemption.
 
 **How to apply:** Preserve both options. Distinguish an event-waiting task from ready prioritized work; do not assume instruction-level continuation migration, event ordering, or wakeup mechanics without a defined contract. RTC queue operations and explicit task pause boundaries are distinct.
