@@ -1,6 +1,10 @@
 [
   "scripts/test_check_post_merge_namespace.py::test_every_merge_parent_is_checked",
   "scripts/test_check_post_merge_namespace.py::test_exact_table_only_transition_is_retained",
+  "scripts/test_check_post_merge_namespace.py::test_full_setup_skips_every_side_effect_when_admission_fails[0]",
+  "scripts/test_check_post_merge_namespace.py::test_full_setup_skips_every_side_effect_when_admission_fails[127]",
+  "scripts/test_check_post_merge_namespace.py::test_full_setup_skips_every_side_effect_when_admission_fails[1]",
+  "scripts/test_check_post_merge_namespace.py::test_full_setup_skips_every_side_effect_when_admission_fails[2]",
   "scripts/test_check_post_merge_namespace.py::test_historical_alias_verification[None]",
   "scripts/test_check_post_merge_namespace.py::test_historical_alias_verification[absolute]",
   "scripts/test_check_post_merge_namespace.py::test_historical_alias_verification[cycle]",

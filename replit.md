@@ -84,7 +84,7 @@ Simulation-only (no FPGA hardware), implemented in JS simulator files only. `fau
 ## GitHub Auto-Sync
 The codebase is automatically pushed to **khhodges/church-machine** on GitHub so switching machines is seamless — no manual `git push` needed.
 
-- **On every task merge:** `scripts/post-merge.sh` calls `scripts/sync-to-github.sh` immediately after Replit commits the merge.
+- **On task merge:** `scripts/post-merge.sh` runs environment setup separately from image admission. Failed or unavailable admission is reported without failing setup, but skips selection replay, GitHub sync, and completion recording. The standalone admission checker remains fail-closed; setup success does not approve an image.
 - **Every 30 minutes:** APScheduler runs `run_code_sync()` from `server/daily_report.py`, which executes `scripts/sync-to-github.sh` in the background. Failures are logged but never interrupt the IDE.
 - **On-demand endpoint:** `GET /internal/git-sync` triggers an immediate code push and returns JSON `{success, returncode, output, sha, branch}`. Requires both `GITHUB_PAT` secret and `Authorization: Bearer <REPORT_TOKEN>` header (or `?token=<REPORT_TOKEN>`).
 - **Nightly LFS backup (03:00 UTC):** `scripts/sync-lfs-to-github.sh` uploads all LFS-tracked binary assets. Manual trigger: `GET /report/sync-lfs-now` (requires `REPORT_TOKEN`).

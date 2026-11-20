@@ -1,14 +1,18 @@
 #!/bin/bash
 set -e
 
-echo "Post-merge setup: no dependencies to install"
+echo "Post-merge environment setup: complete (no dependencies to install)"
 
 # A reviewed preparation may survive unrelated additive catalog changes, but
 # never certify an image release. The read-only classifier checks every parent,
 # actual bytes, selected approvals, image provenance, and executable policy.
+# Admission is separate from environment setup. A failed or unavailable check
+# must stop ALL optional replay/publication steps below, not fail setup itself.
+# The standalone checker retains its nonzero exit status for release gates.
 if ! python3 scripts/check_post_merge_namespace.py; then
-    echo "post-merge: publication blocked; review Namespace diagnostics. No repair was attempted." >&2
-    exit 1
+    echo "post-merge: image admission NOT APPROVED; publication blocked. Selection replay, GitHub sync, and completion recording skipped. Review the diagnostics above; no image repair was attempted." >&2
+    echo "Post-merge environment setup succeeded; image admission remains blocked."
+    exit 0
 fi
 
 # Use a file lock so concurrent post-merge runs (rapid back-to-back task

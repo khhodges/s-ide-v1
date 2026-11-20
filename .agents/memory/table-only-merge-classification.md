@@ -3,10 +3,22 @@ name: Table-only preparation merge boundary
 description: Setup success for reviewed preparation is not certification of an image release.
 ---
 
-A reviewed table-only Namespace may intentionally differ from the retained
-image. Only independently verified, unrelated catalog additions may preserve
-that preparation during setup; image-affecting code or evidence changes still
-need normal admission.
+Environment setup success is separate from image admission, as explicitly
+approved by the owner on 2026-11-20. Failed or unavailable admission must remain
+visible and block selection replay and publication, but not environment setup.
+
+**Why:** A retained, reviewed table-only Namespace intentionally differs from
+the older image; coupling these statuses repeatedly reported successful code
+merges as setup failures.
+
+**How to apply:** Never interpret setup success as image approval. Keep standalone
+admission checks fail-closed; do not regenerate images, rewrite provenance, or
+change saved selections merely to clear setup. This supersedes the earlier
+requirement that failed image admission also fail environment setup.
+
+Within image admission, only independently verified, unrelated catalog additions
+may preserve reviewed preparation; image-affecting code or evidence changes
+still need normal admission.
 
 **Why:** An SR-related merge exposed an older, intentional Alice/Mallory
 table-only/image separation. Investigation also found hardware and Namespace
@@ -16,7 +28,7 @@ have bypassed the very policy boundary the fix was meant to preserve.
 **How to apply:** Distinguish preparation preservation from release readiness.
 Check all merge parents and working bytes, not only changed filenames. Never
 rewrite image provenance or rebuild an image just to clear setup. A fail-closed
-mixed merge may legitimately remain blocked after improving classification.
+mixed merge may legitimately remain blocked for image admission after improving classification.
 Include active synthesis inputs outside the hardware directory when classifying
 policy changes; checking all parents is insufficient if an input is omitted.
 

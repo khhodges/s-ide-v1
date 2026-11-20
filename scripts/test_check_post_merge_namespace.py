@@ -408,9 +408,46 @@ def test_setup_validation_branch_is_wired_without_running_side_effects(repo, val
     branch = f'python3() {{ command python3 "{runner}" "$@"; }}\n' + branch
     before = snapshot(repo)
     result = subprocess.run(["bash", "-c", branch], cwd=repo, capture_output=True, text=True)
-    assert result.returncode == (0 if valid else 1), result.stdout + result.stderr
+    assert result.returncode == 0, result.stdout + result.stderr
     if valid:
         assert "existing image not certified or replaced" in result.stdout
     else:
         assert "publication blocked" in result.stderr
+        assert "image admission remains blocked" in result.stdout
     assert snapshot(repo) == before
+
+
+@pytest.mark.parametrize("admission_exit", [0, 1, 2, 127])
+def test_full_setup_skips_every_side_effect_when_admission_fails(tmp_path, admission_exit):
+    """Exercise the entire shell script with command traps, never live services."""
+    import os
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    calls = tmp_path / "calls"
+    python = bin_dir / "python3"
+    python.write_text(
+        "#!/bin/sh\n"
+        'if [ "$1" = "scripts/check_post_merge_namespace.py" ]; then\n'
+        f"  exit {admission_exit}\n"
+        "fi\n"
+        'printf "python %s\\n" "$*" >> "$CALLS"\n')
+    python.chmod(0o755)
+    bash = bin_dir / "bash"
+    bash.write_text('#!/bin/sh\nprintf "bash %s\\n" "$*" >> "$CALLS"\n')
+    bash.chmod(0o755)
+    env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ["PATH"],
+               CALLS=str(calls))
+    result = subprocess.run(
+        [shutil.which("bash"), str(REPO / "scripts/post-merge.sh")],
+        cwd=tmp_path, env=env, text=True, capture_output=True, timeout=40)
+    assert result.returncode == 0, result.stdout + result.stderr
+    if admission_exit:
+        assert not calls.exists(), "Failed admission must not replay, sync, or record completion"
+        assert "image admission NOT APPROVED" in result.stderr
+        assert "environment setup succeeded" in result.stdout
+    else:
+        assert calls.read_text().splitlines() == [
+            "python -m server.wukong_callhome_selection",
+            "python -m server.alice_mallory_thread_selection",
+            "bash scripts/sync-to-github.sh",
+        ]
