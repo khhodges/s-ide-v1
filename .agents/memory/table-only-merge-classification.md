@@ -20,6 +20,13 @@ mixed merge may legitimately remain blocked after improving classification.
 Include active synthesis inputs outside the hardware directory when classifying
 policy changes; checking all parents is insufficient if an input is omitted.
 
+The workspace may contain hydrated Git LFS evidence while Git stores only
+its pointer. A clean Git status does not imply identical raw blob bytes.
+**Why:** Setup rejected an unchanged hydrated FPGA synthesis artifact as
+tampered evidence.
+**How to apply:** Verify hydrated bytes against the committed LFS SHA-256 and
+size; never replace the artifact with pointer text or skip evidence checks.
+
 Use a positive catalog-only exception, not an expanding list of sensitive paths.
 **Why:** Both Verilog inputs and root build launchers were missed by directory
 classification. Build tools can consume arbitrary filenames; unknown inputs

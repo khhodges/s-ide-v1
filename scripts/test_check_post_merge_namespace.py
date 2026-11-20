@@ -15,6 +15,26 @@ REPO = Path(__file__).resolve().parents[1]
 TEST_KEY = b"offline-post-merge-fixture-only"
 
 
+def test_hydrated_lfs_evidence():
+    raw = b"exact frozen FPGA evidence"
+    pointer = (b"version https://git-lfs.github.com/spec/v1\n"
+               + b"oid sha256:" + hashlib.sha256(raw).hexdigest().encode()
+               + b"\nsize " + str(len(raw)).encode() + b"\n")
+    oid = hashlib.sha1(b"blob " + str(len(pointer)).encode() + b"\0" + pointer).hexdigest()
+    assert gate.working_blob_matches(raw, pointer, "sha1", oid)
+    assert not gate.working_blob_matches(raw + b"x", pointer, "sha1", oid)
+    assert not gate.working_blob_matches(b"X" + raw[1:], pointer, "sha1", oid)
+    assert not gate.working_blob_matches(pointer, pointer, "sha1", oid)
+    assert not gate.working_blob_matches(raw, pointer.replace(b"size ", b"size -"), "sha1", oid)
+
+
+def test_ordinary_blob_evidence():
+    raw = b"ordinary source"
+    oid = hashlib.sha1(b"blob 15\0" + raw).hexdigest()
+    assert gate.working_blob_matches(raw, raw, "sha1", oid)
+    assert not gate.working_blob_matches(raw + b"x", raw, "sha1", oid)
+
+
 def git(root, *args):
     return subprocess.check_output(
         ["git", "-C", str(root), *args], stderr=subprocess.PIPE).decode().strip()

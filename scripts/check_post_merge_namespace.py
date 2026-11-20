@@ -4,6 +4,7 @@ import argparse
 from collections import Counter
 import hashlib
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -45,6 +46,20 @@ def tree(root, ref):
 
 def blob(root, ref, path):
     return git(root, "show", f"{ref}:{path}")
+
+
+def working_blob_matches(raw, committed, object_format, oid):
+    """Verify hydrated LFS bytes against the committed pointer, not its Git oid."""
+    prefix = b"version https://git-lfs.github.com/spec/v1\n"
+    if committed.startswith(prefix):
+        pointer = re.fullmatch(
+            rb"version https://git-lfs.github.com/spec/v1\n"
+            rb"oid sha256:([0-9a-f]{64})\nsize (0|[1-9][0-9]*)\n",
+            committed)
+        return bool(pointer and len(raw) == int(pointer[2])
+                    and hashlib.sha256(raw).hexdigest().encode() == pointer[1])
+    digest = hashlib.new(object_format, b"blob " + str(len(raw)).encode() + b"\0" + raw)
+    return digest.hexdigest() == oid
 
 
 def canonical(value):
@@ -185,12 +200,26 @@ def check(root):
         if dirty:
             raise ValueError("Uncommitted image/catalog/policy inputs; commit or review them first")
         object_format = git(root, "rev-parse", "--show-object-format").decode().strip()
+        object_sizes = {}
+        object_ids = sorted({entry[2] for entry in current_tree.values()})
+        metadata = subprocess.check_output(
+            ["git", "-C", str(root), "cat-file", "--batch-check=%(objectname) %(objectsize)"],
+            input=("\n".join(object_ids) + "\n").encode(), stderr=subprocess.PIPE)
+        for line in metadata.decode().splitlines():
+            object_id, size = line.split()
+            object_sizes[object_id] = int(size)
         for path, (mode, kind, oid) in current_tree.items():
             if mode not in ("100644", "100755") or kind != "blob":
                 raise ValueError(f"Non-regular dependency: {path}")
             raw = local_file(root, path).read_bytes()
+            # Only fetch small committed objects: LFS pointers are small, while
+            # ordinary large blobs can be verified directly by their Git oid.
+            size = object_sizes[oid]
             digest = hashlib.new(object_format, b"blob " + str(len(raw)).encode() + b"\0" + raw)
-            if digest.hexdigest() != oid:
+            if digest.hexdigest() == oid and not raw.startswith(b"version https://git-lfs.github.com/spec/v1\n"):
+                continue
+            committed = git(root, "cat-file", "blob", oid) if size <= 1024 else b""
+            if not working_blob_matches(raw, committed, object_format, oid):
                 raise ValueError(f"Working evidence differs from committed bytes: {path}")
         if parents and not changed:
             return {"ok": True, "readOnly": True, "scope": "no image or policy inputs changed"}
