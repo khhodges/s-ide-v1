@@ -1,0 +1,4 @@
+[
+  "tests/server/test_save_realignment_handoff.py::test_save_callback_reaches_executed_revision",
+  "tests/server/test_save_realignment_handoff.py::test_unchanged_save_committed_catalog_identity"
+]
