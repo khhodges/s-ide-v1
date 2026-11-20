@@ -53,6 +53,12 @@ The MMI (man-machine interface) must use the same task-abstraction model: intera
 
 **How to apply:** Treat execution and between-task cleanup as root Amoeba responsibilities. Do not assume an exact register-clearing, retained-state, or fault-cleanup protocol has been approved; those details remain to be specified.
 
+Cleanup acceptance requires an exhaustive state-disposition inventory, not a best-effort clearing claim. Normal return, cleanup and readiness publication must stay within the RTC handoff; observation must have no write authority over scheduler state.
+
+**Why:** The owner's review identified the unenumerated temporary-versus-retained boundary as the blocking acceptance gap.
+
+**How to apply:** Classify every relevant state element and attach a test; distinguish preserved SELF and protected root state from cleared, inaccessible or faulting state. Capability-inaccessibility is not physical erasure. Verify the actual native queue and wake discipline, not host substitutes.
+
 **Why:** The owner rejected the complexity implied by a shared Amoeba enumerating multiple Threads and separate data/capability store views. The task instance supplies the task variables; the GT identifies and authorizes that instance, rather than carrying the variable values itself.
 
 **How to apply:** Use this as the current conceptual direction, not the shared multi-Thread candidate as the intended architecture. Keep task state encapsulated behind SELF and distinguish root dispatch from generic tuple storage. The owner requested comments, not implementation; exact instance binding and work completion/consumption semantics still need agreement before recoding.
