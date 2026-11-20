@@ -2712,3 +2712,17 @@ mtime_ms = 1795137784210
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/f0c0e685-2b5f-4f0e-a3de-e57cdc6dd9cd/647d7e4b-f088-4e87-85b6-288e1bef711d"
 storage_version_token = "1795137792980848"
 content_type = "text/csv"
+
+[[outputs]]
+id = "SS-DF-ALskeK5VRmKNhO_"
+uri = "file://generated-artifacts/temporary-file-inventory/deletion-exceptions.csv"
+type = "table"
+title = "Files preserved for runtime safety"
+description = "32 inventoried entries retained: dependency/runtime-managed files, an open file, and special runtime files."
+logical_id = "5720bba3-dfd8-446b-ae78-8cb69882013d"
+content_hash = "sha256:74fc3ffbbda403378b365ceadd8e9506963cd683524e4f33756e9c9f1a9756b4"
+size = 2616
+mtime_ms = 1795138005354
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/5720bba3-dfd8-446b-ae78-8cb69882013d/1492ba6e-e17a-4de8-9ab4-d7b34c0c5e0b"
+storage_version_token = "1795138013874276"
+content_type = "text/csv"
