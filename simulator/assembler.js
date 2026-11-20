@@ -29,7 +29,7 @@
 //   2  CALL       invoke CR             Enter abstraction, push call frame
 //   3  RETURN     unwind call frame     Return to caller
 //   4  CHANGE     DR ← imm / DR op DR  Integer / immediate data-register op
-//   5  SWITCH     isolated-register LOAD  destination-M-gated load into CR12–CR15
+//   5  SWITCH     Namespace handoff     implicit CR15, indexed C-list lookup
 //   6  TPERM      thread permission     Assert / revoke thread privilege
 //   7  LAMBDA     create closure        Mint a new capability from template
 //   8  ELOADCALL  c-list[n] → CALL      Load from c-list and call in one op
@@ -1773,6 +1773,8 @@ class ChurchAssembler {
         }
         const args = (match[2] || '').split(',').map(x => x.trim());
         const op = this.opcodes[name];
+        // Use the same one-word SWITCH parser in every output profile.
+        if (op === 5) return [this._assembleLine(line, lineNum, pc)];
         const supported = [0, 1, 2, 4, 5, 16, 17, 18, 19, 23].includes(op);
         if (!supported) {
             const word = this._assembleLine(line, lineNum, pc);
@@ -1871,14 +1873,10 @@ class ChurchAssembler {
                 }
             }
         } else {
-            if (op === 5 && args.length === 2 && /^CR15$/i.test(args[0]) &&
-                    /^CR15$/i.test(args[1]))
-                return [this._assembleLine(line, lineNum, pc)];
             if (op === 4 && args.length < 3)
                 return [this._assembleLine(line, lineNum, pc)];
             a = (op === 16 || op === 17 || op === 18 || op === 19) ? dr(args[0]) : cr(args[0]);
             b = (op === 18 || op === 19) ? dr(args[1]) : cr(args[1]);
-            if (op === 5 && (a < 12 || b > 11)) throw new Error('IDX1 SWITCH requires isolated destination and ordinary source');
             if (op === 4 && a < 12) throw new Error('IDX1 CHANGE requires CR12..CR15');
             if (op === 16 || op === 17) {
                 // Even in an IDX1 container, data accesses use the approved
@@ -2469,10 +2467,16 @@ class ChurchAssembler {
                 break;
             }
             case 5: {
-                // Public indexed Namespace handoff: target is required-zero,
-                // not an isolated destination selector. Keep legacy forms intact.
+                // _parseImm masks to 16 bits for other instructions. SWITCH
+                // rows must be validated in full before any encoding occurs.
+                const literalRow = token => {
+                    const text = String(token || '').replace(/^#/, '');
+                    return /^(?:0x[0-9a-f]+|0b[01]+|\d+)$/i.test(text)
+                        ? Number(text) : NaN;
+                };
+                // Namespace handoff: target is required-zero, never a CR selector.
                 if (this.namespaceHandoff === true ||
-                        (parts.length === 3 && /^DR/i.test(parts[2] || ''))) {
+                        (parts.length === 3 && /^(?:DR|#|-?\d)/i.test(parts[2] || ''))) {
                     if (parts.length !== 3) {
                         this.errors.push({ line: lineNum, message:
                             'Candidate Namespace SWITCH requires SWITCH CRsource, #row; isolated-register destinations are not supported.' });
@@ -2488,7 +2492,7 @@ class ChurchAssembler {
                         imm = this._parseCompactIndex(parts[2], lineNum);
                         break;
                     }
-                    imm = this._parseImm(parts[2], lineNum);
+                    imm = literalRow(parts[2]);
                     if (!Number.isInteger(imm) || imm < 0 || imm > 1023) {
                         this.errors.push({ line: lineNum, message:
                             'Candidate Namespace SWITCH literal row must be 0–1023 without truncation.' });
@@ -2499,14 +2503,9 @@ class ChurchAssembler {
                     }
                     break;
                 }
-                // SWITCH has two forms:
-                //   SWITCH CR12..CR15, CRs, #row  — isolated C-list LOAD
-                //   SWITCH CR12..CR15, CR6[row] — explicit C-list row
-                //     (`row` may be numeric or a declared abstraction name)
-                //   SWITCH CR12..CR15, Abstraction — shorthand for CR6[row]
-                //   SWITCH CR12..CR15, Annotation, CRs, #row — runtime M-bit
-                //     annotation; Annotation does not add a hardware operand
-                //   SWITCH CR15, CR15             — guarded Boot placeholder no-op
+                // CR15 in the explicit source spelling names the implicit
+                // Namespace destination, not the instruction's target field.
+                // Named rows and M-bit annotations share this same encoding.
                 const switchRef = (parts[2] || '').replace(/,/g, '').trim()
                     .match(/^CR(\d+)\[(.+)\]$/i);
                 const namedSwitch = parts.length === 3 && !!switchRef;
@@ -2536,12 +2535,12 @@ class ChurchAssembler {
                     !bareNamedSwitch && !annotatedSwitch && !unknownNamedSwitch) {
                     this.errors.push({
                         line: lineNum,
-                        message: 'SWITCH expects SWITCH CR12–CR15, CRsource, #row; SWITCH CR12–CR15, Abstraction; SWITCH CR12–CR15, CR6[row]; SWITCH CR12–CR15, Annotation, CRsource, #row; or the guarded Boot form SWITCH CR15, CR15'
+                        message: 'SWITCH expects SWITCH CRsource, #row/DRindex; SWITCH CR15, CRsource, #row/DRindex; SWITCH CR15, Abstraction; SWITCH CR15, CR6[row]; or SWITCH CR15, Annotation, CRsource, #row/DRindex'
                     });
                 }
                 crDst = this._parseCR(parts[1], lineNum);
-                if (crDst < 12 || crDst > 15) {
-                    this.errors.push({ line: lineNum, ...this._tokenCols(this._currentLineText, 'CR' + crDst), message: `SWITCH: destination CR${crDst} must be an isolated register CR12–CR15` });
+                if (crDst !== 15) {
+                    this.errors.push({ line: lineNum, ...this._tokenCols(this._currentLineText, 'CR' + crDst), message: `SWITCH: CR${crDst} is not a supported destination; use SWITCH CRsource, #row or SWITCH CR15, CRsource, #row for Namespace handoff` });
                 }
                 if (unknownNamedSwitch) {
                     this.errors.push({
@@ -2560,42 +2559,45 @@ class ChurchAssembler {
                     crSrc = this._parseCR(parts[2], lineNum);
                 }
                 if (directSwitch) {
-                    if (crSrc !== 15 || crDst !== 15) {
-                        this.errors.push({
-                            line: lineNum,
-                            message: 'The only two-operand SWITCH currently supported is the guarded Boot placeholder: SWITCH CR15, CR15'
-                        });
-                    }
+                    this.errors.push({ line: lineNum, message:
+                        'SWITCH requires a C-list row; the retired SWITCH CR15, CR15 placeholder is not supported by the maintained machine.' });
                 } else {
                     this._checkPrivCR(crSrc, 'SWITCH source', lineNum);
+                    if (crSrc > 11) this.errors.push({ line: lineNum,
+                        message: 'Namespace SWITCH source must be CR0–CR11.' });
                 }
                 let switchRow = 0;
                 if (namedSwitch) {
                     const rowToken = switchRef[2].trim();
                     const namedRow = this._resolveCListName(rowToken);
-                    switchRow = namedRow ? namedRow.slot : this._parseImm(rowToken, lineNum);
+                    switchRow = namedRow ? namedRow.slot : literalRow(rowToken);
                 } else if (bareNamedSwitch) {
                     switchRow = bareName.slot;
                 } else if (annotatedSwitch) {
                     switchRow = /^DR/i.test(parts[4] || '')
                         ? this._parseCompactIndex(parts[4], lineNum)
-                        : this._parseImm(parts[4], lineNum);
+                        : literalRow(parts[4]);
                 } else if (!directSwitch && !unknownNamedSwitch) {
                     switchRow = /^DR/i.test(parts[3] || '')
                         ? this._parseCompactIndex(parts[3], lineNum)
-                        : this._parseImm(parts[3], lineNum);
+                        : literalRow(parts[3]);
                 }
-                if (!Number.isInteger(switchRow) || switchRow < 0 || switchRow > 0x7FFF) {
+                const rowOperand = namedSwitch ? switchRef[2].trim()
+                    : annotatedSwitch ? parts[4] : parts[3] || '';
+                const registerIndex = !namedSwitch && !bareNamedSwitch && /^DR/i.test(rowOperand);
+                if (!Number.isInteger(switchRow) || switchRow < 0 ||
+                        switchRow > (registerIndex ? 0x7FFF : 1023)) {
                     const rowToken = namedSwitch
                         ? switchRef[2].trim()
                         : (annotatedSwitch ? parts[4] : parts[3] || '').replace(/,/g, '').trim();
                     this.errors.push({
                         line: lineNum,
                         ...this._tokenCols(this._currentLineText, rowToken),
-                        message: `SWITCH: row ${switchRow} is out of range — must be 0–32767 (no truncation is permitted)`
+                        message: `SWITCH: row ${switchRow} is out of range — literal rows must be 0–1023 (no truncation is permitted)`
                     });
                 }
-                imm = switchRow;
+                crDst = 0;
+                imm = registerIndex ? switchRow : switchRow << 4;
                 break;
             }
             case 6: {
@@ -3614,6 +3616,12 @@ class ChurchAssembler {
             }
             // The exact CR15/CR15 encoding is a guarded Boot placeholder.
             case 5:
+                if (crDst === 0) {
+                    const magnitude = (imm >>> 4) & 1023;
+                    const index = `DR${imm & 15}` +
+                        (magnitude ? `${imm & 0x4000 ? '-' : '+'}${magnitude}` : '');
+                    return `${mnemonic}  CR${crSrc}, ${index}`;
+                }
                 if (crDst === 15 && crSrc === 15)
                     return `${mnemonic}  CR${crDst}, CR${crSrc}`;
                 if (crSrc === 6) {

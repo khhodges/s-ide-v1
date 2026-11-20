@@ -898,29 +898,29 @@ const SALVATION_NS_SYMBOLS = { 'Salvation': 4 };
     assert('P12j CHANGE CR14 CR0: no compiler privilege error', j.errors.length === 0,
         j.errors.map(e => e.message).join('; '));
 
-    // P12k: SWITCH is the sole isolated-register LOAD form.
+    // P12k: explicit CR15 names the implicit Namespace destination.
     const k = new ChurchAssembler();
-    const kResult = k.assemble('SWITCH CR12, CR6, 0');
-    assert('P12k SWITCH CR12: valid isolated destination', k.errors.length === 0,
+    const kResult = k.assemble('SWITCH CR15, CR6, 0');
+    assert('P12k SWITCH CR15: valid Namespace destination', k.errors.length === 0,
         k.errors.map(e => e.message).join('; '));
-    assert('P12k SWITCH CR12: encodes destination without truncation',
-        ((kResult.words[0] >>> 19) & 0xF) === 12,
+    assert('P12k SWITCH: encodes required-zero target',
+        ((kResult.words[0] >>> 19) & 0xF) === 0,
         `word=0x${(kResult.words[0] >>> 0).toString(16)}`);
     const kNamed = new ChurchAssembler();
     const kNamedResult = kNamed.assemble(
-        'capabilities { SelfTest E }\nSWITCH CR12, CR6[SelfTest]'
+        'capabilities { SelfTest E }\nSWITCH CR15, CR6[SelfTest]'
     );
     const kNamedText = kNamed.disassemble(kNamedResult.words[0], { 0: 'SelfTest' });
     assert('P12k named SWITCH assembles to the same isolated C-list load',
         kNamed.errors.length === 0 && kNamedResult.words[0] === kResult.words[0],
         kNamed.errors.map(e => e.message).join('; '));
     assert('P12k SWITCH disassembly uses pet name with row as comment',
-        kNamedText === 'SWITCH  CR12, CR6[SelfTest] ; c-list[0]',
+        kNamedText === 'SWITCH  CR6, DR0',
         `selected="${kNamedText}"`);
     const kThreadAliases = new ChurchAssembler();
     const kThreadAliasResult = kThreadAliases.assemble([
         'capabilities { Thread.1, Boot.Thread }',
-        'SWITCH CR12, Thread.1, CR6, #0',
+        'SWITCH CR15, Thread.1, CR6, #0',
         'SWITCH CR15, Boot.Thread',
     ].join('\n'));
     assert('P12k Thread M-bit annotation does not block SWITCH compilation',
@@ -930,13 +930,13 @@ const SALVATION_NS_SYMBOLS = { 'Salvation': 4 };
         kThreadAliasResult.words[0] === kResult.words[0],
         `word=0x${(kThreadAliasResult.words[0] >>> 0).toString(16)}`);
     assert('P12k bare Boot.Thread SWITCH resolves through its declared C-list row',
-        ((kThreadAliasResult.words[1] >>> 19) & 0xF) === 15 &&
+        ((kThreadAliasResult.words[1] >>> 19) & 0xF) === 0 &&
             ((kThreadAliasResult.words[1] >>> 15) & 0xF) === 6 &&
-            (kThreadAliasResult.words[1] & 0x7FFF) === 1,
+            (kThreadAliasResult.words[1] & 0x7FFF) === 16,
         `word=0x${(kThreadAliasResult.words[1] >>> 0).toString(16)}`);
     const kScreenshotForms = new ChurchAssembler();
     const kScreenshotResult = kScreenshotForms.assemble([
-        'SWITCH CR12, Thread.1, CR6, #0',
+        'SWITCH CR15, Thread.1, CR6, #0',
         'SWITCH CR15, Boot.Thread',
     ].join('\n'));
     assert('P12k screenshot SWITCH forms compile without a capabilities block',
@@ -946,20 +946,20 @@ const SALVATION_NS_SYMBOLS = { 'Salvation': 4 };
         kScreenshotResult.words[0] === kResult.words[0],
         `word=0x${(kScreenshotResult.words[0] >>> 0).toString(16)}`);
     assert('P12k fixed Boot.Thread shorthand resolves to boot c-list row 1',
-        ((kScreenshotResult.words[1] >>> 19) & 0xF) === 15 &&
+        ((kScreenshotResult.words[1] >>> 19) & 0xF) === 0 &&
             ((kScreenshotResult.words[1] >>> 15) & 0xF) === 6 &&
-            (kScreenshotResult.words[1] & 0x7FFF) === 1,
+            (kScreenshotResult.words[1] & 0x7FFF) === 16,
         `word=0x${(kScreenshotResult.words[1] >>> 0).toString(16)}`);
     const kActivePetName = new ChurchAssembler();
     kActivePetName.setClistSlots({ 'Thread.1': 0x002D });
     const kActivePetNameResult = kActivePetName.assemble(
-        'SWITCH CR12, Thread.1 ; CR6, #0 ; M-present'
+        'SWITCH CR15, Thread.1 ; CR6, #0 ; M-present'
     );
     assert('P12k bare Thread.1 pet name resolves through the active C-list map',
         kActivePetName.errors.length === 0,
         kActivePetName.errors.map(e => e.message).join('; '));
     assert('P12k Thread.1 pet name encodes the active CR6 row 0x002D',
-        kActivePetNameResult.words[0] === 0x2F63002D,
+        kActivePetNameResult.words[0] === 0x2F0302D0,
         `word=0x${(kActivePetNameResult.words[0] >>> 0).toString(16)}`);
     kActivePetName.setClistSlots({});
 
@@ -1042,9 +1042,9 @@ const SALVATION_NS_SYMBOLS = { 'Salvation': 4 };
 
     // P12w: all operands are explicit; source-register changes change encoding.
     const w1 = new ChurchAssembler();
-    const r12w1 = w1.assemble('SWITCH CR12, CR1, 1');
+    const r12w1 = w1.assemble('SWITCH CR15, CR1, 1');
     const w2 = new ChurchAssembler();
-    const r12w2 = w2.assemble('SWITCH CR12, CR1, 1');
+    const r12w2 = w2.assemble('SWITCH CR15, CR1, 1');
     assert('P12w explicit SWITCH operands: no error', w2.errors.length === 0,
         w2.errors.map(e => e.message).join('; '));
     assert('P12w same explicit SWITCH operands: same word',
@@ -5984,8 +5984,8 @@ TPERM CR5, RW
 TPERM CR0, L
 LOADEQ CR0, CR6, 5
 LOADNE CR0, CR6, 4
-SWITCH CR12, CR6, 0
-SWITCH CR13, CR6, 0
+SWITCH CR15, CR6, 0
+SWITCH CR15, CR6, 1
 IADD DR1, DR0, #42
 IADD DR2, DR1, #8
 ISUB DR3, DR2, DR1

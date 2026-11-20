@@ -60,6 +60,29 @@ def _snapshot(root):
             for path in root.rglob("*") if path.is_file() and not path.is_symlink()}
 
 
+@pytest.fixture
+def capability_archive_builder(tmp_path):
+    """Run the unchanged builder on private source, never the live example.
+
+    These tests qualify archival publication, not CapabilityTest execution.
+    Use a small maintained-instruction fixture while retaining the real
+    assembler, publication code, approvals, and collision guards.
+    """
+    root = Path(__file__).resolve().parents[2]
+    workspace = tmp_path / "builder-workspace"
+    (workspace / "scripts").mkdir(parents=True)
+    (workspace / "simulator/examples").mkdir(parents=True)
+    script = workspace / "scripts/build_capability_test_lump.js"
+    shutil.copy2(root / "scripts/build_capability_test_lump.js", script)
+    (workspace / "scripts/live-lump-guard.js").symlink_to(
+        root / "scripts/live-lump-guard.js")
+    (workspace / "simulator/assembler.js").symlink_to(root / "simulator/assembler.js")
+    (workspace / "server").symlink_to(root / "server", target_is_directory=True)
+    shutil.copy2(Path(__file__).parent / "fixtures/capability_archive_rebuild.cloomc",
+                 workspace / "simulator/examples/capability_test.cloomc")
+    return script
+
+
 def test_fault_before_swap_leaves_complete_catalog_unchanged(tmp_path):
     source = Path(__file__).resolve().parents[2] / "server" / "lumps"
     catalog = tmp_path / "lumps"
@@ -130,7 +153,7 @@ def test_wukong_rebuild_archives_displaced_bytes_without_deleting_them(tmp_path)
                and row["filename"] != active[0]["filename"])
 
 
-def test_capability_rebuild_archives_displaced_bytes_and_approvals(tmp_path):
+def test_capability_rebuild_archives_displaced_bytes_and_approvals(tmp_path, capability_archive_builder):
     root = Path(__file__).resolve().parents[2]
     catalog = tmp_path / "lumps"
     shutil.copytree(root / "server" / "lumps", catalog, symlinks=True)
@@ -154,7 +177,7 @@ def test_capability_rebuild_archives_displaced_bytes_and_approvals(tmp_path):
     for alias in catalog.glob("CapabilityTest.*.lump"):
         if alias.is_symlink():
             alias.unlink()
-    subprocess.run(["node", str(root / "scripts" / "build_capability_test_lump.js"),
+    subprocess.run(["node", str(capability_archive_builder),
                     "--out-dir", str(catalog)], cwd=root, check=True)
     after = json.loads((catalog / "manifest.json").read_text())
     after_approvals = json.loads((catalog / "approvals.json").read_text())["approvals"]
@@ -179,7 +202,7 @@ def test_capability_rebuild_archives_displaced_bytes_and_approvals(tmp_path):
                and row["filename"] != active[0]["filename"])
 
 
-def test_capability_rebuild_refuses_content_id_collision_without_data_loss(tmp_path):
+def test_capability_rebuild_refuses_content_id_collision_without_data_loss(tmp_path, capability_archive_builder):
     root = Path(__file__).resolve().parents[2]
     catalog = tmp_path / "lumps"
     shutil.copytree(root / "server/lumps", catalog, symlinks=True)
@@ -188,7 +211,7 @@ def test_capability_rebuild_refuses_content_id_collision_without_data_loss(tmp_p
     probe = tmp_path / "probe"
     shutil.copytree(catalog, probe, symlinks=True)
     subprocess.run(
-        ["node", str(root / "scripts/build_capability_test_lump.js"),
+        ["node", str(capability_archive_builder),
          "--out-dir", str(probe)], cwd=root, check=True, capture_output=True)
     built = json.loads((probe / "manifest.json").read_text())
     active = [row for row in built if row.get("abstraction") == "CapabilityTest"
@@ -202,7 +225,7 @@ def test_capability_rebuild_refuses_content_id_collision_without_data_loss(tmp_p
     links = {path.name: path.readlink() for path in catalog.iterdir()
              if path.is_symlink()}
     result = subprocess.run(
-        ["node", str(root / "scripts/build_capability_test_lump.js"),
+        ["node", str(capability_archive_builder),
          "--out-dir", str(catalog)], cwd=root, capture_output=True, text=True)
     assert result.returncode != 0
     assert "content-id collision" in result.stderr

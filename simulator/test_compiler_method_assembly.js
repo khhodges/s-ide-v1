@@ -242,7 +242,7 @@ const switchBody = [
     '    ISUB DR1,DR1,DR1;',
     '    IADD DR1,#0b0001000000000000;',
     '    DWRITE DR1,CR0,#0;',
-    '    SWITCH CR12, Thread.2 ; CR6,#0',
+    '    SWITCH CR15, Thread.2 ; CR6,#0',
     '    ISUB DR1,DR1,DR1;',
     '    IADD DR1,#1;',
     '    SHL DR1,DR1,15;',
@@ -269,7 +269,7 @@ const directSwitch = new global.ChurchAssembler().assemble([
     'ISUB DR1,DR1,DR1',
     'IADD DR1,#0b0001000000000000',
     'DWRITE DR1,CR0,#0',
-    'SWITCH CR12, CR6, #2',
+    'SWITCH CR15, CR6, #2',
     'ISUB DR1,DR1,DR1',
     'IADD DR1,#1',
     'SHL DR1,DR1,15',
@@ -312,7 +312,7 @@ const registryCollisionSource = [
     'method Run {',
     '    CALL SelfTest.Run',
     '    CALL WukongCallHome.Main',
-    '    SWITCH CR12, Next',
+    '    SWITCH CR15, Next',
     '    LOADNE CR2, Next',
     '}',
     '}',
@@ -330,7 +330,7 @@ assert.deepEqual(collisionWords.slice(0, 2).map(word => ({
     { opcode: 2, base: 6, row: 1, method: 1 },
     { opcode: 2, base: 6, row: 2, method: 1 },
 ], 'named CALL must use local C-list rows, never registry NS slots');
-assert.equal(collisionWords[2] & 0x7FFF, 3,
+assert.equal(collisionWords[2] & 0x7FFF, 3 << 4,
     'prior named SWITCH handoff must still use its local C-list row');
 assert.equal(collisionWords[3] & 0x7FFF, 3 << 4,
     'prior conditional named LOAD must still use its local C-list row');
@@ -346,7 +346,7 @@ assert.equal(unknownCollisionMethod.methods.length, 0,
 global.ChurchAssembler._sharedNsSymbols = previousNamespace;
 global.ChurchAssembler._sharedMethodConventions = previousConventions;
 
-const unknownSwitch = new global.ChurchAssembler().assemble('SWITCH CR12, Missing.Thread');
+const unknownSwitch = new global.ChurchAssembler().assemble('SWITCH CR15, Missing.Thread');
 assert.equal(unknownSwitch.errors.length, 1,
     JSON.stringify(unknownSwitch.errors));
 assert.match(unknownSwitch.errors[0].message, /unknown C-list capability "Missing\.Thread"/);

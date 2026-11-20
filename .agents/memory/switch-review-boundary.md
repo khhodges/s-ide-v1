@@ -69,3 +69,25 @@ incorrectly imply that an exact prepared application can perform a handoff.
 **How to apply:** Decode the actual saved instruction in disposable RTL, stop
 at its first unsupported contract, and report blocked reciprocal continuation
 explicitly rather than rewriting instructions in the replay fixture.
+
+New compilation must not preserve retired isolated-register SWITCH semantics:
+CR15 may be a source-level spelling for the implicit Namespace destination,
+but CR12–CR14 and the old CR15/CR15 placeholder require source correction.
+
+**Why:** Keeping a legacy emitter for these forms would knowingly produce words
+the maintained machine cannot execute. Preserving saved history is different
+from promising that recompilation reproduces obsolete instructions.
+
+**How to apply:** Leave historical bytes unchanged, require explicit adoption
+of newly compiled output, and keep simulator execution parity outside a
+software-encoding-only correction.
+
+Archival/migration tests may use isolated maintained-instruction source instead
+of rebuilding the real CapabilityTest example.
+
+**Why:** The user approved this test-only isolation when retired SWITCH source
+blocked archival validation. This is not approval to correct the real program's
+control flow or replace its saved history.
+
+**How to apply:** Keep the real builder, collision guards, and immutable-history
+assertions in these tests; distinguish their results from program execution proof.

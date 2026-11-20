@@ -1,0 +1,13 @@
+; Disposable archival fixture, not a replacement for CapabilityTest.
+; Keep the builder's dependency layout and indexed CALL relocation exercised.
+capabilities {
+    SelfTest E,
+    LED_DEV RW,
+    UART_DEV RW,
+    BTN_DEV R,
+    TIMER_DEV RW,
+    M_BIT_DEV RW,
+    WukongCallHome.hw E
+}
+CALL CR6[WukongCallHome.hw], #0
+HALT

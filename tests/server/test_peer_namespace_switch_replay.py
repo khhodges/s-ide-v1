@@ -15,7 +15,7 @@ def cap(gt, base, limit):
 
 
 @pytest.mark.parametrize("reciprocal", [False, True])
-def test_prepared_pair_native_switch_stops_at_encoding_contract(pair, setup_design, reciprocal):
+def test_prepared_pair_native_switch_uses_maintained_encoding(pair, setup_design, reciprocal):
     store, peer, _ = pair
     save = setup_design[-1]
     for i, path in enumerate((store.path, peer)):
@@ -62,17 +62,17 @@ HALT
     assert len(switch_offsets) == 1
     issuing_nia = words[24] * 4 + switch_offsets[0] * 4
     result = replay(raw, crs, nia=issuing_nia, code_base=code)
-    # First unsupported contract: current assembly compiler emits the retired
-    # isolated-destination layout. Do not patch it to 0x2f030010 and call that
-    # exact-byte evidence. Both pair topologies stop before the first handoff.
-    assert words[issuing_nia // 4] == 0x2f7b0001
-    assert result["fault"] == 11 and result["stage"] == "switch"  # INVALID_OP
-    assert not result["consumed"]
-    assert result["reads"] == result["writes"] == result["nia"] == []
-    assert result["crs"] == crs
-    assert result["raw"] == raw
+    # Use compiler bytes unchanged. Stop at the first remaining machine
+    # contract; reciprocal continuation is a separate qualification.
+    assert words[issuing_nia // 4] == 0x2f030010
+    assert result["fault"] == 0, {k: v for k, v in result.items() if k != "raw"}
+    assert result["consumed"]
+    assert result["reads"] and result["writes"] and len(result["nia"]) == 1
+    assert (result["crs"][15] >> 32) & 0xffffffff == 16384 * 4
+    # Only this first handoff is qualified here. Do not synthesize a peer
+    # SWITCH or claim the outgoing continuation has been restored.
     # Keep the intended nonzero-base/generation and equal-slot coverage visible
-    # even though the instruction gate prevents machine access to these tables.
+    # through the first decoded handoff.
     assert words[48] == 16384 and words[16385] == 65536
     assert words[49] >> 21 & 511 == 11
     assert words[25] >> 21 & 511 == 4

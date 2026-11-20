@@ -553,7 +553,7 @@ CALL CR6[Foo], 4`;
 check('compiler assembly frontend uses an active C-list map without leaking it', () => {
     const source = [
         '; Abstraction: Caller',
-        'SWITCH CR12, Thread.1',
+        'SWITCH CR15, Thread.1',
         'SWITCH CR15, Boot.Thread',
     ].join('\n');
     const compiler = new CLOOMCCompiler();
@@ -567,8 +567,8 @@ check('compiler assembly frontend uses an active C-list map without leaking it',
     }
 
     assert.strictEqual(mapped.language, 'assembly');
-    assert.strictEqual(mapped.methods[0].code[0] >>> 0, 0x2F63002D);
-    assert.strictEqual(mapped.methods[0].code[1] >>> 0, 0x2F7B0001);
+    assert.strictEqual(mapped.methods[0].code[0] >>> 0, 0x2F0302D0);
+    assert.strictEqual(mapped.methods[0].code[1] >>> 0, 0x2F030010);
 
     const headless = compiler.compile(source, []);
     assert.ok(headless.errors.some(error => /Thread\.1/.test(error.message)),
