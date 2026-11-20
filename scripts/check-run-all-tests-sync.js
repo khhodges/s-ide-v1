@@ -82,12 +82,14 @@ const SCRIPT_ONLY_SUITES = readStringArray('scriptOnlySuites');
 function parseAllWorkflowNames(replitPath) {
     const text  = fs.readFileSync(replitPath, 'utf8');
     const names = new Set();
+    const duplicates = new Set();
     const re    = /^\[\[workflows\.workflow\]\]\s*\n(?:.*\n)*?name\s*=\s*"([^"]+)"/gm;
     let m;
     while ((m = re.exec(text)) !== null) {
+        if (names.has(m[1])) duplicates.add(m[1]);
         names.add(m[1]);
     }
-    return names;
+    return { names, duplicates };
 }
 
 // ---------------------------------------------------------------------------
@@ -97,15 +99,21 @@ function parseAllWorkflowNames(replitPath) {
 function parseRunAllSuites(scriptPath) {
     const text  = fs.readFileSync(scriptPath, 'utf8');
     const names = new Set();
-    const re    = /^\s*(?:register_suite|launch_suite|run_suite)\s+"([^"]+)"/gm;
+    const registrations = new Set();
+    const duplicates = new Set();
+    const re    = /^\s*(register_suite|launch_suite|run_suite)\s+"([^"]+)"/gm;
     let m;
     while ((m = re.exec(text)) !== null) {
         // Skip bash variable expansions like ${SUITE_NAMES[$i]}
-        if (!m[1].includes('$')) {
-            names.add(m[1]);
+        if (!m[2].includes('$')) {
+            if (m[1] === 'register_suite') {
+                if (registrations.has(m[2])) duplicates.add(m[2]);
+                registrations.add(m[2]);
+            }
+            names.add(m[2]);
         }
     }
-    return names;
+    return { names, duplicates };
 }
 
 // ---------------------------------------------------------------------------
@@ -123,11 +131,28 @@ if (!fs.existsSync(scriptPath)) {
     process.exit(1);
 }
 
-const allWorkflowNames = parseAllWorkflowNames(replitPath);
+const workflows = parseAllWorkflowNames(replitPath);
+const suites = parseRunAllSuites(scriptPath);
+
+// Check before classification: infrastructure and script-only exemptions must
+// not hide duplicate declarations. Legacy launch/run calls are not registrations.
+for (const [label, duplicates] of [
+    ['workflow names in .replit', workflows.duplicates],
+    ['literal register_suite names in scripts/run-all-tests.sh', suites.duplicates],
+]) {
+    if (duplicates.size > 0) {
+        console.error(`SYNC ERROR — duplicate ${label}:`);
+        for (const name of [...duplicates].sort()) console.error(`  • ${name}`);
+        console.error('Remove duplicate declarations, then re-run.');
+    }
+}
+if (workflows.duplicates.size > 0 || suites.duplicates.size > 0) process.exit(1);
+
+const allWorkflowNames = workflows.names;
 const testWorkflowNames = new Set(
     [...allWorkflowNames].filter(n => !INFRASTRUCTURE_WORKFLOWS.has(n))
 );
-const suiteNames = parseRunAllSuites(scriptPath);
+const suiteNames = suites.names;
 
 // Test workflows that are missing from run-all-tests.sh
 const missingFromScript = [...testWorkflowNames].filter(n => !suiteNames.has(n)).sort();

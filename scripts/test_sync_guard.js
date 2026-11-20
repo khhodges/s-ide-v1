@@ -13,6 +13,7 @@
 const fs    = require('fs');
 const path  = require('path');
 const cp    = require('child_process');
+const os    = require('os');
 
 const ROOT        = path.resolve(__dirname, '..');
 const CONFIG_PATH = path.join(__dirname, 'test-workflow-config.json');
@@ -235,6 +236,65 @@ for (const suite of [
         result.status === 1 &&
         (result.stderr || '').includes('have no matching workflow') &&
         (result.stderr || '').includes(suite));
+}
+
+// Minimal private registries exercise duplicate detection without modifying the
+// checkout's workflows or runner, and never execute any registered command.
+function runRegistryFixture(extraWorkflows = '', extraSuites = '') {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-registry-'));
+    try {
+        const scripts = path.join(root, 'scripts');
+        fs.mkdirSync(scripts);
+        fs.copyFileSync(GUARD_SCRIPT, path.join(scripts, path.basename(GUARD_SCRIPT)));
+        fs.writeFileSync(path.join(scripts, 'test-workflow-config.json'), JSON.stringify({
+            infrastructureWorkflows: ['app'],
+            scriptOnlySuites: ['direct-test'],
+        }));
+        fs.writeFileSync(path.join(root, '.replit'),
+            '[[workflows.workflow]]\nname = "app"\n' +
+            '[[workflows.workflow.tasks]]\ntask = "shell.exec"\nargs = "false"\n' +
+            '[[workflows.workflow]]\nname = "unit-test"\n' + extraWorkflows);
+        fs.writeFileSync(path.join(scripts, 'run-all-tests.sh'),
+            'register_suite "unit-test" "false"\n' +
+            'register_suite "direct-test" "false"\n' + extraSuites);
+        return cp.spawnSync(process.execPath, [path.join(scripts, path.basename(GUARD_SCRIPT))],
+            { cwd: root, encoding: 'utf8' });
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+}
+
+{
+    const result = runRegistryFixture('', [
+        '# register_suite "unit-test" "ignored"',
+        'register_suite "${suite}" "ignored"',
+        'register_suite "${suite}" "ignored"',
+        'launch_suite "unit-test"',
+        'run_suite "unit-test"',
+    ].join('\n'));
+    check('isolated normal registry preserves exemptions, comments, dynamic and legacy calls',
+        result.status === 0 && result.stdout.includes('OK — all 1 test workflow'));
+}
+for (const name of ['unit-test', 'app']) {
+    const result = runRegistryFixture(`[[workflows.workflow]]\nname = "${name}"\n`);
+    check(`duplicate workflow ${name} fails before classification`,
+        result.status === 1 && result.stderr.includes('duplicate workflow names in .replit') &&
+        result.stderr.includes(`• ${name}`) && !result.stdout.includes('OK'));
+}
+for (const name of ['unit-test', 'direct-test']) {
+    const result = runRegistryFixture('', `register_suite "${name}" "false"\n`);
+    check(`duplicate registration ${name} fails before classification`,
+        result.status === 1 &&
+        result.stderr.includes('duplicate literal register_suite names in scripts/run-all-tests.sh') &&
+        result.stderr.includes(`• ${name}`) && !result.stdout.includes('OK'));
+}
+{
+    const result = runRegistryFixture(
+        '[[workflows.workflow]]\nname = "app"\n',
+        'register_suite "direct-test" "false"\n');
+    check('reports duplicate workflows and registrations together',
+        result.status === 1 && result.stderr.includes('• app') &&
+        result.stderr.includes('• direct-test'));
 }
 
 console.log('');
