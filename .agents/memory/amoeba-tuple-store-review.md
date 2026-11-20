@@ -21,6 +21,12 @@ Within each Namespace, idle taxis request trips from one organized, prioritized 
 
 The owner specifies Run-To-Completion as the rule resolving queue race hazards in the taxi model.
 
+Task pauses are explicitly programmed events. At a pause, the task abstraction chooses either to retain its taxi while waiting, or join the event queue and release the taxi for other work.
+
+**Why:** The owner clarified that waiting need not retain a Thread, but releasing it is a task-level choice rather than automatic preemption.
+
+**How to apply:** Preserve both options. Distinguish an event-waiting task from ready prioritized work; do not assume instruction-level continuation migration, event ordering, or wakeup mechanics without a defined contract. RTC queue operations and explicit task pause boundaries are distinct.
+
 **Why:** The owner corrected the suggestion that exclusive queue handoff needed an additional coordination mechanism.
 
 **How to apply:** Treat selecting, removing, and handing off a queued task as one RTC operation; do not invent locks or a separate claim protocol. Explain the guarantee within its scheduling boundary, not as proof against independent concurrent processors or external writers.
