@@ -58,3 +58,14 @@ does not authorize RTL changes or a JS context-handoff parity project.
 
 **How to apply:** Requalify corrected software bytes in isolated RTL fixtures;
 keep JS limitations explicit and physical operations separately authorized.
+
+For prepared-pair qualification, use the compiled instruction bytes as well as
+the composed tables; successful execution with supplied decoded operands is
+only narrower table-admission evidence.
+
+**Why:** Operand-level success can conceal a compiler encoding mismatch and
+incorrectly imply that an exact prepared application can perform a handoff.
+
+**How to apply:** Decode the actual saved instruction in disposable RTL, stop
+at its first unsupported contract, and report blocked reciprocal continuation
+explicitly rather than rewriting instructions in the replay fixture.

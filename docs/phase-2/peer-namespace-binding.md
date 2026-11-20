@@ -56,6 +56,7 @@ uses the explicitly approved exact-bound-pair contract instead.
 
 ## Focused verification
 
+- `python3 -m pytest tests/server/test_peer_namespace_switch_replay.py -q`
 - `python3 -m pytest tests/server/test_peer_namespace_composition.py tests/server/test_peer_namespace_design.py tests/server/test_development_image_prepare.py -q`
 - `node simulator/test_peer_namespace_design.js`
 - `node artifacts/development-image/src/memory-map.test.mjs`
@@ -65,3 +66,34 @@ The browser test uses real compiler-admitted artifacts and real Flask routes
 inside disposable storage. It does not use the live candidate or any hardware
 endpoint. No synthesis, physical handoff, installer qualification or native
 two-Namespace application acceptance is claimed here.
+
+## Exact-byte native replay boundary
+
+The disposable replay in `hardware/peer_composition_replay.py` connects the
+maintained `ChurchDecoder`, `ChurchSwitch` and `ChurchChange` RTL, using the
+32,768-word resident-word-location profile. The server test compiles and admits
+two test LUMPs, binds each topology, and loads the composer's exact receipt
+bytes into private simulation memory. It does not relocate, reseal, repair or
+substitute any instruction or table words.
+
+**Current result: blocked before the first handoff.** The assembly compilation
+path emits `0x2F7B0001` for `SWITCH CR15, CR6, #1`. Its destination field is 15,
+whereas the maintained SWITCH unit requires zero. Native decoding and execution
+therefore report `INVALID_OP` (11), with no memory reads, context writes, NIA
+restore or M consumption. Both one-way and reciprocal fixtures assert that the
+entire memory image and architectural capability registers remain unchanged.
+This is a regression for an observed incompatibility, not successful SWITCH
+qualification. If the compiler changes, these explicit blocker assertions must
+be replaced with positive handoff assertions, not relaxed to accept any result.
+
+The fixtures retain peer base 16,384 words (65,536 bytes), peer-reference
+generations 11/12, and equal local executable slot 6 with generations 4/9.
+The reciprocal topology stops at the same first rejection; no return handoff
+is claimed. A replay that supplies decoded operands directly can pass table
+admission, but cannot establish that these compiler-produced instructions work.
+
+This is a unit-level replay with an explicit already-running context and M
+authorization. It does not execute boot, method dispatch, the full processor
+instruction-fetch path or SecurityRegulator. Compiler correction and subsequent
+handoff/continuation qualification are separate work; no ISA/RTL redesign,
+activation, synthesis, transfer or hardware programming is authorized.
