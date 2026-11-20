@@ -75,3 +75,6 @@ build/synth.log
 /build/guarded-runtime-installation.json
 /artifacts/development-image/dist/
 **/instance/bridge-pairing/
+
+# Temporary update-to-latest library copies are not runtime inputs.
+/server/.latest-resident-stage-*/

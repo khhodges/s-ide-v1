@@ -75,3 +75,6 @@ server/ide-hierarchy.json
 /build/guarded-runtime-installation.json
 /artifacts/development-image/dist/
 **/instance/bridge-pairing/
+
+# Temporary update-to-latest library copies; never checkpoint generated stages.
+/server/.latest-resident-stage-*/
