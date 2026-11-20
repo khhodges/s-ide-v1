@@ -11,6 +11,12 @@ On 2026-11-20 the owner clarified: Amoeba exists within one Thread as its root a
 
 The owner calls this the **taxi model of computation**: Threads are characterized by the task GT queued in Amoeba's private C-list. Preserve this terminology; the Thread supplies execution structure, while the queued task instance determines the work.
 
+The root Amoeba is the **taxi driver**, not merely a dispatcher: it is responsible for keeping the Thread clean between task trips.
+
+**Why:** The owner explicitly corrected the dispatcher description to include between-task cleanup responsibility.
+
+**How to apply:** Treat execution and between-task cleanup as root Amoeba responsibilities. Do not assume an exact register-clearing, retained-state, or fault-cleanup protocol has been approved; those details remain to be specified.
+
 **Why:** The owner rejected the complexity implied by a shared Amoeba enumerating multiple Threads and separate data/capability store views. The task instance supplies the task variables; the GT identifies and authorizes that instance, rather than carrying the variable values itself.
 
 **How to apply:** Use this as the current conceptual direction, not the shared multi-Thread candidate as the intended architecture. Keep task state encapsulated behind SELF and distinguish root dispatch from generic tuple storage. The owner requested comments, not implementation; exact instance binding and work completion/consumption semantics still need agreement before recoding.
