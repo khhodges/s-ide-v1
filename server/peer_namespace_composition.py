@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import struct
 import tempfile
 
@@ -19,7 +20,8 @@ def has_peers(document):
 
 def _regular(path):
     path = Path(path)
-    if path.is_symlink() or not path.is_file() or path.resolve() != path.absolute():
+    if (path.is_symlink() or not path.is_file() or path.resolve() != path.absolute()
+            or path.stat().st_nlink != 1):
         raise ValueError(f"Missing or linked composition input: {path.name}. Reload and Bind again.")
     return path.read_bytes()
 
@@ -31,6 +33,64 @@ def _identity(store):
         return dict(profile="phase1" if store.phase1 else "ascending",
                     designId=store.path.parent.name)
     return dict(profile="phase1" if store.phase1 else "ascending", designId="")
+
+
+def receipt_is_current(record, directory):
+    """Check saved identities without rebinding or changing either design.
+
+    Called with the binding lock held. Missing/changed designs retire a receipt;
+    unreadable or invalid surviving inputs abort cleanup conservatively.
+    """
+    from server.namespace_design_copies import resolve_store
+    directory = Path(directory)
+    members = record["context"]["namespaces"]
+    stores = []
+    for ns in members:
+        identity = ns["identity"]
+        design_path = directory / "design-drafts" / (
+            "phase1.json" if identity["profile"] == "phase1" else "ascending-v1.json")
+        if identity["designId"]:
+            design_path = directory / "design-drafts" / "copies" / identity["designId"] / "design.json"
+        if not os.path.lexists(design_path):
+            return False
+        store = resolve_store(identity["profile"], identity["designId"],
+                              directory, directory / "ns-state.json")
+        if not os.path.lexists(store.path):
+            return False
+        document = json.loads(_regular(store.path))
+        if digest(document) != ns["fingerprint"]:
+            return False
+        stores.append((store, document))
+    # Include artifacts and naming context, not merely the two document hashes.
+    return digest(_capture(*stores[0])[0]) == record["key"]
+
+
+def read_retention_receipt(path):
+    """Fail closed on unrecognized receipts before cleanup plans any unlink."""
+    path = Path(path)
+    if path.stat().st_nlink != 1:
+        raise ValueError("Binding cleanup refused a linked peer receipt")
+    record = json.loads(_regular(path))
+    try:
+        context = record["context"]
+        members = context["namespaces"]
+        valid = (context["format"] == FORMAT and len(members) == 2
+                 and record["key"] == path.stem == digest(context)
+                 and isinstance(record["reports"], list)
+                 and len(record["reports"]) == 2
+                 and hashlib.sha256(bytes.fromhex(record["image"])).hexdigest()
+                     == record["imageHash"])
+        for ns in members:
+            valid = valid and ns["fingerprint"] == digest(ns["document"])
+            valid = valid and ns["identity"]["profile"] in ("ascending", "phase1")
+            valid = valid and isinstance(ns["identity"]["designId"], str)
+            valid = valid and (not ns["identity"]["designId"] or
+                               re.fullmatch(r"[a-f0-9]{32}", ns["identity"]["designId"]) is not None)
+        if not valid:
+            raise ValueError("Invalid peer receipt")
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise ValueError("Malformed peer receipt; cleanup stopped") from exc
+    return record
 
 
 def _capture(store, document):

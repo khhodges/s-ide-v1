@@ -28,3 +28,15 @@ does not establish that Prepare will use the bound pair.
 **How to apply:** Verify the selected identity after navigation, not just the
 redirect URL or successful preparation response. Browser fixtures must use the
 real protected-change confirmation and inspect the embedded frame.
+
+Private pair-receipt retirement is authorized independently of LUMP history
+retention, including disposable-storage regression tests for that retirement.
+Neither saved design may be mutated by this maintenance.
+
+**Why:** The owner explicitly requested conservative private-receipt cleanup
+with stale, malformed, linked and concurrent tests; this does not reopen the
+separate archive-deletion testing or LUMP history policy.
+
+**How to apply:** Keep cleanup scoped to derived receipts and their unreachable
+local snapshots. Preserve retained preparation evidence and exact saved pairs;
+do not extend this authorization to deleting historical LUMP binaries.
