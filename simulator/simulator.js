@@ -10486,7 +10486,11 @@ class ChurchSimulator {
         }
         // CR14 exception: code register is X-only; permit DREAD with X permission in place of R.
         const dreadPerm = (d.crSrc === 14) ? 'X' : 'R';
-        const check = this.mLoad(dataGT, dreadPerm, d.crSrc, absAddr);
+        // Data access uses the cached descriptor view, which can be narrower
+        // than its Namespace object (notably CR5's Thread heap).
+        const check = this.mLoad(dataGT, dreadPerm, d.crSrc, absAddr, {
+            base: loc, upperBound: loc + this.parseNSWord1(srcCR.word2).limit,
+        });
         if (!check.ok) {
             this.fault(check.fault, `DREAD: CR${d.crSrc}: ${check.message}`);
             return null;
@@ -10562,6 +10566,13 @@ class ChurchSimulator {
             return null;
         }
 
+        // Enforce the cached data view before any device side effect as well.
+        const dataUpperBound = loc + this.parseNSWord1(srcCR.word2).limit;
+        if (absAddr < loc || absAddr > dataUpperBound) {
+            this.fault('RANGE', `DWRITE: CR${d.crSrc}: address ${absAddr} outside valid range [${loc}..${dataUpperBound}]`);
+            return null;
+        }
+
         // IO_PORT_PET_NAME_WR intercept (Tasks #1531/#1532): a DWRITE whose computed address
         // equals 0xFFFFFF38 registers c-list slot (DR value & 0x3F) as named.  Named slots
         // fire Scheduler.IRQ(LAZY_RESOLVE) instead of a hard NULL_CAP when accessed while empty.
@@ -10579,7 +10590,9 @@ class ChurchSimulator {
             ]};
         }
 
-        const check = this.mLoad(dataGT, 'W', d.crSrc, absAddr);
+        const check = this.mLoad(dataGT, 'W', d.crSrc, absAddr, {
+            base: loc, upperBound: dataUpperBound,
+        });
         if (!check.ok) {
             this.fault(check.fault, `DWRITE: CR${d.crSrc}: ${check.message}`);
             return null;

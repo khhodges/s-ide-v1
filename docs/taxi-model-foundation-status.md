@@ -1,11 +1,29 @@
-# Taxi model: foundation blocked on Thread isolation
+# Taxi model: isolation correction and remaining qualification
 
 ## Status
 
-The demonstration is **not complete and not qualified**. No simulator-core,
-saved LUMP, live Namespace, boot image, or hardware changes were made.
-The browser entry is disabled with an explicit explanation rather than
-presenting a working-looking demonstration whose isolation checks fail.
+The demonstration is **not complete and not yet fully qualified**. The approved
+simulator correction now checks cached descriptor bounds for DREAD/DWRITE.
+No saved LUMP, live Namespace, boot image, or hardware changes were made.
+The browser entry remains disabled pending the final exhaustive state audit,
+browser verification and portable package.
+
+## Correction verification
+
+The native heap regression now permits offsets 0 and 353 and rejects both reads
+and writes at offsets 354 and 478, preserving the saved caller identity.
+The complete `test_taxi_model.js` suite now passes, including denial, wakeup
+boundary tests, cleanup fault cuts and empty/full/duplicate queue outcomes.
+The independent A/B/A instance foundation also passes.
+
+RTL inspection found existing cached-limit checks in `hardware/dread.py` and
+`hardware/dwrite.py`, before memory access. The existing
+`hardware/test_phase1_rtl_operands.py` suite passed all 39 tests. This is RTL
+source/test evidence, not physical-board qualification.
+
+The sections below preserve the original failure evidence and provisional
+inventory. Their failed/blocked labels describe the pre-correction state;
+the exhaustive inventory still needs final reconciliation before acceptance.
 
 ## What passed
 
@@ -28,8 +46,8 @@ Run:
 node simulator/test_taxi_heap_boundary_evidence.js
 ```
 
-This is a diagnostic reproducer that asserts the observed failure. Its success
-means the bug was reproduced, **not** that the protection test passed.
+Originally this asserted the observed failure. It is now a passing protection
+regression: success means legal heap accesses succeed and frame escapes fault.
 
 In the disposable fixture:
 
@@ -106,16 +124,16 @@ Wait registration remains assigned until root cleanup and Finish; Poll alone
 makes waiting tasks ready. Remaining race/fault tests are not declared passed:
 the aggregate suite stops at the isolation failure.
 
-## Decision needed
+## Approved decision and remaining work
 
-Approve a focused investigation/correction of the existing CR5 data-access
+The owner approved a focused investigation/correction of the existing CR5 data-access
 boundary, preserving ISA/GT format and validating both legal heap accesses and
 forbidden stack/frame accesses. Inspect the corresponding RTL data path to
 determine whether this is simulator-only, without modifying/programming
 hardware. If the intended semantics are unclear or require an ISA change,
 return with that specific decision rather than inventing a new rule.
 
-After that boundary is resolved, rerun the complete cleanup inventory and
+The boundary correction and native suite now pass. Reconcile the complete cleanup inventory and
 only then finish event-ordering tests, the read-only observation checks,
 browser demonstration and portable package. Later IDE command routing,
 Lazy Load, Lazy Resolve and physical qualification remain separate stages.

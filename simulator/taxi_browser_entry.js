@@ -5,7 +5,7 @@ const artifacts=require('../generated-artifacts/taxi-demo/programs.json');
 // detached values. Only device-input delivery and bounded CPU advancement escape.
 window.TaxiDemo=Object.freeze({
     create(){
-        throw Error('Taxi demonstration is not qualified: native cleanup testing found CR5 reads/writes reaching the protected Thread stack. Implementation is paused pending the boundary decision.');
+        throw Error('Taxi demonstration qualification is in progress: the CR5 boundary is corrected and native tests pass; final state audit and browser/package verification remain.');
         /* Retain the draft controller for the resumed implementation.
         const f=fixture({artifacts});
         return Object.freeze({
