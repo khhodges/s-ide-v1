@@ -2684,3 +2684,31 @@ mtime_ms = 1795031735919
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/923c1046-e51f-4f03-afe7-31e1bd0d55f3/0ba02a0d-7d63-4783-8a1b-2fcb93d2ba6e"
 storage_version_token = "1795031762841125"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "Qzx6_BfBPNE1VPqs1wbRN"
+uri = "file://generated-artifacts/temporary-file-inventory/files.csv"
+type = "table"
+title = "Temporary files, caches and logs — full inventory"
+description = "98,508 matching file paths with category, size in bytes and file/link type. Metadata only; no file contents."
+logical_id = "f1848b0b-8d41-438e-bb53-7b5264ecfaca"
+content_hash = "sha256:522ef30375b6eb7b7ff99266cfa037a3e6ea3df41a0a3d7e20020b36aaf56744"
+size = 9928141
+mtime_ms = 1795137774150
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/f1848b0b-8d41-438e-bb53-7b5264ecfaca/fbe905d2-60a3-4f07-8bb5-8797da488131"
+storage_version_token = "1795137791822416"
+content_type = "text/csv"
+
+[[outputs]]
+id = "vNE4G7ap2ZO_vGfyAO123"
+uri = "file://generated-artifacts/temporary-file-inventory/logs.csv"
+type = "table"
+title = "Logs only — 129 files"
+description = "Log paths and sizes from the project and /tmp."
+logical_id = "f0c0e685-2b5f-4f0e-a3de-e57cdc6dd9cd"
+content_hash = "sha256:cecc18672c0a6636513fbffeb119bdbf9fc0eda92230a36a2eb8ec754659f2c0"
+size = 10861
+mtime_ms = 1795137784210
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/f0c0e685-2b5f-4f0e-a3de-e57cdc6dd9cd/647d7e4b-f088-4e87-85b6-288e1bef711d"
+storage_version_token = "1795137792980848"
+content_type = "text/csv"
