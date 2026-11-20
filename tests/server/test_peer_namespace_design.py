@@ -35,10 +35,10 @@ def test_peer_blocker_names_every_row_and_explains_real_limitation():
     message = str(failure.value)
     assert "NS[12] AliceMallory.Application" in message
     assert "NS[15] Other.Application" in message
-    assert "does not implement runtime binding" in message
-    assert "not an invalid row or a missing approval" in message
+    assert "no frozen peer composition" in message
+    assert "Bind Namespace Design" in message
     assert "Save design only" in message
-    assert "retrying unchanged will not resolve" in message
+    assert "Nothing was activated" in message
 
 
 @pytest.fixture
@@ -73,7 +73,7 @@ def test_saved_reference_preserves_target_and_does_not_allocate(stores):
     assert peer_path.read_bytes() == peer_bytes
 
 
-def test_bind_and_prepare_reject_reference_before_artifact_processing(stores):
+def test_incomplete_pair_and_context_free_paths_stay_blocked(stores):
     from server.namespace_binding_report import binding_report
     from server.namespace_binding_targets import non_lump_rows
     from server.design_simulation import stage
@@ -82,14 +82,14 @@ def test_bind_and_prepare_reject_reference_before_artifact_processing(stores):
     candidate = copy.deepcopy(before["document"])
     candidate["rows"].append(reference())
     exact = store.path.read_bytes()
-    with pytest.raises(ValueError, match="design-only and unbound"):
+    with pytest.raises(ValueError, match="resident boot LUMP"):
         store.save(dict(document=candidate, fingerprint=before["fingerprint"], bind=True))
     for bind_now in (True, False):
-        with pytest.raises(ValueError, match="design-only and unbound"):
+        with pytest.raises(ValueError, match="no frozen peer composition"):
             binding_report(candidate, store.lumps, "unused", bind_now=bind_now)
-    with pytest.raises(ValueError, match="design-only and unbound"):
+    with pytest.raises(ValueError, match="no frozen peer composition"):
         non_lump_rows(candidate)
-    with pytest.raises(ValueError, match="design-only and unbound"):
+    with pytest.raises(ValueError, match="no frozen peer composition"):
         stage({}, candidate, store.lumps, 4)
     assert store.path.read_bytes() == exact
 

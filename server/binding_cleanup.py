@@ -59,6 +59,7 @@ def cleanup_bindings(root, *, reference_paths=(), frozen_root=None, dry_run=Fals
     from server.history_retention import archive_references
     from server.namespace_binding_report import binding_report
     from server.namespace_design_v1 import FORMAT, PHASE1_FORMAT, digest
+    from server.peer_namespace_composition import has_peers
     from server.simulation_preparation import artifact_bindings, symbolic_snapshot_key
 
     root = Path(root)
@@ -68,7 +69,7 @@ def cleanup_bindings(root, *, reference_paths=(), frozen_root=None, dry_run=Fals
         keys = set()
         def visit(value):
             if isinstance(value, dict):
-                if value.get("format") in (FORMAT, PHASE1_FORMAT):
+                if value.get("format") in (FORMAT, PHASE1_FORMAT) and not has_peers(value):
                     report = binding_report(value, root, digest(value), bind_now=False)
                     keys.update(item["snapshotKey"] for item in report["lists"]
                                 if item.get("snapshotKey"))
@@ -87,6 +88,17 @@ def cleanup_bindings(root, *, reference_paths=(), frozen_root=None, dry_run=Fals
             elif isinstance(value, list):
                 for child in value:
                     visit(child)
+        # Committed pairs retain their exact local snapshots, without invoking
+        # the single-Namespace linker. Pair receipt retirement is separate.
+        pair_folder = root / ".peer-bindings"
+        if pair_folder.is_symlink():
+            raise ValueError("Binding cleanup refused linked peer receipt storage")
+        for path in pair_folder.glob("*.json"):
+            if path.is_symlink() or path.stat().st_nlink != 1:
+                raise ValueError("Binding cleanup refused a linked peer receipt")
+            text = path.read_text()
+            json.loads(text)  # Malformed receipts stop cleanup before deletion.
+            keys.update(re.findall(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])", text))
         for text in documents.values():
             visit(json.loads(text))
             keys.update(re.findall(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])", text))

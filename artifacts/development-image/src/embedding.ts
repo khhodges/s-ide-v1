@@ -12,7 +12,8 @@ export function isEmbeddedInIde(win: Window = window): boolean {
 }
 
 export function ideUrl(search: string): string {
-  const namespace = new URLSearchParams(search).get("namespace");
+  const params = new URLSearchParams(search);
+  const namespace = params.get("selection") || params.get("namespace");
   return IDE_ROUTE + (namespace ? "?namespace=" + encodeURIComponent(namespace) : "");
 }
 

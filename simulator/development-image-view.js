@@ -6,6 +6,7 @@
     const VIEW = 'development-image';
     const APP = '/development-image/';
     let selection = '';
+    let explicitSelection = false;
     let selectionEpoch = 0;
     let simulationMessage = 'Run or Step prepares the selected saved Namespace for private simulation. FPGA Load is a separate action.';
     function renderSimulation(message) {
@@ -97,9 +98,10 @@
     }
     function show(namespace) {
         if (typeof namespace === 'string') {
+            explicitSelection = true;
             changedSelection(namespace);
             root.NamespaceSelection?.remember(selection);
-        } else changedSelection(root.NamespaceSelection?.current() ?? root.NamespaceSelection?.read() ?? selection);
+        } else if (!explicitSelection) changedSelection(root.NamespaceSelection?.current() ?? root.NamespaceSelection?.read() ?? selection);
         load(false);
         if (!isActive()) root.switchView(VIEW); else syncHash();
     }
@@ -119,7 +121,8 @@
                 try { message = (await response.json()).error || message; } catch (_) { /* keep default */ }
                 throw Error(message);
             }
-            const linked = new URL(response.url, root.location.href).searchParams.get('namespace');
+            const params = new URL(response.url, root.location.href).searchParams;
+            const linked = params.get('selection') || params.get('namespace');
             if (!linked) throw Error('The saved Namespace identity was not returned. Nothing was changed or sent.');
             if (action === 'prepare' || action === 'load') requestLoad(linked, action);
             else show(linked);
@@ -131,6 +134,7 @@
     // Capture a linked selection before the shell rewrites the hash to the bare view id.
     const initial = parseHash(root.location.hash);
     if (initial.view === VIEW && initial.namespace) {
+        explicitSelection = true;
         selection = initial.namespace;
         root.NamespaceSelection?.remember(selection);
     }
@@ -140,7 +144,7 @@
         const wrapped = function(viewId) {
             const result = original.apply(this, arguments);
             if (viewId === VIEW && isActive()) {
-                changedSelection(root.NamespaceSelection?.read() ?? selection);
+                if (!explicitSelection) changedSelection(root.NamespaceSelection?.read() ?? selection);
                 load(false); syncHash();
             }
             return result;
@@ -157,8 +161,7 @@
             if (isActive() && views.includes(route.view)) root.switchView(route.view);
             return;
         }
-        if (route.namespace) changedSelection(route.namespace);
-        show();
+        show(route.namespace || undefined);
     });
 
     // The embedded app reports selection changes and its content height.
@@ -171,6 +174,7 @@
         } else if (data.type === 'development-image:load-accepted') {
             if (pendingLoad && data.requestId === pendingLoad.requestId) pendingLoad = null;
         } else if (data.type === 'development-image:selection' && typeof data.namespace === 'string') {
+            explicitSelection = false;
             changedSelection(data.namespace);
             syncHash();
             deliverLoad();

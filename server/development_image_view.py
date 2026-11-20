@@ -265,7 +265,8 @@ def register(app, backend):
                     if request.args.get("fingerprint") != digest(json.loads(raw)):
                         raise ValueError("The saved Namespace changed. Reload its Namespace page before opening Prepare & Load. Nothing was changed.")
                 identity = "design:" + hashlib.sha256(raw).hexdigest()
-            response = redirect("/development-image/?namespace=" + identity)
+            selection = ("namespace:copy:" + identifier if identifier else "namespace:" + profile)
+            response = redirect("/development-image/?namespace=" + identity + "&selection=" + selection)
         except (OSError, ValueError, KeyError, TypeError) as error:
             response = jsonify(ok=False, error=str(error), dataChanged=False)
             response.status_code = 409
@@ -330,10 +331,11 @@ def register(app, backend):
         from server.development_image_prepare import build_saved_design
         data = request.get_json(silent=True)
         try:
-            if not isinstance(data, dict) or set(data) != {"id"} or not re.fullmatch(
+            if not isinstance(data, dict) or "id" not in data or set(data) - {"id", "selection"} or not re.fullmatch(
                     r"design:[0-9a-f]{64}", str(data.get("id", ""))):
                 raise ValueError("Select an exact saved Namespace design.")
-            _raw, prepared = build_saved_design(backend, data["id"])
+            _raw, prepared = (build_saved_design(backend, data["id"], selection=data["selection"])
+                             if "selection" in data else build_saved_design(backend, data["id"]))
             response = jsonify(prepared)
         except (OSError, ValueError, KeyError, TypeError) as error:
             response = jsonify(ok=False, error=str(error), dataChanged=False, queued=False)

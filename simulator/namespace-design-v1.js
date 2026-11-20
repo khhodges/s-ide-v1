@@ -140,6 +140,7 @@
         state.document = clone(data.document);
         state.fingerprint = data.fingerprint;
         state.projection = data.projection;
+        state.composition = data.bindingReport?.composition || null;
         state.persisted = typeof data.persisted === 'boolean' ? data.persisted : null;
         state.dirty = false;
         state.error = '';
@@ -438,11 +439,13 @@
                 continue;
             }
             const projection=p.rows.find(v=>v.slot===slot);
+            const boundPeer = !state.dirty && r.peer && state.composition?.namespaces.find(n =>
+                n.identity.designId === r.peer.designId && n.identity.profile === r.peer.profile);
             const current=!state.dirty && projection && projection.policy===r.policy && projection.name===r.name;
-            const location=r.kind==='namespace'?0:r.kind==='mmio'?r.address:current?projection.location:null;
-            const limit=r.kind==='namespace'?slotCount()*4-1:r.kind==='mmio'?r.limit:current?projection.limit:null;
+            const location=boundPeer?boundPeer.baseWord:r.kind==='namespace'?0:r.kind==='mmio'?r.address:current?projection.location:null;
+            const limit=boundPeer?boundPeer.tableWords-1:r.kind==='namespace'?slotCount()*4-1:r.kind==='mmio'?r.limit:current?projection.limit:null;
             const select=r.kind==='lump'?`<select aria-label="Load policy for slot ${slot}" onchange="NamespaceDesignV1.policy(${slot},this.value)" style="margin-left:5px;background:#0d0d1a;color:#d0d0e8;border:1px solid #6b5320;border-radius:3px;font-size:0.68rem;padding:1px 3px;"><option ${r.policy==='Resident'?'selected':''}>Resident</option><option ${r.policy==='Lazy'?'selected':''}>Lazy</option></select>`:
-                `<span class="ns-fixed-policy">${r.kind==='mmio'?'Resident I/O register':r.kind==='thread'?'Resident · Thread':r.kind==='namespace-reference'?'Resident · Peer reference (unbound)':'Bootstrap'}</span>`;
+                `<span class="ns-fixed-policy">${r.kind==='mmio'?'Resident I/O register':r.kind==='thread'?'Resident · Thread':r.kind==='namespace-reference'?'Resident · Peer reference':'Bootstrap'}</span>`;
             const clear=['lump','namespace-reference'].includes(r.kind)&&!r.boot?`<button class="btn btn-xs" onclick="NamespaceDesignV1.clear(${slot})" style="background:#2e1a1a;color:#f87171;border:1px solid rgba(248,113,113,0.35);margin-right:4px;font-size:0.65rem;padding:1px 5px;">Clear</button>`:'';
             const selection=r.selection||{};
             const versionCell=root._nsRenderSavedVersionCell({slot,name:r.name,
@@ -454,14 +457,17 @@
             <td class="ns-label ns-label-clickable" style="cursor:pointer;text-decoration:underline dotted" onclick="NamespaceDesignV1.source(${slot})">${esc(r.name)}</td>
             <td style="cursor:pointer;text-decoration:underline dotted;color:#4ec9b0" onclick="NamespaceDesignV1.inspect(${slot})">${hex(location)}</td>
             <td>Inform</td><td class="ns-flag">0</td><td class="ns-flag">0</td><td>${limit==null?'Unallocated':'0x'+limit.toString(16).toUpperCase().padStart(5,'0')}</td><td>${r.sequence}</td>
-            <td title="Not finalized until the new image is bound">Unbound</td>
+            <td title="Private binding only; not installed">${boundPeer?'Bound snapshot':'Unbound'}</td>
             <td class="ns-entry-actions"><button class="btn btn-xs ns-inspect-btn" onclick="NamespaceDesignV1.inspect(${slot})">Inspect and resolve</button>${r.kind==='lump'?`<button class="btn btn-xs" style="background:#2d4a3e;color:#4ec9b0;border:1px solid rgba(78,201,176,0.35)" onclick="NamespaceDesignV1.assigned(${slot})">Open assigned LUMP</button>`:''}${select}${r.kind==='lump'?`<button class="btn btn-xs ns-identity-btn" style="background:#27233b;color:#c4a7ff;border:1px solid rgba(196,167,255,0.35);margin-left:5px;font-size:0.65rem;padding:1px 5px" onclick="NamespaceDesignV1.identity(${slot})">Identity</button>`:''}</td></tr>`;
         }
         html+='</tbody></table><p id="nsSaveLayoutNote" role="status"></p>';
         html+=`<button class="btn" onclick="NamespaceDesignV1.peerReference()" ${state.loading||state.saving?'disabled':''}>Add peer Namespace reference</button>`;
         html+=` <button class="btn" onclick="NamespaceDesignV1.save(false)" ${state.loading||state.saving?'disabled':''}>Save design only</button>`;
         if(state.document.rows.some(r=>r.kind==='namespace-reference'))
-            html+='<p>Peer references remain unbound. Save design only preserves these entries without attempting binding or image preparation.</p>';
+            html+='<p>Bind freezes both Namespace revisions together. Prepare uses that exact pair; changing either design requires Bind again. Save design only does not bind or activate.</p>';
+        if(state.composition && !state.dirty)
+            html+=`<p role="status">Bound pair · ${state.composition.capacityWords} words · not installed</p>`+
+                state.composition.namespaces.map(n=>`<p>${esc(n.identity.profile)} / ${esc(n.identity.designId||'Original')} · revision ${esc(n.fingerprint)} · base word ${hex(n.baseWord)}</p>`).join('');
         html+=`<p>Slot 0 metadata · 1 Namespace self · 2 entry Thread. Other entries are customized for this Namespace.</p><label>Total slots (including metadata) <input type="number" min="16" max="4096" step="1" value="${slotCount()}" onchange="NamespaceDesignV1.capacity(this.value)" ${state.saving?'disabled':''}></label><p>${slotCount()*4} table words / ${slotCount()*16} bytes · CR15 table-only limit ${slotCount()*4-1}. Resizing is an unsaved design edit; it does not bind or activate an image.</p>`;
         host.innerHTML=(document.getElementById('namespaceHeaderStatus')?'':designStatus())+html;
         refreshHeader();
@@ -756,8 +762,9 @@
                 ${target?`<p>Current target table: ${target.slotCount} slots / ${target.tableWords} words.
                     Target fingerprint: ${esc(target.fingerprint)}. This is descriptive saved-design information, not a physical binding.</p>`:''}
                 ${projected?.peerError?`<p role="alert">${esc(projected.peerError)}</p>`:''}
-                <p>References an existing table. Allocates no duplicate table or executable LUMP.
-                Address, extent and access rights remain unbound; no runtime authority is granted.</p>
+            <p>References an existing table. Allocates no duplicate table or executable LUMP.
+                Bind freezes the pair's addresses and extents; Prepare consumes that snapshot.
+                Neither action activates runtime authority.</p>
                 <button class="btn" onclick="NamespaceDesignV1.peerReference(${row.slot})" ${state.saving?'disabled':''}>Change peer target</button>`;
         } else if(row.kind==='namespace') {
             content+=`<h4>Namespace table target</h4><p>${slotCount()} slots; four words per

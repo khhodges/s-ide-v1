@@ -14,12 +14,33 @@ from server.binding_cleanup import binding_lock
 from server.namespace_design_v1 import FORMAT, PHASE1_FORMAT, digest, validate
 
 
-def build_saved_design(backend, identifier):
+def build_saved_design(backend, identifier, selection=None):
     from server.development_image_view import retained_document
     from server.development_latest import latest_build
     directory = Path(backend.NS_STATE_PATH).parent
     with backend._namespace_commit_guard(), binding_lock(directory):
-        saved = retained_document(backend, identifier, None)
+        named_store = None
+        if selection is not None:
+            from server.namespace_design_copies import resolve_store, catalog
+            if selection in ("namespace:ascending", "namespace:phase1"):
+                profile, design_id = selection.split(":")[1], ""
+            elif isinstance(selection, str) and selection.startswith("namespace:copy:"):
+                design_id = selection.removeprefix("namespace:copy:")
+                item = next((c for c in catalog(backend.NS_STATE_PATH) if c["id"] == design_id), None)
+                if item is None:
+                    raise ValueError("Selected named Namespace no longer exists.")
+                profile = item["profile"]
+            else:
+                raise ValueError("Invalid named Namespace selection.")
+            named_store = resolve_store(profile, design_id, directory, backend.NS_STATE_PATH)
+            if "design:" + hashlib.sha256(named_store.path.read_bytes()).hexdigest() != identifier:
+                raise ValueError("Selected named Namespace changed. Reload and Bind again.")
+            saved = named_store.read_document()
+        else:
+            saved = retained_document(backend, identifier, None)
+        from server.peer_namespace_composition import has_peers, prepare_saved_pair
+        if has_peers(saved):
+            return prepare_saved_pair(backend, identifier, saved, store=named_store)
         with latest_build(backend, saved, directory) as (document, private, inputs):
             return _assemble_latest(backend, identifier, document, private, inputs)
 

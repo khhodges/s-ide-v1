@@ -52,6 +52,7 @@ export default function DevelopmentImage({onSwitch}: {onSwitch?: (selectionKey: 
     loading ? "Loading the selected image. Please wait." :
     !input ? "Select an available development image first." :
     !sendAllowed(input) ? "This image is for inspection only and cannot be sent." :
+    builtImage?.preparation_only ? builtImage.transfer_blocker || "This pair is preparation-only; transfer is unavailable." :
     !(builtImage || input.image) ? "Prepare this application image first. Nothing has been sent." :
     !connected ? connection.needsHelp
       ? "The connection has not recovered. Follow the connection help below."
@@ -135,7 +136,10 @@ export default function DevelopmentImage({onSwitch}: {onSwitch?: (selectionKey: 
         result.entries = result.entries.map(entry => ({...entry, name: NamespaceSelection.name(entry.id, entry.name)}));
         result.entries = latestChoices(result.entries);
         setEntries(result.entries);
-        const linked = NamespaceSelection.current() ??
+        // An explicit handoff outranks the designer's startup preference.
+        // Subsequent shared-selection events still follow the user's new choice.
+        const linked = (selectionRefresh === 0 ? new URLSearchParams(location.search).get("namespace") : null) ??
+          NamespaceSelection.current() ??
           new URLSearchParams(location.search).get("namespace") ?? NamespaceSelection.read();
         const choice = linked !== null ? result.entries.find(item => item.id === sourceId(linked) || item.selection_key === linked) :
           result.entries.find(item => item.selection_key === "namespace:ascending") ?? result.entries[0];
@@ -269,7 +273,7 @@ export default function DevelopmentImage({onSwitch}: {onSwitch?: (selectionKey: 
   }
 
   function showBuilt(image: PreparedImage) {
-    const rows = builtSlots(image);
+    const rows = image.composition ? [] : builtSlots(image);
     setBuiltImage(image); setBuiltRows(rows); setView("built"); setSelectedSlot(null);
   }
 
@@ -277,16 +281,17 @@ export default function DevelopmentImage({onSwitch}: {onSwitch?: (selectionKey: 
     if (busy.current || !input) return;
     busy.current = true; setSending(true);
     setBuiltImage(null); setBuiltRows([]); setView("saved"); setReceipt(null);
-    setSendStatus("Preparing latest compilations for inspection only. Nothing will be sent.");
+    setSendStatus("Preparing the selected application image for inspection only. Nothing will be sent.");
     try {
       const image = await request<PreparedImage>("/api/development-image/prepare", {
         method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({id: input.id}),
+        body: JSON.stringify({id: input.id, selection: namespace}),
       });
       if (image.namespace_revision_id !== input.id) throw Error("Prepared Namespace identity changed.");
-      requireLatestBuild(image);
+      if (!image.composition || !image.preparation_only) requireLatestBuild(image);
       showBuilt(image);
-      setSendStatus("Application image prepared. Use Load to review transfer into the existing FPGA; no bitstream was built and nothing was sent.");
+      setSendStatus(image.preparation_only ? image.transfer_blocker || "Pair prepared; nothing sent." :
+        "Application image prepared. Use Load to review transfer into the existing FPGA; no bitstream was built and nothing was sent.");
     } catch (cause) { setSendStatus("Inspection preparation failed — " + (cause as Error).message); }
     finally { busy.current = false; setSending(false); }
   }
@@ -380,7 +385,20 @@ export default function DevelopmentImage({onSwitch}: {onSwitch?: (selectionKey: 
         ? "Building the latest Development Image for inspection. Nothing will be sent…"
         : "Reading the exact saved Namespace…"}</p>}
 
-      <div className="kiss-layout kiss-layout-single">
+      {view === "built" && builtImage?.composition && <section className="kiss-panel" aria-label="Prepared Namespace pair">
+        <h2>Prepared Namespace pair — not installed</h2>
+        <p>{builtImage.composition.capacityWords} words · exact bound revisions · {builtImage.transfer_blocker}</p>
+        {builtImage.composition.namespaces.map((ns, index) => <section key={index}>
+          <h3>Namespace {index + 1} · {ns.identity.profile} / {ns.identity.designId || "Original"}</h3>
+          <p>Base word {ns.baseWord} · capacity {ns.capacityWords} words</p>
+          <details><summary>Bound revision</summary><code>{ns.fingerprint}</code></details>
+          <table><thead><tr><th>Local slot</th><th>Name</th><th>Kind</th><th>Byte address</th><th>RAM bytes</th></tr></thead>
+            <tbody>{builtImage.memory_map?.regions.filter(row => row.namespaceIndex === index).map(row =>
+              <tr key={row.slot}><td>{row.slot}</td><td>{row.name}</td><td>{row.kind}</td>
+                <td>{row.byteAddress == null ? "Absent" : "0x" + row.byteAddress.toString(16)}</td><td>{row.byteLength}</td></tr>)}</tbody></table>
+        </section>)}
+      </section>}
+      <div className="kiss-layout kiss-layout-single" style={view === "built" && builtImage?.composition ? {display: "none"} : undefined}>
         <section className="kiss-panel" aria-labelledby="kiss-namespace-title">
           <div className="kiss-slot-visual-row">
           <div className="kiss-slot-column">

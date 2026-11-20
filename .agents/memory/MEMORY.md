@@ -1,4 +1,5 @@
 - [Release without PassKeys](release-without-passkeys.md) — owner removed PassKeys from this release; supersedes earlier mandatory Mint/SR proof proposals.
+- [Peer Namespace preparation](peer-namespace-preparation-boundary.md) — Prepare consumes the explicitly bound pair, not newer compilation; preparation does not authorize loading.
 - [Next bitstream and instance design](next-bitstream-design-scope.md) — two-Namespace candidate scope; Amoeba named-instance design approved 2026-11-18 for all future releases.
 - [Historical Amoeba-only test](amoeba-only-lazy-test.md) — original loader test; next FPGA candidate now starts with Amoeba and SecurityRegulator, all other code lazy.
 - [Amoeba read-only reclamation](amoeba-readonly-reclamation.md) — first reclaim step excludes mutable or modified bodies; continuation protection and slot identity remain required.

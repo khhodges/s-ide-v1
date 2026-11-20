@@ -1,0 +1,30 @@
+---
+name: Peer Namespace preparation boundary
+description: Exact bound pair approval versus latest compilation and hardware loading.
+---
+
+For peer Namespace preparation, Prepare must consume the exact pair frozen by
+explicit Bind. Changes to either design or selected artifact require another
+Bind; never silently compile and substitute newer source during Prepare.
+Carry the explicit named-design identity as well as its revision hash:
+Duplicate can produce identical document bytes without identical design identity.
+
+**Why:** The owner approved this exact two-design snapshot contract for peer
+binding. The existing single-Namespace latest-compilation workflow has a
+different freshness contract and must not override this approval.
+
+**How to apply:** Preserve both revision identities throughout binding,
+preparation and display. Treat successful pair preparation as private evidence,
+not application acceptance or permission to extend the installed UART profile,
+activate a simulator, synthesize, or program hardware.
+
+An explicit Prepare handoff must outrank startup preferences in both the IDE
+shell and its embedded preparation view until that selection is acknowledged.
+
+**Why:** Independently initialized shell and embedded selectors can each replace
+the incoming exact revision with a remembered default. Checking only one layer
+does not establish that Prepare will use the bound pair.
+
+**How to apply:** Verify the selected identity after navigation, not just the
+redirect URL or successful preparation response. Browser fixtures must use the
+real protected-change confirmation and inspect the embedded frame.

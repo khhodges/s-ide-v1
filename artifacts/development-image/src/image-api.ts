@@ -14,6 +14,12 @@ export type Slot = {
 };
 export type CatalogEntry = {id: string; name: string; saved_at: string; preparation: string; selection_key?: string};
 export type PreparedImage = {
+  preparation_only?: boolean;
+  transfer_blocker?: string;
+  composition?: {key: string; capacityWords: number; namespaces: Array<{
+    identity: {profile: string; designId: string}; fingerprint: string;
+    baseWord: number; capacityWords: number;
+  }>};
   profile: string; namespace_revision_id: string; artifact_sha256: string;
   required_bitstream_sha256: string; size: number;
   freshness_policy?: string;
@@ -21,7 +27,7 @@ export type PreparedImage = {
   memory_map?: {
     artifact_sha256: string; namespace_revision_id: string; size: number;
     address_unit: "byte";
-    regions: Array<{slot: number; name: string; kind: string; type: string;
+    regions: Array<{namespaceIndex?: number; slot: number; name: string; kind: string; type: string;
       geometry?: LumpGeometry | null;
       byteAddress: number | null; byteLength: number; resident: boolean;
       policy?: string; sequence?: number; boot?: boolean}>;
@@ -64,6 +70,9 @@ export async function request<T>(url: string, options: RequestInit = {}): Promis
 
 export const PROFILE = "amoeba-retry-25mhz-uart-v1";
 export function requireLatestBuild(image: PreparedImage) {
+  if (image.preparation_only) {
+    throw Error(image.transfer_blocker || "This image is for preparation only. Nothing was sent.");
+  }
   if (image.namespace_revision_id.startsWith("design:") &&
       image.freshness_policy !== "latest-every-lump") {
     throw Error("The IDE server has not activated latest-compilation builds. Nothing was sent.");

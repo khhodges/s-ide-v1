@@ -38,6 +38,11 @@ function run(hash){
     t.win.switchView('development-image');
     assert.equal(t.frame.attrs.src,'/development-image/?namespace=design%3A111');
     assert.equal(t.win.location.hash,'#development-image?namespace=design%3A111');
+    // Startup defaults cannot replace an exact incoming handoff.
+    t.win.NamespaceSelection={current:()=>'namespace:ascending',read:()=>'namespace:ascending',remember:()=>{}};
+    t.win.switchView('development-image');
+    assert.equal(t.frame.attrs.src,'/development-image/?namespace=design%3A111');
+    delete t.win.NamespaceSelection;
     // Selection change inside the app updates the route without reloading the frame.
     t.listeners.message({origin:'https://ide.test',source:t.frame.contentWindow,data:{type:'development-image:selection',namespace:'design:222'}});
     assert.equal(t.win.location.hash,'#development-image?namespace=design%3A222');

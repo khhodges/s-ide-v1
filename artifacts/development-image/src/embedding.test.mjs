@@ -8,6 +8,8 @@ const mk = (parentDoc, search) => {
 };
 assert.equal(ideUrl("?namespace=design:abc"), "/simulator/#development-image?namespace=design%3Aabc");
 assert.equal(ideUrl(""), "/simulator/#development-image");
+assert.equal(ideUrl("?namespace=design:abc&selection=namespace:copy:original"),
+  "/simulator/#development-image?namespace=namespace%3Acopy%3Aoriginal");
 let w = mk(undefined, "?namespace=design:abc");
 assert.equal(redirectStandalone(w), true);
 assert.equal(w.location.replaced, "/simulator/#development-image?namespace=design%3Aabc");

@@ -15,9 +15,11 @@ from server.binding_cleanup import serialized
 
 
 @serialized("directory")
-def binding_report(document, directory, fingerprint, *, bind_now=True, progress=None):
+def binding_report(document, directory, fingerprint, *, bind_now=True, progress=None,
+                   composition_leaves=None):
     from server.namespace_design_v1 import require_no_unbound_peers
-    require_no_unbound_peers(document)
+    if composition_leaves is None:
+        require_no_unbound_peers(document)
     directory = Path(directory)
     lists, candidates, rows, bodies = [], [], [], {}
     for placement in document["rows"]:
@@ -80,7 +82,7 @@ def binding_report(document, directory, fingerprint, *, bind_now=True, progress=
             item["reason"] = str(exc)
 
     from server.namespace_binding_targets import non_lump_rows
-    rows.extend(non_lump_rows(document))
+    rows.extend(composition_leaves if composition_leaves is not None else non_lump_rows(document))
     by_slot = {binding["slot"]: binding for binding in candidates}
     for item in lists:
         if progress:

@@ -75,6 +75,26 @@ def payload(raw):
                 target_device_uid=TARGET["device_uid"], target_session_id=TARGET["bridge_session"])
 
 
+@pytest.mark.parametrize("endpoint", ["uart-prepare", "uart-install"])
+def test_pair_is_rejected_before_target_or_upload_state(setup, monkeypatch, endpoint):
+    import server.development_image_prepare as preparation
+    client, backend, raw, _, _ = setup
+    monkeypatch.setattr(preparation, "build_saved_design",
+        lambda *args: (raw * 2, dict(preparation_only=True, profile=None, size=len(raw)*2)))
+    backend._wukong_target_error = lambda _: pytest.fail("Pair inspected a hardware target")
+    keys = ("_upload_in_flight", "_wukong_pending_cmd", "_wukong_cmd_id",
+            "_wukong_pending_entry_slot", "_wukong_pending_thread_contexts",
+            "_wukong_upload_ack", "_wukong_runtime_identity", "_wukong_active_lump_info")
+    import copy
+    before = {key: copy.deepcopy(getattr(backend, key)) for key in keys}
+    data = payload(raw)
+    data["namespace_revision_id"] = "design:" + REVISION
+    response = client.post("/api/namespace-image/" + endpoint, json=data)
+    assert response.status_code == 409, response.json
+    assert "preparation-only" in response.json["error"]
+    assert before == {key: getattr(backend, key) for key in keys}
+
+
 def test_offline_prepare_never_contacts_target_or_requires_installation(setup):
     client, backend, raw, _, path = setup
     path.unlink()

@@ -173,11 +173,12 @@ def test_prepare_load_handoff_selects_exact_saved_profile(backend):
     response = client.get("/api/development-image/open", query_string={
         "profile": "ascending", "fingerprint": digest(document)})
     assert response.status_code == 302
-    assert response.headers["Location"] == "/development-image/?namespace=design:" + hashlib.sha256(raw).hexdigest()
+    assert response.headers["Location"] == ("/development-image/?namespace=design:" +
+        hashlib.sha256(raw).hexdigest() + "&selection=namespace:ascending")
     assert (folder / "ascending-v1.json").read_bytes() == raw
     stale = client.get("/api/development-image/open?profile=ascending&fingerprint=stale")
     assert stale.status_code == 409 and stale.json["dataChanged"] is False
     assert client.get("/api/development-image/open?profile=ascending&design=../../etc").status_code == 409
     original = client.get("/api/development-image/open?profile=legacy")
     assert original.status_code == 302
-    assert original.headers["Location"].endswith(original_id(backend))
+    assert original.headers["Location"].endswith(original_id(backend) + "&selection=namespace:legacy")

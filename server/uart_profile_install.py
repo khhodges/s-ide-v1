@@ -57,7 +57,11 @@ def register(app, backend):
             raise ValueError("Browser-supplied image bytes or installation evidence are not accepted.")
         if revision.startswith("design:"):
             from server.development_image_prepare import build_saved_design
-            return build_saved_design(backend, revision)
+            raw, prepared = build_saved_design(backend, revision)
+            if (prepared.get("preparation_only") or prepared.get("profile") != PROFILE
+                    or prepared.get("size") != 65536 or len(raw) != 65536):
+                raise ValueError("This image is preparation-only or incompatible with the UART installer. Nothing was queued.")
+            return raw, prepared
         raw, _config = backend._approved_namespace_upload_source(revision)
         prepared = prepare_image(raw)
         prepared["namespace_revision_id"] = revision

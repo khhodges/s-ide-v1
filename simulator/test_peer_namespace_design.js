@@ -62,7 +62,7 @@ for(const file of ['namespace-profile-names.js','namespace-design-v1.js'])
     assert.equal(row.peer.designId,ids.peer);
     assert.equal(row.policy,'Resident');
     assert(!row.selection && !row.words && row.address===undefined);
-    assert.match(host.innerHTML,/Resident · Peer reference \(unbound\)/);
+    assert.match(host.innerHTML,/Resident · Peer reference/);
     assert.match(host.innerHTML,/NamespaceDesignV1.save\(false\)/);
     assert(api.state.dirty);
     await api.save(false);

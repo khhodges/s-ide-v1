@@ -282,12 +282,10 @@ def require_no_unbound_peers(document):
         entries = "; ".join(f"NS[{r['slot']}] {r['name']}" for r in peers)
         raise ValueError(
             f"Cannot bind peer Namespace reference(s): {entries}.\n"
-            "Problem: Peer Namespace references are design-only and unbound. "
-            "The current image builder does not implement runtime binding to another Namespace table. "
-            "This is a builder limitation, not an invalid row or a missing approval.\n"
-            "Next action: use Save design only to retain these references. "
-            "Binding and image preparation require peer-Namespace runtime support to be implemented; "
-            "retrying unchanged will not resolve this.")
+            "This single-Namespace operation has no frozen peer composition. "
+            "Next action: open the named Namespace design, use Bind Namespace Design, "
+            "then Prepare application image to prepare the exact pair. "
+            "Save design only can retain unfinished references. Nothing was activated.")
 
 
 def project(document, lumps):
@@ -390,8 +388,9 @@ class DesignStore:
         response = self.response(document)
         if binding_preview:
             from server.namespace_binding_report import binding_report
-            response["bindingReport"] = binding_report(
-                document, self.lumps, response["fingerprint"], bind_now=False)
+            from server.peer_namespace_composition import has_peers, composition
+            response["bindingReport"] = (composition(self, document)[2] if has_peers(document)
+                else binding_report(document, self.lumps, response["fingerprint"], bind_now=False))
         return response
 
     @serialized("self")
@@ -404,8 +403,6 @@ class DesignStore:
         if type(bind_now) is not bool:
             raise ValueError("bind must be an explicit boolean")
         document = self.validate_profile(copy.deepcopy(payload["document"]))
-        if bind_now:
-            require_no_unbound_peers(document)
         previous = self.read_document()
         for row in document["rows"]:
             if row["kind"] == "namespace-reference" and row not in previous["rows"]:
@@ -423,9 +420,14 @@ class DesignStore:
             response = self.response(document)
             from server.namespace_binding_report import binding_report
             if bind_now:
-                response["bindingReport"] = binding_report(
-                    document, self.lumps, response["fingerprint"], bind_now=True,
-                    **({"progress": progress} if progress else {}))
+                from server.peer_namespace_composition import has_peers, composition
+                if has_peers(document):
+                    response["bindingReport"] = composition(
+                        self, document, bind_now=True, progress=progress)[2]
+                else:
+                    response["bindingReport"] = binding_report(
+                        document, self.lumps, response["fingerprint"], bind_now=True,
+                        **({"progress": progress} if progress else {}))
             response["bindingRequested"] = bind_now
             fd, temporary = tempfile.mkstemp(dir=self.path.parent, prefix=".namespace-design-")
             try:
