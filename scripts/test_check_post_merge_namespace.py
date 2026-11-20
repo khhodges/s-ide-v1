@@ -35,6 +35,66 @@ def test_ordinary_blob_evidence():
     assert not gate.working_blob_matches(raw + b"x", raw, "sha1", oid)
 
 
+@pytest.mark.parametrize("mutation", [
+    None, "absolute", "escape", "cycle", "missing", "untracked",
+    "retarget", "regular_replacement", "directory",
+])
+def test_historical_alias_verification(tmp_path, mutation):
+    root = tmp_path
+    lumps = root / gate.LUMPS
+    lumps.mkdir(parents=True)
+    body = lumps / "body.lump"
+    body.write_bytes(b"body")
+    alias = lumps / "alias.lump"
+    middle = lumps / "middle.lump"
+    alias.symlink_to(middle.name)
+    middle.symlink_to(body.name)
+    if mutation == "absolute":
+        middle.unlink(); middle.symlink_to(body)
+    elif mutation == "escape":
+        middle.unlink(); middle.symlink_to("../body.lump")
+    elif mutation == "cycle":
+        middle.unlink(); middle.symlink_to(alias.name)
+    elif mutation == "directory":
+        body.unlink(); body.mkdir()
+    entries = {}
+    for path in lumps.iterdir():
+        raw = path.readlink().as_posix().encode() if path.is_symlink() else b"body"
+        entries[gate.LUMPS + path.name] = (
+            "120000" if path.is_symlink() else "100644", "blob",
+            hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest())
+    if mutation == "missing":
+        body.unlink()
+    elif mutation == "untracked":
+        entries.pop(gate.LUMPS + body.name)
+    elif mutation == "retarget":
+        alias.unlink(); alias.symlink_to(body.name)
+    elif mutation == "regular_replacement":
+        alias.unlink(); alias.write_bytes(b"middle.lump")
+    if mutation is None:
+        gate.verify_lump_alias(root, gate.LUMPS + alias.name, entries, "sha1")
+    else:
+        with pytest.raises(ValueError):
+            gate.verify_lump_alias(root, gate.LUMPS + alias.name, entries, "sha1")
+
+
+def test_unchanged_alias_retains_catalog_only_classification(repo):
+    body = repo / gate.LUMPS / "historical.lump"
+    body.write_bytes(b"historical")
+    alias = repo / gate.LUMPS / "alias.lump"
+    alias.symlink_to(body.name)
+    commit(repo)
+    add_catalog(repo)
+    commit(repo)
+    assert assert_read_only(repo)["ok"]
+    # The terminal body remains byte-verified even if Git hides worktree edits.
+    git(repo, "update-index", "--assume-unchanged", str(body.relative_to(repo)))
+    body.write_bytes(b"tampered")
+    result = assert_read_only(repo)
+    assert not result["ok"]
+    assert "Working evidence differs" in str(result["errors"])
+
+
 def git(root, *args):
     return subprocess.check_output(
         ["git", "-C", str(root), *args], stderr=subprocess.PIPE).decode().strip()

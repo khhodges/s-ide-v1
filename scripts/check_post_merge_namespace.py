@@ -4,6 +4,7 @@ import argparse
 from collections import Counter
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 import subprocess
@@ -71,6 +72,43 @@ def local_file(root, name):
     if path.is_symlink() or not path.is_file() or path.resolve() != path.absolute():
         raise ValueError(f"Missing or non-regular evidence: {name}")
     return path
+
+
+def verify_lump_alias(root, name, current_tree, object_format):
+    """Verify historical alias links, not approval to use them as selected evidence.
+
+    Every hop must be a committed sibling LUMP. The ordinary tree pass verifies
+    the terminal body's bytes (including hydrated LFS); local_file still rejects
+    aliases wherever selected admission evidence requires a regular file.
+    """
+    seen = set()
+    while True:
+        if name in seen:
+            raise ValueError(f"Cyclic LUMP alias: {name}")
+        seen.add(name)
+        if (not name.startswith(LUMPS)
+                or not re.fullmatch(r"[A-Za-z0-9_.-]+\.lump", name[len(LUMPS):])):
+            raise ValueError(f"Unsafe LUMP alias path: {name}")
+        entry = current_tree.get(name)
+        if not entry or entry[1] != "blob":
+            raise ValueError(f"Untracked LUMP alias target: {name}")
+        mode, _, oid = entry
+        if mode in ("100644", "100755"):
+            local_file(root, name)
+            return
+        if mode != "120000":
+            raise ValueError(f"Non-regular LUMP alias target: {name}")
+        path = root / name
+        if path.parent.resolve() != path.parent.absolute() or not path.is_symlink():
+            raise ValueError(f"Missing or redirected LUMP alias: {name}")
+        raw = os.fsencode(os.readlink(path))
+        digest = hashlib.new(object_format, b"blob " + str(len(raw)).encode() + b"\0" + raw)
+        if digest.hexdigest() != oid:
+            raise ValueError(f"Working alias differs from committed link: {name}")
+        target = os.fsdecode(raw)
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+\.lump", target):
+            raise ValueError(f"Unsafe LUMP alias target: {name}")
+        name = LUMPS + target
 
 
 def review_catalog_delta(root, parent, changed, selected):
@@ -209,6 +247,9 @@ def check(root):
             object_id, size = line.split()
             object_sizes[object_id] = int(size)
         for path, (mode, kind, oid) in current_tree.items():
+            if mode == "120000" and kind == "blob":
+                verify_lump_alias(root, path, current_tree, object_format)
+                continue
             if mode not in ("100644", "100755") or kind != "blob":
                 raise ValueError(f"Non-regular dependency: {path}")
             raw = local_file(root, path).read_bytes()

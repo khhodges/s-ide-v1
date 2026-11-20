@@ -37,3 +37,11 @@ Run admission classification before environment-local selection replays.
 background services before reporting its evidence failure.
 **How to apply:** Keep rejection side-effect-free; do not bypass validation or
 rewrite retained artifacts merely to obtain a successful setup result.
+
+Historical LUMP aliases may be verified as repository evidence without becoming
+approved selected artifacts.
+**Why:** The repository intentionally retains committed sibling alias chains;
+blanket rejection prevents setup from reaching the actual image-admission check.
+**How to apply:** Verify each committed link and its tracked terminal bytes,
+reject escapes and cycles, and retain regular-file requirements for selected
+admission evidence. Alias verification is not permission to certify a stale image.
