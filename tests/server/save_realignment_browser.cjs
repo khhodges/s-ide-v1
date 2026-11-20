@@ -241,7 +241,7 @@ async function main() {
         const beforeDraft = await snapshot();
         const draftRows = await namespace();
         result = await publish(44, previous, 'draft');
-        assert.match(result.barrier.message, /unsaved edits/);
+        assert.match(result.barrier.detail, /unsaved edits/);
         assert.deepEqual(await snapshot(), beforeDraft);
         assert.deepEqual(await namespace(), draftRows);
         assert.equal(await page.evaluate(() => window._nsTableDirty), true);
@@ -258,7 +258,7 @@ async function main() {
         await control('expire-activation');
         result = await publish(45, result.saved);
         await bindAndRetryIfRequired(result);
-        assert.match(result.barrier.message, /activate failed/);
+        assert.match(result.barrier.detail, /activate failed/);
         assert.deepEqual(await snapshot(), beforeFailure);
         await assertBlocked();
         await assertHistory(result.saved);
@@ -297,11 +297,15 @@ async function main() {
         assert.equal(conflict.committed, false);
         assert.equal(conflict.error, 'change_preflight_failed');
         assert.match(conflict.message, /Namespace changed since review; reload before saving/);
-        assert(result.barrier.message.includes(conflict.message), 'barrier retains the server explanation and next action');
+        assert(result.barrier.detail.includes(conflict.message), 'barrier retains the server explanation and next action');
         const status = page.locator('#savedLumpRealignmentStatus');
         assert(await status.isVisible(), 'alignment failure must be visible');
+        assert.match(await status.innerText(), /LUMP saved\. Simulation is not ready\./);
+        // The current UI separates the plain-language summary from the exact
+        // server explanation. Verify that explanation through its disclosure,
+        // rather than requiring the retired combined-message format.
+        await status.getByText('Technical details', {exact:true}).click();
         const visibleMessage = await status.innerText();
-        assert.match(visibleMessage, /LUMP saved successfully\. Simulation preparation incomplete\./);
         assert(visibleMessage.includes(conflict.message), 'visible status explains the conflict and how to proceed');
         assert.deepEqual(await snapshot(), beforeConflict);
         const conflictedRows = await namespace();
@@ -328,7 +332,12 @@ async function main() {
         console.error(error);
         console.error('Save status:', await page.locator('#saveNSStatus').textContent().catch(() => 'absent'));
         console.error('Browser errors:', errors);
-        console.error('Endpoint evidence:', calls);
+        console.error('Endpoint evidence:', JSON.stringify(calls));
+        console.error('Pending UI:', await page.evaluate(() => ({
+            barrier: window._savedLumpRealignment,
+            dialogs: Array.from(document.querySelectorAll('dialog[open]'))
+                .map(dialog => dialog.innerText),
+        })));
         console.error('Preparation failures:', JSON.stringify(preparationFailures));
         throw error;
     } finally {

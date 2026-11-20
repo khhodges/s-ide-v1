@@ -218,6 +218,25 @@ function configWithScriptOnlySuites(scriptOnlySuites) {
 // ---------------------------------------------------------------------------
 // Summary
 // ---------------------------------------------------------------------------
+// These direct-run suites must remain registered and explicitly classified.
+// Removing an exemption must fail closed, not silently drop its tests.
+for (const suite of [
+    'mandatory-call-admission-tests',
+    'native-memory-queue-tests',
+    'save-bind-run-browser-tests',
+]) {
+    const config = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
+    check(`T10: ${suite} — explicitly script-only`,
+        config.scriptOnlySuites.includes(suite));
+    const result = withConfig(configWithScriptOnlySuites(
+        config.scriptOnlySuites.filter(name => name !== suite)
+    ), () => runGuard());
+    check(`T10: ${suite} — missing declaration fails closed`,
+        result.status === 1 &&
+        (result.stderr || '').includes('have no matching workflow') &&
+        (result.stderr || '').includes(suite));
+}
+
 console.log('');
 console.log(`sync-guard tests: ${pass} passed, ${fail} failed`);
 if (fail > 0) process.exit(1);
