@@ -13,6 +13,12 @@ The owner calls this the **taxi model of computation**: Threads are characterize
 
 The root Amoeba is the **taxi driver**, not merely a dispatcher: it is responsible for keeping the Thread clean between task trips.
 
+Within each Namespace, idle taxis request trips from one organized, prioritized queue of tasks waiting to progress. The shared waiting queue is distinct from each root Amoeba's private C-list holding its assigned task GT.
+
+**Why:** The owner clarified that waiting work is organized Namespace-wide, rather than independently queued by fixed Thread specialization.
+
+**How to apply:** Preserve one logical prioritized waiting queue per Namespace and idle-Thread pull semantics. Do not assume priority ordering, fairness, preemption, reassignment, or queue-claim implementation details have been approved.
+
 **Why:** The owner explicitly corrected the dispatcher description to include between-task cleanup responsibility.
 
 **How to apply:** Treat execution and between-task cleanup as root Amoeba responsibilities. Do not assume an exact register-clearing, retained-state, or fault-cleanup protocol has been approved; those details remain to be specified.
