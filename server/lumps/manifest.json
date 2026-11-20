@@ -7446,5 +7446,471 @@
       "signing_key_id": "compiler-signing-secret/v1",
       "signature": "89dca97831caab0565a379d8c1e68ec9c7ab2fb538e29fd44f6091d4290ee7ba"
     }
+  },
+  {
+    "token": "e350216a",
+    "abstraction": "ide.Queue",
+    "filename": "ide.Queue.1.3e14ab77.lump",
+    "lump_version": 1,
+    "compiled_at": 1795189576.4043152,
+    "operation_id": "05c6f4c8-8f84-475d-8441-e16a84da3ca9",
+    "output_variants": {
+      "api": {
+        "sha256": "f63d9f3c5e3ef10517878ae297ea7e068eb55a8b5383085d26fb2e197aebb4ed",
+        "bytes": 1024,
+        "file_bytes": 457,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/87e16cdf6666112928d9bee9006a743a6e88687ece12b35dd84f7223aa1e9488/api?compressed=1"
+      },
+      "compact": {
+        "sha256": "c30cd36c9d0717bf5f712c6d472e6f7169803eb3c56f80442aea200fb304d51f",
+        "bytes": 4096,
+        "file_bytes": 891,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/87e16cdf6666112928d9bee9006a743a6e88687ece12b35dd84f7223aa1e9488/compact?compressed=1"
+      },
+      "full": {
+        "sha256": "76795e57a596b8dea31036995bc1796fc1d841347003f632dde0d3f1ed64cd6b",
+        "bytes": 4096,
+        "file_bytes": 1091,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/87e16cdf6666112928d9bee9006a743a6e88687ece12b35dd84f7223aa1e9488/full?compressed=1"
+      }
+    },
+    "variant_primary_hash": "f63d9f3c5e3ef10517878ae297ea7e068eb55a8b5383085d26fb2e197aebb4ed",
+    "variant_bundle_id": "87e16cdf6666112928d9bee9006a743a6e88687ece12b35dd84f7223aa1e9488",
+    "variant_compiler_record": {
+      "binary_hash": "f63d9f3c5e3ef10517878ae297ea7e068eb55a8b5383085d26fb2e197aebb4ed",
+      "source_hash": "c941aa47ef7a2a9f4576883819193f65e88730d1f19d4625a9747bf8d718a1b7",
+      "language": "javascript",
+      "compiler_identity": "Trusted Home IDE compiler",
+      "compiler_version": "server-compile-v1",
+      "compact_compile_context": {
+        "compiler_sha256": "01dc7f9f6fa79c7423a80e831122fb2f5fd68fbba2316a5d64f89bde42594259",
+        "inputs": {
+          "language": "auto",
+          "_resolved_call_api_authorities": {
+            "ide.Amoeba": {
+              "source": "embedded-binary",
+              "embedded": true,
+              "token": "20add2b0",
+              "selectedToken": "20add2b0",
+              "revision": "84e82cd564162398c50bd4baf253881e02ffd3ffa9451664dd04d2d1111041da",
+              "selectedRevision": "84e82cd564162398c50bd4baf253881e02ffd3ffa9451664dd04d2d1111041da",
+              "api": {
+                "name": "ide.Amoeba",
+                "capabilities": [
+                  {
+                    "name": "SELF",
+                    "rights": [
+                      "E"
+                    ],
+                    "grants": [
+                      "E"
+                    ]
+                  },
+                  {
+                    "name": "ide.ThreadA",
+                    "canonical_leaf": "ide.ThreadA",
+                    "rights": [],
+                    "grants": []
+                  },
+                  {
+                    "name": "ide.ThreadB",
+                    "canonical_leaf": "ide.ThreadB",
+                    "rights": [],
+                    "grants": []
+                  },
+                  {
+                    "name": "ide.FlagStateA",
+                    "canonical_leaf": "ide.FlagStateA",
+                    "rights": [
+                      "R",
+                      "W"
+                    ],
+                    "grants": [
+                      "R",
+                      "W"
+                    ]
+                  },
+                  {
+                    "name": "ide.FlagEntriesA",
+                    "canonical_leaf": "ide.FlagEntriesA",
+                    "rights": [
+                      "L",
+                      "S"
+                    ],
+                    "grants": [
+                      "L",
+                      "S"
+                    ]
+                  },
+                  {
+                    "name": "ide.FlagStateB",
+                    "canonical_leaf": "ide.FlagStateB",
+                    "rights": [
+                      "R",
+                      "W"
+                    ],
+                    "grants": [
+                      "R",
+                      "W"
+                    ]
+                  },
+                  {
+                    "name": "ide.FlagEntriesB",
+                    "canonical_leaf": "ide.FlagEntriesB",
+                    "rights": [
+                      "L",
+                      "S"
+                    ],
+                    "grants": [
+                      "L",
+                      "S"
+                    ]
+                  },
+                  {
+                    "name": "ide.EntryA",
+                    "canonical_leaf": "ide.EntryA",
+                    "rights": [
+                      "E"
+                    ],
+                    "grants": [
+                      "E"
+                    ]
+                  },
+                  {
+                    "name": "ide.EntryB",
+                    "canonical_leaf": "ide.EntryB",
+                    "rights": [
+                      "E"
+                    ],
+                    "grants": [
+                      "E"
+                    ]
+                  },
+                  {
+                    "name": "ide.BootThread",
+                    "canonical_leaf": "ide.BootThread",
+                    "rights": [],
+                    "grants": []
+                  }
+                ],
+                "symbolic_binding": {
+                  "calls": [],
+                  "dependencies": [
+                    {
+                      "name": "SELF",
+                      "rights": [
+                        "E"
+                      ],
+                      "relocation_row": 0,
+                      "symbolic_self": true
+                    },
+                    {
+                      "name": "ide.ThreadA",
+                      "rights": [],
+                      "relocation_row": 1,
+                      "symbolic_self": false
+                    },
+                    {
+                      "name": "ide.ThreadB",
+                      "rights": [],
+                      "relocation_row": 2,
+                      "symbolic_self": false
+                    },
+                    {
+                      "name": "ide.FlagStateA",
+                      "rights": [
+                        "R",
+                        "W"
+                      ],
+                      "relocation_row": 3,
+                      "symbolic_self": false
+                    },
+                    {
+                      "name": "ide.FlagEntriesA",
+                      "rights": [
+                        "L",
+                        "S"
+                      ],
+                      "relocation_row": 4,
+                      "symbolic_self": false
+                    },
+                    {
+                      "name": "ide.FlagStateB",
+                      "rights": [
+                        "R",
+                        "W"
+                      ],
+                      "relocation_row": 5,
+                      "symbolic_self": false
+                    },
+                    {
+                      "name": "ide.FlagEntriesB",
+                      "rights": [
+                        "L",
+                        "S"
+                      ],
+                      "relocation_row": 6,
+                      "symbolic_self": false
+                    },
+                    {
+                      "name": "ide.EntryA",
+                      "rights": [
+                        "E"
+                      ],
+                      "relocation_row": 7,
+                      "symbolic_self": false
+                    },
+                    {
+                      "name": "ide.EntryB",
+                      "rights": [
+                        "E"
+                      ],
+                      "relocation_row": 8,
+                      "symbolic_self": false
+                    },
+                    {
+                      "name": "ide.BootThread",
+                      "rights": [],
+                      "relocation_row": 9,
+                      "symbolic_self": false
+                    }
+                  ],
+                  "owner": "ide.Amoeba",
+                  "schema": "church.symbolic-lump-binding/v1"
+                },
+                "methods": [
+                  {
+                    "name": "Retrieve",
+                    "index": 1,
+                    "branchOffset": 19,
+                    "inputs": [],
+                    "returns": {
+                      "name": "result",
+                      "register": "DR1"
+                    }
+                  },
+                  {
+                    "name": "Save",
+                    "index": 2,
+                    "branchOffset": 81,
+                    "inputs": [],
+                    "returns": {
+                      "name": "result",
+                      "register": "DR1"
+                    }
+                  },
+                  {
+                    "name": "Start",
+                    "index": 0,
+                    "branchOffset": 4,
+                    "inputs": [],
+                    "returns": {
+                      "name": "result",
+                      "register": "DR1"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "_ide_hierarchy": {
+            "node": "ide",
+            "aliases": {
+              "Thread.2": "ide.Thread2",
+              "Thread.3": "ide.Thread3",
+              "ide.Thread.2": "ide.Thread2",
+              "ide.Thread.3": "ide.Thread3",
+              "Boot.Thread": "ide.BootThread"
+            },
+            "definitions": {}
+          }
+        },
+        "source_language": "javascript"
+      },
+      "hardfault_sites": [
+        {
+          "offset": 27,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "QUEUE_201 invalid queue metadata",
+          "method": "Enqueue",
+          "sourceLine": 33
+        },
+        {
+          "offset": 57,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "QUEUE_201 invalid queue metadata",
+          "method": "Dequeue",
+          "sourceLine": 68
+        },
+        {
+          "offset": 78,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "QUEUE_201 invalid queue metadata",
+          "method": "Peek",
+          "sourceLine": 92
+        },
+        {
+          "offset": 92,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "QUEUE_201 invalid queue metadata",
+          "method": "GetInfo",
+          "sourceLine": 108
+        }
+      ],
+      "signing_scheme": "church-compiler-hmac-sha256/v2",
+      "signing_key_id": "compiler-signing-secret/v1",
+      "signature": "4af2575bb911370b2b2a7e6ea7a65207b31ecf270d9496e605f3d8eaa671cd97"
+    }
+  },
+  {
+    "token": "e47f7053",
+    "abstraction": "ide.Amoeba",
+    "filename": "ide.Amoeba.1.513f38bc.lump",
+    "lump_version": 4,
+    "compiled_at": 1795197181.9369044,
+    "operation_id": "64e68152-7a74-4819-96e0-e016fe91e5b4",
+    "output_variants": {
+      "api": {
+        "sha256": "050b9dd26700c7a96691aee3411260c60bd6e191c3456eac1b2a0e396a409f0d",
+        "bytes": 4096,
+        "file_bytes": 931,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/c6f3855d0acc0fe065c4ee6d8cb9589026d474c2ae3e5c66f798f71562b33c85/api?compressed=1"
+      },
+      "compact": {
+        "sha256": "599fe8148e69202f5f9d6808d3cd8608a6c6fadc5aae2cf7d552329dfb2d3039",
+        "bytes": 16384,
+        "file_bytes": 2099,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/c6f3855d0acc0fe065c4ee6d8cb9589026d474c2ae3e5c66f798f71562b33c85/compact?compressed=1"
+      },
+      "full": {
+        "sha256": "8deda1787eae420a4dbbe0717d2a9661a068a26d223cf426ef045659d89e3638",
+        "bytes": 16384,
+        "file_bytes": 2474,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/c6f3855d0acc0fe065c4ee6d8cb9589026d474c2ae3e5c66f798f71562b33c85/full?compressed=1"
+      }
+    },
+    "variant_primary_hash": "050b9dd26700c7a96691aee3411260c60bd6e191c3456eac1b2a0e396a409f0d",
+    "variant_bundle_id": "c6f3855d0acc0fe065c4ee6d8cb9589026d474c2ae3e5c66f798f71562b33c85",
+    "variant_compiler_record": {
+      "binary_hash": "050b9dd26700c7a96691aee3411260c60bd6e191c3456eac1b2a0e396a409f0d",
+      "source_hash": "71ee927c14dd9de65721b3be4f94875064d877a62fd66ed3f349e79e7125dae1",
+      "language": "javascript",
+      "compiler_identity": "Trusted Home IDE compiler",
+      "compiler_version": "server-compile-v1",
+      "compact_compile_context": {
+        "compiler_sha256": "01dc7f9f6fa79c7423a80e831122fb2f5fd68fbba2316a5d64f89bde42594259",
+        "inputs": {
+          "language": "auto",
+          "_resolved_call_api_authorities": {},
+          "_ide_hierarchy": {
+            "node": "ide",
+            "aliases": {
+              "Thread.2": "ide.Thread2",
+              "Thread.3": "ide.Thread3",
+              "ide.Thread.2": "ide.Thread2",
+              "ide.Thread.3": "ide.Thread3",
+              "Boot.Thread": "ide.BootThread"
+            },
+            "definitions": {}
+          }
+        },
+        "source_language": "javascript"
+      },
+      "hardfault_sites": [
+        {
+          "offset": 53,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "AMOEBA_101 unknown instance or Thread generation",
+          "method": "Retrieve",
+          "sourceLine": 67
+        },
+        {
+          "offset": 89,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "AMOEBA_107 payload resolution outside local RTC",
+          "method": "Retrieve",
+          "sourceLine": 110
+        },
+        {
+          "offset": 91,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "AMOEBA_102 incomplete publication",
+          "method": "Retrieve",
+          "sourceLine": 114
+        },
+        {
+          "offset": 93,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "AMOEBA_103 incompatible instance schema",
+          "method": "Retrieve",
+          "sourceLine": 117
+        },
+        {
+          "offset": 95,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "AMOEBA_104 tuple index out of range",
+          "method": "Retrieve",
+          "sourceLine": 120
+        },
+        {
+          "offset": 146,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "AMOEBA_101 unknown instance or Thread generation",
+          "method": "Save",
+          "sourceLine": 180
+        },
+        {
+          "offset": 190,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "AMOEBA_105 stale working revision",
+          "method": "Save",
+          "sourceLine": 230
+        },
+        {
+          "offset": 192,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "AMOEBA_106 revision exhausted",
+          "method": "Save",
+          "sourceLine": 233
+        },
+        {
+          "offset": 194,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "AMOEBA_102 incomplete publication",
+          "method": "Save",
+          "sourceLine": 237
+        },
+        {
+          "offset": 196,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "AMOEBA_103 incompatible instance schema",
+          "method": "Save",
+          "sourceLine": 240
+        },
+        {
+          "offset": 198,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "AMOEBA_104 tuple index out of range",
+          "method": "Save",
+          "sourceLine": 243
+        },
+        {
+          "offset": 216,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "AMOEBA_101 unknown instance or Thread generation",
+          "method": "Start",
+          "sourceLine": 270
+        }
+      ],
+      "signing_scheme": "church-compiler-hmac-sha256/v2",
+      "signing_key_id": "compiler-signing-secret/v1",
+      "signature": "f3f559e7b2ec98c3a10314151abadf6f7efff6c52678eefaf73c443a92f82021"
+    }
   }
 ]
