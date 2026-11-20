@@ -19,6 +19,12 @@ Within each Namespace, idle taxis request trips from one organized, prioritized 
 
 **How to apply:** Preserve one logical prioritized waiting queue per Namespace and idle-Thread pull semantics. Do not assume priority ordering, fairness, preemption, reassignment, or queue-claim implementation details have been approved.
 
+The owner specifies Run-To-Completion as the rule resolving queue race hazards in the taxi model.
+
+**Why:** The owner corrected the suggestion that exclusive queue handoff needed an additional coordination mechanism.
+
+**How to apply:** Treat selecting, removing, and handing off a queued task as one RTC operation; do not invent locks or a separate claim protocol. Explain the guarantee within its scheduling boundary, not as proof against independent concurrent processors or external writers.
+
 **Why:** The owner explicitly corrected the dispatcher description to include between-task cleanup responsibility.
 
 **How to apply:** Treat execution and between-task cleanup as root Amoeba responsibilities. Do not assume an exact register-clearing, retained-state, or fault-cleanup protocol has been approved; those details remain to be specified.
