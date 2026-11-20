@@ -2060,6 +2060,44 @@
         "age_basis": "compiled_at",
         "age_timestamp": 1790506439.9806974
       }
+    },
+    {
+      "version": 3,
+      "filename": "ide.Alice_v3.lump",
+      "binary_hash": "8731f955d27511124420a4f51e54edbf87be6c155dbac83c994707d299723beb",
+      "deleted_at": 1795134994.1039681,
+      "compiled_at": 1792541082.9121666,
+      "trigger": "scheduled_policy",
+      "policy": {
+        "days": 30,
+        "newest_versions": 3,
+        "incomplete_days": 3
+      },
+      "age_evidence": {
+        "days": 30,
+        "incomplete": false,
+        "age_basis": "compiled_at",
+        "age_timestamp": 1792541082.9121666
+      }
+    },
+    {
+      "version": 3,
+      "filename": "ide.Alice.1.d5125806.lump",
+      "binary_hash": "8731f955d27511124420a4f51e54edbf87be6c155dbac83c994707d299723beb",
+      "deleted_at": 1795134995.2263753,
+      "compiled_at": 1792541082.9121666,
+      "trigger": "scheduled_policy",
+      "policy": {
+        "days": 30,
+        "newest_versions": 3,
+        "incomplete_days": 3
+      },
+      "age_evidence": {
+        "days": 30,
+        "incomplete": false,
+        "age_basis": "compiled_at",
+        "age_timestamp": 1792541082.9121666
+      }
     }
   ],
   "a207ecd1": [
