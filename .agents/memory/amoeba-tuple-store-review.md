@@ -9,6 +9,8 @@ description: Single-Thread Amoeba context and generic named data/GT storage befo
 
 On 2026-11-20 the owner clarified: Amoeba exists within one Thread as its root abstraction, pumping work into that Thread. Work is an E GT saved in Amoeba's C-list; the message is an instance of a task abstraction, whose active state is accessed via SELF, with everything else hidden.
 
+The owner calls this the **taxi model of computation**: Threads are characterized by the task GT queued in Amoeba's private C-list. Preserve this terminology; the Thread supplies execution structure, while the queued task instance determines the work.
+
 **Why:** The owner rejected the complexity implied by a shared Amoeba enumerating multiple Threads and separate data/capability store views. The task instance supplies the task variables; the GT identifies and authorizes that instance, rather than carrying the variable values itself.
 
 **How to apply:** Use this as the current conceptual direction, not the shared multi-Thread candidate as the intended architecture. Keep task state encapsulated behind SELF and distinguish root dispatch from generic tuple storage. The owner requested comments, not implementation; exact instance binding and work completion/consumption semantics still need agreement before recoding.
