@@ -325,6 +325,10 @@ def test_setup_validation_branch_is_wired_without_running_side_effects(repo, val
         (repo / gate.IMAGE).write_bytes(b"damaged")
     commit(repo)
     source = (REPO / "scripts/post-merge.sh").read_text()
+    gate_position = source.index("if ! python3 scripts/check_post_merge_namespace.py; then")
+    for replay in ("python3 -m server.wukong_callhome_selection",
+                   "python3 -m server.alice_mallory_thread_selection"):
+        assert source.index(replay) > gate_position
     # Execute the exact validation branch only; no selection replay, external
     # sync, database recording, live app, or workflow is run.
     branch = source[source.index("if ! python3 scripts/check_post_merge_namespace.py; then"):

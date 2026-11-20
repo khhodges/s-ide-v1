@@ -3,14 +3,6 @@ set -e
 
 echo "Post-merge setup: no dependencies to install"
 
-# Replay only the exact reviewed, environment-local ascending draft. This is a
-# normal authenticated selection/CAS save, not an installed-image migration.
-python3 -m server.wukong_callhome_selection
-
-# Replay only approved per-Thread inputs through the ordinary review endpoint.
-# Configuration is environment-local; existing images and newer designs stay put.
-python3 -m server.alice_mallory_thread_selection
-
 # A reviewed preparation may survive unrelated additive catalog changes, but
 # never certify an image release. The read-only classifier checks every parent,
 # actual bytes, selected approvals, image provenance, and executable policy.
@@ -22,6 +14,11 @@ fi
 # Use a file lock so concurrent post-merge runs (rapid back-to-back task
 # merges) queue rather than racing on .git/config.lock — which caused the
 # 90 s timeout when two merges landed simultaneously.
+# Validate before any replay: rejected merges must not import the live server
+# or mutate environment-local selections.
+python3 -m server.wukong_callhome_selection
+python3 -m server.alice_mallory_thread_selection
+
 LOCK_FILE="/tmp/church-post-merge.lock"
 
 (

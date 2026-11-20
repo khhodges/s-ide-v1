@@ -31,3 +31,9 @@ Use a positive catalog-only exception, not an expanding list of sensitive paths.
 **Why:** Both Verilog inputs and root build launchers were missed by directory
 classification. Build tools can consume arbitrary filenames; unknown inputs
 must require ordinary admission even when this also rejects benign mixed changes.
+
+Run admission classification before environment-local selection replays.
+**Why:** A rejected merge previously imported the live server and started
+background services before reporting its evidence failure.
+**How to apply:** Keep rejection side-effect-free; do not bypass validation or
+rewrite retained artifacts merely to obtain a successful setup result.
