@@ -91,3 +91,15 @@ control flow or replace its saved history.
 
 **How to apply:** Keep the real builder, collision guards, and immutable-history
 assertions in these tests; distinguish their results from program execution proof.
+
+Do not bypass reset admission to turn prepared-peer unit success into full-core
+acceptance. Namespace allocation size and physical memory aperture need an
+explicit compatible contract before exact prepared-pair application replay.
+
+**Why:** A unit fixture can start inside a Namespace that the full core cannot
+admit at reset. Changing its header or injecting an already-running context
+would test a different candidate, even when the instruction words are unchanged.
+
+**How to apply:** Retain the first reset blocker as evidence; resolve the
+allocation/aperture contract separately before claiming fetch/dispatch or
+application-level reciprocal continuation.
