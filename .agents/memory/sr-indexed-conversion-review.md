@@ -474,19 +474,18 @@ installation; passing helper and ingress tests cannot certify absent methods.
 the conflict. Do not expose partial conversion methods as the full approved
 pair, or use privileged microcode/debug interfaces as programmer instructions.
 
-The user approved a reduced MakeOutformM contract on 2026-11-16: Inform inputs
-return unsupported operation with the exact input retained; only an already-valid
-Outform succeeds unchanged. NULL and invalid selectors still return failures.
-All SR-entry attributes, including representation, remain unchanged on normal
-returns. MakeInformM's contract was not revised.
+The current MakeOutformM contract requires valid Inform-to-Outform conversion.
+The reduced contract approved on 2026-11-16 is superseded, not an instruction
+to remove the conversion branch or existing offline candidate exports.
 
-**Why:** The user chose the reduced contract rather than deferring the original
-conversion pair after reviewing the unavailable native Outform installation path.
+**Why:** The user explicitly reconfirmed the current contract on 2026-11-19
+when asked to choose between it and the older reduced interpretation.
 
-**How to apply:** Do not implement Inform-to-Outform success or change ingress
-rules under this approval. Keep MakeOutformM unexported until native Outform
-validity and real CALL/RETURN retention are proven. No host manufacture, lazy
-fetch, live installation or ISA/RTL changes were authorized.
+**How to apply:** Investigate already-held Outform validity under the current
+contract while preserving Inform conversion. Candidate exports do not establish
+release qualification; native validation and CALL/RETURN preservation still
+need evidence. This decision does not authorize host identity manufacture,
+fetching, live installation, hardware programming or ISA/RTL changes.
 
 Use canonical dot.name as the identity key for native MakeInform local binding.
 
