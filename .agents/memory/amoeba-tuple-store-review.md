@@ -23,6 +23,12 @@ The owner specifies Run-To-Completion as the rule resolving queue race hazards i
 
 Task pauses are explicitly programmed events. At a pause, the task abstraction chooses either to retain its taxi while waiting, or join the event queue and release the taxi for other work.
 
+The owner subsequently narrowed the focus to releasing the taxi: avoid the retain-taxi case unless the task manages it privately. It is not a public Amoeba pause mode to build for the initial interface.
+
+**Why:** The owner explicitly selected case two (save instance progress, register an event wait, release the Thread) as the focus after reviewing pause/resume.
+
+**How to apply:** Design the common pause interface around task-owned saved progress and re-entry on an available taxi. Do not require a retain-taxi demonstration or root-level retained-wait protocol; any retained waiting is private task behavior.
+
 The human-speed taxi demonstration must include a UART/Ethernet I/O task alongside time-of-day, button, and LED interactions.
 
 **Why:** The owner explicitly added communications I/O to the demonstration scope.
