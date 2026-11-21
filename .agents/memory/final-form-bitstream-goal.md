@@ -78,3 +78,14 @@ no rollback promise. The button-free server/board controller is approved on
 paper but is not implemented in this candidate. The existing nine-word and
 fixed-guard checks are therefore a design conflict to remove later, with
 separate RTL approval.
+
+**Artix7 MMIO set (owner, 2026-11-21: use the previously approved V1 set):**
+Artix7 is one resident 4 KiB MMIO region at `0x40000000` with inclusive
+word-offset limit `0x3FF`; it consumes no Namespace RAM. V1 reserves byte
+offsets for LEDs (`000–00F`), LUMP receiver (`01C–02B`), Button (`030–03F`),
+application UART (`040–05F`), Timer (`060–07F`), Ethernet (`100–1FF`), HDMI
+text console (`200–2FF`) and expansion (`300–FFF`). Reserved holes must fault;
+M-control stays separate at `0xFFFFFF1C`, with no Artix7 alias. The set requires
+LEDs, Button, application UART, Timer and receiver; Ethernet and HDMI windows
+are reserved without implying implementation. SD and Taxi I/O are not in V1.
+The Button device is distinct from physical maintenance authorization.
