@@ -20,3 +20,9 @@ for the owner's decision; do not accept it as given, and do not choose the
 redesign unasked. Never say a hardware freeze must wait for final software.
 Fixed Boot-foundation words in the bit are acceptable only if the owner
 confirms them as a permanent trust root.
+
+Related: `docs/phase-2/cooperative-retry/four-week-release-plan.md` holds the
+8 December 2026 release-decision target, the calendar, and the same rule (one
+BIT; LUMP revisions are software inputs, not elaboration constants). Its first
+action is a shared-runtime contract plus an executable acceptance harness. Check
+it before telling the owner there is no schedule data.
