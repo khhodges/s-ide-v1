@@ -66,7 +66,15 @@ W (revoke all writers and drain accepted writes before hashing) remain open.
 Isolated receiver RTL/tests are not live RAM/UART integration or proof of either
 whole-system safety gate.
 
-**Open conflict for the trust-root step:** the install-time comparison of nine
-baked words pins the root's slot count and Boot.Thread location, size and
-versions for every image. That is a rigid root layout and works against the
-flexibility rule.
+**Approved trust-root and whole-image rule (owner, 2026-11-21):** keep reset ROM
+and generic machine policy permanent, but bake no application's root identity or
+layout, Boot.Thread location or size, version pair, or image hash into the
+bitstream. An authenticated controller operation supplies the exact image and
+its root/entry/version metadata at run time. While execution is held, verify
+actual RAM and structural rules, bind the metadata atomically, then require a
+separate authorized START. Replacing the whole image replaces both Namespaces
+and their volatile state; invalid/interrupted installation stays stopped, with
+no rollback promise. The button-free server/board controller is approved on
+paper but is not implemented in this candidate. The existing nine-word and
+fixed-guard checks are therefore a design conflict to remove later, with
+separate RTL approval.
