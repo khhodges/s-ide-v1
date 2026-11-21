@@ -103,3 +103,15 @@ peripheral.
 and define its register ABI and pin/controller implementation before any
 hardware change. Do not treat the existing SPI proposal or connected card as
 implemented or qualified hardware.
+
+**Owner's testing-first scope (2026-11-21):** testing the architecture is the
+only objective at this stage. Avoid work that blocks or could block progress;
+defer it until functionality is proven.
+
+**Why:** The owner explicitly prioritized proving the architecture over
+completing potentially blocking infrastructure.
+
+**How to apply:** Require only the observation and identity needed to test the
+functionality under review. Defer broader telemetry, provenance, or qualification
+work when it would block that proof, and report deferred items separately. Do not
+present an architecture test as final release qualification.
