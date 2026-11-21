@@ -88,18 +88,18 @@ text console (`200–2FF`) and expansion (`300–FFF`). Reserved holes must faul
 M-control stays separate at `0xFFFFFF1C`, with no Artix7 alias. The set requires
 LEDs, Button, application UART, Timer and receiver; Ethernet and HDMI windows
 are reserved without implying implementation. The owner then directed that SD
-be added using the reserved expansion area; its exact subrange and register ABI
-remain undecided. The existing proposal is SPI-mode SDHC with 512-byte
-single-block transfers and no DMA. Taxi I/O is not a hardware device; Taxi is
-an isolated software/simulator demonstration. The Button device is distinct
-from physical maintenance authorization.
+be added in the reserved expansion area and approved byte offsets `0x300–0x33F`
+for its window. Its register ABI remains undecided. The existing proposal is
+SPI-mode SDHC with 512-byte single-block transfers and no DMA. Taxi I/O is not a
+hardware device; Taxi is an isolated software/simulator demonstration. The
+Button device is distinct from physical maintenance authorization.
 
 **Why:** The Artix7 V1 device set was already owner-approved; SD is a subsequent
 explicit addition and should consume reserved expansion rather than silently
 rewrite V1 offsets. Taxi's name refers to a software demonstration, not a board
 peripheral.
 
-**How to apply:** Keep the V1 assignments fixed, allocate and approve an SD
-subrange within `0x300–0xFFF`, then define its register ABI and pin/controller
-implementation before any hardware change. Do not treat the existing SPI
-proposal or connected card as implemented or qualified hardware.
+**How to apply:** Keep the V1 assignments fixed, use the approved SD subrange,
+and define its register ABI and pin/controller implementation before any
+hardware change. Do not treat the existing SPI proposal or connected card as
+implemented or qualified hardware.
