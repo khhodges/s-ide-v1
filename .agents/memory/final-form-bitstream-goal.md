@@ -51,9 +51,20 @@ used by independent LUMPs, or may use the full memory; with two Namespaces, each
 may have its own size and any remainder may hold independent LUMPs. Reset
 admission that requires the root header to span the whole core, and
 hardware-fixed halves, both conflict with this requirement. The current header
-encodes Namespace extent as a power-of-two exponent; whether "any size" requires
-arbitrary word-aligned extents is still to be clarified. The 14 Nov
-test-candidate document already says "not fixed equal Namespace partitions".
+encodes Namespace extent as a power-of-two exponent. The owner confirmed this
+power-of-two rule, allowing any such size up to the maximum. The owner also
+confirmed the documented 128 KiB allocation plus 16 KiB staging ceiling as
+permanent. The 14 Nov test-candidate document already says "not fixed equal
+Namespace partitions".
+
+**Step 3 delivery-path finding (2026-11-21):** direct reception into the reserved
+final LUMP allocation was already approved on 16 November; a complete-LUMP
+staging copy is not the selected path. The expected length and digest come from
+the admitted SYSTEM assignment at run time, not the sender or application-
+specific RTL constants. Gates R (private custody before reception/clearing) and
+W (revoke all writers and drain accepted writes before hashing) remain open.
+Isolated receiver RTL/tests are not live RAM/UART integration or proof of either
+whole-system safety gate.
 
 **Open conflict for the trust-root step:** the install-time comparison of nine
 baked words pins the root's slot count and Boot.Thread location, size and
