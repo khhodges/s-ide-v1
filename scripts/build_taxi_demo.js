@@ -6,6 +6,9 @@ const S=require('../simulator/taxi_sources'),Thread=require('../simulator/thread
 const out=path.resolve(__dirname,'../generated-artifacts/taxi-demo');
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 async function build(){
+    // Only this script writes here. Remove superseded builds so the directory
+    // holds exactly the current candidate bytes and nothing stale.
+    fs.rmSync(out,{recursive:true,force:true});
     fs.mkdirSync(out,{recursive:true});
     const sources=S.sources(Thread.layout(512,128).heapWords);
     const programs={},manifest={status:'isolated-native-demonstration',installed:false,

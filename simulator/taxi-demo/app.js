@@ -48,10 +48,25 @@ function render(){
   $('log').innerHTML=tr.length?tr.map(x=>`<li class="th${x.thread}">step ${x.step.toLocaleString()} · Taxi ${x.thread} → ${x.task} ${esc(NAMES[x.task])}</li>`).join(''):'<li class="empty">No trips yet — press Run or Step.</li>';
 }
 
-function advance(){guard(()=>{snap=ctl.advance(2500);render();});}
-function stop(){running=false;clearInterval(timer);clearInterval(todTimer);timer=todTimer=null;$('run').setAttribute('aria-pressed','false');$('run').textContent='Run';}
+// The native machine executes only a few thousand instructions per second in a
+// browser, so one fixed 2,500-step chunk would freeze the page for about half a
+// second. Run short time-boxed slices and yield between them instead, which
+// keeps the controls and the LED animation responsive at any CPU speed.
+const SLICE_MS=25,YIELD_MS=8;
+let slice=100;
+function advance(n){guard(()=>{snap=ctl.advance(n);render();});}
+function pump(){
+  if(!running)return;
+  guard(()=>{
+    const t0=performance.now();snap=ctl.advance(slice);const dt=performance.now()-t0;
+    slice=Math.max(25,Math.min(2500,Math.round(slice*SLICE_MS/Math.max(dt,1))));
+    render();
+  });
+  if(running&&!failed)timer=setTimeout(pump,YIELD_MS);
+}
+function stop(){running=false;clearTimeout(timer);clearInterval(todTimer);timer=todTimer=null;$('run').setAttribute('aria-pressed','false');$('run').textContent='Run';}
 function start(){if(failed)return;running=true;$('run').setAttribute('aria-pressed','true');$('run').textContent='Pause';
-  timer=setInterval(advance,100);syncTod();render();}
+  timer=setTimeout(pump,YIELD_MS);syncTod();render();}
 function syncTod(){clearInterval(todTimer);todTimer=null;
   if(running&&$('autotod').checked)todTimer=setInterval(()=>ev(1,undefined),1000);}
 function ev(id,v){guard(()=>{ctl.event(id,v);snap=ctl.snapshot();render();});}
@@ -62,7 +77,7 @@ function reset(){stop();failed=false;$('fault').hidden=true;
   if(!failed)start();}
 
 $('run').onclick=()=>running?(stop(),render()):start();
-$('chunk').onclick=advance;
+$('chunk').onclick=()=>advance(2500);
 $('reset').onclick=reset;
 $('autotod').onchange=syncTod;
 $('tx').onclick=()=>ev(5,snap&&snap.txReady?0:1);

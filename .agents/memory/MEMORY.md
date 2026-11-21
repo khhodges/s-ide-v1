@@ -159,4 +159,4 @@
 - [SecurityRegulator method decisions](sr-method-review-index.md) — caller-register conversion, SetB, SetNear/SetFar and unchanged-ISA review boundaries.
 - [Common API return status](api-return-status.md) — every API RETURN uses DR1=0 success or nonzero fault code; HardFault remains separate.
 - [Amoeba tuple store review](amoeba-tuple-store-review.md) — one Thread per context; Read/Write pairs CR5 data with C-list GT rows before generic Q and Flag.
-- [Taxi isolation qualification](taxi-boundary-qualification.md) — approved CR5 simulator correction; native tests do not replace full state audit or physical qualification.
+- [Taxi isolation qualification](taxi-boundary-qualification.md) — approved CR5 simulator correction only; denial probes must re-encode and assert exact faults; simulator evidence is not physical qualification.

@@ -7,7 +7,10 @@ const SLOT={queue:40,root0:41,root1:42,thread0:43,thread1:44,state:45,
     events:46,output:47,rootState0:48,rootState1:49,task:50,own:60,gate:66,display:72};
 const BASE={state:4096,events:4160,output:4224,rootState0:4288,
     rootState1:4352,display:4416,own:4608,thread0:8192,thread1:8704,code:16384};
-function fixture({transform={},priorities=[3,3,2,2,1,1],statuses=[1,1,1,1,1,1],artifacts=null,probeTask=null}={}){
+// order[i] seeds the publication sequence of task i; equal priorities are served
+// in that sequence, not in task-index order.
+function fixture({transform={},priorities=[3,3,2,2,1,1],statuses=[1,1,1,1,1,1],artifacts=null,probeTask=null,
+    order=[1,2,3,4,5,6]}={}){
     const s=new Simulator(),layout=Thread.layout(512,128),programs={};
     const raw=Sources.sources(layout.heapWords);
     for(const [key,source]of Object.entries(raw))programs[key]=artifacts?artifacts[key]:
@@ -24,9 +27,9 @@ function fixture({transform={},priorities=[3,3,2,2,1,1],statuses=[1,1,1,1,1,1],a
     for(let i=0;i<Sources.COUNT;i++){
         install(SLOT.own+i,BASE.own+i*64,Array(64).fill(0));
         s.memory.set([i,[1,2,4,3,2,6][i],0,0],BASE.own+i*64);
-        s.memory.set([statuses[i],priorities[i],0,0,0,0,i+1,0],BASE.state+i*8);
+        s.memory.set([statuses[i],priorities[i],0,0,0,0,order[i],0],BASE.state+i*8);
     }
-    s.memory[BASE.state+60]=Sources.COUNT;
+    s.memory[BASE.state+60]=Math.max(Sources.COUNT,...order);
     const installed={};let next=BASE.code;
     function code(key,slot,a,caps){
         const base=next;next+=a.words.length+64;

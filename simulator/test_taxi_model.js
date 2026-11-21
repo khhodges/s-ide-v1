@@ -1,18 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {fixture,BASE,SLOT}=require('./taxi_fixture');
-const {compileSource}=require('../scripts/build_amoeba_flag');
-function hostileRead(cr,offset) {
-    const p=compileSource(`abstraction ide.HostileProbe {
-capabilities { SELF E }
-method Run() {
- DREAD DR2, CR7, #${offset}
- RETURNAL #0
-}
-}`);
-    const w=((p.compiled.methods[0].code[0]&~(15<<15))|(cr<<15))>>>0;
-    return 'WORD 0x'+w.toString(16);
-}
+const Probe=require('./taxi_probe');
 function settle(f,n=26000){f.run(n);assert.equal(f.fault,null,JSON.stringify(f.fault));}
 function root(body){return `abstraction ide.TaxiAmoeba {
 capabilities { SELF E, ide.ActiveTask E, ide.ReadyQueue E, ide.PrivateList LS, ide.RootState RW, ide.OtherTaxi }
@@ -71,6 +60,14 @@ fifo.event(3,1);settle(fifo,600); // Poll makes task3 ready; no trip yet.
 fifo.event(1);settle(fifo,25000);
 const later=fifo.trips.slice(6).map(t=>t.task);
 assert(later.indexOf(3)<later.indexOf(0),'earlier ready publication wins equal priority');
+// With every task ready at once, equal priorities follow publication sequence,
+// not task index: sequence 1..6 belongs to tasks 1,2,0,5,4,3.
+const reversed=fixture({priorities:[1,1,1,1,1,1],order:[3,1,2,6,5,4]});settle(reversed);
+assert.deepEqual(reversed.trips.map(t=>t.task),[1,2,0,5,4,3],'FIFO ties follow publication sequence');
+assert.deepEqual(reversed.trips.map(t=>t.thread),[0,1,0,1,0,1]);
+// A higher priority overtakes an older lower-priority publication.
+const overtake=fixture({priorities:[1,1,1,1,1,3],order:[1,2,3,4,5,6]});settle(overtake);
+assert.deepEqual(overtake.trips.map(t=>t.task),[5,0,1,2,3,4],'priority outranks publication age');
 
 // Dirty every task-visible scratch word and keep all current CRs on RETURN:
 // root cleanup, not RETURN's normal mask, must remove the remnants.
@@ -92,16 +89,21 @@ assert.equal(dirty.trips.length,6);
 assert(dirty.snapshot().tasks.every(t=>t.status===3));
 console.log('PASS all transient DRs/CR descriptors/heap reset despite keep-all RETURN');
 
-// Access denial uses native instructions, never host-side capability checks.
-for(const [label,body,options]of [
-    ['Thread private homes',hostileRead(12,500),{}],
-    ['Thread stack outside bounded heap','DREAD DR2, CR5, #354',{}],
-    ['Namespace context',hostileRead(13,0),{}],
-    ['reserved CR15',hostileRead(15,0),{}],
-    ['read-only scheduler view','LOAD CR7, CR6, #5\n DWRITE DR0, CR7, #0',{statuses:[0,0,0,0,1,0]}],
+// Access denial uses native instructions, never host-side capability checks. Each
+// probe must fail with the fault that names the denied access: a task that faults
+// for any other reason has not shown the access is protected. CR12/CR13/CR15 cannot
+// be assembled, so those probes re-encode a real DREAD (a WORD directive would only
+// fault as inline data, whatever register it appears to name).
+for(const [label,run,type]of [
+    ['Thread private homes through CR12',()=>Probe.encoded('DREAD DR2, CR7, #500','src',12),'PRIV_REG'],
+    ['Thread stack outside bounded heap',()=>Probe.body('DREAD DR2, CR5, #354'),'RANGE'],
+    ['Namespace context through CR13',()=>Probe.encoded('DREAD DR2, CR7, #0','src',13),'PRIV_REG'],
+    ['reserved CR15',()=>Probe.encoded('DREAD DR2, CR7, #0','src',15),'PRIV_REG'],
+    ['read-only scheduler view',()=>Probe.body('LOAD CR7, CR6, #5\n DWRITE DR0, CR7, #0',
+        {statuses:[0,0,0,0,1,0]}),'PERMISSION'],
 ]){
-    const t=fixture({...options,transform:{task:s=>s.replace('method Run() {','method Run() {\n '+body)}});
-    t.run(10000);assert(t.fault,label);
+    const t=run();assert(t.fault,label);
+    assert.equal(t.fault.type,type,`${label}: ${t.fault.type} ${t.fault.message}`);
     assert.equal(t.snapshot().tasks.filter(x=>x.trips>0).length,0,'fault must not complete trip');
 }
 console.log('PASS native denial of protected memory and read-only observer writes');
@@ -135,7 +137,8 @@ for(const cut of [0,177,353]){
     BRANCHNE keep_cleaning
     HARDFAULT "injected taxi cleanup cut"
 keep_cleaning:`)}});
-    t.run(15000);assert(t.fault);
+    t.run(15000);assert(t.fault,`cut ${cut}: injected fault did not stop the root`);
+    assert.equal(Probe.where(t),'ide.TaxiAmoeba (taxi 0)','the injected fault belongs to the cleanup loop');
     assert.equal(t.snapshot().tasks[0].status,2);
     assert.equal(t.snapshot().tasks[0].trips,0);
     assert.equal(t.snapshot().taxis[0].busy,1);
@@ -153,6 +156,8 @@ const submit=`LOAD CR7, CR6, #3
  HALT`;
 // The root's SELF is not a registered passenger: hard fault, not a new grant.
 t=fixture({transform:{root:()=>root(submit)}});t.run(3000);assert(t.fault);
+assert.equal(Probe.where(t),'ide.TaxiQueue','the queue itself rejects the unregistered identity');
+assert.equal(t.fault.type,'INVALID_OP');
 // Native probes reuse the Claim result as the actual known passenger token.
 const reSubmit=`CALL CR6[ide.ReadyQueue], #0
  CALL CR6[ide.ReadyQueue], #5

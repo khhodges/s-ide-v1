@@ -2754,3 +2754,17 @@ mtime_ms = 1795208503465
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/8dd0c3eb-0d25-4154-9947-9253aa61b886/10a9ef4f-e255-45ef-a792-565d9b2ba16c"
 storage_version_token = "1795208541698696"
 content_type = "text/plain"
+
+[[outputs]]
+id = "EvyG16lApOGPCG178rMFS"
+uri = "file://generated-artifacts/church-machine-taxi-demo.zip"
+type = "unspecified"
+title = "Church Machine native taxi demonstration (verified package)"
+description = "Isolated simulator package: exact LUMP bytes and sources, bindings, scenario trace, evidence logs, offline browser laboratory (demo/index.html), guide, status and cleanup inventory, SHA256SUMS. Nothing is installed live; not physical qualification."
+logical_id = "cfea4b67-cf8d-40df-8010-c75e7bea3ca0"
+content_hash = "sha256:de10d4bb8d391b0849cbf550a8b286a1ea5b19c8e0bff03a475d71a88f0e3686"
+size = 628206
+mtime_ms = 1795224283420
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/cfea4b67-cf8d-40df-8010-c75e7bea3ca0/9ed5f622-d8cc-4530-afc6-269c1b910480"
+storage_version_token = "1795224338056267"
+content_type = "application/octet-stream"

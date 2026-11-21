@@ -178,6 +178,9 @@ register_suite "mandatory-call-admission-tests" \
 register_suite "native-memory-queue-tests" \
     'node simulator/test_security_monitor_create_data.js && node simulator/test_queue_transfer_aliases.js && node simulator/test_queue_transfer_primitives.js && node simulator/test_native_memory_queues.js'
 
+register_suite "taxi-model-tests" \
+    'node simulator/test_taxi_instance_foundation.js && node simulator/test_taxi_heap_boundary_evidence.js && node simulator/test_taxi_model.js && node simulator/test_taxi_state_audit.js && node simulator/test_taxi_demo_ui.js'
+
 register_suite "lump-consistency" \
     'python -m pytest tests/lump/test_lump_consistency.py -v'
 

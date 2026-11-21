@@ -13,6 +13,7 @@ function evidence(){
         for(const op of ['DREAD','DWRITE']){
             const f=probe(` IADD DR2, DR0, #731\n ${op} DR2, CR5, #${offset}`);
             assert(f.fault,`${op} offset ${offset} must fault`);
+            assert.equal(f.fault.type,'RANGE',`${op} offset ${offset}: ${f.fault.type} ${f.fault.message}`);
             assert.equal(f.s.memory[BASE.thread0+496],f.installed.root0.gt,
                 'saved caller identity must remain intact');
             assert.equal(f.s.dr[2],731,'denied read must not change its destination');

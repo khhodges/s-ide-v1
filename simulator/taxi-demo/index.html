@@ -4,8 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Church Machine — Native Taxi Laboratory</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Fraunces:opsz,wght@9..144,500;9..144,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -16,7 +14,7 @@
     <p class="lede">Two Threads act as taxis. Each trip picks the highest-priority ready task, runs it on a clean Thread, and returns. Waiting tasks are released until a device generation changes.</p>
   </div>
   <div class="status" role="status" aria-live="polite">
-    <span id="phase" class="phase boot">Booting</span>
+    <span id="phase" class="phase boot">Initializing</span>
     <span>Steps <b id="steps">0</b></span>
     <span>Trips <b id="tripcount">0</b></span>
   </div>
