@@ -46,11 +46,14 @@ candidate top does not wire the recipient list (legacy slot-5 gate remains).
 **Two-Namespace support must be flexible, not rigid (owner, 2026-11-21):** the
 owner's reply to the memory/aperture options. Sizes and placement of both
 Namespaces are image values; hardware must not fix equal halves or any single
-partition. Reset admission that requires the root header to span the whole core,
-and hardware-fixed halves, both conflict with it. Containment (root size fits in
-the core; checks relative to the root's own size) is my recommended direction,
-pending the owner's confirmation. The 14 Nov test-candidate document already
-says "not fixed equal Namespace partitions".
+partition. The owner clarified that one Namespace may be small with the rest
+used by independent LUMPs, or may use the full memory; with two Namespaces, each
+may have its own size and any remainder may hold independent LUMPs. Reset
+admission that requires the root header to span the whole core, and
+hardware-fixed halves, both conflict with this requirement. The current header
+encodes Namespace extent as a power-of-two exponent; whether "any size" requires
+arbitrary word-aligned extents is still to be clarified. The 14 Nov
+test-candidate document already says "not fixed equal Namespace partitions".
 
 **Open conflict for the trust-root step:** the install-time comparison of nine
 baked words pins the root's slot count and Boot.Thread location, size and
