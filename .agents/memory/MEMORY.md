@@ -18,6 +18,7 @@
 - [IDE interaction rules](ide-interaction-index.md) — header layout, touch refresh, dialog keyboard ownership, visible binding progress and resize evidence.
 - [ISA review decisions](isa-review-index.md) — no TRY/AFB ISA changes; deferred Amoeba policy, scope, encoding, compatibility and conformance rules.
 - [Primary ISA/FPGA goal](isa-fpga-primary-release-goal.md) — align approved red-ISA through simulator and exact bitstream to physical acceptance; B.1.1+ is provisional.
+- [Final-form bitstream](final-form-bitstream-goal.md) — the bit fixes hardware only; all software changes via whole-image replacement or Lazy Load; no per-application RTL constants.
 - [ISA history authority](isa-history-authority.md) — unique historical paragraphs remain evidence, not new normative decisions.
 - [Refresh provenance validation](refresh-provenance-validation.md) — generic refresh and legacy generation use distinct evidence schemas; preserve full localized-byte checks for both.
 - [Editor test contracts](editor-test-contracts.md) — guarded navigation needs stable editor identity and explicit consent; missing fixture state is not a runtime failure.
