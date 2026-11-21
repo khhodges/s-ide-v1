@@ -26,3 +26,9 @@ RTL source inspection and operand tests do not certify physical hardware.
   unrelated failures as part of taxi work.
 - Never package stale generated files: the packager clears and rebuilds the artifacts
   directory and the verifier judges the archive by its own shipped code.
+- Trip order in the laboratory depends on when an event lands relative to the queue's
+  Poll scan. An event arriving mid-scan wakes only the tasks not yet scanned, so MMI
+  (priority 1) can run before Button (priority 3) for the same click; priority orders
+  only the tasks that are ready at the same Claim. This is expected, not a priority bug.
+  Trip counts per scenario stay fixed: LED ON +3, Transmit ready +1, LED OFF +3,
+  Button +4, TOD +1 (6 at power-on), so walkthroughs should quote counts, not order.
