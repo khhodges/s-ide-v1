@@ -26,3 +26,19 @@ Related: `docs/phase-2/cooperative-retry/four-week-release-plan.md` holds the
 BIT; LUMP revisions are software inputs, not elaboration constants). Its first
 action is a shared-runtime contract plus an executable acceptance harness. Check
 it before telling the owner there is no schedule data.
+
+**Working cadence (owner, 2026-11-21: "take it in minimal steps so I can manage
+details and costs"):** run the bitstream plan one step at a time in the main
+chat. Before each step say what it involves (chat only, edits plus short local
+test, longer run, or build host/board). After it, stop with one screen of
+result. Ask before editing sources, running tests over about two minutes, or
+using the build host or board. Each step needs the owner's approval first.
+
+**Step 1 finding (inferred classification, read from source):** the candidate
+RTL is a function of three constructor inputs (prepared image words, derived
+Boot binding, lazy records). Only four groups are application-derived: the lazy
+table, one hash engine per distinct lazy length, the Boot trust-root values
+copied from one image (9 words, two GTs, 18-bit version guard), and, when the
+configured form is used, the SecurityRegulator M-control recipient identity.
+The whole-image path already takes its digest from the host at run time. The
+candidate top does not wire the recipient list (legacy slot-5 gate remains).
