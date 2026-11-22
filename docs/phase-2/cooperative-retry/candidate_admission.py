@@ -9,11 +9,25 @@ from types import SimpleNamespace
 from .candidate_memory import CandidateMemory, Port, ALLOCATION_BYTES, STAGING_BYTES
 from .starter_transport import StarterTransport
 from .starter_sha256 import ReceivedImageSHA256
+from .candidate_boot_metadata import CandidateBootMetadata
 
 
 class CandidateAdmission(Elaboratable):
-    def __init__(self, *, clock_hz=25_000_000, trusted_words=()):
+    """Receive/check an image; optional runtime binding uses trusted inputs.
+
+    boot_namespace/boot_thread_gt are controller metadata, sampled at BEGIN.
+    They are not UART fields or proof of sender authentication. Runtime mode
+    publishes metadata only after actual received-RAM hashing and validation.
+    """
+    def __init__(self, *, clock_hz=25_000_000, trusted_words=(),
+                 runtime_binding=False):
         self.trusted_words = tuple(trusted_words)
+        if runtime_binding and self.trusted_words:
+            raise ValueError("Runtime admission cannot pin application Boot words")
+        self.runtime_binding = runtime_binding
+        self.boot_namespace = Signal(96)
+        self.boot_thread_gt = Signal(32)
+        self.metadata = CandidateBootMetadata() if runtime_binding else None
         if (len({a for a, _ in self.trusted_words}) != len(self.trusted_words) or
                 any(type(a) is not int or a % 4 or not 0 <= a < ALLOCATION_BYTES or
                     type(v) is not int or not 0 <= v <= 0xffffffff
@@ -80,7 +94,64 @@ class CandidateAdmission(Elaboratable):
         check_done, check_match = Signal(), Signal()
         inspection_address = Signal(32)
         validation_done, validation_match = Signal(), Signal()
-        if self.trusted_words:
+        inspection_read = Const(1)
+        if self.runtime_binding:
+            metadata = m.submodules.metadata = self.metadata
+            pending_namespace, pending_thread = Signal(96), Signal(32)
+            metadata_phase, hash_verified, metadata_owner = Signal(), Signal(), Signal()
+            # This beat supplies the proof at the metadata acceptance edge;
+            # the retained bit keeps it valid after SHA's done pulse ends.
+            accept_hash = (
+                sha.done & verifying & ~metadata_phase & digest_valid &
+                (sha.digest == expected) & (verify_epoch == ctl.epoch) &
+                ctl.validate_request & self.staging_ready &
+                ~self.install_error & ~ctl.abort & ~ctl.begin_accepted)
+            proof_live = (
+                (hash_verified | accept_hash) & (verify_epoch == ctl.epoch) &
+                ~ctl.begin_accepted & ~ctl.abort & ~self.install_error &
+                ((ctl.state == ctl.VERIFYING) | (ctl.state == ctl.READY) |
+                 (ctl.state == ctl.RUNNING)))
+            mp = metadata.mem
+            inspection_read = Mux(metadata_phase, mp.read, 1)
+            m.d.comb += [
+                metadata.start.eq(accept_hash),
+                metadata.held.eq(ctl.execution_reset),
+                metadata.image_verified.eq(proof_live),
+                metadata.image_epoch.eq(ctl.epoch),
+                metadata.namespace.eq(pending_namespace),
+                metadata.thread_gt.eq(pending_thread),
+                inspection_address.eq(Mux(
+                    metadata_phase, mp.address, sha.address << 2)),
+                mp.ready.eq(mem.inspect.ready & metadata_phase & verifying),
+                mp.error.eq(mem.inspect.error & metadata_phase & verifying),
+                mp.rvalid.eq(mem.inspect.rvalid & metadata_owner),
+                mp.rerror.eq(mem.inspect.rerror & metadata_owner),
+                mp.rdata.eq(mem.inspect.rdata),
+                validation_done.eq(
+                    (sha.done & ~metadata_phase & ~accept_hash) |
+                    (metadata_phase & metadata.done)),
+                validation_match.eq(hash_verified & metadata.valid & ~metadata.fault),
+                # Metadata invalidation must also prevent a pending START.
+                ctl.start_ready.eq(
+                    self.staging_ready & ~self.install_error & metadata.valid),
+            ]
+            m.d.sync += metadata_owner.eq(
+                verifying & metadata_phase & mp.read & mem.inspect.ready)
+            with m.If(accept_hash):
+                m.d.sync += [metadata_phase.eq(1), hash_verified.eq(1)]
+            with m.If(validation_done & ~validation_match):
+                m.d.sync += hash_verified.eq(0)
+            with m.If(ctl.begin_accepted):
+                m.d.sync += [
+                    pending_namespace.eq(self.boot_namespace),
+                    pending_thread.eq(self.boot_thread_gt),
+                    metadata_phase.eq(0), hash_verified.eq(0),
+                ]
+            with m.If(ctl.abort):
+                m.d.sync += [
+                    metadata_phase.eq(0), hash_verified.eq(0), verifying.eq(0),
+                ]
+        elif self.trusted_words:
             addresses = Array(Const(a, 32) for a, _ in self.trusted_words)
             values = Array(Const(v, 32) for _, v in self.trusted_words)
             m.d.comb += [
@@ -124,7 +195,7 @@ class CandidateAdmission(Elaboratable):
             rt.receive.error.eq(mem.receive.error & runtime_selected),
         ]
         m.d.comb += [
-            mem.inspect.read.eq(Mux(hashing, 1,
+            mem.inspect.read.eq(Mux(hashing, inspection_read,
                 Mux(runtime_selected, rt.inspect.read, self.probe.read))),
             mem.inspect.write.eq(Mux(hashing, 0,
                 Mux(runtime_selected, rt.inspect.write, self.probe.write))),
