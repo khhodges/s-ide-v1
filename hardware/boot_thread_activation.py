@@ -179,7 +179,7 @@ class BootThreadActivation(Elaboratable):
                 m.d.comb += [
                     self.cr_en.eq(1), self.cr_addr.eq(12),
                     self.cr_data.eq(Cat(
-                        Const(0x02000002, 32) | ((guard[:9]) << 16),
+                        (Const(0x02000002, 32) | (guard[:9] << 16))[:32],
                         (base << 2)[:32], cached_authority(authority))),
                 ]
                 m.next = "COMMIT_HEAP"
@@ -187,7 +187,7 @@ class BootThreadActivation(Elaboratable):
                 m.d.comb += [
                     self.cr_en.eq(1), self.cr_addr.eq(5),
                     self.cr_data.eq(Cat(
-                        Const(0x32000002, 32) | ((guard[:9]) << 16),
+                        (Const(0x32000002, 32) | (guard[:9] << 16))[:32],
                         ((base + 18) << 2)[:32],
                         ((size - header[10:23] - 31).as_unsigned() |
                          ((guard[:9]) << 21))[:32])),

@@ -1670,7 +1670,8 @@ class ChurchCore(Elaboratable):
                     boot_cap_wr_en.eq(1),
                     boot_cap_wr_addr.eq(15),
                     boot_cap_wr_data.eq(Cat(
-                        Const(0x1a000001, 32) | (reader.namespace_version << 16),
+                        (Const(0x1a000001, 32) |
+                         (reader.namespace_version << 16))[:32],
                         reader.namespace_base_byte,
                         cached_authority(reader.namespace_authority))),
                 ]
