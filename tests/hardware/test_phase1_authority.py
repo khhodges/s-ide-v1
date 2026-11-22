@@ -287,18 +287,24 @@ def test_h06_exact_m_capability_authorizes_mmio_write_without_identity_gate():
 def test_h06_save_committed_memory_and_forbidden_writes(row, defect):
     dut = ChurchMSave(enable_seal_check=True)
     source = 0x82000003 if defect != "B" else 0x02000003
-    destination = 0xaa000002 if defect != "S" else 0x8a000002
+    destination = 0xaa000003 if defect != "S" else 0x8a000003
     authority = 63 | ((1 << 21) if defect == "generation" else 0)
-    memory = {0x8030: 0x3000, 0x8034: authority,
+    header = (31 << 27) | (16 << 10) | 32  # 64-word object; 32 GT homes.
+    object_base = 0x3000
+    home_base = object_base + (64 - 32) * 4
+    memory = {0x8030: object_base, 0x8034: authority,
               0x8038: seal(0x3000, authority) ^ int(defect == "seal")}
-    target = {0x2000+4*i: 0x5a000000+i for i in range(32)}
+    memory[object_base] = header
+    target = {home_base+4*i: 0x5a000000+i for i in range(32)}
     before = dict(target)
-    valid = row <= 31 and defect is None
+    valid = 1 <= row <= 31 and defect in (None, "S", "B")
     async def bench(ctx):
         ctx.set(dut.sub_src_gt, source)
-        ctx.set(dut.sub_dst_cap.as_value(), destination | 0x2000 << 32 | 31 << 64)
+        ctx.set(dut.sub_dst_cap.as_value(), destination | object_base << 32 | 63 << 64)
         ctx.set(dut.sub_index, row)
         ctx.set(dut.cr15_namespace.as_value(), 0x1a000000 | 0x8000 << 32 | 255 << 64)
+        # Destination-register M substitutes for S; source GT is only payload.
+        ctx.set(dut.sub_dst_m_elevated, defect == "S")
         ctx.set(dut.mem_wr_done, 1)
         ctx.set(dut.sub_start, 1)
         await ctx.tick()
@@ -314,16 +320,18 @@ def test_h06_save_committed_memory_and_forbidden_writes(row, defect):
             if ctx.get(dut.mem_wr_en):
                 assert valid
                 address, payload = ctx.get(dut.mem_wr_addr), ctx.get(dut.mem_wr_data)
-                assert (address, payload) == (0x2000+4*row, source)
+                assert (address, payload) == (
+                    home_base+4*row, source & 0x7fffffff)
                 writes.append((address, payload))
                 target[address] = payload
             if ctx.get(dut.sub_fault):
                 assert not valid and not writes and target == before
                 return
             if ctx.get(dut.sub_done):
-                assert valid and writes == [(0x2000+4*row, source)]
+                assert valid and writes == [
+                    (home_base+4*row, source & 0x7fffffff)]
                 expected = dict(before)
-                expected[0x2000+4*row] = source
+                expected[home_base+4*row] = source & 0x7fffffff
                 assert target == expected
                 return
             await ctx.tick()
