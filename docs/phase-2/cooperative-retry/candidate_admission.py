@@ -13,18 +13,22 @@ from .candidate_boot_metadata import CandidateBootMetadata
 
 
 class CandidateAdmission(Elaboratable):
-    """Receive/check an image; optional runtime binding uses trusted inputs.
+    """Receive/check an image; runtime binding uses controller-supplied metadata.
 
-    boot_namespace/boot_thread_gt are controller metadata, sampled at BEGIN.
-    They are not UART fields or proof of sender authentication. Runtime mode
+    By default boot_namespace/boot_thread_gt are separate controller inputs
+    sampled at BEGIN. Optional CSI3 framing reads them from four little-endian
+    words after BEGIN. Neither path authenticates the sender. Runtime mode
     publishes metadata only after actual received-RAM hashing and validation.
     """
     def __init__(self, *, clock_hz=25_000_000, trusted_words=(),
-                 runtime_binding=False):
+                 runtime_binding=False, boot_metadata_frame=False):
         self.trusted_words = tuple(trusted_words)
         if runtime_binding and self.trusted_words:
             raise ValueError("Runtime admission cannot pin application Boot words")
+        if boot_metadata_frame and not runtime_binding:
+            raise ValueError("Boot metadata framing requires runtime admission")
         self.runtime_binding = runtime_binding
+        self.boot_metadata_frame = boot_metadata_frame
         self.boot_namespace = Signal(96)
         self.boot_thread_gt = Signal(32)
         self.metadata = CandidateBootMetadata() if runtime_binding else None
@@ -34,7 +38,8 @@ class CandidateAdmission(Elaboratable):
                     for a, v in self.trusted_words)):
             raise ValueError("Invalid trusted image words")
         self.transport = StarterTransport(clock_hz=clock_hz, general_image=True,
-                                          combined_image=True)
+                                          combined_image=True,
+                                          boot_metadata_frame=boot_metadata_frame)
         self.control = self.transport.control
         self.memory = CandidateMemory()
         self.sha = ReceivedImageSHA256(words=ALLOCATION_BYTES // 4)
@@ -143,13 +148,24 @@ class CandidateAdmission(Elaboratable):
                 m.d.sync += hash_verified.eq(0)
             with m.If(ctl.begin_accepted):
                 m.d.sync += [
-                    pending_namespace.eq(self.boot_namespace),
-                    pending_thread.eq(self.boot_thread_gt),
                     metadata_phase.eq(0), hash_verified.eq(0),
                 ]
+                if self.boot_metadata_frame:
+                    m.d.sync += [
+                        pending_namespace.eq(0), pending_thread.eq(0)]
+                else:
+                    m.d.sync += [
+                        pending_namespace.eq(self.boot_namespace),
+                        pending_thread.eq(self.boot_thread_gt)]
+            if self.boot_metadata_frame:
+                with m.If(tr.boot_metadata_valid & ~ctl.begin_accepted):
+                    m.d.sync += [
+                        pending_namespace.eq(tr.boot_namespace),
+                        pending_thread.eq(tr.boot_thread_gt)]
             with m.If(ctl.abort):
                 m.d.sync += [
                     metadata_phase.eq(0), hash_verified.eq(0), verifying.eq(0),
+                    pending_namespace.eq(0), pending_thread.eq(0),
                 ]
         elif self.trusted_words:
             addresses = Array(Const(a, 32) for a, _ in self.trusted_words)

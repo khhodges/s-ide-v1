@@ -1,8 +1,8 @@
-"""Received CSI3 bytes -> actual RAM SHA -> runtime Boot binding -> READY.
+"""Received CSI3 bytes/metadata -> actual RAM SHA -> runtime Boot binding -> READY.
 
-The fixture supplies trusted controller metadata and the existing transport's
-maintenance precondition. This does not authenticate the sender, wire a core,
-or substitute a host-computed hash result for the RTL RAM hash.
+The fixture supplies the existing transport's maintenance precondition. This
+does not authenticate the sender, wire a core, or substitute a host-computed
+hash result for the RTL RAM hash.
 """
 import hashlib
 import struct
@@ -24,21 +24,26 @@ def test_received_runtime_binding_and_invalidation(case):
     data = struct.pack("<32768I", *words)
     digest = hashlib.sha256(data).digest()
     d = module("candidate_admission").CandidateAdmission(
-        clock_hz=100, runtime_binding=True)
+        clock_hz=100, runtime_binding=True, boot_metadata_frame=True)
     metadata = d.metadata
 
     async def bench(ctx):
         tr, ctl = d.transport, d.control
         assert not d.trusted_words
         ctx.set(tr.maintenance, 1)
-        ctx.set(d.boot_namespace, root)
-        ctx.set(d.boot_thread_gt, thread & 0xffffffff)
+        # These legacy controller inputs must not supply the framed metadata.
+        ctx.set(d.boot_namespace, 0)
+        ctx.set(d.boot_thread_gt, 0)
         assert not ctx.get(metadata.valid)
         await send(ctx, tr, header(1, 0, len(data)))
         assert ctx.get(ctl.state) == ctl.LOADING and ctx.get(ctl.epoch) == 1
-        # BEGIN must freeze controller metadata for this installation.
-        ctx.set(d.boot_namespace, 0)
-        ctx.set(d.boot_thread_gt, 0)
+        # CSI3 carries three little-endian root words and one entry GT word.
+        root_words = (root & 0xffffffff, (root >> 32) & 0xffffffff,
+                      (root >> 64) & 0xffffffff, thread & 0xffffffff)
+        await send(ctx, tr, struct.pack("<4I", *root_words))
+        assert ctx.get(tr.boot_metadata_valid)
+        assert ctx.get(tr.boot_namespace) == root
+        assert ctx.get(tr.boot_thread_gt) == (thread & 0xffffffff)
         await send(ctx, tr, digest)
         await send(ctx, tr, data)
         assert ctx.get(ctl.words_received) == 32768
