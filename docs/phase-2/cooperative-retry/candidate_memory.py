@@ -36,6 +36,13 @@ class CandidateMemory(Elaboratable):
         self.ns, self.clist, self.data = (Port(n) for n in ("ns", "clist", "data"))
         self.fetch, self.inspect = Port("fetch"), Port("inspect")
         self.image, self.clear, self.receive = (Port(n) for n in ("image", "clear", "receive"))
+        # Isolated direct-receiver seam. Defaults preserve all legacy clients.
+        # Only the trusted receiver adapter may drive these custody inputs.
+        self.direct = Port("direct")
+        self.direct_enabled = Signal()
+        self.reservation_active = Signal()
+        self.reservation_base = Signal(32)
+        self.reservation_words = Signal(32)
         self.cpu_enabled = Signal()
         self.receiver_enabled = Signal()
         self.maintenance = Signal()
@@ -65,6 +72,24 @@ class CandidateMemory(Elaboratable):
                     (~p.write if read_only else Const(1)) &
                     (~p.read if write_only else Const(1)))
 
+        reservation_end = Signal(35)
+        reservation_valid = Signal()
+        m.d.comb += [
+            reservation_end.eq(self.reservation_base + (self.reservation_words << 2)),
+            reservation_valid.eq(
+                (self.reservation_base[:2] == 0) & (self.reservation_words != 0) &
+                (self.reservation_base < ALLOCATION_BYTES) &
+                (reservation_end <= ALLOCATION_BYTES)),
+        ]
+
+        def excluded_write(p):
+            # Protect the complete reservation, not just received payload.
+            # Invalid active custody fails closed for competing writers.
+            overlap = ((p.address < reservation_end) &
+                       (p.address + 4 > self.reservation_base))
+            return (p.write & self.reservation_active &
+                    (~reservation_valid | overlap))
+
         # Image/clear own the write channel while stopped. CPU NS > C-list >
         # data use the shared access channel while running. Even an invalid
         # higher-priority request is consumed as an error, not bypassed.
@@ -77,7 +102,9 @@ class CandidateMemory(Elaboratable):
             with m.If(selected):
                 m.d.comb += [access.address.eq(p.address), access.wdata.eq(p.wdata),
                              access.read.eq(p.read), access.write.eq(p.write),
-                             p.ready.eq(1), p.error.eq(~valid(p, 0, ALLOCATION_BYTES)),
+                             p.ready.eq(1),
+                             p.error.eq(~valid(p, 0, ALLOCATION_BYTES) |
+                                        excluded_write(p)),
                              owner.eq(i)]
             prior = prior | requested(p)
 
@@ -87,7 +114,7 @@ class CandidateMemory(Elaboratable):
                 (0, access, self.cpu_enabled & ~self.maintenance, ALLOCATION_BYTES),
                 (1, self.fetch, self.cpu_enabled & ~self.maintenance, ALLOCATION_BYTES),
                 (2, self.inspect, Const(1), TOTAL_BYTES)):
-            ok = valid(p, 0, hi, read_only=(channel != 0))
+            ok = valid(p, 0, hi, read_only=(channel != 0)) & ~excluded_write(p)
             m.d.comb += [p.ready.eq(enabled & requested(p)), p.error.eq(~ok & p.ready)]
             bank = Signal(2, name=f"read_bank_{channel}")
             m.d.sync += [p.rvalid.eq(p.ready & p.read), p.rerror.eq(p.error)]
@@ -113,6 +140,8 @@ class CandidateMemory(Elaboratable):
             (access, self.cpu_enabled & ~self.maintenance, 0, ALLOCATION_BYTES),
             (self.receive, self.receiver_enabled & ~self.maintenance,
              ALLOCATION_BYTES, TOTAL_BYTES),
+            (self.direct, self.direct_enabled & ~self.maintenance,
+             0, ALLOCATION_BYTES),
         ]
         prior = Const(0)
         for i, (p, enabled, lo, hi) in enumerate(writers):
@@ -120,6 +149,12 @@ class CandidateMemory(Elaboratable):
             req = p.write if p is access else requested(p)
             selected = enabled & req & ~prior
             ok = valid(p, lo, hi, write_only=(p is not access))
+            if p is self.direct:
+                ok = (ok & self.reservation_active & reservation_valid &
+                      (p.address >= self.reservation_base) &
+                      (p.address + 4 <= reservation_end))
+            else:
+                ok = ok & ~excluded_write(p)
             if p is not access:
                 m.d.comb += [p.ready.eq(selected), p.error.eq(selected & ~ok)]
             with m.If(selected):
