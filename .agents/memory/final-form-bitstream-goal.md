@@ -77,10 +77,23 @@ its root/entry/version metadata at run time. While execution is held, verify
 actual RAM and structural rules, bind the metadata atomically, then require a
 separate authorized START. Replacing the whole image replaces both Namespaces
 and their volatile state; invalid/interrupted installation stays stopped, with
-no rollback promise. The button-free server/board controller is approved on
-paper but is not implemented in this candidate. The existing nine-word and
-fixed-guard checks are therefore a design conflict to remove later, with
-separate RTL approval.
+no rollback promise. The owner clarified on 2026-11-22 that the IDE, acting
+under their direction as Genesis, supplies the trusted root and entry metadata.
+This is the intended trust path, not permission to accept unauthenticated
+metadata from image bytes or arbitrary UART senders. The existing IDE-to-board
+debug/upload channel does not yet implement this whole-image CSI3 controller
+operation. The existing nine-word and fixed-guard checks are therefore a design
+conflict to remove later, with separate RTL approval.
+
+**Why:** Genesis-directed IDE operation is the owner's chosen source of runtime
+Boot metadata; the current debugger and native-image upload are distinct flows
+and must not be assumed to provide it.
+
+**How to apply:** Keep the IDE/server-to-board controller as the trust boundary
+for root/entry metadata and the exact image. Preserve its authorization and
+Genesis direction across the transport; do not map CSI3 payload fields into
+Boot authority. Specify and test this control operation separately from the
+already-proven standalone runtime-admission top.
 
 **Artix7 MMIO set (owner, 2026-11-21: use the previously approved V1 set):**
 Artix7 is one resident 4 KiB MMIO region at `0x40000000` with inclusive
