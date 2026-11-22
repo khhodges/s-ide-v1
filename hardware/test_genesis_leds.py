@@ -4,6 +4,7 @@ Native fixtures preload disposable RAM and supply the verified-image
 precondition. They use the real V2 metadata validator and runtime bridge, not
 the slow CSI3 installer. No physical pin, UART, or full Namespace acceptance.
 """
+import json
 import struct
 
 import pytest
@@ -185,16 +186,55 @@ def test_native_v2_core_led_writes_reads_and_denials(case):
         ctx.set(bridge.start, 1)
         await ctx.tick()
         ctx.set(bridge.start, 0)
-        writes, reads, rejected = [], [], []
+        writes, reads, rejected, retired = [], [], [], []
         p = leds.bus
-        for _ in range(1800):
+        for cycle in range(1800):
             assert not ctx.get(bridge.protocol_error)
+            if ctx.get(core.retire_valid):
+                retired.append({
+                    "cycle": cycle,
+                    "nia": hex(ctx.get(core.retire_nia)),
+                    "instruction": hex(ctx.get(core.retire_instr)),
+                    "fault": ctx.get(core.retire_fault_code),
+                    "fault_valid": ctx.get(core.retire_fault_valid),
+                })
+                retired = retired[-12:]
             if ctx.get(p.ready) and ctx.get(p.write):
                 event = (ctx.get(p.address), ctx.get(p.wdata))
                 (rejected if ctx.get(p.error) else writes).append(event)
             if ctx.get(p.rvalid) and not ctx.get(p.rerror):
                 reads.append(ctx.get(p.rdata))
             if ctx.get(core.fault_valid):
+                fault = ctx.get(core.fault)
+                print("FIRST_NATIVE_LED_FAULT " + json.dumps({
+                    "case": case, "cycle": cycle, "fault_code": fault,
+                    "fault_name": {int(f): f.name for f in FaultType}.get(fault, "UNKNOWN"),
+                    "fetch_address": hex(ctx.get(core.imem_addr)),
+                    "fetch_instruction": hex(ctx.get(core.imem_data)),
+                    "retire_nia": hex(ctx.get(core.retire_nia)),
+                    "retire_instruction": hex(ctx.get(core.retire_instr)),
+                    "retire_valid": ctx.get(core.retire_valid),
+                    "retire_fault_valid": ctx.get(core.retire_fault_valid),
+                    "retired": retired,
+                    "capabilities": {
+                        f"CR{i}": [hex(ctx.get(w)) for w in core.debug_cr_words[i]]
+                        for i in (3, 6, 12, 14, 15)},
+                    "m_flag": ctx.get(core.debug_m_flag),
+                    "metadata_valid": ctx.get(metadata.valid),
+                    "memory_reject": ctx.get(core.memory_reject),
+                    "unsupported_mmio": ctx.get(bridge.unsupported_mmio),
+                    "fault_entry_active": ctx.get(core.fault_entry_active),
+                    "mmio": {name: hex(ctx.get(getattr(p, name))) for name in
+                             ("address", "wdata", "read", "write", "ready", "error",
+                              "rvalid", "rerror", "rdata")},
+                    "writes": writes, "reads": reads, "rejected": rejected,
+                    "led_on": ctx.get(leds.on),
+                    "fixture": {
+                        "entry_byte_address": hex(entry * 4),
+                        "entry_header": hex(words[entry]),
+                        "clist_rows": [hex(w) for w in words[entry + 254:entry + 256]],
+                        "device_descriptor": [hex(w) for w in words[at:at + 4]]},
+                }, indent=2, sort_keys=True), flush=True)
                 assert case not in ("normal", "wide_thread")
                 expected = [(LED0, 1)] if case == "bounds" else []
                 assert writes == expected
