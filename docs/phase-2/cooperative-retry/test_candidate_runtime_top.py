@@ -6,17 +6,25 @@ metadata. This is not sender authentication, Lazy Load or board qualification.
 """
 import hashlib
 import struct
+from time import monotonic
 
 import pytest
+from amaranth.sim import Simulator
 
 from hardware.boot_rom import encode_turing
 from hardware.hw_types import BootState, TuringOpcode
+from hardware.test_wukong_upload_fsm import _install_amaranth_elaboration_caches
 from candidate_test_support import module
-from test_candidate_admission import header, run, send
+from test_candidate_admission import header, send
 from test_candidate_runtime_core_boot import _runtime_core_image
 
 
 def test_received_image_starts_native_core_then_replacement_stays_stopped():
+    started_at = monotonic()
+
+    def stage(message):
+        print(f"[runtime-top {monotonic() - started_at:.2f}s] {message}", flush=True)
+
     (words, root, thread, ns_base, thread_base, thread_words,
      nv, tv, ev, ns_auth, thread_auth, entry_base, egt) = _runtime_core_image("relocated_32k")
     body = encode_turing(TuringOpcode.IADD, dr_dst=2, dr_src=0, imm=37)
@@ -27,11 +35,13 @@ def test_received_image_starts_native_core_then_replacement_stays_stopped():
     words[entry_base // 4 + 255] = egt
     data = struct.pack("<32768I", *words)
     digest = hashlib.sha256(data).digest()
+    stage("Constructing runtime top")
     d = module("candidate_core").CandidateRuntimeCoreTop(clock_hz=100)
     a, bridge, core = d.admission, d.bridge, d.core
     mem, ctl, tr, metadata = a.memory, a.control, a.transport, a.metadata
 
     async def bench(ctx):
+        stage("Beginning actual image reception")
         ctx.set(tr.maintenance, 1)
         ctx.set(a.boot_namespace, root)
         ctx.set(a.boot_thread_gt, thread & 0xffffffff)
@@ -43,6 +53,7 @@ def test_received_image_starts_native_core_then_replacement_stays_stopped():
         ctx.set(a.boot_thread_gt, 0)
         await send(ctx, tr, digest)
         await send(ctx, tr, data)
+        stage("Image bytes received")
         assert ctx.get(ctl.words_received) == 32768
         assert not ctx.get(metadata.valid) and not ctx.get(a.admitted_epoch)
         assert ctx.get(bridge.held)
@@ -51,6 +62,7 @@ def test_received_image_starts_native_core_then_replacement_stays_stopped():
         await send(ctx, tr, header(3, 1))
         assert ctx.get(ctl.state) == ctl.LOADING and ctx.get(bridge.held)
         await send(ctx, tr, header(2, 1))
+        stage("FINISH sent; verifying RAM hash and runtime binding")
         saw_metadata = False
         for _ in range(210000):
             if ctx.get(ctl.state) != ctl.VERIFYING:
@@ -70,6 +82,7 @@ def test_received_image_starts_native_core_then_replacement_stays_stopped():
         assert ctx.get(metadata.valid)
         assert ctx.get(metadata.bound_namespace) == root
         assert ctx.get(metadata.bound_thread) == thread
+        stage("RAM hash and runtime binding accepted")
         for _ in range(5):
             assert ctx.get(bridge.held) and not ctx.get(d.start_pending)
             assert not ctx.get(core.retire_valid)
@@ -82,6 +95,7 @@ def test_received_image_starts_native_core_then_replacement_stays_stopped():
         assert not ctx.get(bridge.held)
         assert ctx.get(d.start_pending) and ctx.get(d.start_epoch) == 1
         assert ctx.get(bridge.start)
+        stage("Separate START accepted; awaiting native startup")
         retired, commits = [], []
         start_edges = 0
         caps = thread_words - 12
@@ -115,6 +129,7 @@ def test_received_image_starts_native_core_then_replacement_stays_stopped():
                     assert ctx.get(core.boot_complete)
                     await tick()  # Commit the native IADD before reading DR2.
                     assert ctx.get(core.debug_dr_words[2]) == 37
+                    stage("Native IADD committed")
                     break
             await tick()
         else:
@@ -163,5 +178,14 @@ def test_received_image_starts_native_core_then_replacement_stays_stopped():
             assert not ctx.get(mem.fetch.read)
             assert not ctx.get(mem.data.read) and not ctx.get(mem.data.write)
             await ctx.tick()
+        stage("Interrupted replacement stayed stopped")
 
-    run(d, bench)
+    stage("Installing established elaboration caches")
+    _install_amaranth_elaboration_caches()
+    stage("Preparing simulator")
+    sim = Simulator(d)
+    stage("Simulator prepared")
+    sim.add_clock(1e-6)
+    sim.add_testbench(bench)
+    sim.run()
+    stage("Simulation completed")
