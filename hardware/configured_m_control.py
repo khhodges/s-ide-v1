@@ -11,7 +11,10 @@ import struct
 from amaranth import Const
 from amaranth.lib.data import View
 
-from .layouts import CAP_REG_LAYOUT, WORD2_LAYOUT
+from .layouts import (
+    CAP_REG_LAYOUT, WORD2_LAYOUT, NAMESPACE_HEADER_V2_WORDS,
+    decode_namespace_header_v2,
+)
 from .integrity32 import integrity32
 
 
@@ -26,12 +29,16 @@ class MControlRecipient:
     execution_limit: int
 
     @classmethod
-    def from_image(cls, words, *, namespace_base, slot):
-        """Derive a trusted recipient from exact word-addressed candidate bytes."""
+    def from_image(cls, words, *, namespace_base, slot, namespace_v2=False):
+        """Derive the explicitly selected recipient; V2 placement is opt-in."""
+        words = tuple(words)
         if (len(words) != 32768 or type(namespace_base) is not int
                 or namespace_base < 0 or namespace_base % 4
                 or type(slot) is not int or slot < 3):
             raise ValueError("Expected a 128 KiB candidate, aligned Namespace and executable slot")
+        if namespace_v2 and any(
+                type(word) is not int or not 0 <= word <= 0xffffffff for word in words):
+            raise ValueError("V2 candidate must contain unsigned 32-bit words")
         root = namespace_base // 4
         if root + 8 > len(words):
             raise ValueError("Namespace lies outside the candidate")
@@ -39,9 +46,14 @@ class MControlRecipient:
         count = (header >> 10) & 8191
         if header >> 27 != 31 or (header >> 8) & 3 != 1 or not slot < count:
             raise ValueError("Invalid Namespace header or recipient slot")
+        if namespace_v2:
+            metadata = decode_namespace_header_v2(words[root:root + NAMESPACE_HEADER_V2_WORDS])
+            table_end = root + metadata["capacity_words"]
+            if metadata["base_byte"] != namespace_base or table_end > len(words):
+                raise ValueError("V2 Namespace placement differs from the candidate")
 
         def descriptor(index):
-            address = root + index * 4
+            address = table_end - (index + 1) * 4 if namespace_v2 else root + index * 4
             if address + 4 > len(words):
                 raise ValueError("Descriptor lies outside the candidate")
             location, authority, seal, _ = words[address:address+4]
@@ -49,8 +61,10 @@ class MControlRecipient:
                 raise ValueError("Recipient requires a sealed local descriptor")
             return location * 4, authority & ((1 << 21)-1), (authority >> 21) & 511
 
-        ns_base, ns_limit, ns_sequence = descriptor(1)
-        if ns_base != namespace_base or ns_limit < count * 4 - 1:
+        ns_base, ns_limit, ns_sequence = descriptor(0 if namespace_v2 else 1)
+        wrong_limit = (ns_limit != count * 4 - 1 if namespace_v2
+                       else ns_limit < count * 4 - 1)
+        if ns_base != namespace_base or wrong_limit:
             raise ValueError("Namespace self does not enclose its table")
         code_base, code_limit, sequence = descriptor(slot)
         if code_base + (code_limit + 1)*4 > len(words)*4:
