@@ -12,7 +12,7 @@ from shared.namespace_header import (
     unpack_namespace_word0,
 )
 
-# Namespace Header V2 is a physical, little-endian-word boot-image record.
+# Namespace Header V2 is a physical, little-endian-word image record.
 # These integer helpers deliberately sit beside the HDL layouts: image tools and
 # hardware-focused tests can use the same bit/geometry decoder without making
 # Amaranth ``View`` objects part of their file-format contract.
@@ -38,11 +38,12 @@ def encode_namespace_header_v2(base_byte, size_field, slot_count, boot_entry_byt
 
 
 def decode_namespace_header_v2(words):
-    """Strictly decode a Namespace Header V2 block and its fixed geometry."""
+    """Decode placed V2 geometry, independently of base-zero reset admission."""
     if len(words) < NAMESPACE_HEADER_V2_WORDS:
         raise ValueError("Namespace Header V2 is truncated")
     block = tuple(words[:NAMESPACE_HEADER_V2_WORDS])
-    if any(not isinstance(word, int) or not 0 <= word <= 0xFFFFFFFF for word in block):
+    if any(isinstance(word, bool) or not isinstance(word, int)
+           or not 0 <= word <= 0xFFFFFFFF for word in block):
         raise ValueError("Namespace Header V2 words must be unsigned 32-bit values")
     parsed = unpack_namespace_word0(block[0])
     if block[1] != NAMESPACE_HEADER_V2_MARKER:
@@ -52,13 +53,17 @@ def decode_namespace_header_v2(words):
     expected_table_offset = capacity - slot_count * NAMESPACE_ENTRY_WORDS
     if table_offset != expected_table_offset or table_offset < NAMESPACE_HEADER_V2_WORDS:
         raise ValueError("Namespace Header V2 table geometry is invalid")
-    if base_byte != 0:
-        raise ValueError("Namespace Header V2 boot-image base must be zero")
+    if base_byte & 3:
+        raise ValueError("Namespace Header V2 base must be word aligned")
+    if base_byte + capacity * 4 > 0x100000000:
+        raise ValueError("Namespace Header V2 allocation exceeds the 32-bit byte address space")
     if seal_start != NAMESPACE_HEADER_V2_SEAL_START_WORD:
         raise ValueError("Namespace Header V2 seal boundary is invalid")
     if any(block[index] != 0 for index in range(NAMESPACE_HEADER_V2_SEAL_START_WORD, NAMESPACE_HEADER_V2_WORDS)):
         raise ValueError("Namespace Header V2 deferred seal words must be zero")
-    if boot_entry_byte & 3 or not NAMESPACE_HEADER_V2_WORDS * 4 <= boot_entry_byte < capacity * 4:
+    if (boot_entry_byte & 3 or
+            not base_byte + NAMESPACE_HEADER_V2_WORDS * 4 <= boot_entry_byte
+            < base_byte + table_offset * 4):
         raise ValueError("Namespace Header V2 boot entry is invalid")
     return {
         "version": NAMESPACE_HEADER_V2_VERSION,

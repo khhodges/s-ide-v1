@@ -80,6 +80,65 @@ def test_placed_header_keeps_absolute_addresses_and_relative_table(base, entry_o
     assert words == expected
     assert encode_namespace_header_v2(base, 0, 17, entry) == tuple(expected)
     assert struct.unpack("<16I", struct.pack("<16I", *words)) == tuple(expected)
+    assert decode_namespace_header_v2(words) == {
+        "version": 2,
+        "base_byte": base,
+        "size_field": 0,
+        "capacity_words": 8192,
+        "slot_count": 17,
+        "table_offset_words": 8192 - 17 * 4,
+        "boot_entry_byte": entry,
+        "seal_start_word": 6,
+    }
+
+
+@pytest.mark.parametrize("size_field", range(10))
+def test_placed_header_decodes_every_capacity_at_nonzero_base(size_field):
+    base = 0xFF000000  # Largest capacity ends exactly at 2**32.
+    words = encode_namespace_header_v2(base, size_field, 17, base + 64)
+    decoded = decode_namespace_header_v2(words)
+    assert decoded["base_byte"] == base
+    assert decoded["boot_entry_byte"] == base + 64
+    assert decoded["capacity_words"] == 1 << (size_field + 13)
+    assert decoded["table_offset_words"] == (1 << (size_field + 13)) - 17 * 4
+
+
+@pytest.mark.parametrize("index,value,error", (
+    (2, 0x10002, "base must be word aligned"),
+    (2, 0xFFFF8004, "exceeds the 32-bit byte address space"),
+    (4, 64, "boot entry is invalid"),             # Relative, not absolute.
+    (4, 0xFFFC, "boot entry is invalid"),         # Before allocation.
+    (4, 0x10000, "boot entry is invalid"),        # Header start.
+    (4, 0x1003C, "boot entry is invalid"),        # Last header word.
+    (4, 0x10042, "boot entry is invalid"),        # Misaligned.
+    (4, 0x10000 + (8192 - 17 * 4) * 4, "boot entry is invalid"),
+    (4, 0x10000 + 8192 * 4, "boot entry is invalid"),
+    (3, 8192 - 17 * 4 - 1, "table geometry is invalid"),
+    (5, 5, "seal boundary is invalid"),
+    (6, 1, "deferred seal words must be zero"),
+))
+def test_placed_header_decoder_rejects_invalid_addresses_and_geometry(index, value, error):
+    words = encode_namespace_header(0x10000, 8192, 17, 0x10040)
+    words[index] = value
+    with pytest.raises(ValueError, match=error):
+        decode_namespace_header_v2(words)
+
+
+@pytest.mark.parametrize("base", (0, 0x10000))
+def test_header_decoder_rejects_entry_in_tail_table_at_either_base(base):
+    words = encode_namespace_header(base, 8192, 17, base + 64)
+    words[4] = base + (8192 - 17 * 4) * 4
+    with pytest.raises(ValueError, match="boot entry is invalid"):
+        decode_namespace_header_v2(words)
+
+
+@pytest.mark.parametrize("index", (2, 4, 6))
+@pytest.mark.parametrize("value", (True, False, -1, 0x100000000, 1.5, "0", None))
+def test_header_decoder_requires_unsigned_integer_words(index, value):
+    words = encode_namespace_header(0, 8192, 17, 64)
+    words[index] = value
+    with pytest.raises(ValueError, match="words must be unsigned 32-bit values"):
+        decode_namespace_header_v2(words)
 
 
 @pytest.mark.parametrize("base", (
