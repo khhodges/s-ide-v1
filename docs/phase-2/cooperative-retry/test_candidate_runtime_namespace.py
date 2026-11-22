@@ -219,7 +219,10 @@ def test_runtime_namespace_extent_binding_and_thread_admission():
                 assert ctx.get(np.namespace_extent_words) == selected["extent"]
                 assert ctx.get(np.bound_epoch) == epoch
                 assert reads[2][first:] == [
-                    selected["base"] + offset for offset in range(0, 32, 4)]
+                    selected["base"] + offset
+                    for offset in range(0, 32, 4)
+                    for _ in range(2)
+                ]
             await tick()
             assert not ctx.get(np.done)
             ctx.set(bad_namespace_binding, 0)
