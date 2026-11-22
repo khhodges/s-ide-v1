@@ -1,3 +1,27 @@
 {
-  "tests/server/test_save_realignment_handoff.py::test_save_callback_reaches_executed_revision": true
+  "tests/server/test_save_realignment_handoff.py::test_save_callback_reaches_executed_revision": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_binary_rejects_zeroed_mandatory_descriptor[0]": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_binary_rejects_zeroed_mandatory_descriptor[1]": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_binary_rejects_zeroed_mandatory_descriptor[2]": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_binary_rejects_zeroed_mandatory_descriptor[3]": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_binary_rejects_zeroed_mandatory_descriptor[4]": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_binary_rejects_zeroed_mandatory_descriptor[5]": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_binary_rejects_zeroed_mandatory_descriptor[6]": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_binary_rejects_zeroed_mandatory_descriptor[10]": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_binary_has_no_tail_thread_count_sentinel[0]": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_binary_has_no_tail_thread_count_sentinel[11]": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_binary_has_no_tail_thread_count_sentinel[4294967295]": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_validator_allows_enter_shaped_word_at_heap_start": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_validator_rejects_retired_thread_abi_by_format_tag": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_binary_stale_image_returns_500": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_binary_valid_image_returns_200": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_boot_lump_words_uses_v2_header_and_descending_slot_table": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_binary_rejects_retired_tail_relative_thread_boundary": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_binary_ignores_ns_state_mtime_without_matching_content_provenance": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_binary_never_serves_cached_image_for_different_memory_size": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_exists_does_not_advertise_image_for_different_memory_size": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_imported_binary_and_exists_use_its_self_described_geometry": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_boot_config_size_change_invalidates_cached_image_availability": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_download_stale_image_returns_500": true,
+  "tests/boot/test_boot_image_serve_endpoints.py::test_download_valid_image_returns_200": true
 }
