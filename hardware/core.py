@@ -60,6 +60,8 @@ class ChurchCore(Elaboratable):
     bootstrap states or falls back after failure. Omission preserves existing
     historical callers; it does not select or support an ascending image.
     runtime_boot opts into controller-bound cold boot without a fixed guard.
+    runtime_namespace_v2 selects the current V2 header and tail-table bootstrap;
+    it does not yet adapt ordinary execution lookups or fault recovery.
     runtime_fault_recovery separately connects the retained Boot continuation.
     Controller authentication and image verification/write custody remain
     upstream responsibilities.
@@ -69,7 +71,10 @@ class ChurchCore(Elaboratable):
                  runtime_boot=False, runtime_fault_recovery=False,
                  monitor_clear_enabled=False, fault_boot_binding=None,
                  checked_memory=False, memory_bytes=65536,
-                 m_control_recipients=None):
+                 m_control_recipients=None, runtime_namespace_v2=False):
+        if runtime_namespace_v2 and (not runtime_boot or runtime_fault_recovery):
+            raise ValueError("Namespace V2 currently supports runtime cold bootstrap only")
+        self.runtime_namespace_v2 = runtime_namespace_v2
         if memory_bytes not in (65536, 131072):
             raise ValueError("Unsupported core memory aperture")
         if checked_memory and (iot_profile or
@@ -582,9 +587,13 @@ class ChurchCore(Elaboratable):
                 (nia_reg == 8) & (self.imem_data == 0x17000001))
         namespace_error = Signal(5)
         if self.ascending_boot:
-            reader = AscendingNamespaceBootstrap(
-                self.memory_bytes // 4, namespace_only=True,
-                runtime_binding=self.runtime_boot)
+            if self.runtime_namespace_v2:
+                from .namespace_v2_bootstrap import NamespaceV2Bootstrap
+                reader = NamespaceV2Bootstrap(self.memory_bytes // 4)
+            else:
+                reader = AscendingNamespaceBootstrap(
+                    self.memory_bytes // 4, namespace_only=True,
+                    runtime_binding=self.runtime_boot)
             m.submodules.boot_metadata = _rst(reader)
             if not self.runtime_boot:
                 guard = BootPairGuard(expected_guard=self.expected_boot_guard)
@@ -592,12 +601,14 @@ class ChurchCore(Elaboratable):
             thread = BootThreadValidation(
                 expected_guard=None if self.runtime_boot else self.expected_boot_guard,
                 capacity_words=self.memory_bytes // 4,
-                runtime_binding=self.runtime_boot)
+                runtime_binding=self.runtime_boot,
+                namespace_v2=self.runtime_namespace_v2)
             m.submodules.boot_thread_validation = _rst(thread)
             activation = BootThreadActivation(
                 expected_guard=None if self.runtime_boot else self.expected_boot_guard,
                 capacity_words=self.memory_bytes // 4,
-                runtime_binding=self.runtime_boot)
+                runtime_binding=self.runtime_boot,
+                namespace_v2=self.runtime_namespace_v2)
             m.submodules.boot_thread_activation = _rst(activation)
             metadata_started = Signal()
             m.d.comb += [
@@ -621,6 +632,12 @@ class ChurchCore(Elaboratable):
                 activation.mem_data.eq(self.dmem_rd_data),
             ]
             if self.runtime_boot:
+                if self.runtime_namespace_v2:
+                    m.d.comb += [
+                        reader.mem_error.eq(self.memory_reject),
+                        thread.namespace_extent_words.eq(reader.namespace_extent_words),
+                        activation.namespace_extent_words.eq(reader.namespace_extent_words),
+                    ]
                 m.d.comb += [
                     reader.binding_valid.eq(runtime_live),
                     reader.binding_namespace.eq(runtime_namespace),
@@ -663,7 +680,7 @@ class ChurchCore(Elaboratable):
                                                    FaultType.THREAD_CONTEXT,
                                                    Mux(reader.error == 3,
                                                        FaultType.SEAL, FaultType.BOUNDS))),
-                            self.boot_fault_slot.eq(1),
+                            self.boot_fault_slot.eq(0 if self.runtime_namespace_v2 else 1),
                         ]
                 else:
                     with m.If(reader.fault):
@@ -683,14 +700,14 @@ class ChurchCore(Elaboratable):
                 with m.If(thread.fault):
                     m.d.sync += [
                         namespace_error.eq(thread.fault_type),
-                        self.boot_fault_slot.eq(2),
+                        self.boot_fault_slot.eq(1 if self.runtime_namespace_v2 else 2),
                     ]
                 with m.Elif(thread.done):
                     m.d.sync += self.boot_thread_validated.eq(1)
                 with m.If(activation.fault):
                     m.d.sync += [
                         namespace_error.eq(activation.fault_type),
-                        self.boot_fault_slot.eq(2),
+                        self.boot_fault_slot.eq(1 if self.runtime_namespace_v2 else 2),
                     ]
                 with m.Elif(activation.done):
                     m.d.sync += self.boot_thread_activated.eq(1)
@@ -1699,7 +1716,7 @@ class ChurchCore(Elaboratable):
                     boot_cap_wr_en.eq(1),
                     boot_cap_wr_addr.eq(15),
                     boot_cap_wr_data.eq(Cat(
-                        (Const(0x1a000001, 32) |
+                        (Const(0x1a000000 if self.runtime_namespace_v2 else 0x1a000001, 32) |
                          (reader.namespace_version << 16))[:32],
                         reader.namespace_base_byte,
                         cached_authority(reader.namespace_authority))),
@@ -3889,7 +3906,7 @@ class ChurchCore(Elaboratable):
             with m.If(activation.done & ~clear_all):
                 m.d.sync += [
                     active_thread_header.eq(thread.header),
-                    self.active_thread_slot.eq(2),
+                    self.active_thread_slot.eq(1 if self.runtime_namespace_v2 else 2),
                     self.active_thread_base.eq(activation.thread_base_byte),
                     self.active_thread_owned.eq(1),
                 ]

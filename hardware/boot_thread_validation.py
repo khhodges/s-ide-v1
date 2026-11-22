@@ -1,9 +1,10 @@
-"""Read-only slot-2 admission checks; no register restoration or activation.
+"""Read-only Boot.Thread checks; no register restoration or activation.
 
 The explicitly selected runtime mode consumes a validated Namespace/Thread
 binding, not versions discovered from mutable descriptors. Namespace metadata
 admission and keeping the binding valid for its image epoch belong upstream.
 The existing fixed-guard mode remains the default used by ChurchCore.
+namespace_v2 opts into slot 1 in the tail table; other modes retain slot 2.
 """
 from amaranth import *
 from .boot_pair_guard import BootPairGuard, validate_boot_guard
@@ -13,10 +14,14 @@ from .thread_design import THREAD_MIN_N_MINUS_6, THREAD_MAX_N_MINUS_6
 
 
 class BootThreadValidation(Elaboratable):
-    def __init__(self, *, expected_guard, capacity_words=16384, runtime_binding=False):
+    def __init__(self, *, expected_guard, capacity_words=16384, runtime_binding=False,
+                 namespace_v2=False):
         if capacity_words not in (16384, 32768):
             raise ValueError("Unsupported Thread admission memory capacity")
         self.capacity_words = capacity_words
+        if namespace_v2 and not runtime_binding:
+            raise ValueError("Namespace V2 Thread bootstrap requires runtime binding")
+        self.namespace_v2 = namespace_v2
         if runtime_binding:
             if expected_guard is not None:
                 raise ValueError("Runtime Thread admission cannot use a fixed boot guard")
@@ -30,6 +35,7 @@ class BootThreadValidation(Elaboratable):
         self.binding_epoch = Signal(32)
         self.start = Signal()
         self.namespace_slots = Signal(13)
+        self.namespace_extent_words = Signal(32)
         self.mem_addr = Signal(32)
         self.mem_en = Signal()
         self.mem_data = Signal(32)
@@ -59,9 +65,18 @@ class BootThreadValidation(Elaboratable):
         table_end = Signal(35)
         namespace_end = Signal(35)
         expected_thread_end = Signal(35)
+        extent = Signal(32)
+        if self.namespace_v2:
+            m.d.comb += [
+                table_end.eq(namespace_base + (extent << 2)),
+                namespace_end.eq(namespace_base + (extent << 2)),
+            ]
+        else:
+            m.d.comb += [
+                table_end.eq(namespace_base + (slots << 4)),
+                namespace_end.eq(namespace[32:64] + ((namespace[64:85] + 1) << 2)),
+            ]
         m.d.comb += [
-            table_end.eq(namespace_base + (slots << 4)),
-            namespace_end.eq(namespace[32:64] + ((namespace[64:85] + 1) << 2)),
             expected_thread_end.eq(thread[32:64] + ((thread[64:85] + 1) << 2)),
         ]
         if self.runtime_binding:
@@ -104,6 +119,7 @@ class BootThreadValidation(Elaboratable):
                         m.d.sync += [
                             namespace.eq(self.binding_namespace),
                             thread.eq(self.binding_thread), epoch.eq(self.binding_epoch),
+                            extent.eq(self.namespace_extent_words),
                         ]
                         m.next = "RUNTIME_BINDING"
                     else:
@@ -112,15 +128,18 @@ class BootThreadValidation(Elaboratable):
                 with m.If(cancelled):
                     fail(FaultType.THREAD_CONTEXT)
                 with m.Elif(
-                    (namespace[:16] != 1) | (namespace[25:27] != 1) |
-                    (thread[:32] & 0xfe00ffff != 0x02000002) |
+                    (namespace[:16] != (0 if self.namespace_v2 else 1)) |
+                    (namespace[25:27] != 1) |
+                    (thread[:32] & 0xfe00ffff !=
+                     (0x02000001 if self.namespace_v2 else 0x02000002)) |
                     (namespace[16:25] == 511) | (thread[16:25] == 511) |
                     (namespace[16:25] != namespace[85:94]) |
                     (thread[16:25] != thread[85:94])
                 ):
                     fail(FaultType.THREAD_CONTEXT)
                 with m.Elif(
-                    (slots < 3) | (namespace[32:34] != 0) |
+                    (slots < (2 if self.namespace_v2 else 3)) |
+                    (namespace[32:34] != 0) |
                     namespace[95] | (namespace_end > self.capacity_words * 4) |
                     (table_end > namespace_end) | (thread[32:34] != 0) |
                     thread[95] | (expected_thread_end > self.capacity_words * 4)
@@ -132,7 +151,9 @@ class BootThreadValidation(Elaboratable):
                 m.d.comb += self.mem_en.eq(~cancelled)
                 with m.Switch(index):
                     with m.Case(0, 1, 2, 3):
-                        m.d.comb += self.mem_addr.eq(namespace_base + 32 + (index << 2))
+                        m.d.comb += self.mem_addr.eq(
+                            (table_end - 32 if self.namespace_v2 else namespace_base + 32)
+                            + (index << 2))
                     with m.Case(4):
                         m.d.comb += self.mem_addr.eq(d[0] << 2)
                     with m.Case(5):
@@ -207,11 +228,16 @@ class BootThreadValidation(Elaboratable):
                     with m.Elif(guard.accepted):
                         m.next = "DESCRIPTOR_CHECK"
             with m.State("DESCRIPTOR_CHECK"):
+                if self.namespace_v2:
+                    body_outside = ((d[0] < 16) |
+                        ((d[0] + d[1][:21] + 1) > extent - (slots << 2)))
+                else:
+                    body_outside = ((d[0] << 2) < table_end)
                 with m.If(cancelled):
                     fail(FaultType.THREAD_CONTEXT)
                 with m.Elif(computed != d[2]):
                     fail(FaultType.SEAL)
-                with m.Elif(d[1][31] | ((d[0] << 2) < table_end) |
+                with m.Elif(d[1][31] | body_outside |
                             (d[0] >= self.capacity_words) | (d[1][:21] >= self.capacity_words) |
                             ((d[0] + d[1][:21]) >= self.capacity_words)):
                     fail(FaultType.BOUNDS)

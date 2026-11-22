@@ -12,10 +12,13 @@ from .ascending_authority import cached_authority
 
 class BootThreadActivation(Elaboratable):
     def __init__(self, *, expected_guard, capacity_words=16384,
-                 runtime_binding=False):
+                 runtime_binding=False, namespace_v2=False):
         if capacity_words not in (16384, 32768):
             raise ValueError("Unsupported Boot activation memory capacity")
         self.capacity_words = capacity_words
+        if namespace_v2 and not runtime_binding:
+            raise ValueError("Namespace V2 activation requires runtime binding")
+        self.namespace_v2 = namespace_v2
         if runtime_binding:
             if expected_guard is not None:
                 raise ValueError("Runtime activation cannot use a fixed Boot guard")
@@ -33,6 +36,7 @@ class BootThreadActivation(Elaboratable):
         self.entry_gt = Signal(32)
         self.resume = Signal()
         self.namespace_slots = Signal(13)
+        self.namespace_extent_words = Signal(32)
         self.mem_addr = Signal(32)
         self.mem_en = Signal()
         self.mem_data = Signal(32)
@@ -61,6 +65,7 @@ class BootThreadActivation(Elaboratable):
         armed = Signal()
         guard = Signal(18)
         namespace_base = Signal(32)
+        namespace_extent = Signal(32)
         gt = Signal(32)
         descriptor = Array(Signal(32) for _ in range(3))
         caps = Array(Signal(96) for _ in range(12))
@@ -96,6 +101,7 @@ class BootThreadActivation(Elaboratable):
                                  else Const(self.expected_guard, 18)),
                         namespace_base.eq(self.namespace_base_byte
                                           if self.runtime_binding else 0),
+                         namespace_extent.eq(self.namespace_extent_words),
                         row.eq(0), armed.eq(0), self.fault_type.eq(0),
                     ]
                     m.next = "HOME"
@@ -121,13 +127,18 @@ class BootThreadActivation(Elaboratable):
                     # authority; ordinary instruction type gates still apply.
                     m.d.sync += caps[row].eq(Cat(gt, Const(0, 64)))
                     m.next = "NEXT"
-                with m.Elif((gt[:16] == 0) | (gt[:16] >= slots)):
+                with m.Elif(((gt[:16] == 0) & Const(not self.namespace_v2)) |
+                            (gt[:16] >= slots)):
                     fail(FaultType.BOUNDS)
                 with m.Else():
                     m.d.sync += part.eq(0)
                     m.next = "DESCRIPTOR"
             with m.State("DESCRIPTOR"):
-                read(namespace_base + (gt[:16] << 4) + (part << 2))
+                if self.namespace_v2:
+                    read(namespace_base + (namespace_extent << 2) -
+                         ((gt[:16] + 1) << 4) + (part << 2))
+                else:
+                    read(namespace_base + (gt[:16] << 4) + (part << 2))
                 with m.If(armed & self.mem_valid):
                     m.d.sync += [descriptor[part].eq(self.mem_data), armed.eq(0)]
                     with m.If(part == 2):
@@ -179,7 +190,8 @@ class BootThreadActivation(Elaboratable):
                 m.d.comb += [
                     self.cr_en.eq(1), self.cr_addr.eq(12),
                     self.cr_data.eq(Cat(
-                        (Const(0x02000002, 32) | (guard[:9] << 16))[:32],
+                        (Const(0x02000001 if self.namespace_v2 else 0x02000002, 32) |
+                         (guard[:9] << 16))[:32],
                         (base << 2)[:32], cached_authority(authority))),
                 ]
                 m.next = "COMMIT_HEAP"
@@ -187,7 +199,8 @@ class BootThreadActivation(Elaboratable):
                 m.d.comb += [
                     self.cr_en.eq(1), self.cr_addr.eq(5),
                     self.cr_data.eq(Cat(
-                        (Const(0x32000002, 32) | (guard[:9] << 16))[:32],
+                        (Const(0x32000001 if self.namespace_v2 else 0x32000002, 32) |
+                         (guard[:9] << 16))[:32],
                         ((base + 18) << 2)[:32],
                         ((size - header[10:23] - 31).as_unsigned() |
                          ((guard[:9]) << 21))[:32])),
