@@ -124,7 +124,7 @@ def test_native_v2_core_led_writes_reads_and_denials(case):
     authority = 5 << 21 | (0 if case == "bounds" else 1)
     at = len(words) - 4 * 4  # V2 slot 3, not forward slot 3.
     words[at:at + 4] = [
-        address // 4, authority, integrity32(address // 4, authority), 0]
+        address, authority, integrity32(address, authority), 0]
     body = [
         2,
         encode_church(ChurchOpcode.LOAD, cr_dst=3, cr_src=6, imm=1 << 4),

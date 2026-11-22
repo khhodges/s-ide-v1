@@ -177,6 +177,16 @@ path is exercised; harness-driven consumption can also overstate native proof.
 hardware checks. State which actions the core executed and which the harness
 drove; a receiver-ready result alone is not an end-to-end Lazy Load result.
 
+Peripheral diagnostics must distinguish capability materialization from an
+actual device request before assigning a fault to the peripheral.
+
+**Why:** A disposable native LED probe faulted before its first device request;
+correcting the fixture, without changing RTL, allowed native execution to pass.
+
+**How to apply:** Capture the first fault's instruction/address, capability
+state and device bus activity together. An empty bus trace does not establish
+that the device decoder rejected an operation.
+
 **Blocker reporting rule (owner, 2026-11-22):** explain each hidden dependency
 separately and state its consequence for progress.
 
