@@ -80,6 +80,46 @@ timeout applies to image installation, not to future Lazy waits. Incomplete,
 malformed, wrong-digest or interrupted installation cannot release execution.
 No prior-image rollback, sender authentication or code provenance is claimed.
 
+## Genesis-directed IDE controller contract (design only)
+
+The owner selected the IDE, acting under their direction as Genesis, as the
+source of whole-image Boot metadata. This is an approved control boundary, not
+an implemented controller path or a claim of sender authentication.
+
+One IDE-directed install operation binds these values together before delivery:
+
+- the exact 131,072-byte image and its SHA-256 digest;
+- the 96-bit root Namespace GT and 32-bit Boot.Thread entry GT for that image;
+- the target bridge device/session and a unique operation identity.
+
+The IDE must initiate the operation under Genesis's direction. The server and
+bridge must preserve that authorization, target identity, immutable image,
+metadata and digest as one command; they must not substitute a newer image or
+metadata after queuing. The digest detects transfer/content mismatch; it is not
+the authorization proof.
+
+The receiver applies the metadata to the same installation epoch as CSI3 BEGIN.
+It hashes the actual received RAM, validates the Boot metadata against that RAM,
+and reports READY only after both checks succeed. START remains a separate,
+authorized operation for that admitted epoch. A new BEGIN, ABORT, transfer
+error or identity mismatch invalidates the old binding and leaves execution
+stopped; there is no promise to restore the previous image.
+
+**Unimplemented integration boundary:** CSI3 carries no Boot metadata. The
+candidate admission currently accepts it through separate controller inputs.
+The existing IDE `u` command and board bridge use a different, legacy image
+upload/reboot protocol, and `CandidateBoard` still instantiates the
+constructor-bound fixed-image top. Therefore the existing channel cannot be
+assumed to deliver CSI3 plus trusted metadata.
+
+Before implementation, specify how the Genesis-directed authorization remains
+verifiable through the IDE/server, paired bridge and FPGA. Server-to-bridge
+authentication or an image digest alone does not prove to the FPGA that
+metadata received over UART was authorized. Do not treat CSI3 payload bytes,
+the legacy upload, a development-mode unauthenticated request, or physical
+maintenance alone as the missing trust proof. This contract does not choose a
+wire encoding, cryptographic mechanism, or board-control design.
+
 ## Reproduction
 
 ```
