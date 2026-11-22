@@ -1,4 +1,10 @@
-"""Read-only slot-2 admission checks; no register restoration or activation."""
+"""Read-only slot-2 admission checks; no register restoration or activation.
+
+The explicitly selected runtime mode consumes a validated Namespace/Thread
+binding, not versions discovered from mutable descriptors. Namespace metadata
+admission and keeping the binding valid for its image epoch belong upstream.
+The existing fixed-guard mode remains the default used by ChurchCore.
+"""
 from amaranth import *
 from .boot_pair_guard import BootPairGuard, validate_boot_guard
 from .integrity32 import integrity32_amaranth
@@ -7,18 +13,28 @@ from .thread_design import THREAD_MIN_N_MINUS_6, THREAD_MAX_N_MINUS_6
 
 
 class BootThreadValidation(Elaboratable):
-    def __init__(self, *, expected_guard, capacity_words=16384):
+    def __init__(self, *, expected_guard, capacity_words=16384, runtime_binding=False):
         if capacity_words not in (16384, 32768):
             raise ValueError("Unsupported Thread admission memory capacity")
         self.capacity_words = capacity_words
-        validate_boot_guard(expected_guard)
+        if runtime_binding:
+            if expected_guard is not None:
+                raise ValueError("Runtime Thread admission cannot use a fixed boot guard")
+        else:
+            validate_boot_guard(expected_guard)
+        self.runtime_binding = runtime_binding
         self.expected_guard = expected_guard
+        self.binding_valid = Signal()
+        self.binding_namespace = Signal(96)
+        self.binding_thread = Signal(96)
+        self.binding_epoch = Signal(32)
         self.start = Signal()
         self.namespace_slots = Signal(13)
         self.mem_addr = Signal(32)
         self.mem_en = Signal()
         self.mem_data = Signal(32)
         self.mem_valid = Signal()
+        self.mem_error = Signal()  # request/response rejection; never successful data
         self.done = Signal()
         self.fault = Signal()
         self.fault_type = Signal(5)
@@ -31,11 +47,25 @@ class BootThreadValidation(Elaboratable):
 
     def elaborate(self, platform):
         m = Module()
-        m.submodules.guard = guard = BootPairGuard(expected_guard=self.expected_guard)
+        if not self.runtime_binding:
+            m.submodules.guard = guard = BootPairGuard(expected_guard=self.expected_guard)
         d = Array(Signal(32) for _ in range(4))
         index = Signal(range(9))
         armed = Signal()
         slots = Signal(13)
+        namespace, thread, epoch = Signal(96), Signal(96), Signal(32)
+        namespace_base = namespace[32:64] if self.runtime_binding else Const(0, 32)
+        cancelled = Signal()
+        table_end = Signal(35)
+        namespace_end = Signal(35)
+        expected_thread_end = Signal(35)
+        m.d.comb += [
+            table_end.eq(namespace_base + (slots << 4)),
+            namespace_end.eq(namespace[32:64] + ((namespace[64:85] + 1) << 2)),
+            expected_thread_end.eq(thread[32:64] + ((thread[64:85] + 1) << 2)),
+        ]
+        if self.runtime_binding:
+            m.d.comb += cancelled.eq(~self.binding_valid | (self.binding_epoch != epoch))
         computed = Signal(32)
         integrity32_amaranth(m, d[0], d[1], computed)
         size = Signal(15)
@@ -45,12 +75,19 @@ class BootThreadValidation(Elaboratable):
             size.eq(Const(1, 15) << (self.header[23:27] + 6)),
             caps.eq(size - 12),
             stack_start.eq(caps - self.header[10:23]),
-            guard.thread_stage.eq(1),
-            guard.observed_version.eq(d[1][21:30]),
         ]
+        if not self.runtime_binding:
+            m.d.comb += [
+                guard.thread_stage.eq(1), guard.observed_version.eq(d[1][21:30]),
+            ]
 
         def fail(code):
             m.d.sync += self.fault_type.eq(code)
+            if self.runtime_binding:
+                m.d.sync += [
+                    self.base_word.eq(0), self.authority.eq(0), self.header.eq(0),
+                    self.indicator.eq(0), self.entry_gt.eq(0), self.resume.eq(0),
+                ]
             m.next = "FAULT"
 
         with m.FSM():
@@ -63,12 +100,39 @@ class BootThreadValidation(Elaboratable):
                         self.indicator.eq(0), self.entry_gt.eq(0),
                         self.resume.eq(0),
                     ]
+                    if self.runtime_binding:
+                        m.d.sync += [
+                            namespace.eq(self.binding_namespace),
+                            thread.eq(self.binding_thread), epoch.eq(self.binding_epoch),
+                        ]
+                        m.next = "RUNTIME_BINDING"
+                    else:
+                        m.next = "READ"
+            with m.State("RUNTIME_BINDING"):
+                with m.If(cancelled):
+                    fail(FaultType.THREAD_CONTEXT)
+                with m.Elif(
+                    (namespace[:16] != 1) | (namespace[25:27] != 1) |
+                    (thread[:32] & 0xfe00ffff != 0x02000002) |
+                    (namespace[16:25] == 511) | (thread[16:25] == 511) |
+                    (namespace[16:25] != namespace[85:94]) |
+                    (thread[16:25] != thread[85:94])
+                ):
+                    fail(FaultType.THREAD_CONTEXT)
+                with m.Elif(
+                    (slots < 3) | (namespace[32:34] != 0) |
+                    namespace[95] | (namespace_end > self.capacity_words * 4) |
+                    (table_end > namespace_end) | (thread[32:34] != 0) |
+                    thread[95] | (expected_thread_end > self.capacity_words * 4)
+                ):
+                    fail(FaultType.BOUNDS)
+                with m.Else():
                     m.next = "READ"
             with m.State("READ"):
-                m.d.comb += self.mem_en.eq(1)
+                m.d.comb += self.mem_en.eq(~cancelled)
                 with m.Switch(index):
                     with m.Case(0, 1, 2, 3):
-                        m.d.comb += self.mem_addr.eq(32 + (index << 2))
+                        m.d.comb += self.mem_addr.eq(namespace_base + 32 + (index << 2))
                     with m.Case(4):
                         m.d.comb += self.mem_addr.eq(d[0] << 2)
                     with m.Case(5):
@@ -80,7 +144,9 @@ class BootThreadValidation(Elaboratable):
                     with m.Case(8):
                         m.d.comb += self.mem_addr.eq((d[0] + caps) << 2)
                 m.d.sync += armed.eq(1)
-                with m.If(armed & self.mem_valid):
+                with m.If(cancelled | self.mem_error):
+                    fail(FaultType.THREAD_CONTEXT)
+                with m.Elif(armed & self.mem_valid):
                     m.d.sync += armed.eq(0)
                     with m.Switch(index):
                         with m.Case(0, 1, 2):
@@ -121,17 +187,31 @@ class BootThreadValidation(Elaboratable):
                                 m.d.sync += [self.base_word.eq(d[0]), self.authority.eq(d[1])]
                                 m.next = "DONE"
             with m.State("VERSION_START"):
-                m.d.comb += guard.start.eq(1)
-                m.next = "VERSION_WAIT"
+                if self.runtime_binding:
+                    with m.If(cancelled):
+                        fail(FaultType.THREAD_CONTEXT)
+                    with m.Elif(d[1][21:30] != thread[16:25]):
+                        fail(FaultType.VERSION)
+                    with m.Elif(((d[0] << 2) != thread[32:64]) |
+                                (d[1] != thread[64:96])):
+                        fail(FaultType.THREAD_CONTEXT)
+                    with m.Else():
+                        m.next = "DESCRIPTOR_CHECK"
+                else:
+                    m.d.comb += guard.start.eq(1)
+                    m.next = "VERSION_WAIT"
             with m.State("VERSION_WAIT"):
-                with m.If(guard.fault):
-                    fail(guard.fault_type)
-                with m.Elif(guard.accepted):
-                    m.next = "DESCRIPTOR_CHECK"
+                if not self.runtime_binding:
+                    with m.If(guard.fault):
+                        fail(guard.fault_type)
+                    with m.Elif(guard.accepted):
+                        m.next = "DESCRIPTOR_CHECK"
             with m.State("DESCRIPTOR_CHECK"):
-                with m.If(computed != d[2]):
+                with m.If(cancelled):
+                    fail(FaultType.THREAD_CONTEXT)
+                with m.Elif(computed != d[2]):
                     fail(FaultType.SEAL)
-                with m.Elif(d[1][31] | (d[0] < (slots << 2)) |
+                with m.Elif(d[1][31] | ((d[0] << 2) < table_end) |
                             (d[0] >= self.capacity_words) | (d[1][:21] >= self.capacity_words) |
                             ((d[0] + d[1][:21]) >= self.capacity_words)):
                     fail(FaultType.BOUNDS)
@@ -139,7 +219,9 @@ class BootThreadValidation(Elaboratable):
                     m.d.sync += index.eq(4)
                     m.next = "READ"
             with m.State("HEADER_CHECK"):
-                with m.If(
+                with m.If(cancelled):
+                    fail(FaultType.THREAD_CONTEXT)
+                with m.Elif(
                     (self.header[27:32] != 31) | (self.header[8:10] != 2) |
                     (self.header[:8] != 12) |
                     (self.header[23:27] < THREAD_MIN_N_MINUS_6) |
@@ -152,7 +234,9 @@ class BootThreadValidation(Elaboratable):
                     m.d.sync += index.eq(5)
                     m.next = "READ"
             with m.State("INDICATOR_CHECK"):
-                with m.If(
+                with m.If(cancelled):
+                    fail(FaultType.THREAD_CONTEXT)
+                with m.Elif(
                     ~self.indicator[12] | (self.indicator[13:28] != 0) |
                     (self.indicator[:12] < stack_start + 2) |
                     (self.indicator[:12] > caps - 3) | (caps - 1 > 0xfff)
@@ -162,8 +246,11 @@ class BootThreadValidation(Elaboratable):
                     m.d.sync += [index.eq(6), self.resume.eq(self.indicator[:12] != caps - 3)]
                     m.next = "READ"
             with m.State("DONE"):
-                m.d.comb += self.done.eq(1)
-                m.next = "IDLE"
+                with m.If(cancelled):
+                    fail(FaultType.THREAD_CONTEXT)
+                with m.Else():
+                    m.d.comb += self.done.eq(1)
+                    m.next = "IDLE"
             with m.State("FAULT"):
                 m.d.comb += self.fault.eq(1)
                 m.next = "IDLE"
