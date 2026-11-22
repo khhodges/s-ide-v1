@@ -46,6 +46,14 @@ def _fixture():
     words = list(initial_words)
     code = list(compiled["words"])
     assert len(code) <= 1024
+    # Compiler output is portable. Bind only its declared C-list rows to this
+    # disposable application's Namespace, as the native-service fixture does.
+    app_self = 0x4a000005
+    device_gt = 0x32000007
+    data_gt = 0x12000008
+    assert code[0] & 0xff == 4
+    assert len(code) == 1 << (((code[0] >> 23) & 0xf) + 6)
+    code[-4:] = [app_self, 0, device_gt, data_gt]
     words[0x4000 // 4:0x4000 // 4 + len(code)] = code
     words[21] = (words[21] & ~0x1fffff) | (len(code) - 1)
     words[22] = integrity32(words[20], words[21])
@@ -60,11 +68,15 @@ def _fixture():
     data_base = 0x15000
     data_auth = 63
     target = 0x4a03000a
+    # The fault binding names a DIFFERENT, recovery-only Namespace. Requests
+    # originate in the application Namespace restored by ordinary startup.
+    app_namespace = 0x022e0001 | (words[5] << 64)
+    app_thread = 0x02070004
     data_words = [
-        initial_binding.namespace & 0xffffffff,
-        (initial_binding.namespace >> 32) & 0xffffffff,
-        (initial_binding.namespace >> 64) & 0xffffffff,
-        initial_binding.thread & 0xffffffff,
+        app_namespace & 0xffffffff,
+        (app_namespace >> 32) & 0xffffffff,
+        (app_namespace >> 64) & 0xffffffff,
+        app_thread,
         target,
     ]
     data_location = data_base // 4
@@ -72,10 +84,21 @@ def _fixture():
         data_location, data_auth, integrity32(data_location, data_auth), 0,
     ]
     words[data_location:data_location + len(data_words)] = data_words
+    words[2] = 7  # Occupied application slots beyond the self entry: 2..8.
+
+    assert app_namespace != initial_binding.namespace
+    assert app_thread != initial_binding.thread & 0xffffffff
+    assert words[4] == 0 and (words[5] >> 21) & 0x1ff == 46
+    assert (words[17] >> 21) & 0x1ff == (app_thread >> 16) & 0x1ff
+    assert words[20] * 4 == 0x4000
+    assert words[21] & 0x1fffff == len(code) - 1
+    assert words[0x3000 // 4 + 242] == app_self
+    assert words[0x3000 // 4 + 244] == app_self
+    assert code[-4:] == [app_self, 0, device_gt, data_gt]
 
     received_record = dict(
         make_record(0x12000),
-        namespace=initial_binding.namespace,
+        namespace=app_namespace,
         target=target,
     )
     image_digest = hashlib.sha256(struct.pack("<32768I", *words)).hexdigest()
@@ -160,6 +183,8 @@ def test_core_requests_and_receives_one_staged_lump():
                 f"service_writes={service_writes[-12:]}")
 
         transaction = ctx.get(dut.delivery.owner.transaction)
+        assert ctx.get(dut.delivery.owner.owner_namespace) == dut.received_record["namespace"]
+        assert ctx.get(dut.delivery.owner.owner_thread) == 0x02070004
         raw = struct.pack("<64I", *dut.received_record["words"])
 
         def command(op, selector, epoch, txn, length=0):
