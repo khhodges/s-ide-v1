@@ -7,9 +7,11 @@ from .msave import ChurchMSave
 
 
 class ChurchSave(Elaboratable):
-    def __init__(self, *, resident_word_locations=False, capacity_words=16384):
+    def __init__(self, *, resident_word_locations=False, capacity_words=16384,
+                 namespace_v2=False):
         self.resident_word_locations = resident_word_locations
         self.capacity_words = capacity_words
+        self.namespace_v2 = namespace_v2
         self.save_start = Signal()
         self.cr_src = Signal(4)
         self.cr_dst = Signal(4)
@@ -48,7 +50,8 @@ class ChurchSave(Elaboratable):
         MAX_CLIST_REG = 11
 
         u_msave = ChurchMSave(resident_word_locations=self.resident_word_locations,
-                             capacity_words=self.capacity_words)
+                             capacity_words=self.capacity_words,
+                             namespace_v2=self.namespace_v2)
         m.submodules.u_msave = u_msave
 
         dst_reg_latched = Signal(CAP_REG_LAYOUT)

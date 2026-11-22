@@ -442,7 +442,8 @@ class ChurchCore(Elaboratable):
                                 capacity_words=self.memory_bytes // 4)
         u_tperm = ChurchTperm()
         u_save = ChurchSave(resident_word_locations=self.ascending_boot,
-                           capacity_words=self.memory_bytes // 4)
+                           capacity_words=self.memory_bytes // 4,
+                           namespace_v2=self.runtime_namespace_v2)
         u_load = ChurchLoad()
 
         m.submodules.u_registers = EnableInserter(

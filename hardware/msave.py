@@ -4,13 +4,18 @@ from amaranth.lib.data import View
 from .hw_types import *
 from .layouts import GT_LAYOUT, CAP_REG_LAYOUT, WORD2_LAYOUT, LUMP_HEADER_LAYOUT
 from .integrity32 import integrity32_amaranth
+from .ns_gate import ChurchNSGate
 
 
 class ChurchMSave(Elaboratable):
-    def __init__(self, enable_seal_check=None, *, resident_word_locations=False, capacity_words=16384):
+    def __init__(self, enable_seal_check=None, *, resident_word_locations=False,
+                 capacity_words=16384, namespace_v2=False):
         self.enable_seal_check = enable_seal_check if enable_seal_check is not None else ENABLE_SEAL_CHECK
         self.resident_word_locations = resident_word_locations
         self.capacity_words = capacity_words
+        if namespace_v2 and not resident_word_locations:
+            raise ValueError("V2 SAVE requires resident word locations")
+        self.namespace_v2 = namespace_v2
         if resident_word_locations and not self.enable_seal_check:
             raise ValueError("guarded SAVE requires descriptor seal validation")
 
@@ -83,6 +88,17 @@ class ChurchMSave(Elaboratable):
             (ns_location_reg << 2) if self.resident_word_locations else ns_location_reg)
         ns_w1_reg = Signal(32)
         ns_w1_view = View(WORD2_LAYOUT, ns_w1_reg)
+
+        if self.namespace_v2:
+            m.submodules.ns_gate = ns_gate = ChurchNSGate(
+                enable_seal_check=self.enable_seal_check, namespace_v2=True,
+                capacity_words=self.capacity_words)
+            m.d.comb += [
+                ns_gate.gt_word0.eq(dst_view.word0_gt),
+                ns_gate.cr15_namespace.eq(namespace_reg),
+                ns_gate.mem_rd_data.eq(self.mem_rd_data),
+                ns_gate.mem_rd_valid.eq(self.mem_rd_valid),
+            ]
 
         if self.enable_seal_check:
             ns_integrity_reg = Signal(32)
@@ -159,7 +175,22 @@ class ChurchMSave(Elaboratable):
                     m.d.sync += fault_type_reg.eq(FaultType.BOUNDS)
                     m.next = "FAULT"
                 with m.Else():
-                    m.next = "FETCH_NS_LOC"
+                    m.next = "START_V2_GATE" if self.namespace_v2 else "FETCH_NS_LOC"
+
+            if self.namespace_v2:
+                with m.State("START_V2_GATE"):
+                    m.d.comb += ns_gate.ns_gate_start.eq(1)
+                    m.next = "WAIT_V2_GATE"
+                with m.State("WAIT_V2_GATE"):
+                    with m.If(ns_gate.ns_gate_fault):
+                        m.d.sync += fault_type_reg.eq(ns_gate.ns_gate_fault_type)
+                        m.next = "FAULT"
+                    with m.Elif(ns_gate.ns_gate_done):
+                        m.d.sync += [
+                            ns_location_reg.eq(ns_gate.raw_base),
+                            ns_w1_reg.eq(ns_gate.raw_w2),
+                        ]
+                        m.next = "CHECK_DESTINATION"
 
             with m.State("FETCH_NS_LOC"):
                 m.d.comb += [
@@ -243,6 +274,12 @@ class ChurchMSave(Elaboratable):
                     end.eq(object_base + (words << 2) - 1),
                     address.eq(home_base + (index_reg << 2)),
                 ]
+                allocation_invalid = words - 1 != ns_w1_view.limit_offset
+                if self.namespace_v2:
+                    allocation_invalid = (
+                        (allocation_invalid &
+                         (words - header.cc - 1 != ns_w1_view.limit_offset)) |
+                        (end >= self.capacity_words * 4))
                 with m.If(tuple_reg):
                     # Only SR.GTWork, the first reserved heap word. Verify the
                     # canonical Thread view; this is not general row-0 bypass.
@@ -276,7 +313,7 @@ class ChurchMSave(Elaboratable):
                         m.next = "WRITE_GT"
                 with m.Elif((header.magic != 31) | (header.typ == 3) | (header.n_minus_6 > 8) |
                           (header.cc == 0) | (header.cw + header.cc + 1 > words) |
-                          (words - 1 != ns_w1_view.limit_offset) |
+                          allocation_invalid |
                           (index_reg >= header.cc) | end[32] | address[32]):
                     m.d.sync += fault_type_reg.eq(FaultType.BOUNDS)
                     m.next = "FAULT"
@@ -304,6 +341,13 @@ class ChurchMSave(Elaboratable):
 
             with m.State("FAULT"):
                 m.next = "IDLE"
+
+        if self.namespace_v2:
+            with m.If(ns_gate.ns_gate_busy):
+                m.d.comb += [
+                    self.mem_rd_addr.eq(ns_gate.mem_addr),
+                    self.mem_rd_en.eq(ns_gate.mem_rd_en),
+                ]
 
         m.d.comb += [
             self.sub_busy.eq(~fsm.ongoing("IDLE")),

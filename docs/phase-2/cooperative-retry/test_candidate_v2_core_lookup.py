@@ -1,8 +1,8 @@
-"""Native V2 startup CALL, ordinary LOAD, nested CALL and RETURN over real RAM.
+"""Native V2 startup, LOAD/SAVE, nested CALL and RETURN over real RAM.
 
 The fixture supplies an already-verified binding, not UART/hash approval. No
 register writes, return targets or lookup-success signals are injected.
-SAVE, CHANGE, SWITCH, M-window/Mint and fault recovery are separate slices.
+CHANGE, SWITCH, M-window/Mint and fault recovery are separate slices.
 """
 import pytest
 from amaranth import Cat, Const, Module, Mux, Signal
@@ -17,9 +17,12 @@ from candidate_test_support import module, v2_boot_image
 
 @pytest.mark.parametrize("case", [
     "valid_256", "valid_512", "private_method", "method_bounds", "bad_allocation",
+    "save_256", "save_512", "save_row_zero", "save_no_s",
+    "save_bounds", "save_bad_allocation",
 ])
 def test_v2_native_lookup_and_call_return(case):
-    f = v2_boot_image(thread_words=512 if case == "valid_512" else 256,
+    saving = case.startswith("save_")
+    f = v2_boot_image(thread_words=512 if case.endswith("_512") else 256,
                       root_version=301, thread_version=419)
     words = list(f["words"])
     t = f["thread_base"] // 4
@@ -60,6 +63,29 @@ def test_v2_native_lookup_and_call_return(case):
         2, in_b, encode_church(ChurchOpcode.RETURN),
     ]
     words[b // 4 + 255] = bgt
+    save_target = b + 255 * 4
+    save_gt = (0x1a000015 if case == "save_no_s" else 0x3a000015) | (bv << 16)
+    if saving:
+        at = descriptor(20, a, (av << 21) | 252)
+        bt = descriptor(21, b, (bv << 21) |
+                        (252 if case == "save_bad_allocation" else 253))
+        save_index = {"save_row_zero": 0, "save_bounds": 2}.get(case, 1)
+        words[a // 4:a // 4 + 9] = [
+            (31 << 27) | (2 << 23) | (8 << 10) | 3,
+            2, first,
+            encode_church(ChurchOpcode.LOAD, cr_dst=2, cr_src=6, imm=0x10),
+            encode_church(ChurchOpcode.SAVE, cr_dst=0, cr_src=2, imm=save_index << 4),
+            encode_church(ChurchOpcode.LOAD, cr_dst=3, cr_src=6, imm=0x20),
+            encode_church(ChurchOpcode.CALL, cr_dst=3, imm=1),
+            after_return, encode_turing(TuringOpcode.BRANCH, imm=-1),
+        ]
+        words[a // 4 + 253:a // 4 + 256] = [agt, save_gt, bgt]
+        words[b // 4:b // 4 + 5] = [
+            (31 << 27) | (2 << 23) | (4 << 10) | 2,
+            2, encode_church(ChurchOpcode.LOAD, cr_dst=4, cr_src=6, imm=0x10),
+            in_b, encode_church(ChurchOpcode.RETURN),
+        ]
+        words[b // 4 + 254:b // 4 + 256] = [bgt, 0]
     original = tuple(words)
 
     memory = module("candidate_memory")
@@ -132,6 +158,9 @@ def test_v2_native_lookup_and_call_return(case):
                     # Ordinary mLoad clears G even when it is already zero.
                     # No other table field or authority value may be written.
                     assert value == descriptor_gbit_clears[address]
+                elif saving and address == save_target:
+                    assert case in ("save_256", "save_512")
+                    assert value == agt
                 else:
                     assert f["thread_base"] <= address < f["thread_base"] + count * 4
                 assert ctx.get(mem.commit_source) == 2
@@ -153,14 +182,23 @@ def test_v2_native_lookup_and_call_return(case):
         ctx.set(core.runtime_boot_thread, 0)
         expected_fault = {"private_method": FaultType.PERM_E,
                           "method_bounds": FaultType.BOUNDS,
-                          "bad_allocation": FaultType.BOUNDS}.get(case)
+                          "bad_allocation": FaultType.BOUNDS,
+                          "save_row_zero": FaultType.IMMUTABLE_SELF_CAP,
+                          "save_no_s": FaultType.PERM_S,
+                          "save_bounds": FaultType.BOUNDS,
+                          "save_bad_allocation": FaultType.BOUNDS}.get(case)
         for _ in range(2600):
             if ctx.get(core.fault_valid):
                 assert expected_fault is not None, (
                     case, ctx.get(core.fault), ctx.get(core.nia), retired)
                 assert ctx.get(core.fault) == expected_fault
-                assert retired == [4] and not commits
-                assert not ctx.get(core.boot_complete)
+                if saving:
+                    assert retired == [4, 8, a + 8, a + 12]
+                    assert ctx.get(core.nia) == a + 16
+                    assert not any(address == save_target for address, _ in commits)
+                else:
+                    assert retired == [4] and not commits
+                    assert not ctx.get(core.boot_complete)
                 assert at in runtime_reads
                 if case == "bad_allocation":
                     assert a + 4 not in runtime_reads
@@ -173,13 +211,20 @@ def test_v2_native_lookup_and_call_return(case):
                 retired.append(pc)
                 if pc == a + 12:
                     await tick()  # Commit LOAD's CR2 write before checking it.
-                    assert ctx.get(core.debug_cr_words[2][0]) == bgt, (
-                        "LOAD must select B from C-list row 1 before nested CALL")
-                if pc == a + 20:
+                    assert ctx.get(core.debug_cr_words[2][0]) == (save_gt if saving else bgt), (
+                        "LOAD must select B from C-list row 1")
+                if saving and pc == b + 8:
+                    await tick()
+                    assert ctx.get(core.debug_cr_words[4][0]) == agt, (
+                        "B must read back A's GT from the row written by native SAVE")
+                if pc == a + (28 if saving else 20):
                     await tick()  # Commit the post-RETURN IADD.
                     assert expected_fault is None
-                    assert retired == [4, 8, a + 8, a + 12, a + 16,
-                                       b + 8, b + 12, a + 20]
+                    expected_retired = (
+                        [4, 8, a + 8, a + 12, a + 16, a + 20, a + 24,
+                         b + 8, b + 12, b + 16, a + 28] if saving else
+                        [4, 8, a + 8, a + 12, a + 16, b + 8, b + 12, a + 20])
+                    assert retired == expected_retired
                     assert ctx.get(core.boot_complete)
                     assert ctx.get(core.debug_dr_words[3]) == 41
                     assert ctx.get(core.debug_dr_words[4]) == 53
@@ -190,6 +235,9 @@ def test_v2_native_lookup_and_call_return(case):
                     # cLoad restores A's identity as a Turing R+X code view.
                     assert [ctx.get(w) for w in core.debug_cr_words[14]][:2] == [
                         0x52000014 | (av << 16), a + 4]
+                    if saving:
+                        assert [(address, value) for address, value in commits
+                                if address == save_target] == [(save_target, agt)]
                     # These descriptors start with G clear, so the permitted
                     # clear stores are idempotent. Read back unchanged words;
                     # no table relocation or other authority update is allowed.
