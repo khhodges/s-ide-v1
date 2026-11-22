@@ -51,7 +51,7 @@ def test_v2_native_lookup_and_call_return(case):
         (31 << 27) | (2 << 23) | (6 << 10) | 2,
         method, first,
         encode_church(ChurchOpcode.LOAD, cr_dst=2, cr_src=6, imm=1),
-        encode_church(ChurchOpcode.CALL, cr_src=2, imm=1),
+        encode_church(ChurchOpcode.CALL, cr_dst=2, imm=1),
         after_return, encode_turing(TuringOpcode.BRANCH, imm=-1),
     ]
     words[a // 4 + 254:a // 4 + 256] = [agt, bgt]
