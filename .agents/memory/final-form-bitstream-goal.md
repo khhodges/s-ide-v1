@@ -140,6 +140,13 @@ defer it until functionality is proven.
 **Why:** The owner explicitly prioritized proving the architecture over
 completing potentially blocking infrastructure.
 
+The owner confirmed on 2026-11-22 that catalog-dependency cleanup is deferred
+and directed: "remain focused on the build."
+**Why:** Catalog housekeeping is not important to the owner at this stage and
+must not become a prerequisite to architecture/build progress.
+**How to apply:** Address functional production-build blockers first; revisit
+catalog imports only if they actually prevent the selected build or test.
+
 **How to apply:** Require only the observation and identity needed to test the
 functionality under review. Defer broader telemetry, provenance, or qualification
 work when it would block that proof, and report deferred items separately. Do not
