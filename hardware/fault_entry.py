@@ -121,8 +121,38 @@ class FaultBootBinding:
 
 
 class FaultEntry(Elaboratable):
-    def __init__(self, binding):
+    """Fixed binding by default; runtime mode consumes an admitted Boot binding.
+
+    Runtime inputs come from the trusted metadata validator, never faulting
+    software. The owner freezes fault/source inputs and maintains exclusive
+    memory custody. Activation acknowledgement is supplied by the core.
+    """
+    def __init__(self, binding=None, *, runtime_binding=False, memory_bytes=None):
+        if runtime_binding:
+            if binding is not None:
+                raise ValueError("Runtime fault entry cannot use a fixed Boot binding")
+            memory_bytes = 65536 if memory_bytes is None else memory_bytes
+        else:
+            if binding is None:
+                raise ValueError("Fixed fault entry requires a Boot binding")
+            if memory_bytes is not None and memory_bytes != binding.memory_bytes:
+                raise ValueError("Fault-entry memory aperture mismatch")
+            memory_bytes = binding.memory_bytes
+        if memory_bytes not in (65536, 131072):
+            raise ValueError("Unsupported fault-entry memory aperture")
         self.binding = binding
+        self.runtime_binding = runtime_binding
+        self.memory_bytes = memory_bytes
+        self.binding_valid = Signal()
+        self.binding_namespace = Signal(96)
+        self.binding_thread = Signal(96)
+        self.binding_thread_words = Signal(32)
+        self.binding_epoch = Signal(32)
+        self.image_epoch = Signal(32)
+        self.binding_words = Array(Signal(32, name=f"fault_binding_word_{i}")
+                                   for i in range(9))
+        self.bound_namespace = Signal(96)
+        self.bound_thread = Signal(96)
         for name in ("start", "safe", "owned", "busy", "freeze_source",
                      "release_source", "cleanup", "activate", "activated",
                      "activation_fault", "done", "catastrophic", "read_en",
@@ -145,28 +175,81 @@ class FaultEntry(Elaboratable):
     def elaborate(self, platform):
         m = Module()
         b = self.binding
-        base = (b.thread >> 32) & 0xffffffff
+        binding_geometry = Const(1)
+        binding_live = Const(1)
+        if self.runtime_binding:
+            thread_words, epoch = Signal(32), Signal(32)
+            checks_d = Array(Signal(32, name=f"fault_checked_word_{i}")
+                             for i in range(9))
+            root = self.bound_namespace
+            target = self.bound_thread
+            base = target[32:64]
+            checks_a = Array(
+                [root[32:64] + 16 + i * 4 for i in range(8)] + [base])
+            supported = Const(0)
+            for count in THREAD_SUPPORTED_BODY_WORDS:
+                supported = supported | (thread_words == count)
+            root_end, target_end = Signal(35), Signal(35)
+            target_size = Signal(22)
+            m.d.comb += [
+                root_end.eq(root[32:64] + ((root[64:85] + 1) << 2)),
+                target_end.eq(base + (thread_words << 2)),
+                target_size.eq(Const(1, 22) << (checks_d[8][23:27] + 6)),
+            ]
+            binding_live = (self.binding_valid & (self.binding_epoch == epoch) &
+                            (self.image_epoch == epoch))
+            binding_geometry = (
+                supported & (base[:2] == 0) & (target_end <= self.memory_bytes) &
+                (root[32:34] == 0) & (root_end <= self.memory_bytes) &
+                (root[64:85] >= 11) & ~root[95] & ~target[95] &
+                (root[:16] == 1) & (root[25:27] == 1) &
+                ((target[:32] & 0xfe00ffff) == 0x02000002) &
+                (root[16:25] != 511) & (target[16:25] != 511) &
+                (root[16:25] == root[85:94]) &
+                (target[16:25] == target[85:94]) &
+                (target[64:85] == thread_words - 1) &
+                (checks_d[0] == root[32:64] >> 2) & (checks_d[1] == root[64:96]) &
+                (checks_d[4] == base >> 2) & (checks_d[5] == target[64:96]) &
+                (checks_d[8][27:32] == 31) & (checks_d[8][8:10] == 2) &
+                (checks_d[8][:8] == 12) & (target_size == thread_words) &
+                (checks_d[8][10:23] > 0) &
+                (checks_d[8][10:23] < target_size - 30) &
+                ~((base < root[32:64] + 48) & (target_end > root[32:64] + 16)))
+        else:
+            base = (b.thread >> 32) & 0xffffffff
+            thread_words = b.thread_words
+            checks_a = Array(Const(a, 32) for a, _ in b.checks)
+            checks_d = Array(Const(d, 32) for _, d in b.checks)
+            m.d.comb += [
+                self.bound_namespace.eq(b.namespace), self.bound_thread.eq(b.thread),
+            ]
+        check_count = len(checks_a)
         source = self.thread[32:64]
         limit = self.thread[64:85]
         end = Signal(34)
         header, indicator = Signal(32), Signal(32)
         size, caps, lo = Signal(16), Signal(16), Signal(16)
         row = Signal(5)
-        index = Signal(range(len(b.checks)))
-        checks_a = Array(Const(a, 32) for a, _ in b.checks)
-        checks_d = Array(Const(d, 32) for _, d in b.checks)
+        index = Signal(range(check_count))
         overlap = Signal()
         m.d.comb += [
             end.eq(source + ((limit + 1) << 2)),
             size.eq(Const(1, 16) << (header[23:27] + 6)),
             caps.eq(size - 12), lo.eq(caps - header[10:23]),
-            overlap.eq((source < base + b.thread_words * 4) & (end > base)),
+            overlap.eq((source < base + thread_words * 4) & (end > base)),
         ]
         protected_overlap = Const(0)
-        for a, _ in b.checks:
+        for a in checks_a:
             protected_overlap = protected_overlap | ((source <= a) & (end > a))
-        stash = FaultStash(thread_base=base, thread_words=b.thread_words,
-                           memory_bytes=b.memory_bytes)
+        if self.runtime_binding:
+            stash = FaultStash(runtime_binding=True, memory_bytes=self.memory_bytes)
+            m.d.comb += [
+                stash.runtime_thread_base.eq(base),
+                stash.runtime_thread_words.eq(thread_words),
+            ]
+        else:
+            stash = FaultStash(thread_base=base, thread_words=thread_words,
+                               memory_bytes=self.memory_bytes)
         m.submodules.stash = ResetInserter(~self.busy)(stash)
         m.d.comb += [
             stash.thread_gt.eq(self.thread[:32]), stash.namespace_gt.eq(self.namespace[:32]),
@@ -191,10 +274,19 @@ class FaultEntry(Elaboratable):
             with m.State("IDLE"):
                 with m.If(self.start):
                     m.d.sync += [index.eq(0), row.eq(0), self.save_error.eq(0)]
+                    if self.runtime_binding:
+                        m.d.sync += [
+                            self.bound_namespace.eq(self.binding_namespace),
+                            self.bound_thread.eq(self.binding_thread),
+                            thread_words.eq(self.binding_thread_words),
+                            epoch.eq(self.binding_epoch),
+                            *[checks_d[i].eq(self.binding_words[i]) for i in range(9)],
+                        ]
                     m.next = "CHECK_SAFE"
             with m.State("CHECK_SAFE"):
                 with m.If(~self.safe | ~self.owned | overlap | protected_overlap |
-                          (source[:2] != 0) | (end > b.memory_bytes) |
+                          ~binding_geometry | ~binding_live |
+                          (source[:2] != 0) | (end > self.memory_bytes) |
                           (self.thread[25:32] != 1)):
                     m.next = "CATASTROPHIC"
                 with m.Else():
@@ -205,7 +297,7 @@ class FaultEntry(Elaboratable):
             with m.State("BIND_CHECK"):
                 with m.If(~self.read_valid | (self.read_data != checks_d[index])):
                     m.next = "CATASTROPHIC"
-                with m.Elif(index == len(b.checks) - 1):
+                with m.Elif(index == check_count - 1):
                     m.next = "STASH_START"
                 with m.Else():
                     m.d.sync += index.eq(index + 1)
@@ -353,4 +445,19 @@ class FaultEntry(Elaboratable):
         # The final memory mux must suppress writes when safe is false.
         with m.If(~self.safe):
             m.d.comb += [self.write_en.eq(0), self.read_en.eq(0)]
+        if self.runtime_binding:
+            # Invalidation wins even on a write/activation/completion edge.
+            # A restored valid signal cannot restart an interrupted recovery.
+            aborted = Signal()
+            abort = ~fsm.ongoing("IDLE") & (~binding_live | ~self.safe)
+            with m.If(abort):
+                m.d.sync += aborted.eq(1)
+            with m.If(abort | aborted):
+                m.d.comb += [
+                    self.read_en.eq(0), self.write_en.eq(0),
+                    self.activate.eq(0), self.cleanup.eq(0), self.done.eq(0),
+                    self.evidence_ready.eq(0), self.release_source.eq(0),
+                    self.freeze_source.eq(1), self.busy.eq(1),
+                    self.catastrophic.eq(1),
+                ]
         return m
