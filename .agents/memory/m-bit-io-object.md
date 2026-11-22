@@ -48,6 +48,21 @@ SecurityRegulator mediation. Do not provision raw M-control into Amoeba to
 enable SWITCH. Older provisioning/Namespace-custody statements below are
 historical where they conflict with this rule.
 
+The M-control capability itself is the authority for a trusted program to
+change M-register state and perform ISA-protected operations. Do not add a
+parallel per-image recipient list or runtime M-metadata frame.
+
+**Why:** The owner clarified on 2026-11-22: “M is a register control that
+allows trusted programes holding the M capability to do things the ISA
+prevents,” and rejected extra baggage. This supersedes the proposed CSI4
+recipient-record contract; that contract was approved for review, not
+implementation.
+
+**How to apply:** Keep Genesis as the issuer and the M capability as the
+authorization. Do not create a second identity grant to decide who may use
+that capability. Review any existing additional code-identity gate separately
+before changing it.
+
 SecurityRegulator must include a GT-version increment method alongside its
 B-bit methods, as a software companion to the Phase 2 Thread-reset rule.
 
