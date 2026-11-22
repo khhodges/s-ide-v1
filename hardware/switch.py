@@ -9,13 +9,20 @@ from amaranth.lib.data import View
 from .hw_types import FaultType
 from .layouts import CAP_REG_LAYOUT, WORD2_LAYOUT, COND_FLAGS_LAYOUT
 from .mload import ChurchMLoad
+from shared.namespace_header import (
+    NAMESPACE_HEADER_V2_TAG, NAMESPACE_HEADER_V2_WORDS, SEAL_START_WORD,
+)
 
 
 class ChurchSwitch(Elaboratable):
-    def __init__(self, *, resident_word_locations=False, capacity_words=16384):
+    def __init__(self, *, resident_word_locations=False, capacity_words=16384,
+                 namespace_v2=False):
         if capacity_words not in (16384, 32768):
             raise ValueError("Unsupported SWITCH memory capacity")
         self.resident_word_locations = resident_word_locations
+        if namespace_v2 and not resident_word_locations:
+            raise ValueError("V2 SWITCH requires resident word locations")
+        self.namespace_v2 = namespace_v2
         self.capacity_words = capacity_words
         self.switch_start = Signal()
         self.cr_src = Signal(4)
@@ -67,27 +74,29 @@ class ChurchSwitch(Elaboratable):
             ]
         m.submodules.load = load = ChurchMLoad(enable_seal_check=True,
             resident_word_locations=self.resident_word_locations,
-            capacity_words=self.capacity_words)
+            capacity_words=self.capacity_words, namespace_v2=self.namespace_v2)
+        self.model_load = load
         src = Signal(CAP_REG_LAYOUT)
         namespace = Signal(CAP_REG_LAYOUT)
         row = Signal(32)
         code = Signal(5)
         armed = Signal()
         header = Signal(32)
-        metadata_word = Signal(2)
+        metadata_words = NAMESPACE_HEADER_V2_WORDS if self.namespace_v2 else 4
+        metadata_word = Signal(range(metadata_words))
         allocation_words = Signal(33)
         candidate = View(CAP_REG_LAYOUT, self.incoming_namespace)
         sw = View(WORD2_LAYOUT, View(CAP_REG_LAYOUT, src).word2_w2)
         cw = View(WORD2_LAYOUT, candidate.word2_w2)
         nw = View(WORD2_LAYOUT, View(CAP_REG_LAYOUT, namespace).word2_w2)
-        # mLoad's historical interface expresses its NS bound in slots.
-        # Adapt this internal input only; architectural CR15 stays word-based.
+        # Preserve the historical adapter outside V2. Resident V2 mLoad
+        # consumes the architectural word bound without another conversion.
         lookup_namespace = Signal(CAP_REG_LAYOUT)
         lookup = View(CAP_REG_LAYOUT, lookup_namespace)
         lw = View(WORD2_LAYOUT, lookup.word2_w2)
         m.d.comb += [
             lookup_namespace.eq(namespace),
-            lw.limit_offset.eq(nw.limit_offset >> 2),
+            lw.limit_offset.eq(nw.limit_offset if self.namespace_v2 else nw.limit_offset >> 2),
             load.sub_index.eq(row), load.sub_validate_only.eq(1),
             load.cr_rd_data.eq(src), load.cr15_namespace.eq(lookup_namespace),
             load.mem_rd_data.eq(self.mem_rd_data),
@@ -96,6 +105,13 @@ class ChurchSwitch(Elaboratable):
             self.m_consume_target.eq(3), self.fault_type.eq(code),
             allocation_words.eq(Const(1, 33) << (header[23:27] + 13)),
         ]
+        if self.namespace_v2:
+            table_offset = Signal(33)
+            table_base = Signal(35)
+            m.d.comb += [
+                table_offset.eq(allocation_words - (header[10:23] << 2)),
+                table_base.eq(candidate.word1_location + (table_offset << 2)),
+            ]
 
         def fail(kind):
             m.d.sync += code.eq(kind)
@@ -136,7 +152,7 @@ class ChurchSwitch(Elaboratable):
                     m.next = "CANDIDATE"
             with m.State("CANDIDATE"):
                 with m.If((candidate.word0_gt.gt_type != 1) |
-                          (candidate.word0_gt.slot_id == 0) |
+                          ((candidate.word0_gt.slot_id == 0) & Const(not self.namespace_v2)) |
                           cw.f_flag | (candidate.word1_location[:2] != 0) |
                           (cw.limit_offset < 11) | (cw.limit_offset[:2] != 3) |
                           ((candidate.word1_location + (cw.limit_offset << 2) + 3) >
@@ -150,8 +166,8 @@ class ChurchSwitch(Elaboratable):
                 m.d.sync += armed.eq(1)
                 with m.If(armed & self.mem_rd_valid):
                     m.d.sync += [armed.eq(0), header.eq(self.mem_rd_data)]
-                    # Ascending slot-0 metadata: magic, Namespace type,
-                    # table count N, zero cc, supported allocation exponent.
+                    # Shared Word-0 fields: magic, Namespace type, slot count,
+                    # zero cc and supported allocation exponent.
                     with m.If((self.mem_rd_data[27:32] != 31) |
                               (self.mem_rd_data[8:10] != 1) |
                               (self.mem_rd_data[:8] != 0) |
@@ -161,9 +177,15 @@ class ChurchSwitch(Elaboratable):
                     with m.Else():
                         m.next = "GEOMETRY"
             with m.State("GEOMETRY"):
+                invalid_v2_geometry = Const(0)
+                if self.namespace_v2:
+                    invalid_v2_geometry = (
+                        ((header[10:23] << 2) + NAMESPACE_HEADER_V2_WORDS > allocation_words) |
+                        ((candidate.word1_location + (allocation_words << 2)) >
+                         self.capacity_words * 4))
                 with m.If((cw.limit_offset >= allocation_words) |
                           ((candidate.word1_location + (allocation_words << 2)) >
-                           0x100000000)):
+                           0x100000000) | invalid_v2_geometry):
                     fail(FaultType.BOUNDS)
                 with m.Else():
                     m.d.sync += metadata_word.eq(1)
@@ -176,13 +198,27 @@ class ChurchSwitch(Elaboratable):
                 m.d.sync += armed.eq(1)
                 with m.If(armed & self.mem_rd_valid):
                     m.d.sync += armed.eq(0)
-                    with m.If(((metadata_word == 1) &
+                    if self.namespace_v2:
+                        invalid_metadata = (
+                            ((metadata_word == 1) & (self.mem_rd_data != NAMESPACE_HEADER_V2_TAG)) |
+                            ((metadata_word == 2) & (self.mem_rd_data != candidate.word1_location)) |
+                            ((metadata_word == 3) & (self.mem_rd_data != table_offset)) |
+                            ((metadata_word == 4) &
+                             ((self.mem_rd_data[:2] != 0) |
+                              (self.mem_rd_data < candidate.word1_location +
+                               NAMESPACE_HEADER_V2_WORDS * 4) |
+                              (self.mem_rd_data >= table_base))) |
+                            ((metadata_word == 5) & (self.mem_rd_data != SEAL_START_WORD)) |
+                            ((metadata_word >= SEAL_START_WORD) & (self.mem_rd_data != 0)))
+                    else:
+                        invalid_metadata = (((metadata_word == 1) &
                                (self.mem_rd_data != candidate.word1_location)) |
                               ((metadata_word == 2) &
                                (self.mem_rd_data >= header[10:23])) |
-                              ((metadata_word == 3) & (self.mem_rd_data != 0))):
+                              ((metadata_word == 3) & (self.mem_rd_data != 0)))
+                    with m.If(invalid_metadata):
                         fail(FaultType.BOUNDS)
-                    with m.Elif(metadata_word == 3):
+                    with m.Elif(metadata_word == metadata_words - 1):
                         m.next = "HANDOFF"
                     with m.Else():
                         m.d.sync += metadata_word.eq(metadata_word + 1)

@@ -484,7 +484,8 @@ class ChurchCore(Elaboratable):
                     (((self.expected_boot_guard or 0) & 0x1FF) << 16)))
             u_switch = ChurchSwitch(
                 resident_word_locations=self.ascending_boot,
-                capacity_words=self.memory_bytes // 4)
+                capacity_words=self.memory_bytes // 4,
+                namespace_v2=self.runtime_namespace_v2)
             self.model_change = u_change
             u_eloadcall = ChurchELoadCall()
             u_xloadlambda = ChurchXLoadLambda()
