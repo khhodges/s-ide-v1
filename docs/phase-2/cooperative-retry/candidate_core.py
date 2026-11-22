@@ -206,3 +206,45 @@ This does not authenticate the image sender or bypass normal guarded boot.
             m.d.comb += [d.enabled.eq(self.admission.runtime_allowed),
                          d.epoch.eq(self.admission.admitted_epoch)]
         return m
+
+
+class CandidateRuntimeCoreTop(Elaboratable):
+    """Received-image admission and core with no constructor-bound application.
+
+    Trusted controller metadata enters admission before BEGIN. The existing
+    transport supplies its maintenance precondition; sender authentication and
+    Lazy Load/service integration are deliberately outside this composition.
+    """
+    def __init__(self, *, clock_hz=25_000_000):
+        self.admission = CandidateAdmission(clock_hz=clock_hz, runtime_binding=True)
+        self.bridge = CandidateCoreBridge(
+            self.admission.memory, runtime_metadata=self.admission.metadata)
+        self.core = self.bridge.core
+        self.start_pending = Signal()
+        self.start_epoch = Signal(32)
+
+    def elaborate(self, platform):
+        m = Module()
+        m.submodules.admission = admission = self.admission
+        m.submodules.bridge = bridge = self.bridge
+        ctl, metadata = admission.control, admission.metadata
+        binding_live = (
+            metadata.valid & (metadata.bound_epoch == ctl.epoch) &
+            (admission.admitted_epoch == ctl.epoch) &
+            ~ctl.begin_accepted & ~ctl.abort)
+        m.d.comb += [
+            bridge.held.eq(ctl.execution_reset | ~binding_live),
+            bridge.start.eq(
+                self.start_pending & ~bridge.held & binding_live &
+                (self.start_epoch == ctl.epoch)),
+        ]
+        # START is accepted before the execution-domain reset is released.
+        # Keep precisely that accepted epoch for the following core edge.
+        # This register lives outside the core domain that held resets.
+        with m.If(~binding_live):
+            m.d.sync += [self.start_pending.eq(0), self.start_epoch.eq(0)]
+        with m.Elif(ctl.start_accepted):
+            m.d.sync += [self.start_pending.eq(1), self.start_epoch.eq(ctl.epoch)]
+        with m.Else():
+            m.d.sync += self.start_pending.eq(0)
+        return m
