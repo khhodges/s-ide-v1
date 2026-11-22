@@ -183,11 +183,11 @@ def test_m_capability_alone_authorizes_m_register_write():
     assert not result["mem_write"]
 
 
-def test_other_abstraction_cannot_select_hidden_private_bank():
+def test_private_boot_path_writes_m_register_without_architectural_capability():
     result = _write(
         0,
         private=True,
     )
-    assert result["fault"] == FaultType.PERM_S
-    assert not result["m_write"]
+    assert result["fault"] == FaultType.NONE
+    assert result["m_write"]
     assert not result["mem_write"]

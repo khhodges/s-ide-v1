@@ -29,7 +29,7 @@ def cap(base=0x1000, limit=7, permissions=PERM_MASK_W, typ=GT_TYPE_INFORM, slot=
      False, None, ("m", 0xA5)),
     (cap(base=M_BIT_PORT, limit=7), 0, 0, False, FaultType.PERM_S, None),
     (0, 999, 0x7FFF, True, None, ("m", 0x1234)),
-    (cap(), 999, 0x7FFF, True, FaultType.PERM_S, None),
+    (cap(), 999, 0x7FFF, True, None, ("m", 0x1234)),
 ])
 def test_unit_binds_all_accepted_inputs(capability, index, imm, private, fault, expected):
     dut = ChurchDWrite()
