@@ -110,6 +110,10 @@ def test_v2_native_lookup_and_call_return(case):
 
     async def bench(ctx):
         retired, commits, runtime_reads = [], [], []
+        descriptor_gbit_clears = {
+            address: original[address // 4] & ~(1 << 30)
+            for address in (at + 4, bt + 4)
+        }
 
         async def tick():
             assert not ctx.get(core.fault_catastrophic)
@@ -123,9 +127,15 @@ def test_v2_native_lookup_and_call_return(case):
             assert requests <= 1
             if ctx.get(mem.commit):
                 address = ctx.get(mem.commit_address)
-                assert f["thread_base"] <= address < f["thread_base"] + count * 4
+                value = ctx.get(mem.commit_data)
+                if address in descriptor_gbit_clears:
+                    # Ordinary mLoad clears G even when it is already zero.
+                    # No other table field or authority value may be written.
+                    assert value == descriptor_gbit_clears[address]
+                else:
+                    assert f["thread_base"] <= address < f["thread_base"] + count * 4
                 assert ctx.get(mem.commit_source) == 2
-                commits.append((address, ctx.get(mem.commit_data)))
+                commits.append((address, value))
             await ctx.tick()
 
         ctx.set(core.runtime_boot_namespace, f["root"])
@@ -176,8 +186,9 @@ def test_v2_native_lookup_and_call_return(case):
                     # cLoad must restore A's E identity and code base on RETURN.
                     assert [ctx.get(w) for w in core.debug_cr_words[14]][:2] == [
                         0x42000014 | (av << 16), a + 4]
-                    # Read back table bytes; ordinary lookups must not relocate
-                    # or rewrite the V2 table or header.
+                    # These descriptors start with G clear, so the permitted
+                    # clear stores are idempotent. Read back unchanged words;
+                    # no table relocation or other authority update is allowed.
                     for address in (0, at, at + 4, at + 8, bt, bt + 4, bt + 8):
                         ctx.set(mem.inspect.address, address)
                         ctx.set(mem.inspect.read, 1)
