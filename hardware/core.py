@@ -72,7 +72,9 @@ class ChurchCore(Elaboratable):
                  m_control_recipients=None):
         if memory_bytes not in (65536, 131072):
             raise ValueError("Unsupported core memory aperture")
-        if checked_memory and (iot_profile or fault_boot_binding is None):
+        if checked_memory and (iot_profile or
+                               (fault_boot_binding is None and not
+                                (runtime_boot and runtime_fault_recovery))):
             raise ValueError("Checked memory requires explicit trusted Boot binding")
         if fault_boot_binding is not None and fault_boot_binding.memory_bytes != memory_bytes:
             raise ValueError("Fault Boot binding memory aperture mismatch")

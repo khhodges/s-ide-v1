@@ -19,17 +19,34 @@ from .candidate_service import CandidateService
 
 
 class CandidateCoreBridge(Elaboratable):
-    """Connect a one-cycle checked fabric to a trusted, reset-held core."""
-    def __init__(self, memory, binding, service=None, *, m_control_recipients=None):
-        if binding.memory_bytes != ALLOCATION_BYTES:
+    """Connect checked RAM to fixed Boot or an opt-in runtime metadata binding.
+
+    Runtime metadata is owned/admitted upstream while held. Releasing held
+    only releases reset; start is the separate authorized START operation.
+    This bridge does not authenticate, receive or certify an installed image.
+    """
+    def __init__(self, memory, binding=None, service=None, *,
+                 m_control_recipients=None, runtime_metadata=None):
+        runtime = runtime_metadata is not None
+        if runtime and (binding is not None or service is not None or
+                        m_control_recipients is not None):
+            raise ValueError("Runtime bridge excludes fixed image/service configuration")
+        if not runtime and (binding is None or binding.memory_bytes != ALLOCATION_BYTES):
             raise ValueError("Candidate requires explicit 128 KiB Boot binding")
         self.memory, self.binding = memory, binding
+        self.runtime_metadata = runtime_metadata
         self.service = service
-        self.core = ChurchCore(expected_boot_guard=binding.boot_guard,
+        if runtime:
+            self.core = ChurchCore(
+                runtime_boot=True, runtime_fault_recovery=True,
+                checked_memory=True, memory_bytes=ALLOCATION_BYTES)
+        else:
+            self.core = ChurchCore(expected_boot_guard=binding.boot_guard,
                               fault_boot_binding=binding,
                               checked_memory=True, memory_bytes=ALLOCATION_BYTES,
                               m_control_recipients=m_control_recipients)
         self.held = Signal(init=1)
+        self.start = Signal()
         self.protocol_error = Signal()
         self.unsupported_mmio = Signal()
 
@@ -47,11 +64,24 @@ class CandidateCoreBridge(Elaboratable):
         previous = Signal(32, init=0xffffffff)
         rom_selected = Signal()
         active = ~self.held & ~core.fault_catastrophic
+        if self.runtime_metadata is not None:
+            metadata = self.runtime_metadata
+            m.d.comb += [
+                core.runtime_boot_start.eq(active & self.start),
+                core.runtime_boot_binding_valid.eq(metadata.valid),
+                core.runtime_boot_namespace.eq(metadata.bound_namespace),
+                core.runtime_boot_thread.eq(metadata.bound_thread),
+                core.runtime_boot_binding_epoch.eq(metadata.bound_epoch),
+                core.runtime_boot_image_epoch.eq(metadata.image_epoch),
+                *[core.runtime_boot_binding_words[i].eq(metadata.bound_words[i])
+                  for i in range(9)],
+            ]
         rom_address = core.imem_addr < _WUKONG_BOOT_WINDOW_BYTES
         m.d.candidate_execution += [
             boot_sent.eq(1), previous.eq(core.imem_addr), rom_selected.eq(rom_address)]
         m.d.comb += [
-            core.boot_start.eq(active & ~boot_sent),
+            core.boot_start.eq(
+                active & ~boot_sent if self.runtime_metadata is None else 0),
             core.halt_req.eq(self.held),
             core.defer_fault_reset.eq(1),
             rom.addr.eq(core.imem_addr[2:12]),
@@ -136,8 +166,11 @@ class CandidateCoreBridge(Elaboratable):
         # stores precede the staging receiver, and no writes are posted.
         # FaultEntry's core mux owns the CPU lanes during stashing. Individual
         # denied operations still fail via the real grant/response interface.
+        # Runtime cancellation can raise catastrophic combinationally when
+        # safe drops. Do not feed that output back into its custody input.
         m.d.comb += core.fault_memory_safe.eq(
-            active & mem.cpu_enabled & ~mem.maintenance)
+            (active if self.runtime_metadata is None else ~self.held) &
+            mem.cpu_enabled & ~mem.maintenance)
         return m
 
 
