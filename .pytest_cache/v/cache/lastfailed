@@ -1,3 +1,6 @@
 {
-  "tests/server/test_save_realignment_handoff.py::test_save_callback_reaches_executed_revision": true
+  "tests/server/test_save_realignment_handoff.py::test_save_callback_reaches_executed_revision": true,
+  "docs/phase-2/cooperative-retry/test_candidate_runtime_core_boot.py::test_runtime_core_cold_boot[relocated_32k]": true,
+  "docs/phase-2/cooperative-retry/test_candidate_runtime_core_boot.py::test_runtime_core_cold_boot[relocated_64k]": true,
+  "docs/phase-2/cooperative-retry/test_candidate_runtime_core_boot.py::test_runtime_core_cold_boot[full_128k]": true
 }

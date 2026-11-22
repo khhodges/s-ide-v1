@@ -59,9 +59,13 @@ class ChurchCore(Elaboratable):
     It never enters the historical
     bootstrap states or falls back after failure. Omission preserves existing
     historical callers; it does not select or support an ascending image.
+    runtime_boot opts into controller-bound cold boot without a fixed guard.
+    Controller authentication, image verification/write custody and runtime
+    fault recovery are not implemented by that opt-in interface.
     """
 
     def __init__(self, iot_profile=False, *, expected_boot_guard=None,
+                 runtime_boot=False,
                  monitor_clear_enabled=False, fault_boot_binding=None,
                  checked_memory=False, memory_bytes=65536,
                  m_control_recipients=None):
@@ -90,7 +94,15 @@ class ChurchCore(Elaboratable):
         self.monitor_clear = Signal()
         if expected_boot_guard is not None:
             validate_boot_guard(expected_boot_guard)
+        if runtime_boot and expected_boot_guard is not None:
+            raise ValueError("Runtime Boot cannot use a fixed expected guard")
+        if runtime_boot and iot_profile:
+            raise ValueError("Runtime Boot requires the full core profile")
+        if runtime_boot and fault_boot_binding is not None:
+            raise ValueError("Runtime Boot is separate from fixed fault-entry binding")
         self.expected_boot_guard = expected_boot_guard
+        self.runtime_boot = runtime_boot
+        self.ascending_boot = expected_boot_guard is not None or runtime_boot
         if fault_boot_binding is not None and (
                 iot_profile or fault_boot_binding.boot_guard != expected_boot_guard):
             raise ValueError("Fault Boot binding does not match the core profile")
@@ -149,6 +161,14 @@ class ChurchCore(Elaboratable):
         self.clist_wr_en = Signal()
 
         self.boot_start = Signal()
+        # Runtime Boot consumes controller-supplied binding metadata. The
+        # separate start input represents the controller's authorized START.
+        self.runtime_boot_start = Signal()
+        self.runtime_boot_binding_valid = Signal()
+        self.runtime_boot_namespace = Signal(96)
+        self.runtime_boot_thread = Signal(96)
+        self.runtime_boot_binding_epoch = Signal(32)
+        self.runtime_boot_image_epoch = Signal(32)
         self.boot_state = Signal(4)
         self.boot_complete = Signal()
 
@@ -401,7 +421,7 @@ class ChurchCore(Elaboratable):
         u_call = ChurchCall()
         u_return = ChurchReturn()
         u_tperm = ChurchTperm()
-        u_save = ChurchSave(resident_word_locations=self.expected_boot_guard is not None,
+        u_save = ChurchSave(resident_word_locations=self.ascending_boot,
                            capacity_words=self.memory_bytes // 4)
         u_load = ChurchLoad()
 
@@ -415,14 +435,14 @@ class ChurchCore(Elaboratable):
         m.submodules.u_save = _rst(u_save)
         m.submodules.u_load = _rst(u_load)
         u_shared_mload = ChurchMLoad(
-            resident_word_locations=self.expected_boot_guard is not None,
+            resident_word_locations=self.ascending_boot,
             capacity_words=self.memory_bytes // 4)
         m.submodules.u_shared_mload = _rst(u_shared_mload)
         u_dread = ChurchDRead()
         u_dwrite = ChurchDWrite(monitor_clear_enabled=self.monitor_clear_enabled)
         m.d.comb += self.monitor_clear.eq(u_dwrite.monitor_clear)
         u_cload = ChurchCLoad(
-            resident_word_locations=self.expected_boot_guard is not None,
+            resident_word_locations=self.ascending_boot,
             capacity_words=self.memory_bytes // 4)
 
         if self.iot_profile:
@@ -435,11 +455,11 @@ class ChurchCore(Elaboratable):
             u_lambda = ChurchLambda()
             u_change = ChurchChange(
                 capacity_words=self.memory_bytes // 4,
-                resident_word_locations=self.expected_boot_guard is not None,
+                resident_word_locations=self.ascending_boot,
                 system_thread_gt=(0x02000002 |
                     (((self.expected_boot_guard or 0) & 0x1FF) << 16)))
             u_switch = ChurchSwitch(
-                resident_word_locations=self.expected_boot_guard is not None,
+                resident_word_locations=self.ascending_boot,
                 capacity_words=self.memory_bytes // 4)
             self.model_change = u_change
             u_eloadcall = ChurchELoadCall()
@@ -504,7 +524,16 @@ class ChurchCore(Elaboratable):
         resume_start = Signal()
         early_fault_reported = Signal()
         early_fault_event = Signal()
-        if self.expected_boot_guard is not None:
+        runtime_namespace = Signal(96)
+        runtime_thread = Signal(96)
+        runtime_epoch = Signal(32)
+        runtime_live = Signal(init=1)
+        if self.runtime_boot:
+            m.d.comb += runtime_live.eq(
+                self.runtime_boot_binding_valid &
+                (self.runtime_boot_image_epoch == runtime_epoch) &
+                (self.runtime_boot_binding_epoch == runtime_epoch))
+        if self.ascending_boot:
             with m.If(clear_all):
                 m.d.sync += active_thread_header.eq(0)
             with m.Elif(u_change.change_complete):
@@ -514,7 +543,7 @@ class ChurchCore(Elaboratable):
         m.d.comb += execution_phase.eq(
             self.boot_complete | (boot_state_reg == BootState.GUARDED_CALL) |
             (boot_state_reg == BootState.GUARDED_RESUME))
-        if self.expected_boot_guard is not None:
+        if self.ascending_boot:
             with m.If(clear_all):
                 m.d.sync += guarded_call_error.eq(0)
             with m.Elif((boot_state_reg == BootState.GUARDED_CALL) &
@@ -527,17 +556,23 @@ class ChurchCore(Elaboratable):
                 self.imem_from_reset_rom & (self.imem_fetch_address == 8) &
                 (nia_reg == 8) & (self.imem_data == 0x17000001))
         namespace_error = Signal(5)
-        if self.expected_boot_guard is not None:
+        if self.ascending_boot:
             reader = AscendingNamespaceBootstrap(
-                self.memory_bytes // 4, namespace_only=True)
-            guard = BootPairGuard(expected_guard=self.expected_boot_guard)
+                self.memory_bytes // 4, namespace_only=True,
+                runtime_binding=self.runtime_boot)
             m.submodules.boot_metadata = _rst(reader)
-            m.submodules.boot_namespace_guard = _rst(guard)
-            thread = BootThreadValidation(expected_guard=self.expected_boot_guard,
-                                          capacity_words=self.memory_bytes // 4)
+            if not self.runtime_boot:
+                guard = BootPairGuard(expected_guard=self.expected_boot_guard)
+                m.submodules.boot_namespace_guard = _rst(guard)
+            thread = BootThreadValidation(
+                expected_guard=None if self.runtime_boot else self.expected_boot_guard,
+                capacity_words=self.memory_bytes // 4,
+                runtime_binding=self.runtime_boot)
             m.submodules.boot_thread_validation = _rst(thread)
-            activation = BootThreadActivation(expected_guard=self.expected_boot_guard,
-                                              capacity_words=self.memory_bytes // 4)
+            activation = BootThreadActivation(
+                expected_guard=None if self.runtime_boot else self.expected_boot_guard,
+                capacity_words=self.memory_bytes // 4,
+                runtime_binding=self.runtime_boot)
             m.submodules.boot_thread_activation = _rst(activation)
             metadata_started = Signal()
             m.d.comb += [
@@ -545,16 +580,11 @@ class ChurchCore(Elaboratable):
                                 ~metadata_started & (namespace_error == 0)),
                 reader.mem_valid.eq(self.dmem_rd_valid),
                 reader.mem_data.eq(self.dmem_rd_data),
-                guard.start.eq(reader.done),
-                guard.thread_stage.eq(0),
-                guard.observed_version.eq(reader.namespace_version),
-                namespace_commit.eq(guard.done & guard.accepted &
-                                    (boot_state_reg == BootState.LOAD_NS)),
                 thread.start.eq(namespace_commit),
                 thread.namespace_slots.eq(reader.slots),
                 thread.mem_valid.eq(self.dmem_rd_valid),
                 thread.mem_data.eq(self.dmem_rd_data),
-                activation.start.eq(activation_start),
+                activation.start.eq(activation_start & runtime_live),
                 activation.base_word.eq(thread.base_word),
                 activation.authority.eq(thread.authority),
                 activation.header.eq(thread.header),
@@ -565,6 +595,32 @@ class ChurchCore(Elaboratable):
                 activation.mem_valid.eq(self.dmem_rd_valid),
                 activation.mem_data.eq(self.dmem_rd_data),
             ]
+            if self.runtime_boot:
+                m.d.comb += [
+                    reader.binding_valid.eq(runtime_live),
+                    reader.binding_namespace.eq(runtime_namespace),
+                    reader.binding_epoch.eq(runtime_epoch),
+                    reader.image_epoch.eq(self.runtime_boot_image_epoch),
+                    thread.binding_valid.eq(runtime_live & reader.valid),
+                    thread.binding_namespace.eq(runtime_namespace),
+                    thread.binding_thread.eq(runtime_thread),
+                    thread.binding_epoch.eq(runtime_epoch),
+                    thread.mem_error.eq(0),
+                    activation.runtime_guard.eq(Cat(
+                        thread.authority[21:30], reader.namespace_version)),
+                    activation.namespace_base_byte.eq(reader.namespace_base_byte),
+                    namespace_commit.eq(
+                        reader.done & reader.valid &
+                        (boot_state_reg == BootState.LOAD_NS)),
+                ]
+            else:
+                m.d.comb += [
+                    guard.start.eq(reader.done),
+                    guard.thread_stage.eq(0),
+                    guard.observed_version.eq(reader.namespace_version),
+                    namespace_commit.eq(guard.done & guard.accepted &
+                                        (boot_state_reg == BootState.LOAD_NS)),
+                ]
             with m.If(clear_all):
                 m.d.sync += [
                     metadata_started.eq(0), namespace_error.eq(0),
@@ -575,18 +631,28 @@ class ChurchCore(Elaboratable):
             with m.Else():
                 with m.If(reader.start):
                     m.d.sync += metadata_started.eq(1)
-                with m.If(reader.fault):
-                    m.d.sync += [
-                        namespace_error.eq(Mux((reader.error == 3) | (reader.error == 5),
-                                               FaultType.SEAL, FaultType.BOUNDS)),
-                        self.boot_fault_slot.eq(Mux(reader.error >= 4, 2,
-                                                   Mux(reader.error >= 2, 1, 0))),
-                    ]
-                with m.Elif(guard.fault):
-                    m.d.sync += [
-                        namespace_error.eq(guard.fault_type),
-                        self.boot_fault_slot.eq(guard.fault_slot),
-                    ]
+                if self.runtime_boot:
+                    with m.If(reader.fault):
+                        m.d.sync += [
+                            namespace_error.eq(Mux(reader.error == 6,
+                                                   FaultType.THREAD_CONTEXT,
+                                                   Mux(reader.error == 3,
+                                                       FaultType.SEAL, FaultType.BOUNDS))),
+                            self.boot_fault_slot.eq(1),
+                        ]
+                else:
+                    with m.If(reader.fault):
+                        m.d.sync += [
+                            namespace_error.eq(Mux((reader.error == 3) | (reader.error == 5),
+                                                   FaultType.SEAL, FaultType.BOUNDS)),
+                            self.boot_fault_slot.eq(Mux(reader.error >= 4, 2,
+                                                       Mux(reader.error >= 2, 1, 0))),
+                        ]
+                    with m.Elif(guard.fault):
+                        m.d.sync += [
+                            namespace_error.eq(guard.fault_type),
+                            self.boot_fault_slot.eq(guard.fault_slot),
+                        ]
                 with m.Elif(namespace_commit):
                     m.d.sync += self.boot_namespace_admitted.eq(1)
                 with m.If(thread.fault):
@@ -637,7 +703,7 @@ class ChurchCore(Elaboratable):
             self.boot_marker_available.eq(reset_marker.available),
             activation_start.eq(reset_marker.accepted),
         ]
-        if self.expected_boot_guard is not None:
+        if self.ascending_boot:
             m.d.comb += guarded_marker_issue.eq(
                 (boot_state_reg == BootState.LOAD_NS) & self.boot_thread_validated &
                 (namespace_error == 0) & ~activation.busy & self.imem_valid &
@@ -645,19 +711,29 @@ class ChurchCore(Elaboratable):
 
         with m.Switch(boot_state_reg):
             with m.Case(BootState.IDLE):
-                with m.If(self.boot_start):
+                start_request = self.runtime_boot_start if self.runtime_boot else self.boot_start
+                if self.runtime_boot:
+                    start_request = start_request & self.runtime_boot_binding_valid & (
+                        self.runtime_boot_image_epoch == self.runtime_boot_binding_epoch)
+                with m.If(start_request):
                     m.d.sync += boot_state_reg.eq(BootState.FAULT_RST)
+                    if self.runtime_boot:
+                        m.d.sync += [
+                            runtime_namespace.eq(self.runtime_boot_namespace),
+                            runtime_thread.eq(self.runtime_boot_thread),
+                            runtime_epoch.eq(self.runtime_boot_binding_epoch),
+                        ]
             with m.Case(BootState.FAULT_RST):
                 m.d.sync += [
                     boot_state_reg.eq(BootState.LOAD_NS),
                     namespace_init_armed.eq(0),
                 ]
             with m.Case(BootState.LOAD_NS):
-                if self.expected_boot_guard is not None:
+                if self.ascending_boot:
                     with m.If(activation.done):
                         m.d.sync += boot_state_reg.eq(Mux(
                             thread.resume, BootState.GUARDED_RESUME, BootState.GUARDED_CALL))
-                if self.expected_boot_guard is None:
+                if not self.ascending_boot:
                     m.d.sync += boot_state_reg.eq(BootState.INIT_THRD)
                 # Guarded boot holds after Namespace/Thread validation.
                 # The incoming-only Thread activation must be wired before leaving
@@ -681,7 +757,7 @@ class ChurchCore(Elaboratable):
             u_decoder.instruction.eq(self.imem_data),
             u_decoder.instr_valid.eq(fetch_valid &
                 (self.boot_complete | guarded_call_ready) &
-                (Const(self.expected_boot_guard is None) |
+                runtime_live & (Const(not self.ascending_boot) |
                  ((self.imem_fetch_address == nia_reg) &
                   (~self.boot_complete | ~self.imem_from_reset_rom)))),
             u_decoder.flags.eq(u_regs.flags),
@@ -785,7 +861,7 @@ class ChurchCore(Elaboratable):
                 u_eloadcall.busy | u_xloadlambda.busy |
                 u_irq_dispatch.busy
             )
-        if self.expected_boot_guard is not None:
+        if self.ascending_boot:
             busy_expr = busy_expr | activation.busy
         m.d.comb += any_unit_busy.eq(busy_expr)
 
@@ -1304,7 +1380,8 @@ class ChurchCore(Elaboratable):
         # side effects can run again.
         with m.If(u_return.reboot_request | self.reboot_req |
                   (self.fault_valid & self.boot_complete &
-                   ~self.defer_fault_reset & Const(self.fault_boot_binding is None))):
+                   ~self.defer_fault_reset &
+                   Const(self.fault_boot_binding is None and not self.runtime_boot))):
             m.d.sync += [boot_state_reg.eq(BootState.FAULT_RST), nia_reg.eq(0)]
         # Wukong's opt-in deferred path must hold the failing NIA. Without an
         # explicit branch here the ordinary retire/increment chain below would
@@ -1314,7 +1391,7 @@ class ChurchCore(Elaboratable):
             m.d.sync += nia_reg.eq(nia_reg)
         with m.Elif(clear_all):
             m.d.sync += nia_reg.eq(0)
-        if self.expected_boot_guard is not None:
+        if self.ascending_boot:
             with m.Elif(namespace_commit):
                 m.d.sync += nia_reg.eq(4)
             with m.Elif(activation.done):
@@ -1479,7 +1556,7 @@ class ChurchCore(Elaboratable):
 
         # Historical bootstrap writes are excluded structurally in a guarded
         # build; invalid metadata or guard failure cannot fall back to them.
-        with m.Switch(boot_state_reg if self.expected_boot_guard is None else Const(15, 4)):
+        with m.Switch(boot_state_reg if not self.ascending_boot else Const(15, 4)):
             with m.Case(BootState.LOAD_NS):
                 # CR15 (namespace cap): full 96-bit write to include word1_location=0
                 # (NS at dmem byte 0) and word2_w2=18 (limit: slots 0..18 accessible).
@@ -1587,14 +1664,15 @@ class ChurchCore(Elaboratable):
                 ]
 
         # ── Boot microcode M-elevation window (connections) ────────────────────────
-        if self.expected_boot_guard is not None:
+        if self.ascending_boot:
             with m.If(namespace_commit):
                 m.d.comb += [
                     boot_cap_wr_en.eq(1),
                     boot_cap_wr_addr.eq(15),
                     boot_cap_wr_data.eq(Cat(
-                        Const(0x1a000001 | ((self.expected_boot_guard >> 9) << 16), 32),
-                        Const(0, 32), cached_authority(reader.namespace_authority))),
+                        Const(0x1a000001, 32) | (reader.namespace_version << 16),
+                        reader.namespace_base_byte,
+                        cached_authority(reader.namespace_authority))),
                 ]
             with m.Elif(activation.cr_en):
                 m.d.comb += [
@@ -1624,7 +1702,7 @@ class ChurchCore(Elaboratable):
             m.d.sync += boot_retire_count.eq(boot_retire_count + 1)
         m.d.comb += boot_microcode_active.eq(
             self.boot_complete & (boot_retire_count < 3) &
-            Const(self.expected_boot_guard is None)
+            Const(not self.ascending_boot)
         )
 
         runtime_wr_en = [Signal(name=f"rt_cap{i}_wr_en") for i in range(16)]
@@ -3169,7 +3247,7 @@ class ChurchCore(Elaboratable):
             (code_lo_reg != code_hi_reg) &
             ((nia_reg < code_lo_reg) | (nia_reg >= code_hi_reg))
         )
-        if self.expected_boot_guard is not None:
+        if self.ascending_boot:
             m.d.comb += guarded_call_fault.eq(
                 self.imem_valid & ~any_unit_busy &
                 (self.imem_fetch_address == nia_reg) &
@@ -3400,14 +3478,14 @@ class ChurchCore(Elaboratable):
 
         m.d.comb += [
             self.retire_valid.eq(((execution_phase & retire_conds) | early_fault_event |
-                                (activation.done if self.expected_boot_guard is not None else 0)) &
-                                (Const(self.expected_boot_guard is None) | ~clear_all) &
+                                (activation.done if self.ascending_boot else 0)) &
+                                (Const(not self.ascending_boot) | ~clear_all) &
                                 ~self.fault_entry_active),
             self.retire_nia.eq(
-                Mux(activation.done if self.expected_boot_guard is not None else 0, 4,
+                Mux(activation.done if self.ascending_boot else 0, 4,
                     Mux(change_retire, change_issuer_nia, nia_reg))),
             self.retire_instr.eq(
-                Mux(activation.done if self.expected_boot_guard is not None else 0,
+                Mux(activation.done if self.ascending_boot else 0,
                     RESET_MARKER_WORD,
                     Mux(delayed_complete | delayed_fault | change_retire,
                         delayed_issuer_instr, self.imem_data))),
@@ -3756,7 +3834,7 @@ class ChurchCore(Elaboratable):
                     self.ns_wr_en.eq(0),
                 ]
 
-        if self.expected_boot_guard is not None:
+        if self.ascending_boot:
             # Bootstrap exclusively owns the memory read bus. No legacy
             # initializer or instruction may write while admission is pending.
             with m.If(boot_state_reg == BootState.LOAD_NS):
@@ -3785,6 +3863,21 @@ class ChurchCore(Elaboratable):
                     self.active_thread_base.eq(activation.thread_base_byte),
                     self.active_thread_owned.eq(1),
                 ]
+        if self.runtime_boot:
+            # Cold-boot only: no automatic recovery into an invalidated image.
+            # The controller must hold RAM stable until this transaction ends.
+            with m.If((boot_state_reg != BootState.IDLE) &
+                      (~runtime_live | (namespace_error != 0))):
+                m.d.comb += [
+                    self.dmem_rd_en.eq(0), self.dmem_wr_en.eq(0),
+                    self.ns_wr_en.eq(0), self.clist_wr_en.eq(0),
+                    boot_cap_wr_en.eq(0), u_regs.dr_wr_en.eq(0),
+                    u_regs.flags_wr_en.eq(0),
+                ]
+                m.d.sync += self.boot_thread_activated.eq(0)
+            with m.If((boot_state_reg != BootState.IDLE) &
+                      (~runtime_live | self.memory_reject) & (namespace_error == 0)):
+                m.d.sync += namespace_error.eq(FaultType.THREAD_CONTEXT)
         m.d.comb += [self.device_write_data.eq(u_dwrite.dmem_wr_data),
                      self.device_write_request.eq(u_dwrite.dmem_wr_en)]
         m.d.comb += [

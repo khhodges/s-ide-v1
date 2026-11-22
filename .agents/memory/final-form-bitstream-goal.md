@@ -33,6 +33,9 @@ chat. Before each step say what it involves (chat only, edits plus short local
 test, longer run, or build host/board). After it, stop with one screen of
 result. Ask before editing sources, running tests over about two minutes, or
 using the build host or board. Each step needs the owner's approval first.
+For each approved RTL step, run at most one capped 120-second test command,
+then stop on failure or timeout. Corrections and another attempt require fresh
+approval; do not turn a failed step into an unapproved debugging loop.
 
 **Step 1 finding (inferred classification, read from source):** the candidate
 RTL is a function of three constructor inputs (prepared image words, derived

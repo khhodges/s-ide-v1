@@ -11,13 +11,21 @@ from .ascending_authority import cached_authority
 
 
 class BootThreadActivation(Elaboratable):
-    def __init__(self, *, expected_guard, capacity_words=16384):
+    def __init__(self, *, expected_guard, capacity_words=16384,
+                 runtime_binding=False):
         if capacity_words not in (16384, 32768):
             raise ValueError("Unsupported Boot activation memory capacity")
         self.capacity_words = capacity_words
-        validate_boot_guard(expected_guard)
+        if runtime_binding:
+            if expected_guard is not None:
+                raise ValueError("Runtime activation cannot use a fixed Boot guard")
+        else:
+            validate_boot_guard(expected_guard)
+        self.runtime_binding = runtime_binding
         self.expected_guard = expected_guard
         self.start = Signal()
+        self.runtime_guard = Signal(18)
+        self.namespace_base_byte = Signal(32)
         self.base_word = Signal(32)
         self.authority = Signal(32)
         self.header = Signal(32)
@@ -51,6 +59,8 @@ class BootThreadActivation(Elaboratable):
         row = Signal(4)
         part = Signal(range(3))
         armed = Signal()
+        guard = Signal(18)
+        namespace_base = Signal(32)
         gt = Signal(32)
         descriptor = Array(Signal(32) for _ in range(3))
         caps = Array(Signal(96) for _ in range(12))
@@ -82,6 +92,10 @@ class BootThreadActivation(Elaboratable):
                         header.eq(self.header), indicator.eq(self.indicator),
                         entry.eq(self.entry_gt), slots.eq(self.namespace_slots),
                         resume.eq(self.resume),
+                        guard.eq(self.runtime_guard if self.runtime_binding
+                                 else Const(self.expected_guard, 18)),
+                        namespace_base.eq(self.namespace_base_byte
+                                          if self.runtime_binding else 0),
                         row.eq(0), armed.eq(0), self.fault_type.eq(0),
                     ]
                     m.next = "HOME"
@@ -113,7 +127,7 @@ class BootThreadActivation(Elaboratable):
                     m.d.sync += part.eq(0)
                     m.next = "DESCRIPTOR"
             with m.State("DESCRIPTOR"):
-                read((gt[:16] << 4) + (part << 2))
+                read(namespace_base + (gt[:16] << 4) + (part << 2))
                 with m.If(armed & self.mem_valid):
                     m.d.sync += [descriptor[part].eq(self.mem_data), armed.eq(0)]
                     with m.If(part == 2):
@@ -165,7 +179,7 @@ class BootThreadActivation(Elaboratable):
                 m.d.comb += [
                     self.cr_en.eq(1), self.cr_addr.eq(12),
                     self.cr_data.eq(Cat(
-                        Const(0x02000002 | ((self.expected_guard & 511) << 16), 32),
+                        Const(0x02000002, 32) | ((guard[:9]) << 16),
                         (base << 2)[:32], cached_authority(authority))),
                 ]
                 m.next = "COMMIT_HEAP"
@@ -173,10 +187,10 @@ class BootThreadActivation(Elaboratable):
                 m.d.comb += [
                     self.cr_en.eq(1), self.cr_addr.eq(5),
                     self.cr_data.eq(Cat(
-                        Const(0x32000002 | ((self.expected_guard & 511) << 16), 32),
+                        Const(0x32000002, 32) | ((guard[:9]) << 16),
                         ((base + 18) << 2)[:32],
                         ((size - header[10:23] - 31).as_unsigned() |
-                         Const((self.expected_guard & 511) << 21, 32))[:32])),
+                         ((guard[:9]) << 21))[:32])),
                 ]
                 m.d.sync += row.eq(1)
                 m.next = "COMMIT_DR"
