@@ -62,7 +62,7 @@ def _runtime_core_image(case):
         words[t + caps + 1] ^= 1 << 16
 
     return (words, root, thread, ns_base, thread_base, thread_words,
-            nv, tv, ns_auth, thread_auth, entry_base, egt)
+            nv, tv, ev, ns_auth, thread_auth, entry_base, egt)
 
 
 @pytest.mark.parametrize("case", [
@@ -73,7 +73,7 @@ def _runtime_core_image(case):
 def test_runtime_core_cold_boot(case):
     memory = module("candidate_memory")
     (words, root, thread, ns_base, thread_base, thread_words,
-     nv, tv, ns_auth, thread_auth, entry_base, egt) = _runtime_core_image(case)
+     nv, tv, ev, ns_auth, thread_auth, entry_base, egt) = _runtime_core_image(case)
     m = Module()
     m.submodules.memory = mem = memory.CandidateMemory(init=words)
     m.submodules.core = core = ChurchCore(
@@ -180,7 +180,7 @@ def test_runtime_core_cold_boot(case):
 def test_runtime_core_final_call_handoff(case, expected_fault):
     memory = module("candidate_memory")
     (words, root, thread, ns_base, thread_base, thread_words,
-     nv, tv, ns_auth, thread_auth, entry_base, egt) = _runtime_core_image(case)
+     nv, tv, ev, ns_auth, thread_auth, entry_base, egt) = _runtime_core_image(case)
     # Current CALL selector one reads a numeric LUMP-relative method offset.
     # Keep a real C-list so CR6 retains the entry identity after handoff.
     body = encode_turing(TuringOpcode.IADD, dr_dst=2, dr_src=0, imm=37)
@@ -303,6 +303,9 @@ def test_runtime_core_final_call_handoff(case, expected_fault):
                 assert ctx.get(core.nia) == 8
                 assert retired == [(4, 0x27000001)]
                 assert not commits and not fetched
+                # Keep the rejecting fetch stable until the core latches
+                # its guarded-CALL error at this edge.
+                await tick()
                 ctx.set(fetch_enabled, 0)
                 before = [[ctx.get(w) for w in cr] for cr in core.debug_cr_words]
                 for _ in range(4):
@@ -320,8 +323,10 @@ def test_runtime_core_final_call_handoff(case, expected_fault):
                     assert ctx.get(core.boot_complete)
                     assert retired == [(4, 0x27000001), (8, 0x17000001),
                                        (entry_base + 8, body)]
+                    # Retirement describes the upcoming commit edge. Removing
+                    # valid before that edge would cancel the IADD write.
+                    await tick()
                     ctx.set(fetch_enabled, 0)
-                    await tick()  # Observe the first body instruction's committed DR write.
                     assert ctx.get(core.debug_dr_words[2]) == 37
                     assert [ctx.get(w) for w in core.debug_cr_words[15]] == [
                         0x1a000001 | nv << 16, ns_base, ns_auth]
