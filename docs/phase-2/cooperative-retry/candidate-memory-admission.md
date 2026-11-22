@@ -112,13 +112,19 @@ upload/reboot protocol, and `CandidateBoard` still instantiates the
 constructor-bound fixed-image top. Therefore the existing channel cannot be
 assumed to deliver CSI3 plus trusted metadata.
 
-Before implementation, specify how the Genesis-directed authorization remains
-verifiable through the IDE/server, paired bridge and FPGA. Server-to-bridge
-authentication or an image digest alone does not prove to the FPGA that
-metadata received over UART was authorized. Do not treat CSI3 payload bytes,
-the legacy upload, a development-mode unauthenticated request, or physical
-maintenance alone as the missing trust proof. This contract does not choose a
-wire encoding, cryptographic mechanism, or board-control design.
+**Approved trust boundary:** per-board control keys are held by the IDE server
+and protected FPGA maintenance logic, not the browser or bridge. The FPGA must
+verify the controller proof and freshness across reset. Server compromise is a
+control-authority compromise; initial key provisioning and lost-key recovery
+remain separate authorized procedures.
+
+This is the approved button-free controller direction. The candidate's current
+physical-maintenance input is not Genesis authorization or the final trust
+mechanism. Server-to-bridge authentication, an image digest, CSI3 payload bytes
+or the legacy upload do not by themselves prove controller authority to the
+FPGA. Implement the approved key/freshness boundary without adding unapproved
+authorization gates or duplicate cross-checks. Its hardware and wire framing
+remain unimplemented; this contract does not specify their implementation.
 
 ## Reproduction
 
