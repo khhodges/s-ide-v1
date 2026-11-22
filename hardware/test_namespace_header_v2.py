@@ -61,3 +61,81 @@ def test_namespace_v2_rejects_impossible_capacity_and_slot_boundaries():
     # An 8K allocation cannot hold 8,191 four-word entries plus the header.
     with pytest.raises(ValueError):
         encode_namespace_header_v2(0, 0, 8191, 64)
+
+
+@pytest.mark.parametrize("base", (0, 0x10000, 0x10004, 0xFFFF8000))
+@pytest.mark.parametrize("entry_offset", (64, (8192 - 17 * 4) * 4 - 4))
+def test_placed_header_keeps_absolute_addresses_and_relative_table(base, entry_offset):
+    import struct
+
+    entry = base + entry_offset
+    words = encode_namespace_header(base, 8192, 17, entry)
+    # Word alignment is sufficient; allocation-size alignment is not required.
+    # The last placement ends exactly at the 32-bit address-space boundary.
+    expected = [
+        (31 << 27) | (17 << 10) | (1 << 8),
+        NAMESPACE_HEADER_V2_MARKER, base, 8192 - 17 * 4, entry, 6,
+        *([0] * 10),
+    ]
+    assert words == expected
+    assert encode_namespace_header_v2(base, 0, 17, entry) == tuple(expected)
+    assert struct.unpack("<16I", struct.pack("<16I", *words)) == tuple(expected)
+
+
+@pytest.mark.parametrize("base", (
+    True, False, -4, 2, 0x100000000, 0xFFFF8004, 0xFFFFFFFC, "0", None, 0.0,
+))
+def test_header_encoder_rejects_invalid_base_and_allocation_overflow(base):
+    with pytest.raises(ValueError):
+        encode_namespace_header(base, 8192, 17, 0x10040)
+
+
+@pytest.mark.parametrize("entry", (
+    True, False, None, "65600", 65600.0, -4, 0x100000000,
+    64, 0xFFFC, 0x10000, 0x1003C, 0x10042,
+    0x10000 + (8192 - 17 * 4) * 4,
+    0x10000 + 8192 * 4 - 4, 0x10000 + 8192 * 4,
+))
+def test_placed_header_rejects_nonabsolute_or_outside_body_entry(entry):
+    with pytest.raises(ValueError):
+        encode_namespace_header(0x10000, 8192, 17, entry)
+
+
+@pytest.mark.parametrize("base", (0, 0x10000))
+def test_header_encoder_rejects_entry_in_tail_table_at_either_base(base):
+    with pytest.raises(ValueError, match="outside resident body area"):
+        encode_namespace_header(base, 8192, 17, base + (8192 - 17 * 4) * 4)
+
+
+@pytest.mark.parametrize("base", (0x10000, 0x10004))
+def test_placed_header_does_not_relax_base_zero_reset_admission(base):
+    from amaranth.sim import Simulator
+    from hardware.namespace_v2_bootstrap import NamespaceV2Bootstrap
+
+    encode_namespace_header(base, 8192, 17, base + 64)
+    dut = NamespaceV2Bootstrap(capacity_words=32768)
+    sim = Simulator(dut)
+    sim.add_clock(1e-6)
+
+    async def bench(ctx):
+        authority = (73 << 21) | (17 * 4 - 1)
+        ctx.set(dut.binding_namespace,
+                (0x02000000 | (73 << 16)) | (base << 32) | (authority << 64))
+        ctx.set(dut.binding_valid, 1)
+        ctx.set(dut.binding_epoch, 9)
+        ctx.set(dut.image_epoch, 9)
+        ctx.set(dut.start, 1)
+        await ctx.tick()
+        ctx.set(dut.start, 0)
+        faulted = False
+        for _ in range(6):
+            assert not ctx.get(dut.mem_rd_en)
+            assert not ctx.get(dut.valid)
+            if ctx.get(dut.fault):
+                assert ctx.get(dut.error) == 2  # Existing root-binding rejection.
+                faulted = True
+            await ctx.tick()
+        assert faulted
+
+    sim.add_testbench(bench)
+    sim.run()

@@ -1,11 +1,12 @@
-"""Namespace Header V2 physical boot-image contract.
+"""Namespace Header V2 physical image contract.
 
 The Namespace header is a sixteen-word block at Namespace allocation word zero.
 It is deliberately separate from resident Thread bodies: the Thread body begins
 after this physical header block. The four-word Namespace table is tail-anchored.
 
-Table offsets are 32-bit word offsets; base and boot-entry locations are 32-bit
-byte addresses. Images are serialized little-endian.
+Table offsets are 32-bit word offsets relative to the allocation base; base and
+boot-entry locations are absolute 32-bit byte addresses. Images are serialized
+little-endian. Encoding a placed header does not relocate any body or descriptor.
 """
 
 NAMESPACE_HEADER_V2_TAG = 0x4E534832  # ASCII "NSH2"
@@ -66,16 +67,22 @@ def unpack_namespace_word0(word):
 
 def encode_namespace_header(base_byte, total_words, slots, boot_entry_byte):
     """Return the canonical 16-word V2 physical header block."""
-    if base_byte != 0:
-        raise ValueError("Namespace V2 boot-image base must be zero")
-    if isinstance(boot_entry_byte, bool) or not isinstance(boot_entry_byte, int) or boot_entry_byte & 3:
+    word0 = pack_namespace_word0(total_words, slots)
+    if (isinstance(base_byte, bool) or not isinstance(base_byte, int)
+            or not 0 <= base_byte <= 0xFFFFFFFF or base_byte & 3):
+        raise ValueError("Namespace V2 base must be a word-aligned unsigned 32-bit byte address")
+    if base_byte + total_words * 4 > 0x100000000:
+        raise ValueError("Namespace V2 allocation exceeds the 32-bit byte address space")
+    if (isinstance(boot_entry_byte, bool) or not isinstance(boot_entry_byte, int)
+            or not 0 <= boot_entry_byte <= 0xFFFFFFFF or boot_entry_byte & 3):
         raise ValueError("Namespace V2 boot entry must be word aligned")
     table_offset = total_words - slots * NAMESPACE_ENTRY_WORDS
     if table_offset < NAMESPACE_HEADER_V2_WORDS:
         raise ValueError("Namespace V2 table overlaps its header block")
-    if not NAMESPACE_HEADER_V2_WORDS * 4 <= boot_entry_byte < total_words * 4:
+    if not (base_byte + NAMESPACE_HEADER_V2_WORDS * 4 <= boot_entry_byte
+            < base_byte + table_offset * 4):
         raise ValueError("Namespace V2 boot entry is outside resident body area")
-    return [pack_namespace_word0(total_words, slots), NAMESPACE_HEADER_V2_TAG,
+    return [word0, NAMESPACE_HEADER_V2_TAG,
             base_byte, table_offset, boot_entry_byte, SEAL_START_WORD,
             *([0] * (NAMESPACE_HEADER_V2_WORDS - SEAL_START_WORD))]
 
