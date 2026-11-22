@@ -1,6 +1,4 @@
 {
   "tests/gates/test_m_bit_device.py::test_other_abstraction_cannot_select_hidden_private_bank": true,
-  "tests/hardware/test_dwrite_acceptance_capture.py::test_unit_binds_all_accepted_inputs[129127226108723331075-999-32767-True-5-None]": true,
-  "tests/hardware/test_phase1_authority.py::test_h06_save_committed_memory_and_forbidden_writes[None-0]": true,
-  "tests/hardware/test_phase1_authority.py::test_h06_save_committed_memory_and_forbidden_writes[None-31]": true
+  "tests/hardware/test_dwrite_acceptance_capture.py::test_unit_binds_all_accepted_inputs[129127226108723331075-999-32767-True-5-None]": true
 }
