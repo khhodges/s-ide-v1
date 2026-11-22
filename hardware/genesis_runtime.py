@@ -1,0 +1,67 @@
+"""Hardware-only Genesis board composition.
+
+This is selected by the real RTL exporter, not a second build entrypoint.
+The staged/static-table service and legacy debugger are deliberately absent:
+unsupported CPU MMIO hard-fails in CandidateCoreBridge. The legacy production
+profile retains its own UART debugger and upload protocol unchanged.
+"""
+from importlib import import_module
+from types import SimpleNamespace
+
+from amaranth import ClockDomain, ClockSignal, Module, Signal
+
+from .uart_rx import UartRx
+from .uart_tx import UartTx
+
+
+def runtime_module(name):
+    """Reuse the reviewed CSI3 blocks; do not import test fixtures or server."""
+    return import_module("docs.phase-2.cooperative-retry." + name)
+
+
+def elaborate_board(board, platform):
+    from .wukong_top import WukongClock25
+
+    m = Module()
+    m.domains += ClockDomain("sync", reset_less=True)
+    if not board.sim_mode:
+        if board.clock_mode != "mmcm-25mhz":
+            raise ValueError("Genesis hardware requires the approved 25 MHz clock")
+        clock = m.submodules.clock25 = WukongClock25()
+        m.d.comb += [clock.clk_in.eq(board.clk),
+                     ClockSignal("sync").eq(clock.clk_out)]
+    runtime = m.submodules.runtime = runtime_module(
+        "candidate_core").CandidateRuntimeCoreTop(
+            clock_hz=board.clk_freq, boot_metadata_frame=True)
+    route = m.submodules.route = runtime_module(
+        "candidate_serial").CandidateSerial(runtime.admission.transport)
+    if board.sim_genesis_bytes:
+        # Only the UART bit timing is replaced; installation bytes, actual
+        # banked RAM hashing, binding and native execution remain real.
+        rx = SimpleNamespace(valid=Signal(), data=Signal(8), error=Signal())
+        tx = SimpleNamespace(start=Signal(), data=Signal(8), busy=0, done=0)
+        board.sim_genesis_rx, board.sim_genesis_tx = rx, tx
+        m.d.comb += board.uart_tx_pin.eq(1)
+    else:
+        rx = m.submodules.uart_rx = UartRx(
+            clk_freq=board.clk_freq, baud=board.baud)
+        tx = m.submodules.uart_tx = UartTx(
+            clk_freq=board.clk_freq, baud=board.baud)
+        m.d.comb += [rx.rx.eq(board.uart_rx_pin), board.uart_tx_pin.eq(tx.tx)]
+    # Authorization is the Genesis-directed IDE command on the trusted
+    # controller channel. No button, FPGA key, or second metadata approval.
+    m.d.comb += [
+        route.maintenance.eq(1),
+        route.valid.eq(rx.valid), route.byte.eq(rx.data), route.error.eq(rx.error),
+        route.ready.eq(~tx.busy & ~tx.done),
+        tx.start.eq(route.tx_start), tx.data.eq(route.tx_data),
+        board.led[0].eq(runtime.bridge.held),
+        board.led[1].eq(~(runtime.admission.install_error |
+                         runtime.core.fault_catastrophic)),
+    ]
+    board.model_runtime = runtime
+    board.model_core = runtime.core
+    if board.sim_mode:
+        board.sim_uart_rx = rx
+        board.sim_core = runtime.core
+    return m

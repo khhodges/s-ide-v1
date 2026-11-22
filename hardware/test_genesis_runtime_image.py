@@ -1,0 +1,131 @@
+"""Production profile proof, using decoded UART bytes rather than bit timing."""
+import hashlib
+import struct
+
+from amaranth.sim import Simulator
+
+from hardware.boot_rom import encode_turing
+from hardware.gen_rtlil import install_elaboration_caches
+from hardware.genesis_runtime import runtime_module
+from hardware.guarded_build_profile import GENESIS_NAME, build_inputs
+from hardware.hw_types import TuringOpcode
+from hardware.integrity32 import integrity32
+from hardware.wukong_top import ChurchWukongXC7A100T
+from shared.genesis_image import frame, image_metadata
+from shared.namespace_header import encode_namespace_header
+
+
+def image(value=37, version=7, thread_words=256):
+    words = [0] * 32768
+    slots, thread_at, entry_at = 256, 16, 4096
+    words[:16] = encode_namespace_header(0, len(words), slots, entry_at * 4)
+    root_auth = version << 21 | (slots * 4 - 1)
+    thread_auth = (version + 4) << 21 | (thread_words - 1)
+    egt = 0x4a000006 | (version + 16) << 16
+    for slot, location, authority in (
+            (0, 0, root_auth), (1, thread_at, thread_auth),
+            (6, entry_at, (version + 16) << 21 | 255)):
+        at = len(words) - (slot + 1) * 4
+        words[at:at + 4] = [
+            location, authority, integrity32(location, authority), 0]
+    caps = thread_words - 12
+    words[thread_at] = (
+        31 << 27 | (thread_words.bit_length() - 7) << 23 |
+        32 << 10 | 0x20c)
+    words[thread_at + 17] = 0xa << 28 | 0x1000 | (caps - 3)
+    words[thread_at + caps - 2:thread_at + caps + 2] = [
+        egt, 0x1000 | 0x7fff << 13 | (caps - 1),
+        egt, 0x02000001 | (version + 4) << 16]
+    words[entry_at:entry_at + 4] = [
+        31 << 27 | 2 << 23 | 3 << 10 | 1, 2,
+        encode_turing(TuringOpcode.IADD, dr_dst=2, dr_src=0, imm=value),
+        encode_turing(TuringOpcode.BRANCH, imm=-1)]
+    words[entry_at + 255] = egt
+    return struct.pack("<32768I", *words)
+
+
+def test_actual_production_top_accepts_two_images_and_rejects_bad_replacement():
+    kwargs, _ = build_inputs(GENESIS_NAME)
+    kwargs.update(sim_mode=True, sim_genesis_bytes=True, clk_freq=100, baud=1,
+                  clock_mode="direct")
+    top = ChurchWukongXC7A100T(**kwargs)
+    install_elaboration_caches()
+    sim = Simulator(top)
+    sim.add_clock(1e-6)
+    runtime = top.model_runtime
+    a, bridge, core = runtime.admission, runtime.bridge, runtime.core
+    ctl, tr, rx = a.control, a.transport, top.sim_genesis_rx
+
+    async def bench(ctx):
+        async def send(data):
+            for byte in data:
+                ctx.set(rx.data, byte)
+                ctx.set(rx.valid, 1)
+                await ctx.tick()
+            ctx.set(rx.valid, 0)
+            await ctx.tick()
+
+        async def installed(raw, epoch, corrupt=False):
+            metadata = image_metadata(raw)
+            ctx.set(bridge.execution_clock_enabled, 0)
+            await send(frame(1, epoch - 1, len(raw)))
+            assert ctx.get(bridge.held) and ctx.get(ctl.state) == ctl.LOADING
+            await send(metadata["metadata_bytes"])
+            digest = hashlib.sha256(raw).digest()
+            await send(digest if not corrupt else bytes(32))
+            await send(raw)
+            assert ctx.get(ctl.words_received) == 32768
+            assert not ctx.get(a.metadata.valid)
+            await send(frame(2, epoch))
+            for _ in range(220000):
+                assert ctx.get(bridge.held) and not ctx.get(core.retire_valid)
+                if ctx.get(ctl.state) != ctl.VERIFYING:
+                    break
+                await ctx.tick()
+            else:
+                raise AssertionError("Production RAM verification did not finish")
+            if corrupt:
+                assert ctx.get(ctl.state) == ctl.FAILED
+                assert not ctx.get(a.metadata.valid)
+                return
+            assert ctx.get(ctl.state) == ctl.READY
+            assert ctx.get(a.admitted_digest) == int.from_bytes(digest, "big")
+            assert ctx.get(a.metadata.bound_namespace) == int(
+                metadata["boot_namespace"], 16)
+            # STATUS must not abort a READY image and may use an unknown epoch.
+            await send(frame(0, 0))
+            assert ctx.get(ctl.state) == ctl.READY
+            ctx.set(bridge.execution_clock_enabled, 1)
+            await ctx.tick().repeat(2)
+            assert not ctx.get(core.retire_valid)
+            await send(frame(3, epoch - 1))
+            assert ctx.get(bridge.held)
+            await send(frame(3, epoch))
+            assert ctx.get(ctl.state) == ctl.RUNNING
+
+        for epoch, value, version, size in ((1, 37, 7, 256), (2, 81, 19, 512)):
+            await installed(image(value, version, size), epoch)
+            for _ in range(1800):
+                assert not ctx.get(core.fault_valid), (
+                    ctx.get(core.imem_addr), ctx.get(core.fault))
+                assert not ctx.get(core.fault_catastrophic)
+                if ctx.get(core.debug_dr_words[2]) == value:
+                    break
+                await ctx.tick()
+            else:
+                raise AssertionError("Production core did not execute the installed image")
+            assert ctx.get(a.admitted_epoch) == epoch
+        await installed(image(12, 31), 3, corrupt=True)
+        await send(frame(3, 3))
+        assert ctx.get(bridge.held) and not ctx.get(a.metadata.valid)
+        # An interrupted subsequent replacement cannot restart prior bytes.
+        await send(frame(1, 3, 131072))
+        ctx.set(rx.error, 1)
+        await ctx.tick()
+        ctx.set(rx.error, 0)
+        await send(frame(3, 4))
+        assert ctx.get(ctl.state) == ctl.FAILED
+        assert ctx.get(bridge.held) and not ctx.get(a.metadata.valid)
+
+    sim.add_testbench(bench)
+    sim.run()

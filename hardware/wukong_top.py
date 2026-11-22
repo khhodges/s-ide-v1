@@ -472,7 +472,17 @@ class ChurchWukongXC7A100T(Elaboratable):
                  button_debounce_cycles=None, sim_dmem_init=True,
                  upload_watchdog_limit=None, sim_upload_only=False,
                  expected_boot_guard=None, sim_boot_image_words=None, runtime_image_words=None,
-                 clock_mode="direct", phase2_status_leds=False, fault_boot_binding=None):
+                 clock_mode="direct", phase2_status_leds=False, fault_boot_binding=None,
+                 genesis_runtime=False, sim_genesis_bytes=False):
+        if sim_genesis_bytes and (not sim_mode or not genesis_runtime):
+            raise ValueError("Decoded Genesis bytes are a simulation-only transport seam")
+        self.sim_genesis_bytes = sim_genesis_bytes
+        if genesis_runtime and (
+                expected_boot_guard is not None or runtime_image_words is not None or
+                sim_boot_image_words is not None or fault_boot_binding is not None or
+                sim_upload_only or phase2_status_leds):
+            raise ValueError("Genesis runtime excludes image-bound and legacy-only settings")
+        self.genesis_runtime = genesis_runtime
         if clock_mode not in ("direct", "mmcm-25mhz"):
             raise ValueError("Unsupported board clock mode")
         if clock_mode == "mmcm-25mhz" and (clk_freq != 25_000_000 or sim_upload_only):
@@ -572,6 +582,9 @@ class ChurchWukongXC7A100T(Elaboratable):
         self.dbg_thread_count = Signal(2, init=1)
 
     def elaborate(self, platform):
+        if self.genesis_runtime:
+            from .genesis_runtime import elaborate_board
+            return elaborate_board(self, platform)
         if self.sim_upload_only:
             if not self.sim_mode:
                 raise ValueError("sim_upload_only requires sim_mode=True")

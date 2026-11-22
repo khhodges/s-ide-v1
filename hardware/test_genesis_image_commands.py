@@ -1,0 +1,126 @@
+"""Pure codec, bridge lifecycle and isolated server route tests."""
+import base64
+from threading import Lock
+from types import SimpleNamespace
+import pytest
+from flask import Flask
+
+from hardware.genesis_upload import execute
+from hardware.test_genesis_runtime_image import image
+from server.genesis_image_install import acknowledge, register
+from shared.genesis_image import PROTOCOL, frame, image_metadata
+
+
+def command(action="install", raw=None, **extra):
+    raw = image() if raw is None else raw
+    meta = image_metadata(raw)
+    meta.pop("metadata_bytes")
+    return dict(protocol=PROTOCOL, action=action,
+                data=base64.b64encode(raw).decode("ascii"), **meta, **extra)
+
+
+class Serial:
+    def __init__(self, state=0, epoch=0, partial=False):
+        self.state, self.epoch = state, epoch
+        self.rx = bytearray()
+        self.writes = []
+        self.partial = partial
+
+    @property
+    def in_waiting(self):
+        return len(self.rx)
+
+    def read(self, size):
+        data = bytes(self.rx[:size])
+        del self.rx[:size]
+        return data
+
+    def flush(self):
+        pass
+
+    def write(self, raw):
+        import struct
+        self.writes.append(raw)
+        if self.partial:
+            return len(raw) - 1
+        op = raw[4]
+        if op == 1:
+            self.epoch += 1
+            self.state = 1
+        elif op == 2:
+            self.state = 3
+        elif op == 3:
+            self.state = 4
+        elif op == 4:
+            self.state = 5
+        self.rx.extend(b"CS" + struct.pack(">BBI", self.state, 0, self.epoch))
+        return len(raw)
+
+
+def test_bridge_install_never_starts_and_uses_exact_little_endian_bytes():
+    data = command()
+    ser = Serial()
+    assert execute(data, ser) == dict(genesis_state="ready", genesis_epoch=1)
+    assert [x[4] for x in ser.writes] == [0, 1, 2]
+    raw = base64.b64decode(data["data"])
+    assert ser.writes[1] == (
+        frame(1, 0, len(raw)) + image_metadata(raw)["metadata_bytes"] +
+        bytes.fromhex(data["artifact_sha256"]) + raw)
+    started = execute(command("start", genesis_epoch=1), ser)
+    assert started == dict(genesis_state="running", genesis_epoch=1)
+    assert [x[4] for x in ser.writes[-2:]] == [0, 3]
+
+
+def test_bridge_can_replace_a_failed_image_but_never_retries_short_writes():
+    ser = Serial(state=5, epoch=8)
+    assert execute(command(), ser)["genesis_epoch"] == 9
+    with pytest.raises(OSError, match="Short"):
+        execute(command(), Serial(partial=True))
+    with pytest.raises(ValueError, match="READY"):
+        execute(command("start", genesis_epoch=1), Serial(state=3, epoch=2))
+    bad = command()
+    bad["artifact_sha256"] = "0" * 64
+    ser = Serial()
+    with pytest.raises(ValueError, match="exact image"):
+        execute(bad, ser)
+    assert not ser.writes
+    ser = Serial(state=3, epoch=5)
+    assert execute(command(), ser)["genesis_epoch"] == 6
+    assert [x[4] for x in ser.writes] == [0, 4, 1, 2]
+
+
+def test_server_install_and_start_need_separate_approval_and_correlated_result():
+    backend = SimpleNamespace(
+        _wukong_control_auth=lambda: (True, None),
+        _wukong_target_error=lambda data: (
+            dict(device_uid="test-board", bridge_session="test-session"), None),
+        _wukong_target_rejection=lambda error: (dict(error=error), 409),
+        _wukong_command_lock=Lock(), _upload_in_flight_lock=Lock(),
+        _wukong_upload_ack_lock=Lock(), _wukong_hw_entry_lock=Lock(),
+        _wukong_pending_cmd=None, _wukong_cmd_id=0, _upload_in_flight=False)
+    app = Flask(__name__)
+    register(app, backend)
+    client = app.test_client()
+    data = command()
+    payload = dict(
+        genesis_approved=True, source_image_base64=data["data"],
+        artifact_sha256=data["artifact_sha256"])
+    assert client.post("/api/namespace-image/genesis-install", json={}).status_code == 400
+    assert client.post("/api/namespace-image/genesis-start", json=payload).status_code == 400
+    assert client.post("/api/namespace-image/genesis-install", json=payload).status_code == 200
+    assert backend._wukong_pending_cmd["action"] == "install"
+    # JSON command evidence must never contain retained raw bytes.
+    import json
+    json.dumps(backend._wukong_cmd_delivery)
+    delivery = backend._wukong_cmd_delivery
+    with pytest.raises(ValueError, match="lifecycle"):
+        acknowledge(backend, dict(ok=True), delivery)
+    acknowledge(backend, dict(ok=True, genesis_state="ready", genesis_epoch=1), delivery)
+    backend._wukong_pending_cmd = None
+    backend._upload_in_flight = False
+    assert client.post("/api/namespace-image/genesis-start", json=payload).status_code == 200
+    assert backend._wukong_pending_cmd["action"] == "start"
+    assert backend._wukong_pending_cmd["genesis_epoch"] == 1
+    assert backend._wukong_genesis_ready is None
+    backend._wukong_control_auth = lambda: (False, (dict(error="forbidden"), 403))
+    assert client.post("/api/namespace-image/genesis-install", json=payload).status_code == 403

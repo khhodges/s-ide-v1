@@ -169,3 +169,13 @@ path is exercised; harness-driven consumption can also overstate native proof.
 **How to apply:** Stop at the first unmet stage and diagnose it without changing
 hardware checks. State which actions the core executed and which the harness
 drove; a receiver-ready result alone is not an end-to-end Lazy Load result.
+
+**Blocker reporting rule (owner, 2026-11-22):** explain each hidden dependency
+separately and state its consequence for progress.
+
+**Why:** The owner explicitly called these dependencies "hidden dangers to
+progress" and required clarity on each one.
+
+**How to apply:** Separate observed failures from hypotheses and untested paths.
+State when an approval needs additional files or changes to required behavior;
+never describe disabling a required mechanism as successful integration.

@@ -3457,11 +3457,28 @@ def _handle_upload(data, ser, ide_base, verify_tls, session_id=None,
     verify_tls : bool
         Whether to verify the TLS certificate on IDE requests.
     """
+    global _uploaded_trace_rows, _uploaded_trace_digest, _uploaded_boot_n_init
+    if data.get('protocol') == 'genesis-csi3-v1':
+        from hardware.genesis_upload import execute
+        _uploaded_trace_rows, _uploaded_trace_digest = {}, None
+        try:
+            result = execute(data, ser)
+        except Exception as exc:
+            _post_upload_ack(
+                data, False, f'Genesis operation failed: {exc}', ide_base,
+                verify_tls, session_id, device_uid)
+        else:
+            payload = _upload_ack_payload(
+                data, True, '', session_id, device_uid)
+            payload.update(result)
+            requests.post(
+                f'{ide_base}/hardware/wukong/upload-ack', json=payload,
+                headers=_bridge_auth_headers(), timeout=2, verify=verify_tls)
+        return bytearray()
     # Bytes read from the serial port during the ACK wait that are NOT the 0x06
     # ACK byte (e.g. trace packets the board emits as soon as it starts executing
     # the freshly loaded image).  The caller must prepend these back into the
     # main receive buffer so the trace parser can process them normally.
-    global _uploaded_trace_rows, _uploaded_trace_digest, _uploaded_boot_n_init
     leftover = bytearray()
 
     b64_payload = data.get('data', '')

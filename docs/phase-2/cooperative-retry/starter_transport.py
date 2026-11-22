@@ -142,7 +142,9 @@ class StarterTransport(Elaboratable):
                 m.d.sync += idle.eq(idle + 1)
 
         with m.If(complete):
-            with m.If(valid_header & epoch_ok):
+            with m.If(valid_header & (op == 0) & (length == 0)):
+                pass  # Read-only status; no epoch grant or lifecycle transition.
+            with m.Elif(valid_header & epoch_ok):
                 with m.Switch(op):
                     with m.Case(1):
                         with m.If(length == self.image_bytes):
@@ -188,6 +190,9 @@ class StarterTransport(Elaboratable):
 
         # Frozen status frames, serialized independently of command reception.
         # CS, state, selected image, epoch BE. No validation-success input.
+        # STATUS=0 is read-only, including while READY. It lets a reconnected
+        # trusted controller discover the current volatile transaction epoch.
+        status_request = complete & valid_header & (op == 0) & (length == 0)
         last_state = Signal(3, init=7)
         tx_index = Signal(3)
         snapshot = Signal(64)
@@ -196,7 +201,7 @@ class StarterTransport(Elaboratable):
             self.tx_req.eq(busy), self.tx_last.eq(tx_index == 7),
             self.tx_byte.eq(Array(snapshot[i:i+8] for i in range(56, -1, -8))[tx_index]),
         ]
-        with m.If(~busy & (ctl.state != last_state)):
+        with m.If(~busy & ((ctl.state != last_state) | status_request)):
             m.d.sync += [
                 snapshot.eq(Cat(ctl.epoch, self.image, Const(0, 7),
                                 ctl.state, Const(0, 5), Const(0x4353, 16))),

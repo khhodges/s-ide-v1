@@ -27,7 +27,7 @@ class CandidateCoreBridge(Elaboratable):
     """
     def __init__(self, memory, binding=None, service=None, *,
                  m_control_recipients=None, runtime_metadata=None,
-                 execution_clock_enabled=True):
+                 execution_clock_enabled=True, runtime_namespace_v2=False):
         runtime = runtime_metadata is not None
         if runtime and (binding is not None or service is not None or
                         m_control_recipients is not None):
@@ -40,6 +40,7 @@ class CandidateCoreBridge(Elaboratable):
         if runtime:
             self.core = ChurchCore(
                 runtime_boot=True, runtime_fault_recovery=True,
+                runtime_namespace_v2=runtime_namespace_v2,
                 checked_memory=True, memory_bytes=ALLOCATION_BYTES)
         else:
             self.core = ChurchCore(expected_boot_guard=binding.boot_guard,
@@ -146,7 +147,7 @@ class CandidateCoreBridge(Elaboratable):
                 (requests[1] & ~mem.clist.ready) |
                  (requests[2] & ~mmio & ~mem.data.ready)),
             core.memory_reject.eq(active & ~core.fault_entry_active &
-                (service_error | (~mmio &
+                (service_error | self.unsupported_mmio | (~mmio &
                 (rejected[0] | rejected[1] | rejected[2] |
                   mem.fetch.error | (rom_address & (core.imem_addr[:2] != 0)))))),
             core.ns_rd_data.eq(Cat(mem.ns.rdata, Const(0, 96))),
@@ -223,10 +224,13 @@ class CandidateRuntimeCoreTop(Elaboratable):
     transport supplies its maintenance precondition; sender authentication and
     Lazy Load/service integration are deliberately outside this composition.
     """
-    def __init__(self, *, clock_hz=25_000_000):
-        self.admission = CandidateAdmission(clock_hz=clock_hz, runtime_binding=True)
+    def __init__(self, *, clock_hz=25_000_000, boot_metadata_frame=False):
+        self.admission = CandidateAdmission(
+            clock_hz=clock_hz, runtime_binding=True,
+            boot_metadata_frame=boot_metadata_frame)
         self.bridge = CandidateCoreBridge(
-            self.admission.memory, runtime_metadata=self.admission.metadata)
+            self.admission.memory, runtime_metadata=self.admission.metadata,
+            runtime_namespace_v2=boot_metadata_frame)
         self.core = self.bridge.core
         self.start_pending = Signal()
         self.start_epoch = Signal(32)

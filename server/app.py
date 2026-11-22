@@ -25172,6 +25172,12 @@ def wukong_upload_ack_post():
         # A correlated upload acknowledgement is stronger evidence than the
         # generic serial-write ACK: the bridge consumed this exact command and
         # completed (or explicitly failed) its framed payload transaction.
+        from server.genesis_image_install import acknowledge as _acknowledge_genesis
+        try:
+            _genesis_evidence = _acknowledge_genesis(
+                sys.modules[__name__], data, delivery)
+        except ValueError as exc:
+            return jsonify(ok=False, accepted=False, error=str(exc)), 409
         delivery['write_ok'] = bool(data.get('ok', False))
         delivery['write_error'] = str(data.get('error', '')) if not data.get('ok') else ''
         delivery['write_ts'] = _wk_time.time()
@@ -25187,6 +25193,7 @@ def wukong_upload_ack_post():
         'artifact_sha256': artifact_digest,
         'artifact_size': artifact_size,
         'artifact_identity': artifact_identity,
+        **_genesis_evidence,
     }
     with _wukong_upload_ack_lock:
         _wukong_upload_ack = entry
@@ -25225,6 +25232,8 @@ def wukong_upload_ack_get():
 
 from server.guarded_runtime_reload import register as _register_guarded_runtime_reload
 _register_guarded_runtime_reload(app, sys.modules[__name__])
+from server.genesis_image_install import register as _register_genesis_image_install
+_register_genesis_image_install(app, sys.modules[__name__])
 from server.bridge_pairing import register as _register_bridge_pairing
 _register_bridge_pairing(app, _optional_report_token_check)
 from server.uart_profile_install import register as _register_uart_profile_install

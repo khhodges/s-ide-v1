@@ -10,6 +10,7 @@ NAME_25 = "new-layout-guarded-relative-nia-25mhz-v1"
 IMAGE_SHA256 = "2a16403e94639abac7716ea9cf56a35f5bbc6bf5e3a99e805457bcd1f563a451"
 CONTINUATION_NAME = "factory-continuation-25mhz-v1"
 CONTINUATION_SHA256 = "e8ba3755a56fa69308de1154e442529b6cadef6a8a98e10b6976a09137fe9102"
+GENESIS_NAME = "genesis-runtime-image-25mhz-v1"
 
 
 def bind_prepared_boot(kwargs, record):
@@ -57,6 +58,16 @@ def build_inputs(profile=None):
     kwargs = dict(clk_freq=50_000_000, baud=57600, sim_mode=False)
     if profile is None:
         return kwargs, None
+    if profile == GENESIS_NAME:
+        # Images, hashes, versions and entry identities are controller inputs,
+        # never elaboration arguments. Historical frozen profiles stay intact.
+        return dict(clk_freq=25_000_000, baud=57600, sim_mode=False,
+                    clock_mode="mmcm-25mhz", genesis_runtime=True), dict(
+            profile=GENESIS_NAME, part="xc7a100tfgg676-2",
+            top="church_wukong_xc7a100t", clockHz=25_000_000,
+            inputClockHz=50_000_000, clockMode="mmcm-25mhz",
+            uartBaud=57600, allocationBytes=131072, stagingBytes=16384,
+            imageProtocol="CSI3-namespace-v2", startsEmpty=True)
     if profile == CONTINUATION_NAME:
         path = ROOT / "generated-artifacts/data-access-validation/admitted.bin"
         raw = path.read_bytes()

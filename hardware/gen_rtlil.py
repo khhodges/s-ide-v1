@@ -447,8 +447,10 @@ def generate_rtlil_wukong(output_dir="build", *, profile=None):
     import json
     import hashlib
     from pathlib import Path
-    from .guarded_build_profile import build_inputs, ROOT
-    kwargs, profile_record = build_inputs(profile)
+    from .guarded_build_profile import build_inputs, ROOT, GENESIS_NAME
+    # Default new exports to the software-independent path. The historical
+    # image-pinned profiles remain explicit, reproducible legacy inputs.
+    kwargs, profile_record = build_inputs(GENESIS_NAME if profile is None else profile)
     if profile_record:
         output = Path(output_dir).resolve()
         if output == ROOT / "build" or (output.exists() and any(output.iterdir())):
