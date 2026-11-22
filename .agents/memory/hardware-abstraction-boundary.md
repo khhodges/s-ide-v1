@@ -99,6 +99,17 @@ RX, host demultiplexing, and whole-message serialization explicitly unresolved.
 silently return zero for missing RX, migrate saved applications, or infer that
 the earlier shared-driver/message-serialization objective was withdrawn.
 
+The owner subsequently approved typed, escaped application/control framing
+and command-specific reply correlation, beginning with an isolated codec.
+
+**Why:** A synthetic host test showed application bytes being mistaken for
+READY and a buffered QUERY reply being used as START confirmation.
+
+**How to apply:** Application frame types must be hardware-assigned; QUERY and
+unsolicited events cannot confirm START. Correlation IDs are not authorization
+or cross-reset freshness gates. Finish already-started output frames on reset.
+Do not switch the active bridge before matching FPGA framing is available.
+
 The owner agreed to text-console HDMI first and requires the full Namespace
 to be tested after each device abstraction is added, one device at a time.
 
