@@ -118,6 +118,17 @@ class CandidateBootMetadata(Elaboratable):
             m.d.sync += self.error.eq(0)
             with m.If(self.busy | ~self.held | ~self.image_verified):
                 fail(self.STATE)
+            with m.Elif(
+                (self.namespace[:16] != 0) |
+                (self.namespace[25:27] != 1) |
+                (self.namespace[16:25] == 511) |
+                (self.namespace[32:64] != 0) |
+                ((self.thread_gt & 0xfe00ffff) != 0x02000001) |
+                (self.thread_gt[16:25] == 511)
+            ):
+                # Reject impossible V2 Boot identities before issuing any RAM
+                # request. Descriptor-dependent checks remain after the reads.
+                fail(self.IDENTITY)
             with m.Else():
                 m.d.sync += [
                     root.eq(self.namespace), entry.eq(self.thread_gt),
