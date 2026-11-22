@@ -50,7 +50,7 @@ def test_v2_native_lookup_and_call_return(case):
     words[a // 4:a // 4 + 7] = [
         (31 << 27) | (2 << 23) | (6 << 10) | 2,
         method, first,
-        encode_church(ChurchOpcode.LOAD, cr_dst=2, cr_src=6, imm=1),
+        encode_church(ChurchOpcode.LOAD, cr_dst=2, cr_src=6, imm=0x10),
         encode_church(ChurchOpcode.CALL, cr_dst=2, imm=1),
         after_return, encode_turing(TuringOpcode.BRANCH, imm=-1),
     ]
@@ -171,6 +171,10 @@ def test_v2_native_lookup_and_call_return(case):
                 assert not ctx.get(core.retire_fault_valid)
                 pc = ctx.get(core.retire_nia)
                 retired.append(pc)
+                if pc == a + 12:
+                    await tick()  # Commit LOAD's CR2 write before checking it.
+                    assert ctx.get(core.debug_cr_words[2][0]) == bgt, (
+                        "LOAD must select B from C-list row 1 before nested CALL")
                 if pc == a + 20:
                     await tick()  # Commit the post-RETURN IADD.
                     assert expected_fault is None
