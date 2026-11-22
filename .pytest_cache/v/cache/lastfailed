@@ -1,6 +1,3 @@
 {
-  "tests/server/test_save_realignment_handoff.py::test_save_callback_reaches_executed_revision": true,
-  "docs/phase-2/cooperative-retry/test_candidate_runtime_core_fault.py::test_runtime_core_fault_continuation[relocated_32k]": true,
-  "docs/phase-2/cooperative-retry/test_candidate_runtime_core_fault.py::test_runtime_core_fault_continuation[full_128k]": true,
-  "docs/phase-2/cooperative-retry/test_candidate_runtime_core_fault.py::test_runtime_core_fault_continuation[cancel_activation]": true
+  "tests/server/test_save_realignment_handoff.py::test_save_callback_reaches_executed_revision": true
 }

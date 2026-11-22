@@ -133,6 +133,8 @@ def test_runtime_core_fault_continuation(case):
         snapshot, frame_addresses = {}, ()
         recovery_start = None
         source_namespace = None
+        source_descriptor = ns_base + 4 * 16
+        source_authority_address = source_descriptor + 4
 
         async def tick():
             assert not ctx.get(core.ns_wr_en) and not ctx.get(core.clist_wr_en)
@@ -145,8 +147,15 @@ def test_runtime_core_fault_continuation(case):
             if ctx.get(mem.commit):
                 assert ctx.get(mem.commit_source) == 2
                 address, value = ctx.get(mem.commit_address), ctx.get(mem.commit_data)
-                assert (boot_base <= address < boot_base + boot_words * 4 or
-                        source_base <= address < source_base + source_words * 4)
+                if address == source_authority_address:
+                    # Normal startup LOAD performs this G-bit writeback even
+                    # when G is already clear. Permit only the exact word and
+                    # value before the deliberate fault, not arbitrary NS writes.
+                    assert not fault_seen
+                    assert value == source_auth
+                else:
+                    assert (boot_base <= address < boot_base + boot_words * 4 or
+                            source_base <= address < source_base + source_words * 4)
                 commits.append((address, value))
             if (fault_seen and ctx.get(core.fault_entry_active) and
                     not ctx.get(core.fault_source_frozen) and ctx.get(core.dmem_rd_en)):
@@ -255,6 +264,9 @@ def test_runtime_core_fault_continuation(case):
             pytest.fail(("Native runtime recovery timed out", case, retired,
                          ctx.get(core.nia), ctx.get(core.fault)))
         assert fault_seen and (completed != cancelled)
+        assert [(address, value) for address, value in commits
+                if address == source_authority_address] == [
+                    (source_authority_address, source_auth)]
         recovery = commits[recovery_start:]
         assert recovery[0] == (boot_base + (caps + 1) * 4, source_gt)
         assert recovery[1] == (boot_base + (caps + 2) * 4, source_namespace)
@@ -264,6 +276,7 @@ def test_runtime_core_fault_continuation(case):
         changes = dict(commits)
         locations = set(frame_addresses)
         locations.update(range(ns_base, ns_base + 48, 4))
+        locations.update(range(source_descriptor, source_descriptor + 16, 4))
         locations.update(address for address, _ in recovery)
         for address in sorted(locations):
             ctx.set(inspect_address, address)
