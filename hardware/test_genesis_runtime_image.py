@@ -67,9 +67,12 @@ def test_actual_production_top_accepts_two_images_and_rejects_bad_replacement():
 
         async def installed(raw, epoch, corrupt=False):
             metadata = image_metadata(raw)
-            ctx.set(bridge.execution_clock_enabled, 0)
+            # Let the running core observe replacement/reset first. Clock
+            # pausing is a simulation speedup only once the core is held.
             await send(frame(1, epoch - 1, len(raw)))
             assert ctx.get(bridge.held) and ctx.get(ctl.state) == ctl.LOADING
+            ctx.set(bridge.execution_clock_enabled, 0)
+            print(f"Genesis epoch {epoch}: replacement accepted; core held", flush=True)
             await send(metadata["metadata_bytes"])
             digest = hashlib.sha256(raw).digest()
             await send(digest if not corrupt else bytes(32))
@@ -87,19 +90,22 @@ def test_actual_production_top_accepts_two_images_and_rejects_bad_replacement():
             if corrupt:
                 assert ctx.get(ctl.state) == ctl.FAILED
                 assert not ctx.get(a.metadata.valid)
+                print(f"Genesis epoch {epoch}: bad digest rejected", flush=True)
                 return
             assert ctx.get(ctl.state) == ctl.READY
             assert ctx.get(a.admitted_digest) == int.from_bytes(digest, "big")
             assert ctx.get(a.metadata.bound_namespace) == int(
                 metadata["boot_namespace"], 16)
+            print(f"Genesis epoch {epoch}: received RAM hash and V2 binding verified", flush=True)
             # STATUS must not abort a READY image and may use an unknown epoch.
             await send(frame(0, 0))
             assert ctx.get(ctl.state) == ctl.READY
             ctx.set(bridge.execution_clock_enabled, 1)
             await ctx.tick().repeat(2)
-            assert not ctx.get(core.retire_valid)
-            await send(frame(3, epoch - 1))
             assert ctx.get(bridge.held)
+            assert not ctx.get(core.retire_valid)
+            # A stale START aborts READY under the existing fail-closed
+            # protocol; it is not an ignorable probe before a valid START.
             await send(frame(3, epoch))
             assert ctx.get(ctl.state) == ctl.RUNNING
 
@@ -115,9 +121,15 @@ def test_actual_production_top_accepts_two_images_and_rejects_bad_replacement():
             else:
                 raise AssertionError("Production core did not execute the installed image")
             assert ctx.get(a.admitted_epoch) == epoch
+            print(f"Genesis epoch {epoch}: installed code executed DR2={value}", flush=True)
         await installed(image(12, 31), 3, corrupt=True)
+        # Negative START probes run with the execution clock enabled: a
+        # fixture-paused clock must not conceal accidental reset release.
+        ctx.set(bridge.execution_clock_enabled, 1)
+        await ctx.tick().repeat(2)
         await send(frame(3, 3))
         assert ctx.get(bridge.held) and not ctx.get(a.metadata.valid)
+        assert not ctx.get(core.retire_valid)
         # An interrupted subsequent replacement cannot restart prior bytes.
         await send(frame(1, 3, 131072))
         ctx.set(rx.error, 1)
@@ -126,6 +138,9 @@ def test_actual_production_top_accepts_two_images_and_rejects_bad_replacement():
         await send(frame(3, 4))
         assert ctx.get(ctl.state) == ctl.FAILED
         assert ctx.get(bridge.held) and not ctx.get(a.metadata.valid)
+        await ctx.tick().repeat(16)
+        assert not ctx.get(core.retire_valid)
+        print("Genesis epoch 4: interrupted replacement stayed stopped", flush=True)
 
     sim.add_testbench(bench)
     sim.run()
