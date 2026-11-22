@@ -9,18 +9,19 @@ import struct
 
 import pytest
 
-from candidate_test_support import module
+from candidate_test_support import module, v2_boot_image
 from test_candidate_admission import header, inspect, run, send
-from test_candidate_runtime_core_boot import _runtime_core_image
 
 
 @pytest.mark.parametrize("case", ["valid", "bad_binding"])
 def test_received_runtime_binding_and_invalidation(case):
-    (words, root, thread, ns_base, thread_base, thread_words,
-     nv, tv, ev, ns_auth, thread_auth, entry_base, egt) = _runtime_core_image(
-         "relocated_32k" if case == "valid" else "full_128k")
+    fixture = v2_boot_image()
+    words = fixture["words"]
+    root, thread, thread_gt = (
+        fixture["root"], fixture["thread"], fixture["thread_gt"])
+    thread_base, thread_words = fixture["thread_base"], fixture["thread_words"]
     if case == "bad_binding":
-        words[(ns_base + 24) // 4] ^= 1  # Broken root seal; transfer hash still matches.
+        words[(fixture["root_descriptor"] + 8) // 4] ^= 1
     data = struct.pack("<32768I", *words)
     digest = hashlib.sha256(data).digest()
     d = module("candidate_admission").CandidateAdmission(
@@ -39,11 +40,11 @@ def test_received_runtime_binding_and_invalidation(case):
         assert ctx.get(ctl.state) == ctl.LOADING and ctx.get(ctl.epoch) == 1
         # CSI3 carries three little-endian root words and one entry GT word.
         root_words = (root & 0xffffffff, (root >> 32) & 0xffffffff,
-                      (root >> 64) & 0xffffffff, thread & 0xffffffff)
+                      (root >> 64) & 0xffffffff, thread_gt)
         await send(ctx, tr, struct.pack("<4I", *root_words))
         assert ctx.get(tr.boot_metadata_valid)
         assert ctx.get(tr.boot_namespace) == root
-        assert ctx.get(tr.boot_thread_gt) == (thread & 0xffffffff)
+        assert ctx.get(tr.boot_thread_gt) == thread_gt
         await send(ctx, tr, digest)
         await send(ctx, tr, data)
         assert ctx.get(ctl.words_received) == 32768
@@ -92,10 +93,16 @@ def test_received_runtime_binding_and_invalidation(case):
         assert ctx.get(metadata.bound_thread) == thread
         assert ctx.get(metadata.bound_thread_words) == thread_words
         assert ctx.get(metadata.bound_epoch) == 1
-        expected_words = [words[(ns_base + 16 + i * 4) // 4] for i in range(8)]
+        expected_words = [
+            *words[fixture["root_descriptor"] // 4:
+                   fixture["root_descriptor"] // 4 + 4],
+            *words[fixture["thread_descriptor"] // 4:
+                   fixture["thread_descriptor"] // 4 + 4],
+        ]
         expected_words.append(words[thread_base // 4])
         assert [ctx.get(word) for word in metadata.bound_words] == expected_words
-        for address in (ns_base + 16, ns_base + 32, thread_base):
+        for address in (fixture["root_descriptor"],
+                        fixture["thread_descriptor"], thread_base):
             await inspect(ctx, d, address, words[address // 4])
         for _ in range(3):
             await ctx.tick()

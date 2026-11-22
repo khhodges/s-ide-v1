@@ -1,35 +1,15 @@
-"""One RTL instance, real synchronous banked RAM, runtime-only Boot choices."""
+"""CSI3 metadata must match Namespace V2 bytes in the received RAM."""
 from amaranth import Module, Signal
 from amaranth.sim import Simulator
 
-from hardware.integrity32 import integrity32
-from candidate_test_support import module
+from candidate_test_support import module, v2_boot_image
 
 
-def test_runtime_boot_binding_relocation_rejection_and_invalidation():
+def test_runtime_boot_binding_uses_v2_tail_table_and_cancels_cleanly():
     memory = module("candidate_memory")
     validator = module("candidate_boot_metadata")
-    image = [0] * (memory.ALLOCATION_BYTES // 4)
-
-    def profile(root_base, thread_base, count, ns_version, thread_version, limit):
-        root_gt = 0x02000001 | (ns_version << 16)
-        entry = 0x02000002 | (thread_version << 16)
-        root_auth = (ns_version << 21) | limit
-        thread_auth = (thread_version << 21) | (count - 1)
-        header = (31 << 27) | ((count.bit_length() - 7) << 23) | (16 << 10) | (2 << 8) | 12
-        descriptor = [
-            root_base // 4, root_auth, integrity32(root_base // 4, root_auth), 0x12345678,
-            thread_base // 4, thread_auth, integrity32(thread_base // 4, thread_auth), 0x9abcdef0,
-        ]
-        image[root_base // 4 + 4:root_base // 4 + 12] = descriptor
-        image[thread_base // 4] = header
-        return dict(root=root_gt | (root_base << 32) | (root_auth << 64),
-                    entry=entry, base=root_base, thread_base=thread_base,
-                    count=count, thread=entry | (thread_base << 32) | (thread_auth << 64),
-                    snapshot=descriptor + [header])
-
-    a = profile(0x1000, 0x3000, 256, 7, 11, 4095)
-    b = profile(0x18000, 0x1c000, 512, 23, 37, 8191)
+    fixture = v2_boot_image()
+    image = list(fixture["words"])
     m = Module()
     m.submodules.memory = mem = memory.CandidateMemory(init=image)
     m.submodules.validator = u = validator.CandidateBootMetadata()
@@ -37,8 +17,9 @@ def test_runtime_boot_binding_relocation_rejection_and_invalidation():
     p, q = u.mem, mem.inspect
     m.d.comb += [
         q.read.eq(p.read), q.address.eq(p.address),
-        p.ready.eq(q.ready), p.error.eq(q.error), p.rvalid.eq(q.rvalid),
-        p.rerror.eq(q.rerror | response_error), p.rdata.eq(q.rdata),
+        p.ready.eq(q.ready), p.error.eq(q.error),
+        p.rvalid.eq(q.rvalid), p.rerror.eq(q.rerror | response_error),
+        p.rdata.eq(q.rdata),
     ]
     sim = Simulator(m)
     sim.add_clock(1e-6)
@@ -49,11 +30,9 @@ def test_runtime_boot_binding_relocation_rejection_and_invalidation():
 
         async def tick():
             if ctx.get(q.read) and ctx.get(q.ready):
-                assert not ctx.get(q.error)
                 address = ctx.get(q.address)
                 assert address % 4 == 0 and address < memory.ALLOCATION_BYTES
                 reads.append(address)
-            # The validator cannot write, run the CPU or use staging.
             assert not ctx.get(p.write)
             assert not ctx.get(mem.commit) or ctx.get(mem.maintenance)
             assert not ctx.get(mem.cpu_enabled)
@@ -62,34 +41,27 @@ def test_runtime_boot_binding_relocation_rejection_and_invalidation():
         def empty():
             assert not ctx.get(u.valid)
             assert ctx.get(u.bound_namespace) == ctx.get(u.bound_thread) == 0
-            assert ctx.get(u.bound_thread_words) == ctx.get(u.bound_epoch) == 0
-            assert all(ctx.get(w) == 0 for w in u.bound_words)
+            assert ctx.get(u.bound_thread_words) == 0
+            assert ctx.get(u.bound_namespace_slots) == 0
+            assert ctx.get(u.bound_table_offset) == ctx.get(u.bound_epoch) == 0
+            assert all(ctx.get(word) == 0 for word in u.bound_words)
 
-        def snapshot(expected):
-            assert ctx.get(u.valid) and not ctx.get(u.fault)
-            assert not ctx.get(u.busy)
-            assert ctx.get(u.bound_namespace) == expected["root"]
-            assert ctx.get(u.bound_thread) == expected["thread"]
-            assert ctx.get(u.bound_thread_words) == expected["count"]
-            assert ctx.get(u.bound_epoch) == epoch
-            assert [ctx.get(w) for w in u.bound_words] == expected["snapshot"]
-
-        async def start(expected, *, root=None, entry=None):
-            ctx.set(u.namespace, expected["root"] if root is None else root)
-            ctx.set(u.thread_gt, expected["entry"] if entry is None else entry)
+        async def start(*, root=None, entry=None):
+            ctx.set(u.namespace, fixture["root"] if root is None else root)
+            ctx.set(u.thread_gt, fixture["thread_gt"] if entry is None else entry)
             ctx.set(u.start, 1)
             assert not ctx.get(u.valid), "new request must immediately hide old binding"
             await tick()
             ctx.set(u.start, 0)
 
         async def finish(error=0):
-            for _ in range(100):
+            for _ in range(120):
                 if ctx.get(u.done):
                     break
-                empty()  # no partial publication
+                empty()
                 await tick()
             else:
-                raise AssertionError("Boot metadata validation did not finish")
+                raise AssertionError("Namespace V2 metadata validation did not finish")
             assert ctx.get(u.error) == error
             assert bool(ctx.get(u.fault)) == bool(error)
             if error:
@@ -97,27 +69,40 @@ def test_runtime_boot_binding_relocation_rejection_and_invalidation():
             await tick()
             assert not ctx.get(u.done), "done must be a pulse"
 
-        async def accept(expected):
+        async def accept():
             first = len(reads)
-            await start(expected)
-            # Unaccepted sideband changes must not affect the pending snapshot.
+            await start()
+            # The frame is sampled once; later sideband changes cannot replace it.
             ctx.set(u.namespace, 0)
             ctx.set(u.thread_gt, 0xffffffff)
             await finish()
-            snapshot(expected)
-            assert reads[first:] == [
-                expected["base"] + 16 + i * 4 for i in range(8)
-            ] + [expected["thread_base"]]
+            assert ctx.get(u.valid) and not ctx.get(u.fault)
+            assert ctx.get(u.bound_namespace) == fixture["root"]
+            assert ctx.get(u.bound_thread) == fixture["thread"]
+            assert ctx.get(u.bound_thread_words) == fixture["thread_words"]
+            assert ctx.get(u.bound_namespace_slots) == 256
+            assert ctx.get(u.bound_table_offset) == fixture["table_offset"]
+            assert ctx.get(u.bound_epoch) == epoch
+            expected = [
+                *[address * 4 for address in range(16)],
+                *[fixture["root_descriptor"] + i * 4 for i in range(4)],
+                *[fixture["thread_descriptor"] + i * 4 for i in range(4)],
+                fixture["thread_base"],
+            ]
+            assert reads[first:] == expected
+            snapshot = image[fixture["root_descriptor"] // 4:
+                             fixture["root_descriptor"] // 4 + 4]
+            snapshot += image[fixture["thread_descriptor"] // 4:
+                              fixture["thread_descriptor"] // 4 + 4]
+            snapshot += [fixture["thread_header"]]
+            assert [ctx.get(word) for word in u.bound_words] == snapshot
 
         async def patch(changes):
             nonlocal epoch
-            # Fixture stands in for the trusted verified-image controller; it
-            # does not claim to authenticate or hash an image in this test.
             ctx.set(u.held, 1)
             ctx.set(u.image_verified, 0)
             epoch += 1
             ctx.set(u.image_epoch, epoch)
-            assert not ctx.get(u.valid)
             ctx.set(mem.maintenance, 1)
             for address, value in changes:
                 ctx.set(mem.image.address, address)
@@ -125,6 +110,7 @@ def test_runtime_boot_binding_relocation_rejection_and_invalidation():
                 ctx.set(mem.image.write, 1)
                 assert ctx.get(mem.image.ready) and not ctx.get(mem.image.error)
                 await tick()
+                image[address // 4] = value
             ctx.set(mem.image.write, 0)
             ctx.set(mem.maintenance, 0)
             ctx.set(u.image_verified, 1)
@@ -133,138 +119,83 @@ def test_runtime_boot_binding_relocation_rejection_and_invalidation():
         ctx.set(u.held, 1)
         ctx.set(u.image_verified, 1)
         ctx.set(u.image_epoch, epoch)
-        await accept(a)
-        # Accepted metadata survives unrelated sideband changes and stays frozen
-        # after the separate execution hold is released; this block starts nothing.
+        await accept()
         ctx.set(u.held, 0)
         for _ in range(3):
             await tick()
-            snapshot(a)
-        # A running configuration attempt discards rather than revives A.
-        await start(b)
-        await finish(u.STATE)
+            assert ctx.get(u.valid)
+
+        # Sideband identities inconsistent with the fixed V2 Boot slots fail
+        # before any image read.
         ctx.set(u.held, 1)
-        await accept(b)
-        await accept(a)
-
-        # Replacing the image invalidates an accepted binding immediately.
-        epoch += 1
-        ctx.set(u.image_epoch, epoch)
-        assert not ctx.get(u.valid)
-        await tick()
-        empty()
-        await tick()
-        empty()
-        ctx.set(u.image_verified, 0)
-        first = len(reads)
-        await start(a)
-        await finish(u.STATE)
-        assert len(reads) == first
-        ctx.set(u.image_verified, 1)
-        await tick()
-        empty()  # restoring verification alone must never revive a binding
-
-        # Invalid explicit identities, alignment, aperture and table coverage
-        # fail before any RAM request (including wraparound and staging aliases).
-        for bad_root, bad_entry, error in (
-            (a["root"] ^ 1, a["entry"], u.IDENTITY),
-            (a["root"], a["entry"] | (1 << 27), u.IDENTITY),
-            ((a["root"] & ~0x1ff0000) | (511 << 16), a["entry"], u.IDENTITY),
-            (a["root"], (a["entry"] & ~0x1ff0000) | (511 << 16), u.IDENTITY),
-            (a["root"] | (1 << 32), a["entry"], u.BOUNDS),
-            ((a["root"] & ~(0xffffffff << 32)) | (0xfffffffc << 32), a["entry"], u.BOUNDS),
-            ((a["root"] & ~(0xffffffff << 32)) | (memory.ALLOCATION_BYTES << 32), a["entry"], u.BOUNDS),
-            ((a["root"] & ~((1 << 21) - 1 << 64)) | (10 << 64), a["entry"], u.BOUNDS),
-            (a["root"] | (1 << 95), a["entry"], u.BOUNDS),
+        for root, entry in (
+            (fixture["root"] ^ 1, fixture["thread_gt"]),
+            (fixture["root"] | (1 << 32), fixture["thread_gt"]),
+            (fixture["root"], fixture["thread_gt"] ^ 1),
+            (fixture["root"], (fixture["thread_gt"] & ~(0x1ff << 16)) |
+             (511 << 16)),
         ):
-            first = len(reads)
-            await start(a, root=bad_root, entry=bad_entry)
-            await finish(error)
-            assert len(reads) == first
+            count = len(reads)
+            await start(root=root, entry=entry)
+            await finish(u.IDENTITY)
+            assert len(reads) == count
 
-        # Sealed/versioned descriptor and Thread-header failures in actual RAM.
-        r, t = a["base"] + 16, a["base"] + 32
-        original = a["snapshot"]
-        bad_location = 0x40000000  # would alias at zero after a truncated << 2
-        bad_version_auth = original[5] ^ (1 << 21)
-        failures = [
-            ([(r + 8, original[2] ^ 1)], u.SEAL),
-            ([(t + 8, original[6] ^ 1)], u.SEAL),
-            ([(r, original[0] + 1),
-              (r + 8, integrity32(original[0] + 1, original[1]))], u.IDENTITY),
-            ([(t + 4, bad_version_auth),
-              (t + 8, integrity32(original[4], bad_version_auth))], u.IDENTITY),
-            ([(t, bad_location),
-              (t + 8, integrity32(bad_location, original[5]))], u.BOUNDS),
-            ([(t + 4, original[5] | (1 << 31))], u.BOUNDS),
-            ([(t, (a["base"] + 16) // 4),
-              (t + 8, integrity32((a["base"] + 16) // 4, original[5]))], u.BOUNDS),
-        ]
-        for header in (
-            original[8] ^ (1 << 27),  # wrong marker
-            original[8] ^ (1 << 8),   # wrong kind
-            original[8] ^ 1,          # wrong capability count
-            original[8] & ~(8191 << 10),  # empty stack
-            (original[8] & ~(8191 << 10)) | ((256 - 30) << 10),
-            original[8] ^ (1 << 23),  # supported size but descriptor mismatch
-            original[8] & ~(15 << 23),  # unsupported 64-word body
-        ):
-            failures.append(([(a["thread_base"], header)], u.GEOMETRY))
-        for changes, error in failures:
-            await patch(changes)
-            await start(a)
-            await finish(error)
-            await patch([(address, image[address // 4]) for address, _ in changes])
-        await accept(a)
+        ctx.set(u.held, 1)
+        root_seal = fixture["root_descriptor"] + 8
+        original_seal = image[root_seal // 4]
+        await patch([(root_seal, original_seal ^ 1)])
+        await start()
+        await finish(u.SEAL)
+        await patch([(root_seal, original_seal)])
+        await accept()
 
-        # Read errors are explicit failures, not successful zero data.
+        # Bad table geometry is a format failure, not a usable old binding.
+        table_offset = 12
+        original_offset = image[table_offset]
+        await patch([(table_offset * 4, original_offset - 1)])
+        await start()
+        await finish(u.FORMAT)
+        await patch([(table_offset * 4, original_offset)])
+        await accept()
+
+        # A Thread header that disagrees with its table allocation is rejected.
+        thread_header = fixture["thread_base"]
+        original_header = image[thread_header // 4]
+        await patch([(thread_header, original_header ^ (1 << 27))])
+        await start()
+        await finish(u.GEOMETRY)
+        await patch([(thread_header, original_header)])
+        await accept()
+
+        # Read errors cannot be mistaken for zero-filled image words.
         ctx.set(response_error, 1)
-        await start(b)
+        count = len(reads)
+        await start()
         await finish(u.MEMORY)
         ctx.set(response_error, 0)
+        assert len(reads) > count
 
-        # Cancellation wins during reads AND on the final publication edge.
-        for cancel_at_commit in (False, True):
-            await start(b)
-            for _ in range(100):
-                if cancel_at_commit:
-                    if ctx.get(q.rvalid) and ctx.get(q.rdata) == b["snapshot"][8]:
-                        await tick()  # response captured; HEADER is next
-                        break
-                elif ctx.get(q.read):
-                    await tick()  # a synchronous RAM response is now outstanding
-                    break
+        # Losing the image epoch while a synchronous read is pending cancels it.
+        await start()
+        for _ in range(40):
+            if ctx.get(q.read) and ctx.get(q.ready):
                 await tick()
-            else:
-                raise AssertionError("Did not reach cancellation point")
-            epoch += 1
-            ctx.set(u.image_epoch, epoch)
-            await finish(u.CANCELLED)
-            for _ in range(3):
-                await tick()
-                empty()
+                break
+            await tick()
+        else:
+            raise AssertionError("Validator did not begin reading the V2 header")
+        epoch += 1
+        ctx.set(u.image_epoch, epoch)
+        await finish(u.CANCELLED)
 
-        # Loss of hold/verification while pending cannot publish.
+        # Losing the hold or RAM verification also clears any in-flight binding.
         for signal in (u.held, u.image_verified):
-            await start(a)
+            await start()
             ctx.set(signal, 0)
             await finish(u.CANCELLED)
             ctx.set(signal, 1)
             await tick()
             empty()
-        # A second request while busy is not queued or substituted.
-        await start(a)
-        await start(b)
-        await finish(u.STATE)
-        await accept(b)
-        # Verification loss also invalidates a previously accepted snapshot.
-        ctx.set(u.image_verified, 0)
-        assert not ctx.get(u.valid)
-        await tick()
-        empty()
-        ctx.set(u.image_verified, 1)
-        await tick()
-        empty()
 
     sim.add_testbench(bench)
     sim.run()

@@ -82,8 +82,8 @@ under their direction as Genesis, supplies the trusted root and entry metadata.
 This is the intended trust path, not permission to accept unauthenticated
 metadata from image bytes or arbitrary UART senders. The existing IDE-to-board
 debug/upload channel does not yet implement this whole-image CSI3 controller
-operation. The existing nine-word and fixed-guard checks are therefore a design
-conflict to remove later, with separate RTL approval.
+operation. The existing nine-word and fixed-guard checks use a different Boot
+ABI from the selected Namespace V2 image.
 
 **Why:** Genesis-directed IDE operation is the owner's chosen source of runtime
 Boot metadata; the current debugger and native-image upload are distinct flows
@@ -94,6 +94,19 @@ for root/entry metadata and the exact image. Preserve its authorization and
 Genesis direction across the transport; do not map CSI3 payload fields into
 Boot authority. Specify and test this control operation separately from the
 already-proven standalone runtime-admission top.
+
+**Approved CSI3 image format (owner, 2026-11-22):** use the current Namespace
+V2 image for the Genesis-directed whole-image path. The IDE derives root and
+Boot.Thread metadata from that exact serialized image and sends it as part of
+the Genesis command. Adapt the CSI3 candidate's runtime boot and fault-recovery
+ABI to V2; leave the existing legacy Wukong upload path unchanged.
+
+**Why:** The owner selected the current image format and explicitly approved
+adapting the runtime core after the existing candidate ABI mismatch was surfaced.
+
+**How to apply:** Read slot membership and descriptor values from the exact
+selected image's V2 header and tail table. Keep controller approval as the sole
+authorization; RAM hashing and V2 structure checks are correctness checks only.
 
 **Artix7 MMIO set (owner, 2026-11-21: use the previously approved V1 set):**
 Artix7 is one resident 4 KiB MMIO region at `0x40000000` with inclusive

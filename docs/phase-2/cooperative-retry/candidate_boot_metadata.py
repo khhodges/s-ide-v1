@@ -1,21 +1,16 @@
-"""Isolated runtime Boot binding validator, not core admission or activation.
+"""Validate a CSI3-bound Boot pair against the received Namespace V2 image.
 
-The trusted controller supplies a 96-bit Namespace (GT, byte base, authority),
-a permissionless slot-2 Thread GT, and an image epoch. Resident descriptor W0
-values are word addresses, as in the ascending image format. Only machine
-geometry is constant; no constructor accepts an application identity or layout.
-
-held/image_verified are integration preconditions, NOT authentication, image
-hashing, write exclusion or write-drain mechanisms. The owner must keep RAM
-immutable during validation and throughout use of the resulting binding.
-This checks the two descriptors and Thread header, not Namespace-header
-geometry, a retained Thread frame, capability homes or executable contents.
-There is deliberately no START output and no connection to ChurchCore yet.
+The IDE derives the root Namespace GT and Boot.Thread entry GT from the exact
+selected image. This block checks those values against the image's 16-word
+Namespace Header V2 and tail-anchored slot-0/slot-1 descriptors. It does not
+authorize transfer or START; image hashing, execution hold and epoch ownership
+are supplied by the surrounding admission controller.
 """
 from amaranth import Array, Cat, Const, Elaboratable, Module, Signal
 
 from hardware.integrity32 import integrity32_amaranth
 from hardware.thread_design import THREAD_SUPPORTED_BODY_WORDS
+from shared.namespace_header import NAMESPACE_HEADER_V2_TAG, NAMESPACE_HEADER_V2_WORDS
 from .candidate_memory import ALLOCATION_BYTES, Port
 
 
@@ -27,6 +22,13 @@ class CandidateBootMetadata(Elaboratable):
     GEOMETRY = 5
     CANCELLED = 6
     MEMORY = 7
+    FORMAT = 8
+
+    HEADER_START, REQUEST, RESPONSE, HEADER_CHECK, DESCRIPTOR_CHECK, THREAD_CHECK = range(6)
+    HEADER_WORDS = NAMESPACE_HEADER_V2_WORDS
+    IMAGE_WORDS = ALLOCATION_BYTES // 4
+    ROOT_DESCRIPTOR_BYTE = ALLOCATION_BYTES - 16
+    THREAD_DESCRIPTOR_BYTE = ALLOCATION_BYTES - 32
 
     def __init__(self):
         self.start = Signal()
@@ -38,47 +40,61 @@ class CandidateBootMetadata(Elaboratable):
         self.mem = Port("boot_metadata")
         self.busy, self.done, self.valid, self.fault = (
             Signal(name=n) for n in ("busy", "done", "valid", "fault"))
-        self.error = Signal(3)
+        self.error = Signal(4)
         self.bound_namespace = Signal(96)
         self.bound_thread = Signal(96)
         self.bound_thread_words = Signal(14)
+        self.bound_namespace_slots = Signal(13)
+        self.bound_table_offset = Signal(16)
         self.bound_epoch = Signal(32)
-        # Root descriptor, Thread descriptor, Thread header: all publish at once.
+        # Root descriptor, Boot.Thread descriptor, and its LUMP header.
         self.bound_words = Array(Signal(32, name=f"bound_boot_word_{i}")
                                  for i in range(9))
 
     def elaborate(self, platform):
         m = Module()
-        IDLE, PRECHECK, REQUEST, RESPONSE, DESCRIPTORS, HEADER = range(6)
-        state = Signal(range(6), init=IDLE)
+        state = Signal(range(6), init=self.HEADER_START)
         accepted = Signal()
-        root = Signal(96)
-        entry, epoch = Signal(32), Signal(32)
-        index = Signal(range(9))
+        root, entry, epoch = Signal(96), Signal(32), Signal(32)
+        index = Signal(range(25))
         words = Array(Signal(32, name=f"pending_boot_word_{i}")
-                      for i in range(9))
+                      for i in range(25))
         root_seal, thread_seal = Signal(32), Signal(32)
-        integrity32_amaranth(m, words[0], words[1], root_seal)
-        integrity32_amaranth(m, words[4], words[5], thread_seal)
-        root_end, thread_base, thread_end = (
-            Signal(35, name=n) for n in ("root_end", "thread_base", "thread_end"))
+        slots = words[0][10:23]
+        table_words = Signal(16)
+        expected_table_offset = Signal(16)
+        thread_base = Signal(32)
+        thread_end = Signal(35)
+        root_end = Signal(35)
         size = Signal(22)
         p = self.mem
         live = self.held & self.image_verified & (self.image_epoch == epoch)
+        integrity32_amaranth(m, words[16], words[17], root_seal)
+        integrity32_amaranth(m, words[20], words[21], thread_seal)
+
         m.d.comb += [
-            self.busy.eq(state != IDLE),
+            self.busy.eq(state != self.HEADER_START),
             self.valid.eq(accepted & self.image_verified &
                           (self.image_epoch == self.bound_epoch) & ~self.start),
             self.fault.eq(self.error != 0),
+            table_words.eq(slots << 2),
+            expected_table_offset.eq(Const(self.IMAGE_WORDS, 16) - table_words),
             root_end.eq(root[32:64] + ((root[64:85] + 1) << 2)),
-            thread_base.eq(words[4] << 2),
-            thread_end.eq(thread_base + ((words[5][:21] + 1) << 2)),
-            size.eq(Const(1, 22) << (words[8][23:27] + 6)),
-            p.read.eq((state == REQUEST) & live & ~self.start),
-            p.write.eq(0), p.wdata.eq(0),
+            thread_base.eq(words[20] << 2),
+            thread_end.eq(thread_base + ((words[21][:21] + 1) << 2)),
+            size.eq(Const(1, 22) << (words[24][23:27] + 6)),
+            p.read.eq((state == self.REQUEST) & live & ~self.start),
+            p.write.eq(0),
+            p.wdata.eq(0),
         ]
-        with m.If(index < 8):
-            m.d.comb += p.address.eq(root[32:64] + 16 + (index << 2))
+        with m.If(index < self.HEADER_WORDS):
+            m.d.comb += p.address.eq(index << 2)
+        with m.Elif(index < 20):
+            m.d.comb += p.address.eq(
+                self.ROOT_DESCRIPTOR_BYTE + ((index - 16) << 2))
+        with m.Elif(index < 24):
+            m.d.comb += p.address.eq(
+                self.THREAD_DESCRIPTOR_BYTE + ((index - 20) << 2))
         with m.Else():
             m.d.comb += p.address.eq(thread_base)
 
@@ -86,16 +102,16 @@ class CandidateBootMetadata(Elaboratable):
             m.d.sync += [
                 accepted.eq(0), self.bound_namespace.eq(0),
                 self.bound_thread.eq(0), self.bound_thread_words.eq(0),
+                self.bound_namespace_slots.eq(0), self.bound_table_offset.eq(0),
                 self.bound_epoch.eq(0),
                 *[word.eq(0) for word in self.bound_words],
             ]
 
         def fail(code):
             clear_binding()
-            m.d.sync += [state.eq(IDLE), self.done.eq(1), self.error.eq(code)]
+            m.d.sync += [state.eq(self.HEADER_START), self.done.eq(1),
+                         self.error.eq(code)]
 
-        # A new request always discards the previous binding, including a
-        # malformed request or a request made while another is in progress.
         m.d.sync += self.done.eq(0)
         with m.If(self.start):
             clear_binding()
@@ -106,86 +122,115 @@ class CandidateBootMetadata(Elaboratable):
                 m.d.sync += [
                     root.eq(self.namespace), entry.eq(self.thread_gt),
                     epoch.eq(self.image_epoch), index.eq(0),
-                    state.eq(PRECHECK),
+                    state.eq(self.HEADER_START + 1),
                 ]
-        # Invalidation wins over the last RAM response or publication edge.
-        # Holding execution is needed while checking, not after separate START.
         with m.Elif((self.busy & ~live) |
                     (accepted & (~self.image_verified |
                                  (self.image_epoch != self.bound_epoch)))):
             fail(self.CANCELLED)
         with m.Else():
             with m.Switch(state):
-                with m.Case(PRECHECK):
-                    with m.If(
-                        (root[:16] != 1) | (root[25:27] != 1) |
-                        (entry & 0xfe00ffff != 0x02000002) |
-                        (root[16:25] == 511) | (entry[16:25] == 511)
-                    ):
-                        fail(self.IDENTITY)
-                    with m.Elif(
-                        (root[32:34] != 0) | root[95] |
-                        (root[64:85] < 11) | (root_end > ALLOCATION_BYTES)
-                    ):
-                        fail(self.BOUNDS)
-                    with m.Else():
-                        m.d.sync += state.eq(REQUEST)
-                with m.Case(REQUEST):
+                with m.Case(self.REQUEST):
                     with m.If(p.ready):
                         with m.If(p.error):
                             fail(self.MEMORY)
                         with m.Else():
-                            m.d.sync += state.eq(RESPONSE)
-                with m.Case(RESPONSE):
+                            m.d.sync += state.eq(self.RESPONSE)
+                with m.Case(self.RESPONSE):
                     with m.If(p.rvalid):
                         with m.If(p.rerror):
                             fail(self.MEMORY)
                         with m.Else():
                             m.d.sync += words[index].eq(p.rdata)
-                            with m.If(index == 7):
-                                m.d.sync += state.eq(DESCRIPTORS)
-                            with m.Elif(index == 8):
-                                m.d.sync += state.eq(HEADER)
+                            with m.If(index == 15):
+                                m.d.sync += state.eq(self.HEADER_CHECK)
+                            with m.Elif(index == 23):
+                                m.d.sync += state.eq(self.DESCRIPTOR_CHECK)
+                            with m.Elif(index == 24):
+                                m.d.sync += state.eq(self.THREAD_CHECK)
                             with m.Else():
-                                m.d.sync += [index.eq(index + 1), state.eq(REQUEST)]
-                with m.Case(DESCRIPTORS):
-                    with m.If((root_seal != words[2]) |
-                              (thread_seal != words[6])):
+                                m.d.sync += [index.eq(index + 1),
+                                             state.eq(self.REQUEST)]
+                with m.Case(self.HEADER_CHECK):
+                    header = words[0]
+                    reserved_nonzero = Const(0)
+                    for header_index in range(6, self.HEADER_WORDS):
+                        reserved_nonzero = reserved_nonzero | (words[header_index] != 0)
+                    with m.If(
+                        (header[27:32] != 31) |
+                        (header[23:27] != 2) |
+                        (header[8:10] != 1) |
+                        (header[:8] != 0) |
+                        (words[1] != NAMESPACE_HEADER_V2_TAG) |
+                        (words[2] != 0) |
+                        (words[3] != expected_table_offset) |
+                        (slots < 2) |
+                        (expected_table_offset < self.HEADER_WORDS) |
+                        (words[4][:2] != 0) |
+                        (words[4] < self.HEADER_WORDS * 4) |
+                        (words[4] >= (words[3] << 2)) |
+                        (words[5] != 6) |
+                        reserved_nonzero
+                    ):
+                        fail(self.FORMAT)
+                    with m.Else():
+                        m.d.sync += [index.eq(16), state.eq(self.REQUEST)]
+                with m.Case(self.DESCRIPTOR_CHECK):
+                    with m.If((root_seal != words[18]) |
+                              (thread_seal != words[22])):
                         fail(self.SEAL)
                     with m.Elif(
-                        ((words[0] << 2) != root[32:64]) |
-                        (words[1] != root[64:96]) |
-                        (words[1][21:30] != root[16:25]) |
-                        (words[5][21:30] != entry[16:25])
+                        (root[:16] != 0) | (root[25:27] != 1) |
+                        (root[16:25] == 511) |
+                        (root[32:64] != 0) |
+                        (root[64:96] != words[17]) |
+                        (words[16] != 0) |
+                        (words[17][21:30] != root[16:25]) |
+                        (words[17][:21] != table_words - 1) |
+                        words[17][31] |
+                        ((entry & 0xfe00ffff) != 0x02000001) |
+                        (entry[16:25] == 511) |
+                        (words[21][21:30] != entry[16:25])
                     ):
                         fail(self.IDENTITY)
                     with m.Elif(
-                        words[5][31] | (thread_end > ALLOCATION_BYTES) |
-                        ((thread_base < root[32:64] + 48) &
-                         (thread_end > root[32:64] + 16))
+                        root[95] |
+                        (root_end > ALLOCATION_BYTES) |
+                        words[21][31] |
+                        (words[20] < self.HEADER_WORDS) |
+                        (words[20] >= words[3]) |
+                        (thread_end > (words[3] << 2))
                     ):
                         fail(self.BOUNDS)
                     with m.Else():
-                        m.d.sync += [index.eq(8), state.eq(REQUEST)]
-                with m.Case(HEADER):
+                        m.d.sync += [index.eq(24), state.eq(self.REQUEST)]
+                with m.Case(self.THREAD_CHECK):
                     supported = Const(0)
                     for count in THREAD_SUPPORTED_BODY_WORDS:
                         supported = supported | (size == count)
                     with m.If(
-                        ~supported | (words[8][27:32] != 31) |
-                        (words[8][8:10] != 2) | (words[8][:8] != 12) |
-                        (words[8][10:23] == 0) |
-                        (words[8][10:23] >= size - 30) |
-                        (words[5][:21] != size - 1)
+                        ~supported | (words[24][27:32] != 31) |
+                        (words[24][8:10] != 2) | (words[24][:8] != 12) |
+                        (words[24][10:23] == 0) |
+                        (words[24][10:23] >= size - 30) |
+                        (words[21][:21] != size - 1)
                     ):
                         fail(self.GEOMETRY)
                     with m.Else():
                         m.d.sync += [
                             self.bound_namespace.eq(root),
-                            self.bound_thread.eq(Cat(entry, thread_base[:32], words[5])),
+                            self.bound_thread.eq(Cat(
+                                entry, thread_base, words[21])),
                             self.bound_thread_words.eq(size),
+                            self.bound_namespace_slots.eq(slots),
+                            self.bound_table_offset.eq(words[3]),
                             self.bound_epoch.eq(epoch),
-                            *[self.bound_words[i].eq(words[i]) for i in range(9)],
-                            accepted.eq(1), self.done.eq(1), state.eq(IDLE),
+                            *[self.bound_words[i].eq(words[16 + i])
+                              for i in range(4)],
+                            *[self.bound_words[i + 4].eq(words[20 + i])
+                              for i in range(4)],
+                            self.bound_words[8].eq(words[24]),
+                            accepted.eq(1), self.done.eq(1),
+                            state.eq(self.HEADER_START),
                         ]
         return m

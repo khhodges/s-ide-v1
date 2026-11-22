@@ -2,6 +2,7 @@
   "docs/phase-2/cooperative-retry/test_candidate_admission.py::test_start_requires_initialization_and_epoch_never_wraps",
   "docs/phase-2/cooperative-retry/test_candidate_amoeba.py::test_exact_native_loader_publishes_only_after_verified_body[True-False-False-None]",
   "docs/phase-2/cooperative-retry/test_candidate_boot_metadata.py::test_runtime_boot_binding_relocation_rejection_and_invalidation",
+  "docs/phase-2/cooperative-retry/test_candidate_boot_metadata.py::test_runtime_boot_binding_uses_v2_tail_table_and_cancels_cleanly",
   "docs/phase-2/cooperative-retry/test_candidate_core.py::test_real_core_high_ram_and_cross_root_boot[262144-False]",
   "docs/phase-2/cooperative-retry/test_candidate_core.py::test_real_core_high_ram_and_cross_root_boot[73728-False]",
   "docs/phase-2/cooperative-retry/test_candidate_core.py::test_real_core_high_ram_and_cross_root_boot[None-False]",
