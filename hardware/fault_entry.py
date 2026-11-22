@@ -127,7 +127,11 @@ class FaultEntry(Elaboratable):
     software. The owner freezes fault/source inputs and maintains exclusive
     memory custody. Activation acknowledgement is supplied by the core.
     """
-    def __init__(self, binding=None, *, runtime_binding=False, memory_bytes=None):
+    def __init__(self, binding=None, *, runtime_binding=False, memory_bytes=None,
+                 namespace_v2=False):
+        if namespace_v2 and not runtime_binding:
+            raise ValueError("Namespace V2 fault entry requires runtime binding")
+        self.namespace_v2 = namespace_v2
         if runtime_binding:
             if binding is not None:
                 raise ValueError("Runtime fault entry cannot use a fixed Boot binding")
@@ -184,12 +188,38 @@ class FaultEntry(Elaboratable):
             root = self.bound_namespace
             target = self.bound_thread
             base = target[32:64]
-            checks_a = Array(
-                [root[32:64] + 16 + i * 4 for i in range(8)] + [base])
+            root_end, target_end = Signal(35), Signal(35)
+            if self.namespace_v2:
+                # The admitted words retain root-then-Thread order, whereas
+                # V2 descriptors run backwards from the allocation's tail.
+                checks_a = Array(
+                    [Const(self.memory_bytes - 16 + i * 4, 32) for i in range(4)] +
+                    [Const(self.memory_bytes - 32 + i * 4, 32) for i in range(4)] +
+                    [base])
+                table_bytes = Signal(24)
+                table_start = Signal(35)
+                m.d.comb += [
+                    table_bytes.eq((root[64:85] + 1) << 2),
+                    table_start.eq(Const(self.memory_bytes, 35) - table_bytes),
+                ]
+                namespace_geometry = (
+                    (root[:16] == 0) & (root[32:64] == 0) &
+                    (root[64:85] >= 7) & (root[64:66] == 3) &
+                    (root[64:85] <= 8191 * 4 - 1) &
+                    (table_bytes <= self.memory_bytes - 64) &
+                    ((target[:32] & 0xfe00ffff) == 0x02000001) &
+                    (base >= 64) & (target_end <= table_start))
+            else:
+                checks_a = Array(
+                    [root[32:64] + 16 + i * 4 for i in range(8)] + [base])
+                namespace_geometry = (
+                    (root[:16] == 1) & (root[64:85] >= 11) &
+                    ((target[:32] & 0xfe00ffff) == 0x02000002) &
+                    ~((base < root[32:64] + 48) &
+                      (target_end > root[32:64] + 16)))
             supported = Const(0)
             for count in THREAD_SUPPORTED_BODY_WORDS:
                 supported = supported | (thread_words == count)
-            root_end, target_end = Signal(35), Signal(35)
             target_size = Signal(22)
             m.d.comb += [
                 root_end.eq(root[32:64] + ((root[64:85] + 1) << 2)),
@@ -201,9 +231,8 @@ class FaultEntry(Elaboratable):
             binding_geometry = (
                 supported & (base[:2] == 0) & (target_end <= self.memory_bytes) &
                 (root[32:34] == 0) & (root_end <= self.memory_bytes) &
-                (root[64:85] >= 11) & ~root[95] & ~target[95] &
-                (root[:16] == 1) & (root[25:27] == 1) &
-                ((target[:32] & 0xfe00ffff) == 0x02000002) &
+                namespace_geometry & ~root[95] & ~target[95] &
+                (root[25:27] == 1) &
                 (root[16:25] != 511) & (target[16:25] != 511) &
                 (root[16:25] == root[85:94]) &
                 (target[16:25] == target[85:94]) &
@@ -213,8 +242,7 @@ class FaultEntry(Elaboratable):
                 (checks_d[8][27:32] == 31) & (checks_d[8][8:10] == 2) &
                 (checks_d[8][:8] == 12) & (target_size == thread_words) &
                 (checks_d[8][10:23] > 0) &
-                (checks_d[8][10:23] < target_size - 30) &
-                ~((base < root[32:64] + 48) & (target_end > root[32:64] + 16)))
+                (checks_d[8][10:23] < target_size - 30))
         else:
             base = (b.thread >> 32) & 0xffffffff
             thread_words = b.thread_words
@@ -241,6 +269,11 @@ class FaultEntry(Elaboratable):
         protected_overlap = Const(0)
         for a in checks_a:
             protected_overlap = protected_overlap | ((source <= a) & (end > a))
+        if self.namespace_v2:
+            # A faulting Thread must not save over the V2 physical header or
+            # any Namespace descriptor, not merely the two Boot descriptors.
+            protected_overlap = protected_overlap | (
+                (source < 64) | ((source < self.memory_bytes) & (end > table_start)))
         if self.runtime_binding:
             stash = FaultStash(runtime_binding=True, memory_bytes=self.memory_bytes)
             m.d.comb += [

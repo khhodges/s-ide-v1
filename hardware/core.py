@@ -61,8 +61,8 @@ class ChurchCore(Elaboratable):
     historical callers; it does not select or support an ascending image.
     runtime_boot opts into controller-bound cold boot without a fixed guard.
     runtime_namespace_v2 selects the current V2 header and tail-table bootstrap;
-    shared mLoad/cLoad lookups also use V2. Other direct table users and fault
-    recovery are not yet adapted.
+    shared mLoad/cLoad lookups and runtime fault entry also use V2. Other direct
+    table users still require their own V2 qualification.
     runtime_fault_recovery separately connects the retained Boot continuation.
     Controller authentication and image verification/write custody remain
     upstream responsibilities.
@@ -73,8 +73,8 @@ class ChurchCore(Elaboratable):
                  monitor_clear_enabled=False, fault_boot_binding=None,
                  checked_memory=False, memory_bytes=65536,
                  m_control_recipients=None, runtime_namespace_v2=False):
-        if runtime_namespace_v2 and (not runtime_boot or runtime_fault_recovery):
-            raise ValueError("Namespace V2 currently supports runtime cold bootstrap only")
+        if runtime_namespace_v2 and not runtime_boot:
+            raise ValueError("Namespace V2 requires runtime Boot")
         self.runtime_namespace_v2 = runtime_namespace_v2
         if memory_bytes not in (65536, 131072):
             raise ValueError("Unsupported core memory aperture")
@@ -402,7 +402,8 @@ class ChurchCore(Elaboratable):
             from .fault_entry import FaultEntry
             fault_entry = FaultEntry(
                 self.fault_boot_binding, runtime_binding=self.runtime_fault_recovery,
-                memory_bytes=self.memory_bytes)
+                memory_bytes=self.memory_bytes,
+                namespace_v2=self.runtime_namespace_v2)
             m.d.comb += [
                 fault_start.eq(self.fault_valid & self.boot_complete & ~fault_entry.busy),
                 fault_entry.start.eq(fault_start),

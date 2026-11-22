@@ -17,11 +17,28 @@ from candidate_test_support import module
 from test_candidate_runtime_core_boot import _runtime_core_image
 
 
-@pytest.mark.parametrize("case", ["relocated_32k", "full_128k", "cancel_activation"])
+@pytest.mark.parametrize("case", [
+    "relocated_32k", "full_128k", "cancel_activation",
+    "v2_256", "v2_512", "v2_cancel_activation",
+])
 def test_runtime_core_fault_continuation(case):
     memory = module("candidate_memory")
-    (words, root, thread, ns_base, boot_base, boot_words,
-     nv, tv, ev, ns_auth, thread_auth, entry_base, egt) = _runtime_core_image(case)
+    v2 = case.startswith("v2_")
+    cancel_activation = case.endswith("cancel_activation")
+    if v2:
+        import struct
+        from hardware.test_genesis_runtime_image import image
+        from candidate_test_support import derive_v2_boot_metadata
+
+        boot_words = 512 if case == "v2_512" else 256
+        raw = image(thread_words=boot_words)
+        words = list(struct.unpack("<32768I", raw))
+        root, _, thread = derive_v2_boot_metadata(raw)
+        ns_base, boot_base, entry_base = 0, 64, words[4]
+        egt = words[entry_base // 4 + 255]
+    else:
+        (words, root, thread, ns_base, boot_base, boot_words,
+         nv, tv, ev, ns_auth, thread_auth, entry_base, egt) = _runtime_core_image(case)
     source_base, source_code, source_words = 0x14000, 0x1d000, 256
     sv, cv = 37, 91
     source_gt, source_egt = 0x02000004 | sv << 16, 0x4a000015 | cv << 16
@@ -29,7 +46,7 @@ def test_runtime_core_fault_continuation(case):
     caps, source_caps = boot_words - 12, source_words - 12
 
     def descriptor(slot, base, authority):
-        i = ns_base // 4 + slot * 4
+        i = len(words) - (slot + 1) * 4 if v2 else ns_base // 4 + slot * 4
         words[i:i + 4] = [base // 4, authority, integrity32(base // 4, authority), 0]
 
     descriptor(4, source_base, source_auth)
@@ -59,6 +76,7 @@ def test_runtime_core_fault_continuation(case):
     m.submodules.metadata = metadata = module("candidate_boot_metadata").CandidateBootMetadata()
     m.submodules.core = core = ChurchCore(
         runtime_boot=True, runtime_fault_recovery=True,
+        runtime_namespace_v2=v2,
         memory_bytes=memory.ALLOCATION_BYTES)
     rom_words = list(BOOT_PROGRAM[:3])
     rom_words[1] = 0x27000001
@@ -133,7 +151,8 @@ def test_runtime_core_fault_continuation(case):
         snapshot, frame_addresses = {}, ()
         recovery_start = None
         source_namespace = None
-        source_descriptor = ns_base + 4 * 16
+        source_descriptor = (memory.ALLOCATION_BYTES - 5 * 16 if v2
+                             else ns_base + 4 * 16)
         source_authority_address = source_descriptor + 4
 
         async def tick():
@@ -238,12 +257,12 @@ def test_runtime_core_fault_continuation(case):
                 assert fault_seen
                 assert ctx.get(core.imem_addr) == entry_base + 16
                 completed = True  # From real CHANGE; no fixture completion input.
-            if case == "cancel_activation" and len(recovery_reads) >= 2 and not cancelled:
+            if cancel_activation and len(recovery_reads) >= 2 and not cancelled:
                 assert fault_seen and not completed
                 ctx.set(metadata.image_epoch, 10)
                 cancelled = True
             if ctx.get(core.fault_catastrophic):
-                assert case == "cancel_activation" and cancelled
+                assert cancel_activation and cancelled
                 assert not completed and entry_base + 16 not in retired
                 await tick()  # Latch cancellation before checking stability.
                 ctx.set(fetch_enabled, 0)
@@ -275,7 +294,10 @@ def test_runtime_core_fault_continuation(case):
                    for address, _ in recovery)
         changes = dict(commits)
         locations = set(frame_addresses)
-        locations.update(range(ns_base, ns_base + 48, 4))
+        locations.update(range(ns_base, ns_base + (64 if v2 else 48), 4))
+        if v2:
+            locations.update(range(memory.ALLOCATION_BYTES - 32,
+                                   memory.ALLOCATION_BYTES, 4))
         locations.update(range(source_descriptor, source_descriptor + 16, 4))
         locations.update(address for address, _ in recovery)
         for address in sorted(locations):
