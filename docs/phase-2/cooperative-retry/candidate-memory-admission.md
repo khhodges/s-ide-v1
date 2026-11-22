@@ -86,17 +86,18 @@ The owner selected the IDE, acting under their direction as Genesis, as the
 source of whole-image Boot metadata. This is an approved control boundary, not
 an implemented controller path or a claim of sender authentication.
 
-One IDE-directed install operation binds these values together before delivery:
+One Genesis command in the IDE is the sole approval. The IDE automatically
+obtains the Boot metadata for the selected image and binds these values together
+before delivery; the operator does not enter or approve metadata separately:
 
 - the exact 131,072-byte image and its SHA-256 digest;
 - the 96-bit root Namespace GT and 32-bit Boot.Thread entry GT for that image;
 - the target bridge device/session and a unique operation identity.
 
-The IDE must initiate the operation under Genesis's direction. The server and
-bridge must preserve that authorization, target identity, immutable image,
-metadata and digest as one command; they must not substitute a newer image or
-metadata after queuing. The digest detects transfer/content mismatch; it is not
-the authorization proof.
+The server and bridge preserve the Genesis command, target identity, immutable
+image, metadata and digest as one command; they must not substitute a newer
+image or metadata after queuing. Do not add a second approval prompt. The digest
+detects transfer/content mismatch; it is not a separate authorization check.
 
 The receiver applies the metadata to the same installation epoch as CSI3 BEGIN.
 It hashes the actual received RAM, validates the Boot metadata against that RAM,
