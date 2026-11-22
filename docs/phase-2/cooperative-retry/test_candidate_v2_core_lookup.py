@@ -187,9 +187,9 @@ def test_v2_native_lookup_and_call_return(case):
                     assert ctx.get(core.active_thread_base) == f["thread_base"]
                     assert at in runtime_reads and bt in runtime_reads
                     assert 0 in runtime_reads, "lookups must derive extent from the V2 header"
-                    # cLoad must restore A's E identity and code base on RETURN.
+                    # cLoad restores A's identity as a Turing R+X code view.
                     assert [ctx.get(w) for w in core.debug_cr_words[14]][:2] == [
-                        0x42000014 | (av << 16), a + 4]
+                        0x52000014 | (av << 16), a + 4]
                     # These descriptors start with G clear, so the permitted
                     # clear stores are idempotent. Read back unchanged words;
                     # no table relocation or other authority update is allowed.
