@@ -15,10 +15,11 @@ from hardware.hw_types import TuringOpcode
 from hardware.integrity32 import integrity32
 from candidate_test_support import module
 from test_candidate_core import _install_amaranth_elaboration_caches, prepared
+from test_candidate_admission import header, load, send
 from test_candidate_delivery import record as make_record
 
 
-def _fixture():
+def _image_fixture():
     compile_source = module("amoeba_fixture").run_compile
     source = """abstraction trial.InstallDelivery {
         capabilities { SELF E, trial.Other, trial.Device RW, trial.Data R }
@@ -126,7 +127,12 @@ def _fixture():
         memory_bytes=131072,
     )
 
-    memory = module("candidate_memory").CandidateMemory(init=tuple(words))
+    return tuple(words), binding, received_record
+
+
+def _fixture():
+    words, binding, received_record = _image_fixture()
+    memory = module("candidate_memory").CandidateMemory(init=words)
     delivery = module("candidate_qualified_delivery").QualifiedDelivery(
         memory, [received_record], clock_hz=1000)
     service = module("candidate_service").CandidateService(delivery)
@@ -155,18 +161,33 @@ class PreloadedDeliveryFixture(Elaboratable):
         return m
 
 
-def test_core_requests_and_receives_one_staged_lump():
-    dut = PreloadedDeliveryFixture()
-    _install_amaranth_elaboration_caches()
-    sim = Simulator(dut)
-    sim.add_clock(1e-6)
+class InstalledDeliveryFixture(Elaboratable):
+    def __init__(self):
+        self.words, binding, self.received_record = _image_fixture()
+        self.top = module("candidate_core").CandidateCoreTop(
+            self.words, binding, clock_hz=1000,
+            delivery_records=[self.received_record],
+            execution_clock_enabled=False)
+        self.admission = self.top.admission
+        self.delivery = self.top.delivery
+        self.bridge = self.top.bridge
+
+    def elaborate(self, platform):
+        m = Module()
+        m.submodules.top = self.top
+        receiver = self.delivery.receiver
+        m.d.comb += receiver.tx_ack.eq(receiver.tx_req)
+        return m
+
+
+def _observe_delivery(dut, sim):
+    core = dut.bridge.core
+    pop_instruction = encode_turing(TuringOpcode.DREAD, dr_dst=2, dr_src=3)
     consumed_words = []
     completed = []
-    pop_instruction = encode_turing(TuringOpcode.DREAD, dr_dst=2, dr_src=3)
 
-    async def observe_native_consumption(ctx):
+    async def observe(ctx):
         """Observe committed CPU data; never drive service-owned controls."""
-        core = dut.bridge.core
         while True:
             assert not ctx.get(core.fault_catastrophic)
             assert not ctx.get(core.retire_fault_valid), (
@@ -179,83 +200,124 @@ def test_core_requests_and_receives_one_staged_lump():
                 ))
             if (ctx.get(core.retire_valid) and
                     ctx.get(core.retire_instr) == pop_instruction):
-                # Retirement marks the register's pending commit edge.
                 await ctx.tick()
                 consumed_words.append(ctx.get(core.debug_dr_words[2]))
             else:
                 await ctx.tick()
 
-    async def send_receiver_bytes(ctx, receiver, data):
-        for byte in data:
-            ctx.set(receiver.byte, byte)
-            ctx.set(receiver.valid, 1)
-            await ctx.tick()
-            ctx.set(receiver.valid, 0)
-            await ctx.tick().repeat(2)
+    sim.add_testbench(observe, background=True)
+    return consumed_words, completed
+
+
+async def _send_receiver_bytes(ctx, receiver, data):
+    for byte in data:
+        ctx.set(receiver.byte, byte)
+        ctx.set(receiver.valid, 1)
+        await ctx.tick()
+        ctx.set(receiver.valid, 0)
+        await ctx.tick().repeat(2)
+
+
+async def _complete_staged_delivery(ctx, dut, delivery_epoch,
+                                    consumed_words, completed):
+    receiver = dut.delivery.receiver
+    core = dut.bridge.core
+    service_writes = []
+    retired = []
+    faults = []
+    service_bus = dut.bridge.service.bus
+    for _ in range(14000):
+        if ctx.get(receiver.state) == receiver.WAITING:
+            break
+        if ctx.get(core.retire_valid):
+            retired.append((ctx.get(core.retire_nia), ctx.get(core.retire_fault_valid)))
+        if ctx.get(core.fault_valid) and not ctx.get(core.fault_entry_active):
+            faults.append((ctx.get(core.fault), ctx.get(core.imem_addr)))
+        if ctx.get(service_bus.ready) and ctx.get(service_bus.write):
+            service_writes.append((ctx.get(service_bus.address), ctx.get(service_bus.error)))
+        assert not ctx.get(core.fault_catastrophic)
+        await ctx.tick()
+    else:
+        raise AssertionError(
+            "Core did not issue the qualified LUMP request: "
+            f"pc={ctx.get(core.imem_addr):#x}, "
+            f"fault={ctx.get(core.fault)}, "
+            f"retired={retired[-12:]}, faults={faults[-4:]}, "
+            f"service_writes={service_writes[-12:]}")
+
+    transaction = ctx.get(dut.delivery.owner.transaction)
+    assert ctx.get(dut.delivery.owner.owner_namespace) == dut.received_record["namespace"]
+    assert ctx.get(dut.delivery.owner.owner_thread) == 0x02070004
+    raw = struct.pack("<64I", *dut.received_record["words"])
+
+    def command(op, selector, epoch, txn, length=0):
+        return b"CLQ1" + struct.pack(">BBHIII", op, selector, 0, epoch, txn, length)
+
+    await _send_receiver_bytes(
+        ctx, receiver, command(1, 3, delivery_epoch, transaction, len(raw)))
+    await _send_receiver_bytes(ctx, receiver, raw)
+    await _send_receiver_bytes(
+        ctx, receiver, command(2, 3, delivery_epoch, transaction))
+    for _ in range(1500):
+        if ctx.get(receiver.state) == receiver.READY:
+            break
+        await ctx.tick()
+    else:
+        raise AssertionError("LUMP did not reach the verified READY state")
+
+    for _ in range(10000):
+        if ctx.get(core.debug_dr_words[10]) == 1:
+            break
+        await ctx.tick()
+    else:
+        raise AssertionError(
+            f"Native consumption did not complete: state={ctx.get(receiver.state)}, "
+            f"pc={ctx.get(core.imem_addr):#x}")
+
+    assert consumed_words == dut.received_record["words"]
+    assert completed == [(64, transaction)]
+    assert not ctx.get(core.fault_catastrophic)
+
+
+def test_core_requests_and_receives_one_staged_lump():
+    dut = PreloadedDeliveryFixture()
+    _install_amaranth_elaboration_caches()
+    sim = Simulator(dut)
+    sim.add_clock(1e-6)
+    consumed_words, completed = _observe_delivery(dut, sim)
 
     async def bench(ctx):
         ctx.set(dut.bridge.held, 0)
-        receiver = dut.delivery.receiver
-        core = dut.bridge.core
-        service_writes = []
-        retired = []
-        faults = []
-        service_bus = dut.bridge.service.bus
-        for _ in range(14000):
-            if ctx.get(receiver.state) == receiver.WAITING:
-                break
-            if ctx.get(core.retire_valid):
-                retired.append((ctx.get(core.retire_nia), ctx.get(core.retire_fault_valid)))
-            if ctx.get(core.fault_valid) and not ctx.get(core.fault_entry_active):
-                faults.append((ctx.get(core.fault), ctx.get(core.imem_addr)))
-            if ctx.get(service_bus.ready) and ctx.get(service_bus.write):
-                service_writes.append((ctx.get(service_bus.address), ctx.get(service_bus.error)))
-            assert not ctx.get(core.fault_catastrophic)
-            await ctx.tick()
-        else:
-            raise AssertionError(
-                "Core did not issue the qualified LUMP request: "
-                f"pc={ctx.get(core.imem_addr):#x}, "
-                f"fault={ctx.get(core.fault)}, "
-                f"retired={retired[-12:]}, faults={faults[-4:]}, "
-                f"service_writes={service_writes[-12:]}")
+        await _complete_staged_delivery(ctx, dut, 7, consumed_words, completed)
 
-        transaction = ctx.get(dut.delivery.owner.transaction)
-        assert ctx.get(dut.delivery.owner.owner_namespace) == dut.received_record["namespace"]
-        assert ctx.get(dut.delivery.owner.owner_thread) == 0x02070004
-        raw = struct.pack("<64I", *dut.received_record["words"])
+    sim.add_testbench(bench)
+    sim.run()
 
-        def command(op, selector, epoch, txn, length=0):
-            return b"CLQ1" + struct.pack(">BBHIII", op, selector, 0, epoch, txn, length)
 
-        # The single qualified table record maps to selector 3.
-        await send_receiver_bytes(
-            ctx, receiver, command(1, 3, 7, transaction, len(raw)))
-        await send_receiver_bytes(ctx, receiver, raw)
-        await send_receiver_bytes(ctx, receiver, command(2, 3, 7, transaction))
-        for _ in range(1500):
-            if ctx.get(receiver.state) == receiver.READY:
-                break
-            await ctx.tick()
-        else:
-            raise AssertionError("LUMP did not reach the verified READY state")
+def test_installed_image_requests_and_consumes_one_staged_lump():
+    dut = InstalledDeliveryFixture()
+    _install_amaranth_elaboration_caches()
+    sim = Simulator(dut)
+    sim.add_clock(1e-6)
+    consumed_words, completed = _observe_delivery(dut, sim)
 
-        # The compiled program polls READY, reads and commits through MMIO.
-        # In particular, do not sample synchronous RAM immediately at READY
-        # or override pop/commit signals already driven by CandidateService.
-        for _ in range(10000):
-            if ctx.get(core.debug_dr_words[10]) == 1:
-                break
-            await ctx.tick()
-        else:
-            raise AssertionError(
-                f"Native consumption did not complete: state={ctx.get(receiver.state)}, "
-                f"words={len(consumed_words)}, pc={ctx.get(core.imem_addr):#x}")
+    async def bench(ctx):
+        admission = dut.admission
+        ctx.set(admission.transport.maintenance, 1)
+        image = struct.pack("<32768I", *dut.words)
+        installed_epoch = await load(ctx, admission, image)
+        assert ctx.get(admission.control.state) == admission.control.READY
+        assert ctx.get(admission.control.execution_reset)
+        assert ctx.get(admission.staging_ready)
 
-        assert consumed_words == dut.received_record["words"]
-        assert completed == [(64, transaction)]
-        assert not ctx.get(core.fault_catastrophic)
+        # Resume the core clock while reset is still asserted, before START.
+        ctx.set(dut.bridge.execution_clock_enabled, 1)
+        await ctx.tick()
+        await send(ctx, admission.transport, header(3, installed_epoch))
+        assert ctx.get(admission.control.state) == admission.control.RUNNING
+        ctx.set(admission.transport.maintenance, 0)
+        await _complete_staged_delivery(
+            ctx, dut, ctx.get(dut.delivery.epoch), consumed_words, completed)
 
-    sim.add_testbench(observe_native_consumption, background=True)
     sim.add_testbench(bench)
     sim.run()

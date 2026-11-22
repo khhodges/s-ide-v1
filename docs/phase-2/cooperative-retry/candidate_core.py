@@ -26,7 +26,8 @@ class CandidateCoreBridge(Elaboratable):
     This bridge does not authenticate, receive or certify an installed image.
     """
     def __init__(self, memory, binding=None, service=None, *,
-                 m_control_recipients=None, runtime_metadata=None):
+                 m_control_recipients=None, runtime_metadata=None,
+                 execution_clock_enabled=True):
         runtime = runtime_metadata is not None
         if runtime and (binding is not None or service is not None or
                         m_control_recipients is not None):
@@ -46,6 +47,9 @@ class CandidateCoreBridge(Elaboratable):
                               checked_memory=True, memory_bytes=ALLOCATION_BYTES,
                               m_control_recipients=m_control_recipients)
         self.held = Signal(init=1)
+        # Candidate test harnesses may pause the held execution core during
+        # slow image receipt; normal runs keep the clock enabled.
+        self.execution_clock_enabled = Signal(init=execution_clock_enabled)
         self.start = Signal()
         self.protocol_error = Signal()
         self.unsupported_mmio = Signal()
@@ -53,7 +57,8 @@ class CandidateCoreBridge(Elaboratable):
     def elaborate(self, platform):
         m = Module()
         m.domains += ClockDomain("candidate_execution")
-        m.d.comb += [ClockSignal("candidate_execution").eq(ClockSignal("sync")),
+        m.d.comb += [ClockSignal("candidate_execution").eq(
+                         ClockSignal("sync") & self.execution_clock_enabled),
                      ResetSignal("candidate_execution").eq(self.held)]
         core, mem = self.core, self.memory
         m.submodules.core = DomainRenamer("candidate_execution")(core)
@@ -181,7 +186,8 @@ The prepared image derives the binding; compatible later images may change
 other contents. Actual received Boot descriptors/header must still match.
 This does not authenticate the image sender or bypass normal guarded boot.
 """
-    def __init__(self, words, binding, *, clock_hz=25_000_000, delivery_records=None):
+    def __init__(self, words, binding, *, clock_hz=25_000_000,
+                 delivery_records=None, execution_clock_enabled=True):
         checked = FaultBootBinding.from_image(
             words, namespace=binding.namespace, thread_gt=binding.thread & 0xffffffff,
             image_sha256=binding.image_sha256, resident_words=binding.resident_words,
@@ -193,7 +199,9 @@ This does not authenticate the image sender or bypass normal guarded boot.
                          delivery_records, clock_hz=clock_hz)
                          if delivery_records is not None else None)
         self.service = CandidateService(self.delivery) if self.delivery is not None else None
-        self.bridge = CandidateCoreBridge(self.admission.memory, binding, self.service)
+        self.bridge = CandidateCoreBridge(
+            self.admission.memory, binding, self.service,
+            execution_clock_enabled=execution_clock_enabled)
         self.core = self.bridge.core
 
     def elaborate(self, platform):
