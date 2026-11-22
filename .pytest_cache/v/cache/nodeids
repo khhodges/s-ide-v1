@@ -79,6 +79,7 @@
   "docs/phase-2/cooperative-retry/test_candidate_runtime_fault_stash.py::test_runtime_fault_stash[zero_size-4100-0]",
   "docs/phase-2/cooperative-retry/test_candidate_runtime_namespace.py::test_runtime_namespace_extent_binding_and_thread_admission",
   "docs/phase-2/cooperative-retry/test_candidate_runtime_top.py::test_received_image_starts_native_core_then_replacement_stays_stopped",
+  "docs/phase-2/cooperative-retry/test_candidate_runtime_top_recovery.py::test_received_image_recovers_retained_boot_continuation",
   "hardware/test_fault_entry_integration.py::test_core_enters_exact_boot_after_real_fault[None]",
   "hardware/test_fault_entry_integration.py::test_core_enters_exact_boot_after_real_fault[activation_response]",
   "hardware/test_fault_entry_integration.py::test_core_enters_exact_boot_after_real_fault[bad_binding]",
