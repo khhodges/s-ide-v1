@@ -48,13 +48,16 @@ class ChurchCLoad(Elaboratable):
     """
 
     def __init__(self, enable_seal_check=None, *, resident_word_locations=False,
-                 capacity_words=16384):
+                 capacity_words=16384, namespace_v2=False):
         if capacity_words not in (16384, 32768):
             raise ValueError("Unsupported cLoad memory capacity")
         self.capacity_words = capacity_words
         # Explicit build profile, never inferred from live bytes or a failed
         # legacy lookup. ChurchNSGate verifies the original W0 before conversion.
         self.resident_word_locations = resident_word_locations
+        if namespace_v2 and not resident_word_locations:
+            raise ValueError("V2 cLoad requires resident word locations")
+        self.namespace_v2 = namespace_v2
         self.enable_seal_check = (
             enable_seal_check if enable_seal_check is not None else ENABLE_SEAL_CHECK
         )
@@ -90,6 +93,7 @@ class ChurchCLoad(Elaboratable):
         m.submodules.u_ns_gate = u_ns_gate = ChurchNSGate(
             enable_seal_check=self.enable_seal_check,
             authority_version_shift=21,
+            namespace_v2=self.namespace_v2, capacity_words=self.capacity_words,
         )
 
         e_gt_latched   = Signal(32)
@@ -215,7 +219,7 @@ class ChurchCLoad(Elaboratable):
             with m.State("START_GATE"):
                 ns = View(CAP_REG_LAYOUT, self.cr15_namespace)
                 with m.If(self.resident_word_locations &
-                          ((e_gt_view.slot_id == 0) |
+                          (((e_gt_view.slot_id == 0) & Const(not self.namespace_v2)) |
                            (((e_gt_view.slot_id << 2) + 3) >
                             ns.word2_w2[:21]))):
                     m.d.sync += fault_type_reg.eq(FaultType.BOUNDS)

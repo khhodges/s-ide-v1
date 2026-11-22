@@ -34,11 +34,14 @@ class ChurchMLoad(Elaboratable):
     """
 
     def __init__(self, enable_seal_check=None, *, resident_word_locations=False,
-                 capacity_words=16384):
+                 capacity_words=16384, namespace_v2=False):
         if capacity_words not in (16384, 32768):
             raise ValueError("Unsupported mLoad memory capacity")
         self.capacity_words = capacity_words
         self.resident_word_locations = resident_word_locations
+        if namespace_v2 and not resident_word_locations:
+            raise ValueError("V2 mLoad requires resident word locations")
+        self.namespace_v2 = namespace_v2
         self.enable_seal_check = enable_seal_check if enable_seal_check is not None else ENABLE_SEAL_CHECK
         if resident_word_locations and not self.enable_seal_check:
             raise ValueError("guarded mLoad requires descriptor seal validation")
@@ -116,6 +119,7 @@ class ChurchMLoad(Elaboratable):
         m.submodules.u_ns_gate = u_ns_gate = ChurchNSGate(
             enable_seal_check=self.enable_seal_check,
             authority_version_shift=21,
+            namespace_v2=self.namespace_v2, capacity_words=self.capacity_words,
         )
 
         cr_src_reg = Signal(4)
@@ -159,7 +163,7 @@ class ChurchMLoad(Elaboratable):
 
         ns_index_in_bounds = Signal()
         m.d.comb += ns_index_in_bounds.eq(
-            ((result_gt.slot_id != 0) &
+            (((result_gt.slot_id != 0) | Const(self.namespace_v2)) &
              (((result_gt.slot_id << 2) + 3) <= ns_ns_w2.limit_offset))
             if self.resident_word_locations else
             (result_gt.slot_id <= ns_ns_w2.limit_offset[:16])
@@ -287,7 +291,7 @@ class ChurchMLoad(Elaboratable):
                     # Validate source identity as well as its cached bounds;
                     # CR5's heap view must not be rebased to the Thread body.
                     source_slot_ok = (
-                        (src_gt.slot_id != 0) &
+                        ((src_gt.slot_id != 0) | Const(self.namespace_v2)) &
                         (((src_gt.slot_id << 2) + 3) <= ns_ns_w2.limit_offset)
                         if self.resident_word_locations else
                         (src_gt.slot_id <= ns_ns_w2.limit_offset[:16]))

@@ -57,10 +57,13 @@ class ChurchNSGate(Elaboratable):
         cLoad  — passes e_gt_latched as gt_word0 after CHECK_TYPE/CHECK_PERM
     """
 
-    def __init__(self, enable_seal_check=None, *, authority_version_shift=21):
+    def __init__(self, enable_seal_check=None, *, authority_version_shift=21,
+                 namespace_v2=False, capacity_words=16384):
         if authority_version_shift not in (17, 21):
             raise ValueError("unsupported Namespace authority layout")
         self.authority_version_shift = authority_version_shift
+        self.namespace_v2 = namespace_v2
+        self.capacity_words = capacity_words
         self.enable_seal_check = (
             enable_seal_check if enable_seal_check is not None else ENABLE_SEAL_CHECK
         )
@@ -108,9 +111,23 @@ class ChurchNSGate(Elaboratable):
 
         ns_view       = View(CAP_REG_LAYOUT, self.cr15_namespace)
         ns_entry_addr = Signal(32)
-        m.d.comb += ns_entry_addr.eq(
-            ns_view.word1_location + (gt_view.slot_id << 4)
-        )
+        if self.namespace_v2:
+            # Read the active Namespace's own header on each transaction:
+            # CR15.location continues to mean allocation base, not table base.
+            namespace = Signal(CAP_REG_LAYOUT)
+            bound_ns = View(CAP_REG_LAYOUT, namespace)
+            header = Signal(32)
+            extent_words = Signal(32)
+            table_end = Signal(35)
+            m.d.comb += [
+                extent_words.eq(Const(1, 32) << (header[23:27] + 13)),
+                table_end.eq(bound_ns.word1_location + (extent_words << 2)),
+                ns_entry_addr.eq(table_end - ((gt_view.slot_id + 1) << 4)),
+            ]
+        else:
+            m.d.comb += ns_entry_addr.eq(
+                ns_view.word1_location + (gt_view.slot_id << 4)
+            )
 
         if self.enable_seal_check:
             raw_w2_view = View(WORD2_LAYOUT, raw_w2_reg)
@@ -141,7 +158,38 @@ class ChurchNSGate(Elaboratable):
                     ]
                     if self.enable_seal_check:
                         m.d.sync += raw_integrity_reg.eq(0)
-                    m.next = "FETCH_LOC"
+                    if self.namespace_v2:
+                        m.d.sync += namespace.eq(self.cr15_namespace)
+                        m.next = "V2_HEADER"
+                    else:
+                        m.next = "FETCH_LOC"
+
+            if self.namespace_v2:
+                with m.State("V2_HEADER"):
+                    m.d.comb += [
+                        self.mem_addr.eq(bound_ns.word1_location),
+                        self.mem_rd_en.eq(1),
+                    ]
+                    m.d.sync += rd_armed.eq(1)
+                    with m.If(self.mem_rd_valid & rd_armed):
+                        m.d.sync += [header.eq(self.mem_rd_data), rd_armed.eq(0)]
+                        m.next = "V2_GEOMETRY"
+                with m.State("V2_GEOMETRY"):
+                    slots = header[10:23]
+                    with m.If(
+                        (header[27:32] != 31) | (header[8:10] != 1) |
+                        (header[:8] != 0) | (header[23:27] > 9) |
+                        (slots < 2) | ((slots << 2) + 16 > extent_words) |
+                        (extent_words > self.capacity_words) |
+                        (bound_ns.word1_location[:2] != 0) |
+                        (table_end > self.capacity_words * 4) |
+                        (gt_view.slot_id >= slots) |
+                        (((gt_view.slot_id << 2) + 3) > bound_ns.word2_w2[:21])
+                    ):
+                        m.d.sync += fault_type_reg.eq(FaultType.BOUNDS)
+                        m.next = "FAULT"
+                    with m.Else():
+                        m.next = "FETCH_LOC"
 
             with m.State("FETCH_LOC"):
                 m.d.comb += [

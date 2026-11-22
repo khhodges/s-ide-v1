@@ -61,7 +61,8 @@ class ChurchCore(Elaboratable):
     historical callers; it does not select or support an ascending image.
     runtime_boot opts into controller-bound cold boot without a fixed guard.
     runtime_namespace_v2 selects the current V2 header and tail-table bootstrap;
-    it does not yet adapt ordinary execution lookups or fault recovery.
+    shared mLoad/cLoad lookups also use V2. Other direct table users and fault
+    recovery are not yet adapted.
     runtime_fault_recovery separately connects the retained Boot continuation.
     Controller authentication and image verification/write custody remain
     upstream responsibilities.
@@ -453,14 +454,16 @@ class ChurchCore(Elaboratable):
         m.submodules.u_load = _rst(u_load)
         u_shared_mload = ChurchMLoad(
             resident_word_locations=self.ascending_boot,
-            capacity_words=self.memory_bytes // 4)
+            capacity_words=self.memory_bytes // 4,
+            namespace_v2=self.runtime_namespace_v2)
         m.submodules.u_shared_mload = _rst(u_shared_mload)
         u_dread = ChurchDRead()
         u_dwrite = ChurchDWrite(monitor_clear_enabled=self.monitor_clear_enabled)
         m.d.comb += self.monitor_clear.eq(u_dwrite.monitor_clear)
         u_cload = ChurchCLoad(
             resident_word_locations=self.ascending_boot,
-            capacity_words=self.memory_bytes // 4)
+            capacity_words=self.memory_bytes // 4,
+            namespace_v2=self.runtime_namespace_v2)
 
         if self.iot_profile:
             u_outform = ChurchOutformIoT()
