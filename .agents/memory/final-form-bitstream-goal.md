@@ -132,6 +132,17 @@ functionality under review. Defer broader telemetry, provenance, or qualificatio
 work when it would block that proof, and report deferred items separately. Do not
 present an architecture test as final release qualification.
 
+**Implementation scope rule (owner, 2026-11-22):** keep the controller and
+bitstream work KISS; do not add hidden cross-checks or duplicate approval gates.
+Retain only the explicitly approved trust requirements, including per-board key
+custody at the IDE server and FPGA verification with cross-reset freshness.
+
+**Why:** The owner explicitly requested simplicity and no hidden cross-checks.
+
+**How to apply:** Make every required validation or authorization step visible
+in the protocol contract and obtain approval before adding another gate. Do not
+remove the already-approved board-verifiable trust and freshness requirements.
+
 For incremental architecture tests, distinguish fixture startup, native request
 issuance, staged reception, native installation, and original CALL resumption.
 
