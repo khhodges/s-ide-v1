@@ -1,4 +1,5 @@
 [
+  "docs/phase-2/cooperative-retry/test_candidate_core_lump_delivery.py::test_core_requests_and_receives_one_staged_lump",
   "hardware/test_phase1_rtl_operands.py::test_bitfield_index_and_invalid_no_effects[2533984288-4-None]",
   "hardware/test_phase1_rtl_operands.py::test_bitfield_index_and_invalid_no_effects[2533984289-31-None]",
   "hardware/test_phase1_rtl_operands.py::test_bitfield_index_and_invalid_no_effects[2533984289-4-1]",

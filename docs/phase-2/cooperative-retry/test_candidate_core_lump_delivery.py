@@ -1,8 +1,7 @@
-"""CSI3 image installation followed by one core-requested LUMP delivery.
+"""Preloaded-core request and qualified staged LUMP delivery.
 
-This exercises the current staged, fixed-record prototype only. It does not
-qualify direct reception, dynamic Namespace allocation, retirement, or release
-security.
+Image admission is covered separately by test_candidate_installed_core.py.
+This test uses the current fixed-record, 16 KiB staging prototype only.
 """
 import hashlib
 import struct
@@ -13,7 +12,6 @@ from amaranth.sim import Simulator
 from hardware.fault_entry import FaultBootBinding
 from hardware.integrity32 import integrity32
 from candidate_test_support import module
-from test_candidate_admission import header, load, send
 from test_candidate_core import _install_amaranth_elaboration_caches, prepared
 from test_candidate_delivery import record as make_record
 
@@ -21,10 +19,10 @@ from test_candidate_delivery import record as make_record
 def _fixture():
     compile_source = module("amoeba_fixture").run_compile
     source = """abstraction trial.InstallDelivery {
-        capabilities { SELF E, trial.Other R, trial.Device RW }
+        capabilities { SELF E, trial.Other, trial.Device RW, trial.Data R }
         main method Run() {
             LOAD CR3, CR6, #2
-            LOAD CR4, CR6, #1
+            LOAD CR4, CR6, #3
             DREAD DR1, CR4, #0
             DWRITE DR1, CR3, #7
             DREAD DR1, CR4, #1
@@ -70,7 +68,7 @@ def _fixture():
         target,
     ]
     data_location = data_base // 4
-    words[24:28] = [
+    words[32:36] = [
         data_location, data_auth, integrity32(data_location, data_auth), 0,
     ]
     words[data_location:data_location + len(data_words)] = data_words
@@ -90,26 +88,38 @@ def _fixture():
         boot_guard=initial_binding.boot_guard,
         memory_bytes=131072,
     )
-    top = module("candidate_core").CandidateCoreTop(
-        tuple(words), binding, clock_hz=1000, delivery_records=[received_record])
-    return top, tuple(words), received_record
+
+    memory = module("candidate_memory").CandidateMemory(init=tuple(words))
+    delivery = module("candidate_qualified_delivery").QualifiedDelivery(
+        memory, [received_record], clock_hz=1000)
+    service = module("candidate_service").CandidateService(delivery)
+    bridge = module("candidate_core").CandidateCoreBridge(memory, binding, service)
+    return memory, delivery, bridge, received_record
 
 
-class InstallAndDeliveryFixture(Elaboratable):
+class PreloadedDeliveryFixture(Elaboratable):
     def __init__(self):
-        self.top, self.words, self.received_record = _fixture()
+        self.memory, self.delivery, self.bridge, self.received_record = _fixture()
 
     def elaborate(self, platform):
         m = Module()
-        m.submodules.top = self.top
-        receiver = self.top.delivery.receiver
-        # The local test harness immediately accepts the outbound request frame.
-        m.d.comb += receiver.tx_ack.eq(receiver.tx_req)
+        m.submodules.memory = self.memory
+        m.submodules.delivery = self.delivery
+        m.submodules.bridge = self.bridge
+        receiver = self.delivery.receiver
+        m.d.comb += [
+            self.memory.cpu_enabled.eq(~self.bridge.held),
+            self.memory.maintenance.eq(self.bridge.held),
+            self.delivery.enabled.eq(~self.bridge.held),
+            self.delivery.epoch.eq(7),
+            # The harness immediately accepts the outbound request frame.
+            receiver.tx_ack.eq(receiver.tx_req),
+        ]
         return m
 
 
-def test_installed_core_requests_and_receives_one_staged_lump():
-    dut = InstallAndDeliveryFixture()
+def test_core_requests_and_receives_one_staged_lump():
+    dut = PreloadedDeliveryFixture()
     _install_amaranth_elaboration_caches()
     sim = Simulator(dut)
     sim.add_clock(1e-6)
@@ -123,39 +133,44 @@ def test_installed_core_requests_and_receives_one_staged_lump():
             await ctx.tick().repeat(2)
 
     async def bench(ctx):
-        top = dut.top
-        admission = top.admission
-        ctx.set(admission.transport.maintenance, 1)
-        image_bytes = struct.pack("<32768I", *dut.words)
-        epoch = await load(ctx, admission, image_bytes)
-        assert ctx.get(admission.control.state) == admission.control.READY
-
-        await send(ctx, admission.transport, header(3, epoch))
-        assert ctx.get(admission.control.state) == admission.control.RUNNING
-
-        delivery = top.delivery
-        receiver = delivery.receiver
-        for _ in range(20000):
+        ctx.set(dut.bridge.held, 0)
+        receiver = dut.delivery.receiver
+        core = dut.bridge.core
+        service_writes = []
+        retired = []
+        faults = []
+        service_bus = dut.bridge.service.bus
+        for _ in range(14000):
             if ctx.get(receiver.state) == receiver.WAITING:
                 break
-            assert not ctx.get(top.core.fault_catastrophic)
+            if ctx.get(core.retire_valid):
+                retired.append((ctx.get(core.retire_nia), ctx.get(core.retire_fault_valid)))
+            if ctx.get(core.fault_valid) and not ctx.get(core.fault_entry_active):
+                faults.append((ctx.get(core.fault), ctx.get(core.imem_addr)))
+            if ctx.get(service_bus.ready) and ctx.get(service_bus.write):
+                service_writes.append((ctx.get(service_bus.address), ctx.get(service_bus.error)))
+            assert not ctx.get(core.fault_catastrophic)
             await ctx.tick()
         else:
-            raise AssertionError("Core did not issue the qualified LUMP request")
+            raise AssertionError(
+                "Core did not issue the qualified LUMP request: "
+                f"pc={ctx.get(core.imem_addr):#x}, "
+                f"fault={ctx.get(core.fault)}, "
+                f"retired={retired[-12:]}, faults={faults[-4:]}, "
+                f"service_writes={service_writes[-12:]}")
 
-        transaction = ctx.get(delivery.owner.transaction)
+        transaction = ctx.get(dut.delivery.owner.transaction)
         raw = struct.pack("<64I", *dut.received_record["words"])
 
-        def command(op, selector, transfer_epoch, txn, length=0):
-            return b"CLQ1" + struct.pack(
-                ">BBHIII", op, selector, 0, transfer_epoch, txn, length)
+        def command(op, selector, epoch, txn, length=0):
+            return b"CLQ1" + struct.pack(">BBHIII", op, selector, 0, epoch, txn, length)
 
-        # The one-record qualified table maps to selector 3.
+        # The single qualified table record maps to selector 3.
         await send_receiver_bytes(
-            ctx, receiver, command(1, 3, epoch, transaction, len(raw)))
+            ctx, receiver, command(1, 3, 7, transaction, len(raw)))
         await send_receiver_bytes(ctx, receiver, raw)
-        await send_receiver_bytes(ctx, receiver, command(2, 3, epoch, transaction))
-        for _ in range(2000):
+        await send_receiver_bytes(ctx, receiver, command(2, 3, 7, transaction))
+        for _ in range(1500):
             if ctx.get(receiver.state) == receiver.READY:
                 break
             await ctx.tick()
@@ -177,8 +192,8 @@ def test_installed_core_requests_and_receives_one_staged_lump():
         await ctx.tick()
         ctx.set(receiver.commit, 0)
         assert ctx.get(receiver.state) == receiver.CONSUMED
-        assert ctx.get(delivery.completed)
-        assert not ctx.get(top.core.fault_catastrophic)
+        assert ctx.get(dut.delivery.completed)
+        assert not ctx.get(core.fault_catastrophic)
 
     sim.add_testbench(bench)
     sim.run()
