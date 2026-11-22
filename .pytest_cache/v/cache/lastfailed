@@ -1,1 +1,13 @@
-{}
+{
+  "docs/phase-2/cooperative-retry/test_candidate_v2_core_lookup.py::test_v2_native_lookup_and_call_return[valid_256]": true,
+  "docs/phase-2/cooperative-retry/test_candidate_v2_core_lookup.py::test_v2_native_lookup_and_call_return[valid_512]": true,
+  "docs/phase-2/cooperative-retry/test_candidate_v2_core_lookup.py::test_v2_native_lookup_and_call_return[private_method]": true,
+  "docs/phase-2/cooperative-retry/test_candidate_v2_ns_gate.py::test_v2_gate_uses_current_namespace_extent[extent_8192]": true,
+  "docs/phase-2/cooperative-retry/test_candidate_v2_ns_gate.py::test_v2_gate_uses_current_namespace_extent[extent_16384]": true,
+  "docs/phase-2/cooperative-retry/test_candidate_v2_ns_gate.py::test_v2_gate_uses_current_namespace_extent[extent_32768]": true,
+  "docs/phase-2/cooperative-retry/test_candidate_v2_ns_gate.py::test_v2_gate_uses_current_namespace_extent[slot_zero]": true,
+  "docs/phase-2/cooperative-retry/test_candidate_v2_ns_gate.py::test_v2_gate_uses_current_namespace_extent[bad_seal]": true,
+  "docs/phase-2/cooperative-retry/test_candidate_v2_ns_gate.py::test_v2_gate_uses_current_namespace_extent[bad_version]": true,
+  "docs/phase-2/cooperative-retry/test_candidate_v2_ns_gate.py::test_v2_gate_uses_current_namespace_extent[bad_slot]": true,
+  "docs/phase-2/cooperative-retry/test_candidate_v2_ns_gate.py::test_v2_gate_uses_current_namespace_extent[bad_header]": true
+}
