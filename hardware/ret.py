@@ -9,7 +9,9 @@ from .thread_design import THREAD_STO_OFFSET
 
 
 class ChurchReturn(Elaboratable):
-    def __init__(self):
+    def __init__(self, *, namespace_v2=False, capacity_words=16384):
+        self.namespace_v2 = namespace_v2
+        self.capacity_words = capacity_words
         self.return_start = Signal()
         # Accepted instruction's low imm12; held through the later cLoad commit.
         self.return_mask = Signal(12)
@@ -413,11 +415,19 @@ class ChurchReturn(Elaboratable):
                 with m.If(rd_armed & self.mem_rd_valid):
                     header = self.mem_rd_data
                     size = Const(1, 32) << (header[23:27] + 6)
+                    allocation_invalid = resolved_view.word2_w2[:21] != size - 1
+                    if self.namespace_v2:
+                        # Match CALL/cLoad: a V2 data limit may exclude the
+                        # trailing C-list, but the full allocation must fit RAM.
+                        allocation_invalid = (
+                            (allocation_invalid &
+                             (resolved_view.word2_w2[:21] != size - header[:8] - 1)) |
+                            ((resolved_view.word1_location >> 2) + size > self.capacity_words))
                     with m.If((header[27:32] != 31) | (header[8:10] != 0) |
                               (header[23:27] > 8) | (header[:8] == 0) |
                               (header[10:23] == 0) |
                               (header[10:23] >= size - header[:8]) |
-                              (resolved_view.word2_w2[:21] != size - 1) |
+                              allocation_invalid |
                               (return_pc_latched >= header[10:23]) |
                               (resolved_view.word1_location[:2] != 0) |
                               (resolved_view.word1_location + ((size - 1) << 2) > 0xffffffff)):

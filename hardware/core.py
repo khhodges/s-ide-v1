@@ -438,7 +438,8 @@ class ChurchCore(Elaboratable):
         u_perm = ChurchPermCheck()
         u_call = ChurchCall(namespace_v2=self.runtime_namespace_v2,
                             capacity_words=self.memory_bytes // 4)
-        u_return = ChurchReturn()
+        u_return = ChurchReturn(namespace_v2=self.runtime_namespace_v2,
+                                capacity_words=self.memory_bytes // 4)
         u_tperm = ChurchTperm()
         u_save = ChurchSave(resident_word_locations=self.ascending_boot,
                            capacity_words=self.memory_bytes // 4)
