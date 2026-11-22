@@ -145,7 +145,7 @@
 - [FreeHandler template review](freehandler-template-review.md) — review C-list and Thread templates on prepared inventory; Namespace remains an IDE function.
 - [Development Image preparation](development-image-preparation.md) — new development builds must use the latest compilation of every LUMP kind, never stale saved bindings; transfer stays separate.
 - [Namespace DNA containment](namespace-dna-containment.md) — NS[1] encloses all slots; Metadata Slot[0] and Slot[1] form its text header.
-- [Hardware control trust](hardware-control-trust-index.md) — bridge restart custody, frozen build/physical approval boundaries, and button-free server/board authentication.
+- [Hardware control trust](hardware-control-trust-index.md) — earlier button-free profile uses server-held per-board keys; final-form whole-image approval is IDE-only.
 - [Lazy loading policy](lazy-loading-policy.md) — approved fetches by default; plus-marked later-version tests use new slots; include Resolve and Retirement.
 - [SecurityMonitor GT construction](gt-construction-port.md) — Create(GTvars) packs DATA then reads it as a GT under monitor M; older port proposals are not prerequisites.
 - [Pass Bit and caller identity](pass-bit-caller-identity.md) — private passcodes remain valid; recorded caller E-GT identity must include Namespace ID.

@@ -134,14 +134,15 @@ present an architecture test as final release qualification.
 
 **Implementation scope rule (owner, 2026-11-22):** keep the controller and
 bitstream work KISS; do not add hidden cross-checks or duplicate approval gates.
-Retain only the explicitly approved trust requirements, including per-board key
-custody at the IDE server and FPGA verification with cross-reset freshness.
+For the final-form whole-image path, explicit IDE approval under Genesis is the
+sole authorization; do not add FPGA-side key or cross-reset-freshness checks.
 
 **Why:** The owner explicitly requested simplicity and no hidden cross-checks.
 
 **How to apply:** Make every required validation or authorization step visible
 in the protocol contract and obtain approval before adding another gate. Do not
-remove the already-approved board-verifiable trust and freshness requirements.
+add board-verifiable trust gates to this path. Keep RAM digest and Boot-structure
+validation as explicit correctness checks, not additional authorization.
 
 For incremental architecture tests, distinguish fixture startup, native request
 issuance, staged reception, native installation, and original CALL resumption.

@@ -73,12 +73,12 @@ scrub words; scrub uses other available stopped cycles. START is gated on
 successful validation and complete staging initialization. The runtime receiver
 is disabled in this stage, so there are no fabricated pending LUMP requests.
 
-Physical maintenance authorization is an input from the eventual board wrapper,
-not supplied by CSI3. Loss of that input during installation fails the operation;
-loss during RUNNING does not reset the application. The existing partial-frame
-timeout applies to image installation, not to future Lazy waits. Incomplete,
-malformed, wrong-digest or interrupted installation cannot release execution.
-No prior-image rollback, sender authentication or code provenance is claimed.
+This local candidate currently requires a board-wrapper maintenance input; that
+is not the final-form authorization rule. The owner has directed that explicit
+IDE approval under Genesis is the sole authorization, without a separate
+physical-button approval. The local CSI3 path has not yet been wired to that IDE
+decision. Incomplete, malformed, wrong-digest or interrupted installation
+cannot release execution. No sender authentication or code provenance is claimed.
 
 ## Genesis-directed IDE controller contract (design only)
 
@@ -100,31 +100,31 @@ the authorization proof.
 
 The receiver applies the metadata to the same installation epoch as CSI3 BEGIN.
 It hashes the actual received RAM, validates the Boot metadata against that RAM,
-and reports READY only after both checks succeed. START remains a separate,
-authorized operation for that admitted epoch. A new BEGIN, ABORT, transfer
-error or identity mismatch invalidates the old binding and leaves execution
-stopped; there is no promise to restore the previous image.
+and reports READY only after both checks succeed. START remains a separate
+IDE-directed lifecycle command for that admitted epoch, under the same Genesis
+approval. A new BEGIN, ABORT, transfer error or identity mismatch invalidates
+the old binding and leaves execution stopped; there is no promise to restore
+the previous image.
 
-**Unimplemented integration boundary:** CSI3 carries no Boot metadata. The
-candidate admission currently accepts it through separate controller inputs.
-The existing IDE `u` command and board bridge use a different, legacy image
-upload/reboot protocol, and `CandidateBoard` still instantiates the
-constructor-bound fixed-image top. Therefore the existing channel cannot be
-assumed to deliver CSI3 plus trusted metadata.
+**Authorization rule:** explicit IDE approval under Genesis is the sole
+authorization for this final-form operation. Do not add an FPGA-side per-board
+key, authentication tag, reset-fresh challenge/counter, physical-button
+approval, or duplicate approval gate. The server and bridge carry out the
+approved IDE operation; this design does not claim that the FPGA independently
+authenticates the UART sender.
 
-**Approved trust boundary:** per-board control keys are held by the IDE server
-and protected FPGA maintenance logic, not the browser or bridge. The FPGA must
-verify the controller proof and freshness across reset. Server compromise is a
-control-authority compromise; initial key provisioning and lost-key recovery
-remain separate authorized procedures.
+The RAM digest and Boot-structure checks remain required correctness checks:
+they prove the received bytes match the approved image and that its metadata
+fits that image. They do not grant authority or re-check Genesis approval.
+START remains the separate IDE-directed lifecycle operation for the validated
+epoch, not a second approval source.
 
-This is the approved button-free controller direction. The candidate's current
-physical-maintenance input is not Genesis authorization or the final trust
-mechanism. Server-to-bridge authentication, an image digest, CSI3 payload bytes
-or the legacy upload do not by themselves prove controller authority to the
-FPGA. Implement the approved key/freshness boundary without adding unapproved
-authorization gates or duplicate cross-checks. Its hardware and wire framing
-remain unimplemented; this contract does not specify their implementation.
+**Unimplemented integration boundary:** CSI3 has no Boot metadata fields, the
+candidate currently takes metadata through separate controller inputs, and the
+existing IDE `u` command uses a different legacy upload/reboot protocol.
+`CandidateBoard` still instantiates the fixed-image top. Wiring the IDE-approved
+operation remains future implementation; do not describe the local maintenance
+input as IDE authorization.
 
 ## Reproduction
 
