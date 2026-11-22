@@ -4,8 +4,10 @@ from hardware.uart_packet_arbiter import UartPacketArbiter
 
 
 class CandidateSerial(Elaboratable):
-    def __init__(self, transport, delivery=None):
+    def __init__(self, transport, delivery=None, *, application=None):
         self.transport, self.delivery = transport, delivery
+        self.application = application
+        self.application_blocked = Signal()
         self.maintenance = Signal()
         self.valid, self.error = Signal(), Signal()
         self.byte = Signal(8)
@@ -15,7 +17,8 @@ class CandidateSerial(Elaboratable):
     def elaborate(self, platform):
         m = Module()
         tr, d = self.transport, self.delivery
-        arb = UartPacketArbiter(2 if d is not None else 1)
+        arb = UartPacketArbiter(1 + int(d is not None) + int(self.application is not None))
+        higher_priority = tr.tx_req
         # A cancelled producer withdraws req. The maintained arbiter deliberately
         # retains packets, so release only its ownership, never UART bit timing.
         abandoned = Signal()
@@ -38,5 +41,16 @@ class CandidateSerial(Elaboratable):
                 rx.byte.eq(self.byte), arb.req[1].eq(rx.tx_req & allowed),
                 arb.data[1].eq(rx.tx_byte), arb.last[1].eq(rx.tx_last),
                 rx.tx_ack.eq(arb.ack[1]),
+            ]
+            higher_priority = higher_priority | (rx.tx_req & allowed)
+        m.d.comb += self.application_blocked.eq(higher_priority | (arb.owner != 0))
+        if self.application is not None:
+            app = self.application
+            index = 1 + int(d is not None)
+            # One application byte is one packet. Installer replies remain
+            # atomic, but may appear between bytes of an application message.
+            m.d.comb += [
+                arb.req[index].eq(app.tx_req), arb.data[index].eq(app.tx_data),
+                arb.last[index].eq(1), app.tx_ack.eq(arb.ack[index]),
             ]
         return m

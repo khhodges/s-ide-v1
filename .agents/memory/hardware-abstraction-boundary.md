@@ -88,6 +88,17 @@ not required merely because they share a device.
 hardware loader/receiver, not just TX-ready polling. This is the agreed target
 architecture, not evidence that the saved LUMPs or their bindings implement it.
 
+The owner approved a TX/STATUS-only Genesis UART step before receive routing.
+Its byte-level arbitration preserves installer packets but allows them between
+application bytes; this is an explicitly accepted interim behavior.
+
+**Why:** On 2026-11-22 the owner approved that bounded proposal with application
+RX, host demultiplexing, and whole-message serialization explicitly unresolved.
+
+**How to apply:** Do not call this complete UART or whole-message acceptance,
+silently return zero for missing RX, migrate saved applications, or infer that
+the earlier shared-driver/message-serialization objective was withdrawn.
+
 The owner agreed to text-console HDMI first and requires the full Namespace
 to be tested after each device abstraction is added, one device at a time.
 

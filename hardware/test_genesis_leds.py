@@ -14,6 +14,7 @@ from amaranth.sim import Simulator
 from hardware.boot_rom import encode_church, encode_turing, make_gt
 from hardware.gen_rtlil import install_elaboration_caches
 from hardware.genesis_leds import GenesisLEDs, LED0, LED1
+from hardware.genesis_peripherals import GenesisPeripherals
 from hardware.genesis_runtime import runtime_module
 from hardware.hw_types import (
     ChurchOpcode, FaultType, GT_TYPE_INFORM, PERM_MASK_R, PERM_MASK_W, TuringOpcode,
@@ -148,9 +149,10 @@ def test_native_v2_core_led_writes_reads_and_denials(case):
     m.submodules.memory = mem = memory.CandidateMemory(init=words)
     m.submodules.metadata = metadata = runtime_module(
         "candidate_boot_metadata").CandidateBootMetadata()
-    leds = GenesisLEDs(memory.Port("native_led"))
+    devices = GenesisPeripherals(memory.Port("native_devices"), port_factory=memory.Port)
+    leds = devices.leds
     m.submodules.bridge = bridge = runtime_module("candidate_core").CandidateCoreBridge(
-        mem, runtime_metadata=metadata, runtime_namespace_v2=True, peripherals=leds)
+        mem, runtime_metadata=metadata, runtime_namespace_v2=True, peripherals=devices)
     core, q, mp = bridge.core, mem.inspect, metadata.mem
     m.d.comb += [
         mem.cpu_enabled.eq(~bridge.held), mem.maintenance.eq(bridge.held),
@@ -187,7 +189,7 @@ def test_native_v2_core_led_writes_reads_and_denials(case):
         await ctx.tick()
         ctx.set(bridge.start, 0)
         writes, reads, rejected, retired = [], [], [], []
-        p = leds.bus
+        p = devices.bus
         for cycle in range(1800):
             assert not ctx.get(bridge.protocol_error)
             if ctx.get(core.retire_valid):

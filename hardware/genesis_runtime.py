@@ -1,7 +1,7 @@
 """Hardware-only Genesis board composition.
 
 This is selected by the real RTL exporter, not a second build entrypoint.
-Only the two physical LEDs are mapped for applications. Other CPU MMIO
+Only the physical LEDs and application TX/STATUS are mapped. Other CPU MMIO
 hard-fails; staged/static-table service and the legacy debugger remain absent.
 The legacy production profile retains its debugger and upload protocol.
 """
@@ -12,7 +12,7 @@ from amaranth import ClockDomain, ClockSignal, Module, Signal
 
 from .uart_rx import UartRx
 from .uart_tx import UartTx
-from .genesis_leds import GenesisLEDs
+from .genesis_peripherals import GenesisPeripherals
 
 
 def runtime_module(name):
@@ -31,12 +31,15 @@ def elaborate_board(board, platform):
         clock = m.submodules.clock25 = WukongClock25()
         m.d.comb += [clock.clk_in.eq(board.clk),
                      ClockSignal("sync").eq(clock.clk_out)]
-    leds = GenesisLEDs(runtime_module("candidate_memory").Port("led_mmio"))
+    port = runtime_module("candidate_memory").Port
+    devices = GenesisPeripherals(port("device_mmio"), port_factory=port)
+    leds, app_uart = devices.leds, devices.uart
     runtime = m.submodules.runtime = runtime_module(
         "candidate_core").CandidateRuntimeCoreTop(
-            clock_hz=board.clk_freq, boot_metadata_frame=True, peripherals=leds)
+            clock_hz=board.clk_freq, boot_metadata_frame=True, peripherals=devices)
     route = m.submodules.route = runtime_module(
-        "candidate_serial").CandidateSerial(runtime.admission.transport)
+        "candidate_serial").CandidateSerial(
+            runtime.admission.transport, application=app_uart)
     if board.sim_genesis_bytes:
         # Only the UART bit timing is replaced; installation bytes, actual
         # banked RAM hashing, binding and native execution remain real.
@@ -57,11 +60,14 @@ def elaborate_board(board, platform):
         route.valid.eq(rx.valid), route.byte.eq(rx.data), route.error.eq(rx.error),
         route.ready.eq(~tx.busy & ~tx.done),
         tx.start.eq(route.tx_start), tx.data.eq(route.tx_data),
+        app_uart.wire_busy.eq(tx.busy), app_uart.wire_done.eq(tx.done),
+        app_uart.installer_busy.eq(route.application_blocked),
         leds.install_error.eq(runtime.admission.install_error),
         leds.catastrophic.eq(runtime.core.fault_catastrophic),
         board.led[0].eq(leds.pins[0]), board.led[1].eq(leds.pins[1]),
     ]
     board.model_leds = leds
+    board.model_uart = app_uart
     board.model_runtime = runtime
     board.model_core = runtime.core
     if board.sim_mode:
