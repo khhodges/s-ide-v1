@@ -115,3 +115,13 @@ completing potentially blocking infrastructure.
 functionality under review. Defer broader telemetry, provenance, or qualification
 work when it would block that proof, and report deferred items separately. Do not
 present an architecture test as final release qualification.
+
+For incremental architecture tests, distinguish fixture startup, native request
+issuance, staged reception, native installation, and original CALL resumption.
+
+**Why:** Combining separately tested components can fail before the intended
+path is exercised; harness-driven consumption can also overstate native proof.
+
+**How to apply:** Stop at the first unmet stage and diagnose it without changing
+hardware checks. State which actions the core executed and which the harness
+drove; a receiver-ready result alone is not an end-to-end Lazy Load result.
