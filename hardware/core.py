@@ -60,12 +60,13 @@ class ChurchCore(Elaboratable):
     bootstrap states or falls back after failure. Omission preserves existing
     historical callers; it does not select or support an ascending image.
     runtime_boot opts into controller-bound cold boot without a fixed guard.
-    Controller authentication, image verification/write custody and runtime
-    fault recovery are not implemented by that opt-in interface.
+    runtime_fault_recovery separately connects the retained Boot continuation.
+    Controller authentication and image verification/write custody remain
+    upstream responsibilities.
     """
 
     def __init__(self, iot_profile=False, *, expected_boot_guard=None,
-                 runtime_boot=False,
+                 runtime_boot=False, runtime_fault_recovery=False,
                  monitor_clear_enabled=False, fault_boot_binding=None,
                  checked_memory=False, memory_bytes=65536,
                  m_control_recipients=None):
@@ -100,8 +101,12 @@ class ChurchCore(Elaboratable):
             raise ValueError("Runtime Boot requires the full core profile")
         if runtime_boot and fault_boot_binding is not None:
             raise ValueError("Runtime Boot is separate from fixed fault-entry binding")
+        if runtime_fault_recovery and not runtime_boot:
+            raise ValueError("Runtime fault recovery requires runtime Boot")
         self.expected_boot_guard = expected_boot_guard
         self.runtime_boot = runtime_boot
+        self.runtime_fault_recovery = runtime_fault_recovery
+        self.has_fault_entry = fault_boot_binding is not None or runtime_fault_recovery
         self.ascending_boot = expected_boot_guard is not None or runtime_boot
         if fault_boot_binding is not None and (
                 iot_profile or fault_boot_binding.boot_guard != expected_boot_guard):
@@ -169,6 +174,9 @@ class ChurchCore(Elaboratable):
         self.runtime_boot_thread = Signal(96)
         self.runtime_boot_binding_epoch = Signal(32)
         self.runtime_boot_image_epoch = Signal(32)
+        # Trusted metadata validator output, sampled with authorized START.
+        self.runtime_boot_binding_words = Array(
+            Signal(32, name=f"core_runtime_boot_word_{i}") for i in range(9))
         self.boot_state = Signal(4)
         self.boot_complete = Signal()
 
@@ -382,9 +390,11 @@ class ChurchCore(Elaboratable):
         memory_failure = Signal()
         m.d.comb += memory_failure.eq(
             Const(self.checked_memory) & (self.memory_reject | memory_rejected))
-        if self.fault_boot_binding is not None:
+        if self.has_fault_entry:
             from .fault_entry import FaultEntry
-            fault_entry = FaultEntry(self.fault_boot_binding)
+            fault_entry = FaultEntry(
+                self.fault_boot_binding, runtime_binding=self.runtime_fault_recovery,
+                memory_bytes=self.memory_bytes)
             m.d.comb += [
                 fault_start.eq(self.fault_valid & self.boot_complete & ~fault_entry.busy),
                 fault_entry.start.eq(fault_start),
@@ -400,7 +410,7 @@ class ChurchCore(Elaboratable):
                 self.fault_source_frozen.eq(fault_freeze),
             ]
         fetch_valid = self.imem_valid | (
-            fault_entry.freeze_source if self.fault_boot_binding is not None else Const(0))
+            fault_entry.freeze_source if self.has_fault_entry else Const(0))
 
         # clear_all: asserted during BootState.FAULT_RST (driven combinatorially
         # below, after boot_state_reg is declared).  Declared first so it can be
@@ -527,12 +537,25 @@ class ChurchCore(Elaboratable):
         runtime_namespace = Signal(96)
         runtime_thread = Signal(96)
         runtime_epoch = Signal(32)
+        if self.runtime_fault_recovery:
+            runtime_words = Array(Signal(32, name=f"started_boot_word_{i}")
+                                  for i in range(9))
         runtime_live = Signal(init=1)
         if self.runtime_boot:
             m.d.comb += runtime_live.eq(
                 self.runtime_boot_binding_valid &
                 (self.runtime_boot_image_epoch == runtime_epoch) &
                 (self.runtime_boot_binding_epoch == runtime_epoch))
+        if self.runtime_fault_recovery:
+            m.d.comb += [
+                fault_entry.binding_valid.eq(runtime_live),
+                fault_entry.binding_namespace.eq(runtime_namespace),
+                fault_entry.binding_thread.eq(runtime_thread),
+                fault_entry.binding_thread_words.eq(runtime_thread[64:85] + 1),
+                fault_entry.binding_epoch.eq(runtime_epoch),
+                fault_entry.image_epoch.eq(self.runtime_boot_image_epoch),
+                *[fault_entry.binding_words[i].eq(runtime_words[i]) for i in range(9)],
+            ]
         if self.ascending_boot:
             with m.If(clear_all):
                 m.d.sync += active_thread_header.eq(0)
@@ -723,6 +746,10 @@ class ChurchCore(Elaboratable):
                             runtime_thread.eq(self.runtime_boot_thread),
                             runtime_epoch.eq(self.runtime_boot_binding_epoch),
                         ]
+                        if self.runtime_fault_recovery:
+                            m.d.sync += [
+                                runtime_words[i].eq(self.runtime_boot_binding_words[i])
+                                for i in range(9)]
             with m.Case(BootState.FAULT_RST):
                 m.d.sync += [
                     boot_state_reg.eq(BootState.LOAD_NS),
@@ -2328,10 +2355,10 @@ class ChurchCore(Elaboratable):
                 u_change.llr_target.eq(u_call.lazy_load_ns_slot),
                 u_change.namespace_handoff.eq(u_switch.handoff_start | fault_activate),
                 u_change.incoming_namespace.eq(Mux(self.fault_entry_active,
-                    Const(self.fault_boot_binding.namespace if self.fault_boot_binding else 0, 96),
+                    fault_entry.bound_namespace if self.has_fault_entry else Const(0, 96),
                     u_switch.incoming_namespace)),
                 u_change.fault_thread.eq(
-                    Const(self.fault_boot_binding.thread if self.fault_boot_binding else 0, 96)),
+                    fault_entry.bound_thread if self.has_fault_entry else Const(0, 96)),
                 u_change.cr_src.eq(Mux(thread_switch_start_sig, 15, cr_src)),
                 u_change.cr_dst.eq(Mux(thread_switch_start_sig, 14, cr_dst)),
                 u_change.m_elevated.eq(
@@ -3896,7 +3923,7 @@ class ChurchCore(Elaboratable):
                 (self.dmem_addr == u_dwrite.dmem_addr) &
                 (self.dmem_wr_data == u_dwrite.dmem_wr_data)),
         ]
-        if self.fault_boot_binding is not None:
+        if self.has_fault_entry:
             # All event data is consumed from the frozen issuing engine. No
             # fault-event register bank is inserted between it and Boot homes.
             m.d.comb += [
