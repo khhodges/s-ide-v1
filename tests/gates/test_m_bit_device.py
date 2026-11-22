@@ -28,8 +28,7 @@ def _cap(gt_type, perms, location, limit=0):
     )
 
 
-def _write(cap, *, imm=0x4000, value=1, namespace_authorized=True,
-           private=False):
+def _write(cap, *, imm=0x4000, value=1, private=False):
     dut = ChurchDWrite()
     observed = {"m_write": False, "word": None,
                 "mem_write": False, "fault": FaultType.NONE}
@@ -40,7 +39,6 @@ def _write(cap, *, imm=0x4000, value=1, namespace_authorized=True,
         ctx.set(dut.imm, imm)
         ctx.set(dut.cr_rd_data.as_value(), cap)
         ctx.set(dut.dr_rd_data, value)
-        ctx.set(dut.namespace_authorized, namespace_authorized)
         ctx.set(dut.private_m_word, value & 0xFFFF)
         ctx.set(dut.private_m_start, private)
         ctx.set(dut.start, not private)
@@ -178,20 +176,16 @@ def test_wrong_rights_or_attenuation_cannot_use_device():
         assert not result["mem_write"]
 
 
-def test_other_abstraction_cannot_use_exact_namespace_device_capability():
-    result = _write(
-        _cap(GT_TYPE_INFORM, PERM_MASK_W, M_BIT_PORT) | M_BIT_DEVICE_NS_SLOT,
-        namespace_authorized=False,
-    )
-    assert result["fault"] == FaultType.PERM_S
-    assert not result["m_write"]
+def test_m_capability_alone_authorizes_m_register_write():
+    result = _write(_cap(GT_TYPE_INFORM, PERM_MASK_W, M_BIT_PORT) | M_BIT_DEVICE_NS_SLOT)
+    assert result["fault"] == FaultType.NONE
+    assert result["m_write"]
     assert not result["mem_write"]
 
 
 def test_other_abstraction_cannot_select_hidden_private_bank():
     result = _write(
         0,
-        namespace_authorized=False,
         private=True,
     )
     assert result["fault"] == FaultType.PERM_S

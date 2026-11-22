@@ -2016,7 +2016,6 @@ class ChurchCore(Elaboratable):
             u_dwrite.dr_rd_data.eq(u_regs.dr_rd_data2),
             # Port 2 (DRx for indexed mode): read via register port 1
             u_dwrite.dr_rd_data2.eq(u_regs.dr_rd_data3),
-            u_dwrite.namespace_authorized.eq(namespace_exec_authorized),
             u_dwrite.private_m_start.eq(
                 (boot_state_reg == BootState.INIT_CLIST) &
                 namespace_init_armed & ~u_dwrite.busy & ~u_dwrite.done),

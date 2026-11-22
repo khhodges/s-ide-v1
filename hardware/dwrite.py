@@ -57,9 +57,6 @@ class ChurchDWrite(Elaboratable):
         self.device_fault = Signal()
         self.m_bit_wr_en = Signal()
         self.m_bit_wr_word = Signal(16)
-        # Asserted only while protected CR14 names the canonical Namespace
-        # execution identity. Possession of a device-shaped cap is insufficient.
-        self.namespace_authorized = Signal()
         # Hidden Namespace-init path. These controls are wired only to the
         # trusted boot sequencer; no instruction or architectural register can
         # select/read the private capability bank.
@@ -75,7 +72,6 @@ class ChurchDWrite(Elaboratable):
         addr_reg    = Signal(32)
         dr_data_reg = Signal(32)
         drx_val_reg = Signal(32)   # latched DR[DRx] value for indexed mode
-        namespace_authorized_reg = Signal()
         cap_reg = Signal(CAP_REG_LAYOUT)
 
         private_cap = Signal(CAP_REG_LAYOUT)
@@ -142,7 +138,6 @@ class ChurchDWrite(Elaboratable):
                         imm_reg.eq(Mux(self.private_m_start, 0, self.imm)),
                         drx_val_reg.eq(Mux(self.private_m_start | (self.imm[:4] == 0),
                                            0, self.dr_rd_data2)),
-                        namespace_authorized_reg.eq(self.namespace_authorized),
                         # Bind authority and payload on the accepted edge.
                         # PERM_CHECK must not depend on live core read muxes.
                         cap_reg.eq(Mux(self.private_m_start, private_cap, self.cr_rd_data)),
@@ -154,16 +149,11 @@ class ChurchDWrite(Elaboratable):
 
             with m.State("PERM_CHECK"):
                 m.d.comb += self.busy.eq(1)
-                with m.If(exact_m_cap & (eff_off == 0) &
-                          namespace_authorized_reg):
+                with m.If(exact_m_cap & (eff_off == 0)):
                     m.next = "M_BIT_WRITE"
-                with m.Elif(exact_m_cap & (eff_off == 0)):
-                    m.d.comb += [self.fault.eq(1), self.fault_type.eq(FaultType.PERM_S)]
-                    m.next = "IDLE"
                 with m.Elif(accesses_m_port):
-                    # Raw address knowledge, a normal W capability, an
-                    # over-broad Abstract capability, or a non-zero offset is
-                    # never authority for the M device.
+                    # Raw address knowledge, an ordinary capability, or a
+                    # non-zero offset is never authority for the M device.
                     m.d.comb += [self.fault.eq(1), self.fault_type.eq(FaultType.PERM_S)]
                     m.next = "IDLE"
                 with m.Elif(gt_null):

@@ -253,8 +253,7 @@ def test_h06_domain_type_permission_no_unauthorized_memory(write, gt, allowed):
     simulate(dut, bench)
 
 
-@pytest.mark.parametrize("authorized", [False, True])
-def test_h06_mmio_write_requires_namespace_authority(authorized):
+def test_h06_exact_m_capability_authorizes_mmio_write_without_identity_gate():
     dut = ChurchDWrite()
     async def bench(ctx):
         # Dedicated M-bit device descriptor: port and slot are existing board
@@ -265,7 +264,6 @@ def test_h06_mmio_write_requires_namespace_authority(authorized):
         ctx.set(dut.imm, 0)
         ctx.set(dut.dr_rd_data, 0x5a5a)
         ctx.set(dut.dr_rd_data2, 0)
-        ctx.set(dut.namespace_authorized, authorized)
         ctx.set(dut.start, 1)
         await ctx.tick()
         ctx.set(dut.start, 0)
@@ -273,13 +271,11 @@ def test_h06_mmio_write_requires_namespace_authority(authorized):
         for _ in range(24):
             assert not ctx.get(dut.dmem_wr_en)
             if ctx.get(dut.m_bit_wr_en):
-                assert authorized
                 writes.append(ctx.get(dut.m_bit_wr_word))
             if ctx.get(dut.fault):
-                assert not authorized and writes == []
-                return
+                pytest.fail(f"Exact M capability faulted: {ctx.get(dut.fault_type)}")
             if ctx.get(dut.done):
-                assert authorized and writes == [0x5a5a]
+                assert writes == [0x5a5a]
                 return
             await ctx.tick()
         pytest.fail("MMIO gate timeout")
