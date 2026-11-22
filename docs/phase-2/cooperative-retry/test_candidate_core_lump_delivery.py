@@ -9,7 +9,9 @@ import struct
 from amaranth import Elaboratable, Module
 from amaranth.sim import Simulator
 
+from hardware.boot_rom import encode_turing
 from hardware.fault_entry import FaultBootBinding
+from hardware.hw_types import TuringOpcode
 from hardware.integrity32 import integrity32
 from candidate_test_support import module
 from test_candidate_core import _install_amaranth_elaboration_caches, prepared
@@ -35,6 +37,18 @@ def _fixture():
             DWRITE DR1, CR3, #11
             IADD DR1, DR0, #1
             DWRITE DR1, CR3, #5
+        Waiting:
+            DREAD DR2, CR3, #1
+            ISUB DR8, DR2, #4
+            BRANCHNE Waiting
+            IADD DR8, DR0, #64
+        Consume:
+            DREAD DR2, CR3, #0
+            ISUB DR8, DR8, #1
+            BRANCHNE Consume
+            DREAD DR3, CR3, #3
+            DWRITE DR3, CR3, #3
+            IADD DR10, DR0, #1
         Hold:
             BRANCH Hold
         }
@@ -146,6 +160,30 @@ def test_core_requests_and_receives_one_staged_lump():
     _install_amaranth_elaboration_caches()
     sim = Simulator(dut)
     sim.add_clock(1e-6)
+    consumed_words = []
+    completed = []
+    pop_instruction = encode_turing(TuringOpcode.DREAD, dr_dst=2, dr_src=3)
+
+    async def observe_native_consumption(ctx):
+        """Observe committed CPU data; never drive service-owned controls."""
+        core = dut.bridge.core
+        while True:
+            assert not ctx.get(core.fault_catastrophic)
+            assert not ctx.get(core.retire_fault_valid), (
+                f"Unexpected core fault {ctx.get(core.fault):#x} "
+                f"at {ctx.get(core.retire_nia):#x}")
+            if ctx.get(dut.delivery.completed):
+                completed.append((
+                    ctx.get(dut.delivery.receiver.consumed),
+                    ctx.get(dut.delivery.owner.transaction),
+                ))
+            if (ctx.get(core.retire_valid) and
+                    ctx.get(core.retire_instr) == pop_instruction):
+                # Retirement marks the register's pending commit edge.
+                await ctx.tick()
+                consumed_words.append(ctx.get(core.debug_dr_words[2]))
+            else:
+                await ctx.tick()
 
     async def send_receiver_bytes(ctx, receiver, data):
         for byte in data:
@@ -202,23 +240,22 @@ def test_core_requests_and_receives_one_staged_lump():
         else:
             raise AssertionError("LUMP did not reach the verified READY state")
 
-        delivered = []
-        for expected in dut.received_record["words"]:
-            assert ctx.get(receiver.word) == expected
-            delivered.append(ctx.get(receiver.word))
-            ctx.set(receiver.pop, 1)
+        # The compiled program polls READY, reads and commits through MMIO.
+        # In particular, do not sample synchronous RAM immediately at READY
+        # or override pop/commit signals already driven by CandidateService.
+        for _ in range(10000):
+            if ctx.get(core.debug_dr_words[10]) == 1:
+                break
             await ctx.tick()
-            ctx.set(receiver.pop, 0)
-            await ctx.tick()
-        assert delivered == dut.received_record["words"]
+        else:
+            raise AssertionError(
+                f"Native consumption did not complete: state={ctx.get(receiver.state)}, "
+                f"words={len(consumed_words)}, pc={ctx.get(core.imem_addr):#x}")
 
-        ctx.set(receiver.commit_transaction, transaction)
-        ctx.set(receiver.commit, 1)
-        await ctx.tick()
-        ctx.set(receiver.commit, 0)
-        assert ctx.get(receiver.state) == receiver.CONSUMED
-        assert ctx.get(dut.delivery.completed)
+        assert consumed_words == dut.received_record["words"]
+        assert completed == [(64, transaction)]
         assert not ctx.get(core.fault_catastrophic)
 
+    sim.add_testbench(observe_native_consumption, background=True)
     sim.add_testbench(bench)
     sim.run()
