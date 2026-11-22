@@ -1,4 +1,3 @@
 {
-  "tests/server/test_save_realignment_handoff.py::test_save_callback_reaches_executed_revision": true,
-  "docs/phase-2/cooperative-retry/test_candidate_runtime_namespace.py::test_runtime_namespace_extent_binding_and_thread_admission": true
+  "tests/server/test_save_realignment_handoff.py::test_save_callback_reaches_executed_revision": true
 }

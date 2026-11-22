@@ -251,8 +251,11 @@ def test_runtime_namespace_extent_binding_and_thread_admission():
             assert ctx.get(thread.entry_gt) == expected_egt
             stack = selected["caps"] - (5 if suspended else 3)
             assert ctx.get(thread.indicator) == 0x1000 | stack
-            assert reads[3][first:first + 4] == [
-                selected["base"] + 32 + offset for offset in range(0, 16, 4)]
+            assert reads[3][first:first + 8] == [
+                selected["base"] + 32 + offset
+                for offset in range(0, 16, 4)
+                for _ in range(2)
+            ]
             await tick()
 
         # A 32 KiB extent starts at a base not aligned to its own size. This
