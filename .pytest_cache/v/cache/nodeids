@@ -1,6 +1,7 @@
 [
   "docs/phase-2/cooperative-retry/test_candidate_amoeba.py::test_exact_native_loader_publishes_only_after_verified_body[True-False-False-None]",
   "docs/phase-2/cooperative-retry/test_candidate_core_lump_delivery.py::test_core_requests_and_receives_one_staged_lump",
+  "docs/phase-2/cooperative-retry/test_candidate_direct_install.py::test_native_direct_installation_on_banked_ram",
   "docs/phase-2/cooperative-retry/test_candidate_direct_memory.py::test_direct_upper_bank_payload_hash_and_write_exclusion",
   "docs/phase-2/cooperative-retry/test_candidate_memory.py::test_arbitration_read_pipeline_and_stopped_cpu",
   "docs/phase-2/cooperative-retry/test_candidate_memory.py::test_banked_boundaries_and_full_observation_address",
