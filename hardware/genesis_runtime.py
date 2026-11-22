@@ -1,9 +1,9 @@
 """Hardware-only Genesis board composition.
 
 This is selected by the real RTL exporter, not a second build entrypoint.
-The staged/static-table service and legacy debugger are deliberately absent:
-unsupported CPU MMIO hard-fails in CandidateCoreBridge. The legacy production
-profile retains its own UART debugger and upload protocol unchanged.
+Only the two physical LEDs are mapped for applications. Other CPU MMIO
+hard-fails; staged/static-table service and the legacy debugger remain absent.
+The legacy production profile retains its debugger and upload protocol.
 """
 from importlib import import_module
 from types import SimpleNamespace
@@ -12,6 +12,7 @@ from amaranth import ClockDomain, ClockSignal, Module, Signal
 
 from .uart_rx import UartRx
 from .uart_tx import UartTx
+from .genesis_leds import GenesisLEDs
 
 
 def runtime_module(name):
@@ -30,9 +31,10 @@ def elaborate_board(board, platform):
         clock = m.submodules.clock25 = WukongClock25()
         m.d.comb += [clock.clk_in.eq(board.clk),
                      ClockSignal("sync").eq(clock.clk_out)]
+    leds = GenesisLEDs(runtime_module("candidate_memory").Port("led_mmio"))
     runtime = m.submodules.runtime = runtime_module(
         "candidate_core").CandidateRuntimeCoreTop(
-            clock_hz=board.clk_freq, boot_metadata_frame=True)
+            clock_hz=board.clk_freq, boot_metadata_frame=True, peripherals=leds)
     route = m.submodules.route = runtime_module(
         "candidate_serial").CandidateSerial(runtime.admission.transport)
     if board.sim_genesis_bytes:
@@ -55,10 +57,11 @@ def elaborate_board(board, platform):
         route.valid.eq(rx.valid), route.byte.eq(rx.data), route.error.eq(rx.error),
         route.ready.eq(~tx.busy & ~tx.done),
         tx.start.eq(route.tx_start), tx.data.eq(route.tx_data),
-        board.led[0].eq(runtime.bridge.held),
-        board.led[1].eq(~(runtime.admission.install_error |
-                         runtime.core.fault_catastrophic)),
+        leds.install_error.eq(runtime.admission.install_error),
+        leds.catastrophic.eq(runtime.core.fault_catastrophic),
+        board.led[0].eq(leds.pins[0]), board.led[1].eq(leds.pins[1]),
     ]
+    board.model_leds = leds
     board.model_runtime = runtime
     board.model_core = runtime.core
     if board.sim_mode:

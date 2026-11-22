@@ -65,6 +65,17 @@ its bindings with the approved map, and review method arguments and semantics
 one at a time. The example method name does not settle its ABI, authorize
 hardware programming, or waive whole-Namespace regression testing.
 
+Genesis's initial LED integration is a bounded physical-device step, not
+adoption of the legacy RGB register ABI or acceptance of the full device set.
+
+**Why:** On 2026-11-22 the owner explicitly approved the two-physical-LED,
+one-bit-per-register proposal, separately from later peripherals and saved
+application changes.
+
+**How to apply:** Do not reintroduce unsupported RGB channels or silently
+adapt saved applications to the new interface. Keep native execution,
+whole-Namespace acceptance, and physical pin evidence distinct.
+
 The owner approved consolidating application UART ownership in WukongCallHome,
 while retaining Tunnel as a separate transport service that calls the driver.
 Only the shared driver should hold the application UART register capability.

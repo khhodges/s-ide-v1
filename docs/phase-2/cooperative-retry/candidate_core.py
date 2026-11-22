@@ -2,8 +2,9 @@
 
 This stage exercises RAM and trusted Boot with exact disposable fixtures.
 MMIO/peripheral and watchdog/service integration are not silently stubbed.
-Unsupported devices or an unexpected bus collision are explicit assertions
-and exported stop conditions, never successful zero-result operations.
+Attached peripherals reject unsupported operations through architectural
+memory faults. Missing MMIO owners or unexpected bus collisions remain explicit
+assertions and exported stop conditions, never successful zero-result operations.
 """
 from amaranth import (Assert, Cat, ClockDomain, ClockSignal, Const, DomainRenamer,
                       Elaboratable, Module, Mux, ResetSignal, Signal)
@@ -27,7 +28,10 @@ class CandidateCoreBridge(Elaboratable):
     """
     def __init__(self, memory, binding=None, service=None, *,
                  m_control_recipients=None, runtime_metadata=None,
-                 execution_clock_enabled=True, runtime_namespace_v2=False):
+                 execution_clock_enabled=True, runtime_namespace_v2=False,
+                 peripherals=None):
+        if service is not None and peripherals is not None:
+            raise ValueError("Select one MMIO owner, not service and peripherals together")
         runtime = runtime_metadata is not None
         if runtime and (binding is not None or service is not None or
                         m_control_recipients is not None):
@@ -37,6 +41,7 @@ class CandidateCoreBridge(Elaboratable):
         self.memory, self.binding = memory, binding
         self.runtime_metadata = runtime_metadata
         self.service = service
+        self.peripherals = peripherals
         if runtime:
             self.core = ChurchCore(
                 runtime_boot=True, runtime_fault_recovery=True,
@@ -140,8 +145,25 @@ class CandidateCoreBridge(Elaboratable):
                     svc.delivery.fault_namespace.eq(Cat(*core.debug_cr_words[15][:3])),
                     svc.delivery.fault_thread.eq(core.debug_cr_words[12][0]),
                 ]
+        elif self.peripherals is not None:
+            m.submodules.peripherals = devices = self.peripherals
+            p = devices.bus
+            m.d.comb += [
+                devices.enabled.eq(active & ~core.fault_entry_active &
+                                   mem.cpu_enabled & ~mem.maintenance),
+                devices.reset.eq(self.held),
+                p.address.eq(core.dmem_addr), p.wdata.eq(core.device_write_data),
+                p.read.eq(mmio & core.dmem_rd_en),
+                p.write.eq(mmio & core.dmem_wr_en & core.device_write_request),
+                service_read.eq(p.rdata), service_valid.eq(p.rvalid & ~p.rerror),
+                service_grant.eq(p.ready & p.write & ~p.error),
+                service_error.eq((p.ready & p.error) | (p.rvalid & p.rerror) |
+                    (mmio & ~p.ready) |
+                    (mmio & core.dmem_wr_en & ~core.device_write_request)),
+            ]
         m.d.comb += [
-            self.unsupported_mmio.eq(mmio if self.service is None else 0),
+            self.unsupported_mmio.eq(
+                mmio if self.service is None and self.peripherals is None else 0),
             self.protocol_error.eq(
                 (requests[0] & ~mem.ns.ready) |
                 (requests[1] & ~mem.clist.ready) |
@@ -224,13 +246,14 @@ class CandidateRuntimeCoreTop(Elaboratable):
     transport supplies its maintenance precondition; sender authentication and
     Lazy Load/service integration are deliberately outside this composition.
     """
-    def __init__(self, *, clock_hz=25_000_000, boot_metadata_frame=False):
+    def __init__(self, *, clock_hz=25_000_000, boot_metadata_frame=False,
+                 peripherals=None):
         self.admission = CandidateAdmission(
             clock_hz=clock_hz, runtime_binding=True,
             boot_metadata_frame=boot_metadata_frame)
         self.bridge = CandidateCoreBridge(
             self.admission.memory, runtime_metadata=self.admission.metadata,
-            runtime_namespace_v2=boot_metadata_frame)
+            runtime_namespace_v2=boot_metadata_frame, peripherals=peripherals)
         self.core = self.bridge.core
         self.start_pending = Signal()
         self.start_epoch = Signal(32)
