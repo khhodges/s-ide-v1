@@ -36,11 +36,15 @@ class OrdinaryChange(Elaboratable):
         "nia_restore_en", "nia_restore_val", "flags_restore_en", "flags_restore_data",
     )
 
-    def __init__(self, ports, *, resident_word_locations=False, capacity_words=16384):
+    def __init__(self, ports, *, resident_word_locations=False, capacity_words=16384,
+                 namespace_v2=False):
         if capacity_words not in (16384, 32768):
             raise ValueError("Unsupported CHANGE memory capacity")
         self.capacity_words = capacity_words
         self.resident_word_locations = resident_word_locations
+        if namespace_v2 and not resident_word_locations:
+            raise ValueError("V2 CHANGE requires resident word locations")
+        self.namespace_v2 = namespace_v2
         self.system_thread_gt = ports.system_thread_gt
         self.change_start = Signal()
         for name in self.INPUTS + self.OUTPUTS:
@@ -50,10 +54,11 @@ class OrdinaryChange(Elaboratable):
         m = Module()
         m.submodules.gate = gate = ChurchNSGate(
             enable_seal_check=True,
-            authority_version_shift=21)
+            authority_version_shift=21, namespace_v2=self.namespace_v2,
+            capacity_words=self.capacity_words)
         m.submodules.home_load = home_load = ChurchMLoad(
             enable_seal_check=True, resident_word_locations=self.resident_word_locations,
-            capacity_words=self.capacity_words)
+            capacity_words=self.capacity_words, namespace_v2=self.namespace_v2)
         resolved_base = Signal(32)
         resolved_authority = Signal(32)
         invalid_descriptor = Signal()
@@ -247,7 +252,8 @@ class OrdinaryChange(Elaboratable):
                     m.next = "FAULT"
                 with m.Elif((lookup_row > lookup_w2.limit_offset) |
                             lookup_address[32] | (lookup_address[:2] != 0) |
-                            lookup_w2.f_flag | (lookup_gt.slot_id == 0) |
+                            lookup_w2.f_flag |
+                            ((lookup_gt.slot_id == 0) & Const(not self.namespace_v2)) |
                             (((lookup_gt.slot_id << 2) + 3) > nw.limit_offset)):
                     m.d.sync += code.eq(FaultType.BOUNDS)
                     m.next = "FAULT"
@@ -270,7 +276,7 @@ class OrdinaryChange(Elaboratable):
                     m.next = "FAULT"
                 with m.Elif((phase == 2) & (~gv.dom | (gv.perm != 4))):
                     fail(FaultType.PERM_E)
-                with m.Elif((gv.slot_id == 0) |
+                with m.Elif(((gv.slot_id == 0) & Const(not self.namespace_v2)) |
                             (((gv.slot_id << 2) + 3) > nw.limit_offset) |
                             ((View(CAP_REG_LAYOUT, namespace).word1_location +
                               (gv.slot_id << 4) + 15) > 0xFFFFFFFF)):
@@ -437,6 +443,12 @@ class OrdinaryChange(Elaboratable):
                     m.d.sync += [entry_header.eq(self.mem_rd_data), armed.eq(0)]
                     m.next = "ENTRY_CHECK"
             with m.State("ENTRY_CHECK"):
+                allocation_invalid = ew.limit_offset != entry_size - 1
+                if self.namespace_v2:
+                    allocation_invalid = (
+                        (allocation_invalid &
+                         (ew.limit_offset != entry_size - entry_header[:8] - 1)) |
+                        ((ev.word1_location >> 2) + entry_size > self.capacity_words))
                 with m.If(~root_entry & (frame[13:28] == 0x7FFF)):
                     fail(FaultType.STACK_UNDERFLOW)
                 with m.Elif((entry_header[27:32] != 31) |
@@ -446,7 +458,7 @@ class OrdinaryChange(Elaboratable):
                           (entry_header[10:23] == 0) |
                           (entry_header[:8] >= entry_size) |
                           (entry_header[10:23] >= entry_size - entry_header[:8]) |
-                          (ew.limit_offset != entry_size - 1) |
+                          allocation_invalid |
                           ((ev.word1_location + ((entry_size - 1) << 2)) > 0xFFFFFFFF) |
                           (~root_entry & (frame[13:28] >= entry_header[10:23]))):
                     fail(FaultType.BOUNDS)

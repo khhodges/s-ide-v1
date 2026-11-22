@@ -479,6 +479,7 @@ class ChurchCore(Elaboratable):
             u_change = ChurchChange(
                 capacity_words=self.memory_bytes // 4,
                 resident_word_locations=self.ascending_boot,
+                namespace_v2=self.runtime_namespace_v2,
                 system_thread_gt=(0x02000002 |
                     (((self.expected_boot_guard or 0) & 0x1FF) << 16)))
             u_switch = ChurchSwitch(
