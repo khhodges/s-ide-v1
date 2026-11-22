@@ -91,6 +91,7 @@
   "docs/phase-2/cooperative-retry/test_candidate_v2_core_boot.py::test_v2_runtime_core_bootstrap[outform_home]",
   "docs/phase-2/cooperative-retry/test_candidate_v2_core_boot.py::test_v2_runtime_core_bootstrap[valid_256]",
   "docs/phase-2/cooperative-retry/test_candidate_v2_core_boot.py::test_v2_runtime_core_bootstrap[valid_512]",
+  "docs/phase-2/cooperative-retry/test_candidate_v2_core_lookup.py::test_v2_native_lookup_and_call_return[bad_allocation]",
   "docs/phase-2/cooperative-retry/test_candidate_v2_core_lookup.py::test_v2_native_lookup_and_call_return[method_bounds]",
   "docs/phase-2/cooperative-retry/test_candidate_v2_core_lookup.py::test_v2_native_lookup_and_call_return[private_method]",
   "docs/phase-2/cooperative-retry/test_candidate_v2_core_lookup.py::test_v2_native_lookup_and_call_return[valid_256]",

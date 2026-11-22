@@ -49,14 +49,14 @@ def test_v2_gate_uses_current_namespace_extent(case):
         reads = []
         namespace = (0x02000000 | (301 << 16)) | (
             ((301 << 21) | (slots * 4 - 1)) << 64)
-        ctx.set(gate.cr15_namespace, namespace)
+        ctx.set(gate.cr15_namespace.as_value(), namespace)
         ctx.set(gate.gt_word0, 0x02000000 | (gt_version << 16) | requested_slot)
         ctx.set(gate.ns_gate_start, 1)
         await ctx.tick()
         ctx.set(gate.ns_gate_start, 0)
         # Addressing must use the Namespace accepted at transaction start,
         # not a changing sideband or the whole fabric's maximum capacity.
-        ctx.set(gate.cr15_namespace, 0)
+        ctx.set(gate.cr15_namespace.as_value(), 0)
         for _ in range(70):
             if ctx.get(gate.ns_gate_done) or ctx.get(gate.ns_gate_fault):
                 break

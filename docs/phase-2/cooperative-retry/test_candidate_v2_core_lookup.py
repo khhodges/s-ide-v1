@@ -15,7 +15,9 @@ from hardware.integrity32 import integrity32
 from candidate_test_support import module, v2_boot_image
 
 
-@pytest.mark.parametrize("case", ["valid_256", "valid_512", "private_method", "method_bounds"])
+@pytest.mark.parametrize("case", [
+    "valid_256", "valid_512", "private_method", "method_bounds", "bad_allocation",
+])
 def test_v2_native_lookup_and_call_return(case):
     f = v2_boot_image(thread_words=512 if case == "valid_512" else 256,
                       root_version=301, thread_version=419)
@@ -32,7 +34,7 @@ def test_v2_native_lookup_and_call_return(case):
             base // 4, auth, integrity32(base // 4, auth), 0]
         return offset * 4
 
-    at = descriptor(20, a, (av << 21) | 253)
+    at = descriptor(20, a, (av << 21) | (252 if case == "bad_allocation" else 253))
     bt = descriptor(21, b, (bv << 21) | 254)
     words[4] = a
     words[t] = ((31 << 27) | ((count.bit_length() - 7) << 23) |
@@ -140,7 +142,8 @@ def test_v2_native_lookup_and_call_return(case):
         ctx.set(core.runtime_boot_namespace, 0)
         ctx.set(core.runtime_boot_thread, 0)
         expected_fault = {"private_method": FaultType.PERM_E,
-                          "method_bounds": FaultType.BOUNDS}.get(case)
+                          "method_bounds": FaultType.BOUNDS,
+                          "bad_allocation": FaultType.BOUNDS}.get(case)
         for _ in range(2600):
             if ctx.get(core.fault_valid):
                 assert expected_fault is not None, (
@@ -149,6 +152,10 @@ def test_v2_native_lookup_and_call_return(case):
                 assert retired == [4] and not commits
                 assert not ctx.get(core.boot_complete)
                 assert at in runtime_reads
+                if case == "bad_allocation":
+                    assert a + 4 not in runtime_reads
+                else:
+                    assert a + 4 in runtime_reads, "method checks must reach the method table"
                 return
             if ctx.get(core.retire_valid):
                 assert not ctx.get(core.retire_fault_valid)

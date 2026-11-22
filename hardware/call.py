@@ -13,7 +13,9 @@ from .thread_design import THREAD_CAP_WORDS, THREAD_STO_OFFSET
 
 
 class ChurchCall(Elaboratable):
-    def __init__(self):
+    def __init__(self, *, namespace_v2=False, capacity_words=16384):
+        self.namespace_v2 = namespace_v2
+        self.capacity_words = capacity_words
         self.call_start = Signal()
         self.boot_window = Signal()  # 1 during BOOT_PROGRAM microcode (first 3 retires)
         # Machine-owned first CALL context; root-frame construction only.
@@ -630,10 +632,21 @@ class ChurchCall(Elaboratable):
                         lumpSize_reg.eq(Const(1, 15) << (_hdr.n_minus_6 + 6)),
                     ]
                     # Validate the table before publishing descriptors or a frame.
+                    _allocation = Const(1, 25) << (_hdr.n_minus_6 + 6)
+                    if self.namespace_v2:
+                        # V2 image descriptors may exclude the trailing C-list
+                        # from their data limit. Match cLoad's two explicit
+                        # allocation forms; never enlarge the GT's permissions.
+                        allocation_invalid = (
+                            ((cr14_lat_w2.limit_offset != _allocation - 1) &
+                             (cr14_lat_w2.limit_offset != _allocation - _hdr.cc - 1)) |
+                            ((ns_base_from_cr14 >> 2) + _allocation > self.capacity_words))
+                    else:
+                        allocation_invalid = (
+                            _allocation > cr14_lat_w2.limit_offset + 1)
                     with m.If((_hdr.magic != 0x1F) | (_hdr.typ != 0) |
                               (_hdr.n_minus_6 > 8) |
-                              ((Const(1, 25) << (_hdr.n_minus_6 + 6)) >
-                               (cr14_lat_w2.limit_offset + 1)) |
+                              allocation_invalid |
                               ((_hdr.cw + _hdr.cc + 1) >
                                (Const(1, 25) << (_hdr.n_minus_6 + 6)))):
                         m.d.sync += [fault_latched.eq(1),
