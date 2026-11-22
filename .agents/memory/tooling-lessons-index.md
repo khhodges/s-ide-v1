@@ -11,6 +11,7 @@ Consult the relevant lesson before changing these tools:
 - [TypeScript test transpilation](typescript-test-transpilation.md): CLI availability does not imply the legacy JS compiler API.
 - [Preview startup boundary](preview-startup-boundary.md): normal Run must not fan out tests; align managed ports without assuming Nix cancellation means corrupt configuration.
 - [Auto-height iframe layout](iframe-content-height.md): stacked viewport-height panels can create runaway resizing and push controls offscreen.
+- [Full-top simulation budgets](full-top-simulation-budget.md): component timings do not bound real receive/hash/native-core checks; measure phases without weakening evidence.
 
 **Why:** These environment-specific constraints are not reliably discoverable
 from application source alone.
