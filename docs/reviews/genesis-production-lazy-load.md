@@ -228,3 +228,28 @@ The expanded Genesis validation and release-suite commands match and now include
 these boundary tests. The global workflow-name sync check still fails for
 pre-existing missing workflows; its workflow and suite name sets are unchanged
 from HEAD. This local result is not a full release-suite pass.
+
+### Follow-on: closed two-Namespace retirement and allocator handoff
+
+The [closed-image implementation](../phase-2/native-reuse-closed-image.md) adds
+three real Thread inspection views, protected frame walks, all external code
+C-lists, complete declared/unknown Namespace-row checks, exact maintenance
+exceptions and whole-capacity byte comparison. Its native success path owns
+descriptor detachment, actual PhysicalMemoryManager Release and Allocate.
+It does not return a detached CLEAR certificate.
+
+All 19 closed-image cases passed: 18 preloaded cases and one actual framed
+received-image case with RAM SHA-256 verification and role admission. These
+include native inspection, retirement, allocator release/reallocation and
+whole-capacity clearing. Startup, inspection,
+role/snapshot conventions and test-completion boundaries must not
+be conflated. In particular, the architectural CR14 snapshot contains X
+authority after direct CALL and RX after RETURN's shared cLoad rebuild, at the
+instruction base (header + 4); CR6 retains the canonical E token. Observe
+completed return/retirement events rather than treating a fetch address as
+completed descriptor restoration.
+
+This passing closed-image result does not qualify arbitrary prior USER
+histories, unclassified capability stores or the larger saved two-Namespace
+service design. Those remain separate from this deliberately disposable
+native implementation and the still-open final-form bitstream task.
