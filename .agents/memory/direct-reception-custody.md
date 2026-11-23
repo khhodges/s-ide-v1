@@ -27,3 +27,19 @@ the caller's target capability if its result mask does not return it.
 and explicit release. Do not bypass the read exclusion or grant a general CPU
 inspection exception to make a fixture pass. These checks still do not prove
 stale-reference safety after release or a production runtime allocator.
+
+Runtime role records must be provisioned by trusted admitted-image control,
+never by the packet decoder, caller-selected CR6 tokens or MMIO arguments.
+Qualify each operation against the core-protected Namespace, executable and
+Thread views; keeping a previously latched ownership record does not qualify
+the current requester.
+
+**Why:** Constructor-time SYSTEM/SR tables prevent software-only changes, but
+moving those values into input signals alone does not establish their admission
+provenance. A local native fixture can demonstrate role matching while its
+Boot and M-control configuration still contains image-specific constants.
+
+**How to apply:** Exercise both Namespace records on the same matcher,
+epoch/image invalidation, ambiguous origins and attempted live/custody-held
+reconfiguration. Treat the production controller connection and runtime
+M-control provisioning as separate unproven dependencies until actually wired.

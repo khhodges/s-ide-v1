@@ -1,6 +1,7 @@
 """Native fixed-profile installation on banked RAM; no live/board operations."""
 import hashlib
 
+import pytest
 from amaranth.sim import Simulator
 
 from hardware.direct_receive_protocol import frame
@@ -9,10 +10,11 @@ from hardware.test_wukong_upload_fsm import _install_amaranth_elaboration_caches
 from candidate_test_support import module
 
 
-def test_native_direct_installation_on_banked_ram():
+@pytest.mark.parametrize("runtime_receiver", [False, True])
+def test_native_direct_installation_on_banked_ram(runtime_receiver):
     fixture = module("candidate_direct_install_fixture")
     image = fixture.prepare()
-    dut = fixture.NativeDirectInstall(image)
+    dut = fixture.NativeDirectInstall(image, runtime_receiver=runtime_receiver)
     _install_amaranth_elaboration_caches()
     sim = Simulator(dut)
     sim.add_clock(1e-6)
@@ -26,6 +28,34 @@ def test_native_direct_installation_on_banked_ram():
         u = dut.adapter.ingress
         r, w = u.receiver, u.receiver.window
         await ctx.tick().repeat(3)
+        if runtime_receiver:
+            # Trusted fixture provisioning, not a UART/MMIO grant or proof
+            # that a production controller has admitted these role records.
+            o = dut.origin
+            ns = image.services.system
+            ctx.set(o.image_valid, 1)
+            ctx.set(o.image_epoch, 9)
+            ctx.set(o.binding_identity, image.services.namespace_identity)
+            ctx.set(o.binding_namespace, (
+                0x1a000001 | ns.namespace_sequence << 16 |
+                ns.namespace_base << 32 |
+                (ns.namespace_limit | ns.namespace_sequence << 21) << 64))
+            for signal, role in (
+                    (o.binding_system, image.services.system),
+                    (o.binding_sr, image.services.sr)):
+                ctx.set(signal, role.execution_gt | role.execution_base << 32 |
+                        (role.execution_limit |
+                         ((role.execution_gt >> 16) & 511) << 21) << 64)
+            ctx.set(o.load, 1)
+            await ctx.tick()
+            ctx.set(o.load, 0)
+            assert ctx.get(o.accepted) and not ctx.get(o.rejected)
+            assert not ctx.get(o.valid), "Held core must not acquire service access"
+            # Nothing consults the mutable provision inputs after acceptance.
+            ctx.set(o.binding_identity, 0)
+            ctx.set(o.binding_namespace, 0)
+            ctx.set(o.binding_system, 0)
+            ctx.set(o.binding_sr, 0)
         ctx.set(dut.held, 0)
         sent = 0
         received, localized, target_retired = [], [], []

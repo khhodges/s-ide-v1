@@ -11,8 +11,11 @@ from amaranth import Const, Elaboratable, Module, Signal
 class ReceiverAccessGate(Elaboratable):
     def __init__(self, services):
         # Exact admitted (Namespace identity, SYSTEM E-GT, SR E-GT) triples.
-        self.services = tuple(services)
-        if not self.services or len({n for n, _, _ in self.services}) != len(self.services):
+        # None explicitly selects protected runtime-matcher role inputs.
+        self.runtime = services is None
+        self.services = () if self.runtime else tuple(services)
+        if not self.runtime and (not self.services or
+                len({n for n, _, _ in self.services}) != len(self.services)):
             raise ValueError("unique nonempty Namespace service configuration required")
         for namespace, system, sr in self.services:
             if not 0 < namespace < 2**128:
@@ -21,6 +24,7 @@ class ReceiverAccessGate(Elaboratable):
                 if not 0 <= token < 2**32 or (token >> 25) & 3 != 1 or token & 0x78000000 != 0x48000000:
                     raise ValueError("service must be an Inform E-only GT")
         self.context_namespace, self.context_thread, self.context_service = Signal(128), Signal(96), Signal(32)
+        self.context_valid, self.context_is_system, self.context_is_sr = Signal(), Signal(), Signal()
         self.request_namespace, self.request_owner = Signal(128), Signal(96)
         self.frozen_namespace, self.frozen_owner, self.owned = Signal(128), Signal(96), Signal()
         self.setup, self.cancel, self.release = Signal(), Signal(), Signal()
@@ -34,9 +38,23 @@ class ReceiverAccessGate(Elaboratable):
         self.evidence_index, self.evidence_data = Signal(6), Signal(32)
         self.read_valid, self.read_data, self.fault = Signal(), Signal(32), Signal()
 
+    def bind_runtime(self, origin):
+        """Wire qualified roles from a protected origin, not MMIO arguments."""
+        if not self.runtime:
+            return []
+        return [
+            self.context_valid.eq(origin.valid),
+            self.context_is_system.eq(origin.is_system),
+            self.context_is_sr.eq(origin.is_sr),
+        ]
+
     def elaborate(self, platform):
         m = Module()
         system, sr = Const(0), Const(0)
+        if self.runtime:
+            qualified = self.context_valid & (self.context_is_system ^ self.context_is_sr)
+            system = qualified & self.context_is_system
+            sr = qualified & self.context_is_sr
         for namespace, system_gt, sr_gt in self.services:
             ns_match = self.context_namespace == namespace
             system = system | (ns_match & ((self.context_service & 0x7fffffff) == (system_gt & 0x7fffffff)))

@@ -16,6 +16,7 @@ class ReceiverEvidencePort(Elaboratable):
         m = Module()
         c, r, o, a = self.core, self.receiver, self.origin, self.access
         m.submodules.access = a
+        m.d.comb += a.bind_runtime(o)
         rd = c.device_read_probe & (c.device_read_address >= self.base) & (c.device_read_address < self.base + 256)
         wr = c.device_write_probe & (c.device_write_address >= self.base) & (c.device_write_address < self.base + 256)
         m.d.comb += [

@@ -176,7 +176,7 @@ register_suite "genesis-layout-tests" \
     'python3 -m pytest hardware/test_genesis_namespace_layout.py hardware/test_fault_entry_v2.py hardware/test_namespace_header_v2.py docs/phase-2/cooperative-retry/test_candidate_boot_metadata.py -q'
 
 register_suite "direct-reception-custody-tests" \
-    'python3 -m pytest docs/phase-2/cooperative-retry/test_candidate_direct_memory.py docs/phase-2/cooperative-retry/test_candidate_memory.py docs/phase-2/cooperative-retry/test_candidate_direct_install.py hardware/test_fixed_install_loop.py -q'
+    'python3 -m pytest hardware/test_runtime_receiver_context.py tests/hardware/test_receiver_context_binding.py tests/hardware/test_receiver_access_gate.py hardware/test_receiver_evidence_core.py docs/phase-2/cooperative-retry/test_candidate_direct_memory.py docs/phase-2/cooperative-retry/test_candidate_memory.py docs/phase-2/cooperative-retry/test_candidate_direct_install.py hardware/test_fixed_install_loop.py -q'
 
 register_suite "amoeba-readonly-lifecycle-tests" \
     'node simulator/test_amoeba_readonly_lifecycle.js'

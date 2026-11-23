@@ -18,6 +18,7 @@ from hardware.integrity32 import integrity32
 from hardware.receiver_context_binding import ReceiverContextBinding, ReceiverServiceBinding
 from hardware.receiver_register_ports import ReceiverRegisterPorts, validate_receiver_map
 from hardware.receiver_setup_port import ReceiverSetupPort
+from hardware.runtime_receiver_context import RuntimeReceiverContexts
 from hardware.reset_marker import RESET_MARKER_WORD
 from hardware.test_phase2_guarded_llr import GUARD, guarded_fixture
 from hardware.test_sr_make_inform_core import compile_words
@@ -103,7 +104,7 @@ done:
 
 class NativeDirectInstall(Elaboratable):
     """Real core and synchronous memory, with explicit protected receiver MMIO."""
-    def __init__(self, image):
+    def __init__(self, image, *, runtime_receiver=False):
         self.image = image
         self.memory = CandidateMemory(init=image.words)
         self.adapter = CandidateDirectMemory(
@@ -114,14 +115,17 @@ class NativeDirectInstall(Elaboratable):
             memory_bytes=ALLOCATION_BYTES)
         self.held = Signal(init=1)
         self.bus_error = Signal()
-        self.origin = ReceiverContextBinding([image.services])
+        self.runtime_receiver = runtime_receiver
+        self.origin = (RuntimeReceiverContexts() if runtime_receiver
+                       else ReceiverContextBinding([image.services]))
+        services = None if runtime_receiver else [image.services.services]
         receiver = self.adapter.ingress.receiver
         validate_receiver_map(EVIDENCE, INSPECTION, SETUP)
         self.ports = ReceiverRegisterPorts(
-            self.core, receiver, self.origin, services=[image.services.services],
+            self.core, receiver, self.origin, services=services,
             evidence_base=EVIDENCE, inspection_base=INSPECTION)
         self.setup = ReceiverSetupPort(
-            self.core, receiver, self.origin, services=[image.services.services], base=SETUP)
+            self.core, receiver, self.origin, services=services, base=SETUP)
 
     def elaborate(self, platform):
         m = Module()
@@ -134,6 +138,11 @@ class NativeDirectInstall(Elaboratable):
         m.submodules.memory, m.submodules.adapter = mem, self.adapter
         m.submodules.origin, m.submodules.ports = self.origin, ports
         m.submodules.setup = setup
+        if self.runtime_receiver:
+            m.d.comb += [
+                self.origin.held.eq(self.held),
+                self.origin.custody_active.eq(self.adapter.ingress.receiver.window.owned),
+            ]
         rom_words = list(_WUKONG_ROM)
         rom_words[1] = RESET_MARKER_WORD
         m.submodules.rom = rom = BootRom(rom_words)

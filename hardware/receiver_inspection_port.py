@@ -22,6 +22,7 @@ class ReceiverInspectionPort(Elaboratable):
         c, r, o, a = self.core, self.receiver, self.origin, self.access
         w = r.window
         m.submodules.access = a
+        m.d.comb += a.bind_runtime(o)
         rd = c.device_read_probe & (c.device_read_address >= self.base) & (c.device_read_address < self.base + 64)
         wr = c.device_write_probe & (c.device_write_address >= self.base) & (c.device_write_address < self.base + 64)
         ri, wi = (c.device_read_address - self.base)[2:6], (c.device_write_address - self.base)[2:6]
