@@ -144,3 +144,28 @@ The full fixture models decoded UART bytes, not physical UART timing. Its
 fresh test allocation is not a general allocator or reclamation proof.
 Watchdog, remaining devices, IDE role sourcing, complete source-freshness
 coverage, vendor fit/timing and physical acceptance remain separate work.
+
+## Disposable live-alias counterexample
+
+`hardware/test_genesis_reuse_boundary.py` uses the preloaded-RAM production
+bridge, real core, admitted SYSTEM/SR bindings and native SYSTEM setup. Before
+execution it adds a valid, different-slot R descriptor overlapping the proposed
+destination and a saved Thread-home GT to that descriptor. Native setup still
+arms the receiver. The test confirms those exact root words initialized RAM
+and no writes replaced them before setup; it stops **before** delivering bytes.
+
+This is a passing *gap characterization*, not a reuse-safety PASS or a known
+exploit against a saved image. It does not assume an arbitrary ROOT list is
+complete. The separate native JS lifecycle audit likewise intentionally reports
+`BLOCKED_ALIAS_COVERAGE` with exit 2 when its slot-only collector misses a
+different-slot overlap and the allocator subsequently reuses the range.
+
+The disposable Genesis image presently supplies no native proof that a released
+allocation is unreferenced across both Namespaces, saved homes, protected
+continuations and capability-bearing storage. Nor does admission provision
+object-bounded peer inspection views or a complete exact-image root inventory.
+The receiver's physical exclusion starts at setup; reuse safety must hold
+**before allocator clearing**, earlier than setup. Keep recycled ranges
+unqualified until an exact-image native range-retention implementation covers
+those roots in an exclusive retirement window. A digest, zeroed range, allocator
+ticket, or host-supplied `safe` bit cannot close this gate.
