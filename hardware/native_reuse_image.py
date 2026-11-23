@@ -43,12 +43,19 @@ def thread_header(size):
 
 def build(*, peer_data_base=0x12000, peer_home=False, peer_frame=False,
           local_frame=False, local_home=False, clist_root=False, escaped_pool=False,
-          local_alias=False, replacement=False):
+          local_alias=False, replacement=False, repeated=False, interruption=None):
     """Compile a closed design; optional references are *real RAM contents*.
 
     No test parameter selects a result. Overlap and retention are evaluated by
     native instructions from actual Namespace, Thread and C-list bytes.
     """
+    if repeated and not replacement:
+        raise ValueError("Repeated cycles require the replacement software")
+    if interruption not in (None, "retirement", "released", "clearing",
+                            "inspection", "publication", "published"):
+        raise ValueError("Unknown native interruption phase")
+    if interruption and (not replacement or repeated):
+        raise ValueError("Interruption requires the single-cycle replacement fixture")
     boot = compile_words("""abstraction test.Boot {
 capabilities { SELF E, test.System E }
 method Run() {
@@ -69,7 +76,13 @@ done:
  BRANCH done
 }
 }""")
-    pmm = compile_words(Path("simulator/cloomc/physical_memory_manager.cloomc").read_text())
+    pmm_source = Path("simulator/cloomc/physical_memory_manager.cloomc").read_text()
+    if interruption == "clearing":
+        marker = "    DWRITE DR0, CR8, #0, DR10"
+        assert pmm_source.count(marker) == 1
+        pmm_source = pmm_source.replace(
+            marker, marker + '\n    HARDFAULT "disposable lifecycle interruption"')
+    pmm = compile_words(pmm_source)
     peer = compile_words("""abstraction test.Peer {
 capabilities { SELF E, test.Data R }
 method Run() {
@@ -100,6 +113,7 @@ method Run() {
     profile = dict(
         ns_words=NS_WORDS, base=BASE, capacity=CAPACITY, request=len(body),
         state=state, headers=headers,
+        interruption=interruption,
         thread_headers=[thread_header(1024), thread_header(256), thread_header(256)],
     )
     delivery = None
@@ -110,12 +124,23 @@ method Run() {
         namespace = (0x02000000 | 7 << 16) | root_auth << 64
         changed = compile_words(PAYLOAD_SOURCE.replace("#77", "#88"))
         system_source, install_source, delivery = delivery_sources(
-            changed, namespace, base=BASE, capacity=CAPACITY, ticket=state[5])
+            changed, namespace, base=BASE, capacity=CAPACITY, ticket=state[5],
+            interruption=interruption)
+        if repeated:
+            from hardware.native_reuse_lifecycle import two_cycles
+            changed_second = compile_words(PAYLOAD_SOURCE.replace("#77", "#99"))
+            system_source, install_source, rounds = two_cycles(
+                changed, changed_second, namespace, base=BASE, capacity=CAPACITY)
+            profile["rounds"] = rounds
         system = compile_words(system_source)
         sr_caps.append(gt(14, 3, version=0))
+        if repeated:
+            sr_caps.append(gt(25, 1))
         cap_lists[1] = [gt(7), gt(4), gt(20, 3),
                         gt(13, 2, version=0), gt(14, 3, version=0)]
         profile["unresolved"] = {(0, delivery["slot"]): name_words("test.Installed")}
+        if repeated:
+            profile["unresolved"][(0, 27)] = name_words("test.Second")
         profile["delivery"] = delivery
     # SR's own canonical header/size and descriptor are part of its native
     # binding checks. Fixed-width constant emission makes this converge.
@@ -143,6 +168,18 @@ method Run() {
             local[13] = device_descriptor(0xFFFFFF1C, 1)
             local[14] = device_descriptor(0x40000000, 1024)
             profile["devices"] = [local[13], local[14]]
+        if repeated:
+            local[25] = descriptor(ORIGINAL + CAPACITY * 4, CAPACITY)
+            # Initially unresolved; after the first native cycle this exact row
+            # is a descriptor. Both forms are checked by the same native code.
+            local[26] = name_words("test.Installed")
+            following_local = {k: list(v) for k, v in local.items()}
+            following_local[5] = descriptor(0, len(body))
+            following_local[26] = descriptor(BASE, len(changed))
+            following_state = list(state)
+            following_state[5], following_state[8] = 44, 43
+            profile["following"] = dict(
+                state=following_state, known=[following_local, remote])
         profile["known"] = [local, remote]
         codes = [boot, system, sr, pmm, peer]
         profile["code_headers"] = [code[0] for code in codes]
@@ -176,7 +213,9 @@ method Run() {
             put(ns_base + (NS_WORDS[context] - (slot + 1) * 4) * 4, entry)
     put((NS_WORDS[0] - 7 * 4) * 4, name_words("test.LazyPeer"))
     if replacement:
-        put((NS_WORDS[0] - (delivery["slot"] + 1) * 4) * 4, name_words("test.Installed"))
+        for (context, slot), name in profile["unresolved"].items():
+            ns_base = 0 if context == 0 else PEER_BASE
+            put(ns_base + (NS_WORDS[context] - (slot + 1) * 4) * 4, name)
     for address, code, caps in zip(
             (0x2000, SYSTEM_BASE, SR_BASE, PMM_BASE, 0x1A000),
             (boot, system, sr, pmm, peer), cap_lists):
@@ -188,6 +227,10 @@ method Run() {
     old[-2:] = [gt(5), make_gt(2, PERM_MASK_E, 6, 0)]
     put(BASE, old)
     put(ORIGINAL, old)
+    if repeated:
+        original_second = list(changed)
+        original_second[-2:] = [rounds[0]["own"], rounds[0]["lazy"]]
+        put(ORIGINAL + CAPACITY * 4, original_second)
     put(STATE, state)
     for address, size, entry in (
             (LOCAL_THREAD, 1024, gt(3)), (LOCAL_SUSPENDED, 256, gt(3)),
@@ -215,4 +258,11 @@ method Run() {
     metadata = image_metadata(raw, system_slot=7, sr_slot=4)
     if replacement:
         assert int(metadata["boot_namespace"], 16) == namespace
+    if repeated or interruption:
+        from hardware.native_reuse_lifecycle import instruction_map
+        profile["instruction_map"] = instruction_map(
+            pmm_source if interruption == "clearing" else source,
+            PMM_BASE if interruption == "clearing" else SR_BASE)
+        if repeated:
+            profile["instruction_map"].update(instruction_map(system_source, SYSTEM_BASE))
     return raw, metadata, profile, source

@@ -8,7 +8,8 @@ from hardware.integrity32 import integrity32
 from hardware.hw_types import GT_TYPE_INFORM, GT_TYPE_OUTFORM, PERM_MASK_E, make_gt
 
 
-def sources(payload_words, namespace, *, base, capacity, ticket, slot=26):
+def sources(payload_words, namespace, *, base, capacity, ticket, slot=26,
+            name="test.Installed", interruption=None):
     """Compile assignment constants into software, never the hardware."""
     count = len(payload_words)
     payload = struct.pack(f"<{count}I", *payload_words)
@@ -47,7 +48,7 @@ def sources(payload_words, namespace, *, base, capacity, ticket, slot=26):
     for index, value in checks.items():
         install += f"DREAD DR2, CR3, #{index}\n" + check("DR2", value)
     table_offset = 16384 - (slot + 1) * 4
-    for index, value in enumerate(name_words("test.Installed")):
+    for index, value in enumerate(name_words(name)):
         install += constant("DR4", table_offset + index)
         install += "DREAD DR2, CR11, #0, DR4\n" + check("DR2", value)
     install += args() + command(1, "replacement_begin")
@@ -55,14 +56,20 @@ def sources(payload_words, namespace, *, base, capacity, ticket, slot=26):
         install += args() + constant("DR2", count - 2 + row)
         install += "DWRITE DR2, CR2, #7\n" + constant("DR2", value)
         install += "DWRITE DR2, CR2, #8\n" + command(3, f"replacement_localize_{row}")
+        if interruption == "inspection" and row == 0:
+            install += 'HARDFAULT "disposable lifecycle interruption"\n'
     authority = (count - 1) | (7 << 21)
     install += constant("DR9", table_offset)
     install += "DWRITE DR0, CR11, #2, DR9\n"
     install += constant("DR2", base // 4) + "DWRITE DR2, CR11, #0, DR9\n"
+    if interruption == "publication":
+        install += 'HARDFAULT "disposable lifecycle interruption"\n'
     install += constant("DR2", authority) + "DWRITE DR2, CR11, #1, DR9\n"
     install += "DWRITE DR0, CR11, #3, DR9\n"
     install += constant("DR2", integrity32(base // 4, authority))
     install += "DWRITE DR2, CR11, #2, DR9\n"
+    if interruption == "published":
+        install += 'HARDFAULT "disposable lifecycle interruption"\n'
     install += args() + command(2, "replacement_end")
     install += """ IADD DR1, DR0, #0
  RETURNAL #0

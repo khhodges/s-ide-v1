@@ -173,7 +173,7 @@ register_suite "genesis-production-tests" \
     'python3 -m pytest docs/phase-2/cooperative-retry/test_candidate_runtime_core_fault.py -k v2 -q && python3 -m pytest hardware/test_genesis_runtime_image.py hardware/test_genesis_build_independence.py hardware/test_genesis_uart_native.py hardware/test_genesis_uart.py hardware/test_genesis_leds.py -q'
 
 register_suite "genesis-lazy-load-tests" \
-    'python3 -m pytest -p no:cacheprovider hardware/test_genesis_lazy.py hardware/test_genesis_lazy_native.py hardware/test_genesis_reuse_boundary.py hardware/test_native_reuse.py hardware/test_native_reuse_delivery.py -q'
+    'python3 -m pytest -p no:cacheprovider hardware/test_genesis_lazy.py hardware/test_genesis_lazy_native.py hardware/test_genesis_reuse_boundary.py hardware/test_native_reuse.py hardware/test_native_reuse_delivery.py hardware/test_native_reuse_lifecycle.py -q'
 
 register_suite "artix7-sd-tests" \
     'python3 -m pytest -p no:cacheprovider hardware/test_sd_spi.py hardware/test_genesis_sd.py hardware/test_genesis_sd_native.py hardware/test_sd_pin_review.py -q'

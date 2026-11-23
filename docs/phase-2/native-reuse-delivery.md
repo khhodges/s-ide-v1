@@ -120,3 +120,8 @@ inter-byte spacing while execution is active. Sending direct payload bytes every
 simulation clock can overrun the actual shared-memory receiver; that rejection
 must not be bypassed or mistaken for a failed digest. Whole-image upload uses
 its separate held-core fast path.
+
+The [native lifecycle qualification](native-reuse-lifecycle.md) now extends this
+with two consecutive native cycles and eight interruption outcomes. Its
+preloaded startup and bounded fault/transport evidence remain distinct from
+this document's one-cycle production wire-admission result.

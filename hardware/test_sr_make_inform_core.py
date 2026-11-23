@@ -19,11 +19,11 @@ from hardware.fault_entry import FaultBootBinding
 def compile_words(source):
     script = """const C=require('./simulator/cloomc_compiler');
 const B=require('./simulator/lump_builder');
-const c=new C().compile(JSON.parse(process.argv[1]),[]);
+const c=new C().compile(JSON.parse(require('fs').readFileSync(0,'utf8')),[]);
 if(c.errors.length)throw Error(JSON.stringify(c.errors));
 console.log(JSON.stringify(Array.from(B.buildLump(c).words)));"""
     return json.loads(subprocess.check_output(
-        ["node", "-e", script, json.dumps(source)], text=True))
+        ["node", "-e", script], input=json.dumps(source), text=True))
 
 
 @pytest.mark.parametrize("case", ["complete", "unfinished", "absent", "stale", "null", "inform"])

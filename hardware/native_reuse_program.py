@@ -10,6 +10,8 @@ from hardware.integrity32 import integrity32
 def program(profile):
     """Emit the private SR service for the exact disposable inventory."""
     parts, continuations = [], []
+    following = profile.get("following")
+    choices = 0
 
     def emit(text):
         parts.append(text + "\n")
@@ -17,9 +19,25 @@ def program(profile):
     def const(reg, value):
         emit(constant(reg, value))
 
-    def expect(reg, value):
-        const("DR15", value)
+    def select(reg, value, later):
+        nonlocal choices
+        if not following or value == later:
+            const(reg, value)
+            return
+        choices += 1
+        emit(f"DREAD DR14, CR10, #63\n MCMP DR14, #0\n BRANCHNE choice_{choices}")
+        const(reg, value)
+        emit(f"BRANCH choice_{choices}_done\nchoice_{choices}:")
+        const(reg, later)
+        emit(f"choice_{choices}_done:")
+
+    def expect(reg, value, later=None):
+        select("DR15", value, value if later is None else later)
         emit(f"MCMP {reg}, DR15\n BRANCHNE unproven")
+
+    def interrupt(phase):
+        if profile.get("interruption") == phase:
+            emit('HARDFAULT "disposable lifecycle interruption"')
 
     def reference(resume):
         continuations.append(resume)
@@ -37,11 +55,15 @@ method RetireAndReuse() {
  LOAD CR10, CR6, #6
  LOAD CR9, CR6, #7
 """.replace("test.PeerCode R", "test.PeerCode R, test.Artix7 RW"
-            if profile.get("delivery") else "test.PeerCode R"))
+            if profile.get("delivery") else "test.PeerCode R").replace(
+                "test.Artix7 RW", "test.Artix7 RW, test.OriginalSecond R"
+                if following else "test.Artix7 RW"))
     # Protected, single-record ownership state, not caller arguments.
+    if following:
+        emit("DREAD DR2, CR10, #63\n MCMP DR2, #1\n BRANCHHI unproven")
     for index, value in enumerate(profile["state"][:10]):
         emit(f"DREAD DR2, CR9, #{index}")
-        expect("DR2", value)
+        expect("DR2", value, following["state"][index] if following else value)
     emit("DREAD DR2, CR9, #3\n DWRITE DR2, CR10, #5")
     emit("DREAD DR3, CR9, #7\n SHL DR3, DR3, #2\n IADD DR3, DR2, DR3\n MCMP DR3, DR2\n BRANCHLO unproven\n DWRITE DR3, CR10, #6")
 
@@ -57,7 +79,8 @@ method RetireAndReuse() {
             for i, value in enumerate(values[:3]):
                 const("DR4", offset + i)
                 emit("DREAD DR2, CR8, #0, DR4")
-                expect("DR2", value)
+                later = following["known"][context][slot][i] if following else value
+                expect("DR2", value, later)
 
     # Three real contexts: currently executing local Thread, a suspended local
     # Thread, and the peer Thread. No context SWITCH is used for inspection.
@@ -166,9 +189,19 @@ thread_{number}_home:
 
     # Unmodified read-only body and complete slack. Pool R is a private
     # maintenance grant, never an ordinary root or an exported result.
-    emit("""LOAD CR7, CR6, #8
+    if following:
+        emit("""LOAD CR7, CR6, #8
+ DREAD DR2, CR10, #63
+ MCMP DR2, #0
+ BRANCHNE second_original
  LOAD CR8, CR6, #9
- IADD DR4, DR0, #0
+ BRANCH original_selected
+second_original:
+ LOAD CR8, CR6, #17
+original_selected:""")
+    else:
+        emit("LOAD CR7, CR6, #8\n LOAD CR8, CR6, #9")
+    emit(""" IADD DR4, DR0, #0
 compare_body:
  DREAD DR2, CR7, #0, DR4
  DREAD DR3, CR8, #0, DR4
@@ -181,20 +214,25 @@ compare_body:
     emit("LOAD CR7, NULL\n LOAD CR8, NULL\n LOAD CR9, NULL")
     emit("LOAD CR8, CR6, #1")
     target = profile["ns_words"][0] - 6 * 4
-    const("DR4", target)
+    select("DR4", target, profile["ns_words"][0] - 27 * 4)
     emit("DWRITE DR0, CR8, #2, DR4")  # Invalidate seal first.
+    interrupt("retirement")
     # Detach location only. Slot, capacity/limit, sequence and W3 identity are
     # preserved; never replace the descriptor with an unrelated name/version.
     emit("DWRITE DR0, CR8, #0, DR4")
-    const("DR2", integrity32(0, profile["known"][0][5][1]))
+    select("DR2", integrity32(0, profile["known"][0][5][1]),
+           integrity32(0, following["known"][0][26][1]) if following else 0)
     emit("DWRITE DR2, CR8, #2, DR4")
     emit("LOAD CR8, NULL\n LOAD CR10, NULL")
     # No scalar CLEAR is returned. SR owns the direct Release -> Allocate
     # sequence; no USER, callbacks or receiver can run between these steps.
     emit("LOAD CR9, CR6, #7\n DREAD DR2, CR9, #3\n DREAD DR3, CR9, #8\n LOAD CR9, NULL\n LOAD CR11, CR6, #10\n CALL CR11, #1\n MCMP DR1, #0\n BRANCHNE unproven")
+    interrupt("released")
     emit(f"IADD DR2, DR0, #{profile['request']}\n LOAD CR11, CR6, #10\n CALL CR11, #0\n MCMP DR1, #0\n BRANCHNE unproven")
+    if following:
+        emit("LOAD CR10, CR6, #6")
     expect("DR2", profile["base"])
-    expect("DR3", profile["state"][5])
+    expect("DR3", profile["state"][5], following["state"][5] if following else None)
     emit("IADD DR1, DR0, #0\n BRANCH finish")
 
     # Common native resolver. CR8 is the actual owning Namespace view selected
