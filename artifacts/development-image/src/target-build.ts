@@ -55,7 +55,7 @@ export function targetRequirements(): Requirement[] {
       slot: null, note: name === "ide.consolidatedMint" ? "Consolidated Mint replaces old Mint and MintCleaner. Lazy; not resident."
         : name === "ide.Tunnel" ? "Lazy dependency; loaded on demand, not resident." : "Lazy executable dependency; not resident."})),
     {id: "boot:artix7", ns: "boot", name: `${T.hardwareGroup} hardware`, kind: "hardware", residency: "external", fixedWords: 0, slot: null,
-      note: `Grouped MMIO: ${T.hardwareMembers.join(", ")}. Device registers, outside RAM plan. Exact views unreconciled.`},
+      note: `Grouped MMIO: ${T.hardwareMembers.join(", ")}. SD uses offsets 0x300–0x33F within the same Artix7 GT, not a separate Namespace entry. Device registers, outside RAM plan. Exact views unreconciled.`},
     reciprocal("boot", APP), ...support,
     ...review.peerThreadBindingRequirements.filter(p => p.inspectionNamespace === BOOT).map(p => ({
       id: `boot:peer:${p.thread}`, ns: "boot" as NsKey, name: `view ${APP}/${p.thread}`, kind: "view" as const, residency: "view" as const,

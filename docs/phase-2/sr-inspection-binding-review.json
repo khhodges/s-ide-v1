@@ -32,7 +32,7 @@
     "fixedObjectSlots": {"1": "Namespace self-entry", "2": "starter Thread"},
     "metadataSlot": 0,
     "hardwareGroup": "Artix7",
-    "hardwareMembers": ["UART", "LED", "button", "timer", "Ethernet", "HDMI", "M-control"],
+    "hardwareMembers": ["UART", "LED", "button", "timer", "Ethernet", "HDMI", "SD", "M-control"],
     "consolidatedMintRequired": true,
     "passKeysInRelease": false,
     "separateMintCleanerExecutableRequired": false,

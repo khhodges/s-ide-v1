@@ -26,7 +26,13 @@ const names = m.sized.map(r => r.name);
 for (const n of ["ide.consolidatedMint", "ide.Tunnel", "AppSystem"]) assert.ok(names.includes(n), n);
 assert.equal(req("app:AppSystem").residency, "lazy"); assert.equal(req("app:AppSystem").words, null);
 assert.equal(req("boot:artix7").residency, "external");
-for (const h of ["UART", "LED", "button", "timer", "Ethernet", "HDMI", "M-control"]) assert.ok(req("boot:artix7").note.includes(h));
+for (const h of ["UART", "LED", "button", "timer", "Ethernet", "HDMI", "SD", "M-control"]) assert.ok(req("boot:artix7").note.includes(h));
+assert.ok(t.REVIEW.approvedTarget.hardwareMembers.includes("SD"));
+assert.ok(req("boot:artix7").note.includes("0x300–0x33F"));
+assert.ok(req("boot:artix7").note.includes("same Artix7 GT"));
+assert.equal(m.sized.filter(r => r.id === "boot:artix7").length, 1);
+assert.equal(req("boot:artix7").words, 0, "SD MMIO consumes no Namespace RAM");
+assert.ok(!m.sized.some(r => r.name === "SD"), "SD is not a separate Namespace entry");
 for (const o of t.OBSOLETE) assert.ok(!names.includes(o), o);
 assert.ok(!names.some(n => /passkey/i.test(n)));
 // Views never duplicate bodies; lazy never placed.

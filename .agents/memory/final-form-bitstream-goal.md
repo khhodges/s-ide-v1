@@ -116,6 +116,16 @@ SPI-mode SDHC with 512-byte single-block transfers and no DMA. Taxi I/O is not a
 hardware device; Taxi is an isolated software/simulator demonstration. The
 Button device is distinct from physical maintenance authorization.
 
+SD MMIO belongs under the **same Artix7 GT**, not a separate Namespace entry
+or SD-specific GT.
+
+**Why:** The owner explicitly clarified on 2026-11-23: “SD mmio should be added
+to the Artix7 gt.”
+
+**How to apply:** Keep the existing Artix7 extent and address SD through its
+approved subrange. Do not interpret this grouping instruction as approval of
+an unspecified SD register ABI or as evidence that the controller works.
+
 **Why:** The Artix7 V1 device set was already owner-approved; SD is a subsequent
 explicit addition and should consume reserved expansion rather than silently
 rewrite V1 offsets. Taxi's name refers to a software demonstration, not a board

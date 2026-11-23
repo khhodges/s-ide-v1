@@ -74,6 +74,20 @@ sourcing is therefore **not complete**. Do not guess standard slot numbers,
 scan for executable-looking entries, or call the API support a completed IDE
 workflow.
 
+There are two different preparation paths to keep separate:
+
+- The Development Image workbench currently uses
+  `server/development_image_prepare.py` and the legacy 64 KiB UART profile.
+  Its `image-api.ts` caller does not invoke Genesis.
+- The native boot-image generator in `server/boot_image.py` already emits
+  Namespace V2 bytes. Its configuration and Namespace selection path is
+  distinct from that legacy workbench.
+
+Neither inspected path records explicit SYSTEM/SR role assignments for the
+Genesis command. Connecting a caller therefore requires choosing which image
+configuration owns those assignments, not guessing slots from executable
+headers or replacing the legacy preparation format implicitly.
+
 This path also does not establish the production native SYSTEM assignment and
 Lazy Load service connection, safe reclamation/reuse, synthesis, timing or
 physical-board acceptance. Those remain separate unfinished parts of the
@@ -88,6 +102,12 @@ and invalid high selector bits.
 
 The existing production-image test checks real framed byte reception, RAM
 hashing, READY provisioning, START, core execution and failed replacement.
-Native installer tests separately exercise SYSTEM/SR M-object reads and
+Its disposable program now loads an R capability for the M object and retires
+an actual DREAD. The first image assigns the executing slot to SYSTEM; the
+second assigns that slot to SR. The read must replace a sentinel with the
+actual core M-register word, including CR6.M set by CALL. Both roles completed
+this check in the production top.
+
+Native installer tests separately exercise receiver installation and
 wrong-executable denial. These are distinct tests, not a claim of a fully
 integrated production Lazy Load run.
