@@ -69,7 +69,7 @@ def test_short_command_waits_for_exact_closing_boundary(op):
 
 def test_begin_streams_all_byte_values_and_completes_only_at_boundary():
     command = frame(1, 0x7d7e0001, 256)
-    body = bytes(range(48)) + bytes(range(256))
+    body = bytes(range(56)) + bytes(range(256))
     prefix = b"\x01\x02" + struct.pack(">I", 0x7e7d1234) + command
 
     async def bench(ctx, d, tick, send, out, completed, sent, errors):
@@ -119,7 +119,7 @@ def test_provisional_begin_failure_never_accepts_frame(fault):
         elif fault == "short":
             await send(b"\x7e")
         elif fault == "extra":
-            await send(wire(bytes(304))[1:-1], gap=0)
+            await send(wire(bytes(312))[1:-1], gap=0)
             await send(b"x")
         elif fault == "uart":
             ctx.set(d.uart_error, 1)

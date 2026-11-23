@@ -30,7 +30,10 @@ class CandidateBootMetadata(Elaboratable):
     ROOT_DESCRIPTOR_BYTE = ALLOCATION_BYTES - 16
     THREAD_DESCRIPTOR_BYTE = ALLOCATION_BYTES - 32
 
-    def __init__(self):
+    def __init__(self, *, require_roles=False):
+        # Historical Boot-only fixtures can omit roles. The framed Genesis
+        # production composition always requires both selectors.
+        self.require_roles = require_roles
         self.start = Signal()
         self.held = Signal()
         self.image_verified = Signal()
@@ -62,6 +65,7 @@ class CandidateBootMetadata(Elaboratable):
         state = Signal(range(8), init=self.HEADER_START)
         accepted = Signal()
         root, entry, epoch = Signal(96), Signal(32), Signal(32)
+        system_slot, sr_slot = Signal(13), Signal(13)
         index = Signal(range(35))
         words = Array(Signal(32, name=f"pending_boot_word_{i}")
                       for i in range(35))
@@ -111,11 +115,11 @@ class CandidateBootMetadata(Elaboratable):
             m.d.comb += p.address.eq(thread_base)
         with m.Elif(index < 29):
             m.d.comb += p.address.eq(
-                extent_end - ((self.system_slot + 1) << 4) +
+                extent_end - ((system_slot + 1) << 4) +
                 ((index - 25) << 2))
         with m.Elif(index < 33):
             m.d.comb += p.address.eq(
-                extent_end - ((self.sr_slot + 1) << 4) +
+                extent_end - ((sr_slot + 1) << 4) +
                 ((index - 29) << 2))
         with m.Elif(index == 33):
             m.d.comb += p.address.eq(words[25] << 2)
@@ -150,8 +154,10 @@ class CandidateBootMetadata(Elaboratable):
                 (self.namespace[16:25] == 511) |
                 (self.namespace[32:34] != 0) |
                 (self.namespace[32:64] > ALLOCATION_BYTES - self.HEADER_WORDS * 4) |
-                (self.system_slot < 2) | (self.sr_slot < 2) |
-                (self.system_slot == self.sr_slot) |
+                ((self.require_roles | (self.system_slot != 0) |
+                  (self.sr_slot != 0)) &
+                 ((self.system_slot < 3) | (self.sr_slot < 3) |
+                  (self.system_slot == self.sr_slot))) |
                 ((self.thread_gt & 0xfe00ffff) != 0x02000001) |
                 (self.thread_gt[16:25] == 511)
             ):
@@ -161,6 +167,7 @@ class CandidateBootMetadata(Elaboratable):
             with m.Else():
                 m.d.sync += [
                     root.eq(self.namespace), entry.eq(self.thread_gt),
+                    system_slot.eq(self.system_slot), sr_slot.eq(self.sr_slot),
                     epoch.eq(self.image_epoch), index.eq(0),
                     state.eq(self.HEADER_START + 1),
                 ]
@@ -262,9 +269,12 @@ class CandidateBootMetadata(Elaboratable):
                     ):
                         fail(self.GEOMETRY)
                     with m.Else():
-                        m.d.sync += [
-                            index.eq(25), state.eq(self.REQUEST),
-                        ]
+                        with m.If((system_slot == 0) & (sr_slot == 0)):
+                            # Boot-only historical mode, never the production
+                            # framed Genesis composition.
+                            m.d.sync += [index.eq(0), state.eq(ROLE_HEADERS)]
+                        with m.Else():
+                            m.d.sync += [index.eq(25), state.eq(self.REQUEST)]
                 with m.Case(ROLE_CHECK):
                     system_end = words[25] + words[26][:21] + 1
                     sr_end = words[29] + words[30][:21] + 1
@@ -273,9 +283,8 @@ class CandidateBootMetadata(Elaboratable):
                     integrity32_amaranth(m, words[29], words[30], sr_seal)
                     table_start_word = table_start >> 2
                     with m.If(
-                        (self.system_slot >= slots) | (self.sr_slot >= slots) |
+                        (system_slot >= slots) | (sr_slot >= slots) |
                         (system_seal != words[27]) | (sr_seal != words[31]) |
-                        (words[28] != 0) | (words[32] != 0) |
                         (words[26][30:32] != 0) | (words[30][30:32] != 0) |
                         (words[26][21:30] == 511) |
                         (words[30][21:30] == 511) |
@@ -290,9 +299,19 @@ class CandidateBootMetadata(Elaboratable):
                 with m.Case(ROLE_HEADERS):
                     sys_cw, sr_cw = words[33][10:23], words[34][10:23]
                     sys_seq, sr_seq = words[26][21:30], words[30][21:30]
-                    sys_gt = 0x42000000 | (sys_seq << 16) | self.system_slot
-                    sr_gt = 0x42000000 | (sr_seq << 16) | self.sr_slot
-                    with m.If(
+                    sys_gt = Signal(32)
+                    sr_gt = Signal(32)
+                    sys_base, sr_base = Signal(32), Signal(32)
+                    sys_auth, sr_auth = Signal(32), Signal(32)
+                    m.d.comb += [
+                        sys_gt.eq(0x42000000 | (sys_seq << 16) | system_slot),
+                        sr_gt.eq(0x42000000 | (sr_seq << 16) | sr_slot),
+                        sys_base.eq((words[25] + 1) << 2),
+                        sr_base.eq((words[29] + 1) << 2),
+                        sys_auth.eq((sys_cw - 1) | (sys_seq << 21)),
+                        sr_auth.eq((sr_cw - 1) | (sr_seq << 21)),
+                    ]
+                    with m.If(((system_slot != 0) | (sr_slot != 0)) & (
                         (words[33][27:32] != 31) |
                         (words[34][27:32] != 31) |
                         (words[33][8:10] != 0) |
@@ -300,19 +319,13 @@ class CandidateBootMetadata(Elaboratable):
                         (sys_cw == 0) | (sr_cw == 0) |
                         (sys_cw > words[26][:21]) |
                         (sr_cw > words[30][:21])
-                    ):
+                    )):
                         fail(self.FORMAT)
                     with m.Else():
                         m.d.sync += [
                             self.bound_namespace.eq(root),
                             self.bound_namespace_identity.eq(Cat(root, Const(0, 32))),
                             self.bound_thread.eq(Cat(entry, thread_base, words[21])),
-                            self.bound_system.eq(Cat(
-                                sys_gt, (words[25] + 1) << 2,
-                                (sys_cw - 1) | (sys_seq << 21))),
-                            self.bound_sr.eq(Cat(
-                                sr_gt, (words[29] + 1) << 2,
-                                (sr_cw - 1) | (sr_seq << 21))),
                             self.bound_thread_words.eq(size),
                             self.bound_namespace_slots.eq(slots),
                             self.bound_table_offset.eq(words[3]),
@@ -325,4 +338,9 @@ class CandidateBootMetadata(Elaboratable):
                             accepted.eq(1), self.done.eq(1),
                             state.eq(self.HEADER_START),
                         ]
+                        with m.If(system_slot != 0):
+                            m.d.sync += [
+                                self.bound_system.eq(Cat(sys_gt, sys_base, sys_auth)),
+                                self.bound_sr.eq(Cat(sr_gt, sr_base, sr_auth)),
+                            ]
         return m

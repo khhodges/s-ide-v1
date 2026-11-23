@@ -6,7 +6,7 @@ become 7D followed by byte XOR 20. Integers are big-endian.
 Bodies:
  APP: one byte.
  COMMAND: request:u32 + existing CSI3 header; BEGIN includes its existing
-          16-byte metadata, 32-byte digest and exact image bytes.
+          24-byte metadata, 32-byte digest and exact image bytes.
  REPLY: request:u32, command:u8, result:u8, state:u8, epoch:u32.
  EVENT: state:u8, epoch:u32.
 
@@ -20,12 +20,12 @@ from enum import IntEnum
 from itertools import chain
 import struct
 
-from shared.genesis_image import IMAGE_BYTES
+from shared.genesis_image import IMAGE_BYTES, METADATA_BYTES
 
 VERSION = 1
 PROTOCOL = "genesis-framed-v1"
 BOUNDARY, ESCAPE = 0x7e, 0x7d
-MAX_COMMAND_BODY = 4 + 16 + 16 + 32 + IMAGE_BYTES
+MAX_COMMAND_BODY = 4 + 16 + METADATA_BYTES + 32 + IMAGE_BYTES
 _COMMAND = struct.Struct(">4sBBHII")
 _REPLY = struct.Struct(">IBBBI")
 _EVENT = struct.Struct(">BI")
@@ -68,7 +68,7 @@ def _command_size(body):
             image != 0 or reserved != 0 or
             length != (IMAGE_BYTES if op == 1 else 0)):
         raise FrameError("Invalid command header")
-    return 20 + (16 + 32 + length if op == 1 else 0)
+    return 20 + (METADATA_BYTES + 32 + length if op == 1 else 0)
 
 
 def _validate(kind, body):

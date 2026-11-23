@@ -38,13 +38,15 @@ def test_received_runtime_binding_and_invalidation(case):
         assert not ctx.get(metadata.valid)
         await send(ctx, tr, header(1, 0, len(data)))
         assert ctx.get(ctl.state) == ctl.LOADING and ctx.get(ctl.epoch) == 1
-        # CSI3 carries three little-endian root words and one entry GT word.
+        # CSI3 carries the Boot pair and both image-selected role slots.
         root_words = (root & 0xffffffff, (root >> 32) & 0xffffffff,
-                      (root >> 64) & 0xffffffff, thread_gt)
-        await send(ctx, tr, struct.pack("<4I", *root_words))
+                      (root >> 64) & 0xffffffff, thread_gt, 7, 9)
+        await send(ctx, tr, struct.pack("<6I", *root_words))
         assert ctx.get(tr.boot_metadata_valid)
         assert ctx.get(tr.boot_namespace) == root
         assert ctx.get(tr.boot_thread_gt) == thread_gt
+        assert ctx.get(tr.system_slot) == 7
+        assert ctx.get(tr.sr_slot) == 9
         await send(ctx, tr, digest)
         await send(ctx, tr, data)
         assert ctx.get(ctl.words_received) == 32768

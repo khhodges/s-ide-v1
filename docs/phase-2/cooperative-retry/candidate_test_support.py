@@ -65,6 +65,9 @@ def v2_boot_image(*, thread_words=256, root_version=7, thread_version=11):
     root_descriptor = write_descriptor(0, 0, root_auth)
     thread_descriptor = write_descriptor(1, thread_base, thread_auth)
     write_descriptor(6, boot_entry, 31)
+    for slot, location in ((7, 640), (9, 768)):
+        write_descriptor(slot, location, (slot << 21) | 63)
+        words[location] = (31 << 27) | (1 << 23) | (1 << 10)
     words[thread_base] = (
         (31 << 27) | ((thread_words.bit_length() - 7) << 23)
         | (16 << 10) | (2 << 8) | 12

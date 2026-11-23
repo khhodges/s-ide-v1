@@ -7,6 +7,7 @@ from shared.namespace_header import (
 )
 
 IMAGE_BYTES = 131072
+METADATA_BYTES = 24
 PROTOCOL = "genesis-framed-v1"
 
 
@@ -63,10 +64,10 @@ def image_metadata(raw, *, namespace_base=0, system_slot=None, sr_slot=None):
         raise ValueError("Genesis Boot.Thread is outside resident memory")
 
     def role(slot, label):
-        if type(slot) is not int or not 2 <= slot < slots:
+        if type(slot) is not int or not 3 <= slot < slots:
             raise ValueError(f"Genesis {label} slot must name a non-root Namespace entry")
         at = base + extent - (slot + 1) * 4
-        location, authority, seal, _ = words[at:at + 4]
+        location, authority, seal, _cache_token = words[at:at + 4]
         if (authority & 0xc0000000 or
                 seal != (rol(location, 7) ^
                          rol(authority & 0x3fffffff, 13) ^ 0xdeadbeef)):
@@ -106,8 +107,11 @@ def image_metadata(raw, *, namespace_base=0, system_slot=None, sr_slot=None):
     return dict(
         artifact_sha256=digest, artifact_size=len(raw),
         artifact_identity=(PROTOCOL + ":" + digest +
-                           (f":root={namespace_base:08x}" if namespace_base else "")),
+                           (f":root={namespace_base:08x}" if namespace_base else "") +
+                           (f":system={system_slot}:sr={sr_slot}"
+                            if system_slot is not None else "")),
         namespace_base=namespace_base,
+        system_slot=system_slot, sr_slot=sr_slot,
         boot_namespace=f"{root:024x}", boot_thread_gt=thread_gt,
         metadata_bytes=struct.pack("<6I", root & 0xffffffff, namespace_base,
                                    root_auth, thread_gt,

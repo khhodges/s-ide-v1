@@ -3,11 +3,11 @@
 Header: magic(4), operation(1), image(1), reserved-zero(2), epoch BE(4),
 length BE(4). BEGIN=1, FINISH=2, START=3, ABORT=4. BEGIN's epoch names
 the current epoch; acceptance increments it. Other operations name the new
-epoch. CSI3 runtime-metadata mode adds four little-endian 32-bit metadata words
-(three root Namespace GT words, then the Boot.Thread entry GT) before the
+epoch. CSI3 runtime-metadata mode adds six little-endian 32-bit metadata words
+(three root Namespace GT words, Boot.Thread entry GT, SYSTEM slot, SR slot) before the
 32-byte SHA-256 digest and 131072 raw little-endian image bytes.
 """
-from amaranth import Array, Cat, Const, Elaboratable, Module, Signal
+from amaranth import Array, Cat, Const, Elaboratable, Module, Mux, Signal
 from .starter_lifecycle import StarterLifecycle
 
 MAGIC = b"CSI1"
@@ -128,24 +128,25 @@ class StarterTransport(Elaboratable):
                     with m.If(byte_index == 3):
                         with m.If(metadata_word_index == 5):
                             m.d.sync += [
-                                self.sr_slot.eq(word[:13]),
+                                self.sr_slot.eq(Mux(
+                                    (Cat(word[:24], self.byte) >> 13) == 0,
+                                    word[:13], 0)),
                                 self.boot_metadata_valid.eq(1),
                                 metadata_mode.eq(0), digest_mode.eq(1),
                                 digest_count.eq(0), byte_index.eq(0),
                                 metadata_word_index.eq(0), word.eq(0)]
                         with m.Else():
                             with m.If(metadata_word_index < 3):
-                                with m.If(metadata_word_index < 2):
-                                    m.d.sync += self.boot_namespace.word_select(
-                                        metadata_word_index, 32).eq(
-                                            Cat(word[:24], self.byte))
-                                with m.Else():
-                                    m.d.sync += self.boot_thread_gt.eq(
+                                m.d.sync += self.boot_namespace.word_select(
+                                    metadata_word_index, 32).eq(
                                         Cat(word[:24], self.byte))
                             with m.Elif(metadata_word_index == 3):
-                                m.d.sync += self.system_slot.eq(word[:13])
+                                m.d.sync += self.boot_thread_gt.eq(
+                                    Cat(word[:24], self.byte))
                             with m.Else():
-                                m.d.sync += self.sr_slot.eq(word[:13])
+                                m.d.sync += self.system_slot.eq(Mux(
+                                    (Cat(word[:24], self.byte) >> 13) == 0,
+                                    word[:13], 0))
                             m.d.sync += [
                                 metadata_word_index.eq(metadata_word_index + 1),
                                 byte_index.eq(0), word.eq(0)]
@@ -170,8 +171,8 @@ class StarterTransport(Elaboratable):
                                 m.d.sync += [
                                     self.image.eq(image), data_mode.eq(not self.general_image),
                                     metadata_mode.eq(self.boot_metadata_frame),
-                                    digest_mode.eq(self.general_image &
-                                                   ~self.boot_metadata_frame),
+                                    digest_mode.eq(self.general_image and
+                                                   not self.boot_metadata_frame),
                                     digest_count.eq(0),
                                     self.expected_digest.eq(0), self.digest_valid.eq(0),
                                     self.boot_metadata_valid.eq(0),

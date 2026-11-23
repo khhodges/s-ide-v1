@@ -14,7 +14,9 @@ from shared.genesis_framing import Decoder, Frame, Kind, encode
 
 def command(action="install", raw=None, **extra):
     raw = image() if raw is None else raw
-    meta = image_metadata(raw, namespace_base=extra.pop("namespace_base", 0))
+    meta = image_metadata(raw, namespace_base=extra.pop("namespace_base", 0),
+                          system_slot=extra.pop("system_slot", 6),
+                          sr_slot=extra.pop("sr_slot", 9))
     meta.pop("metadata_bytes")
     return dict(protocol=PROTOCOL, action=action,
                 data=base64.b64encode(raw).decode("ascii"), **meta, **extra)
@@ -77,7 +79,7 @@ def test_bridge_install_never_starts_and_uses_exact_little_endian_bytes(namespac
     raw = base64.b64decode(data["data"])
     assert ser.writes[1] == (
         frame(1, 0, len(raw)) + image_metadata(
-            raw, namespace_base=namespace_base)["metadata_bytes"] +
+            raw, namespace_base=namespace_base, system_slot=6, sr_slot=9)["metadata_bytes"] +
         bytes.fromhex(data["artifact_sha256"]) + raw)
     started = execute(command("start", raw=raw, namespace_base=namespace_base,
                               genesis_epoch=1), ser)
@@ -103,6 +105,15 @@ def test_bridge_can_replace_a_failed_image_but_never_retries_short_writes():
     assert [x[4] for x in ser.writes] == [0, 4, 1, 2]
 
 
+@pytest.mark.parametrize("missing", ["system_slot", "sr_slot"])
+def test_bridge_missing_role_selection_fails_before_serial_io(missing):
+    data, ser = command(), Serial()
+    del data[missing]
+    with pytest.raises(ValueError, match="role slots"):
+        execute(data, ser)
+    assert not ser.writes
+
+
 @pytest.mark.parametrize("namespace_base", [0, 65536])
 def test_server_install_and_start_need_separate_approval_and_correlated_result(namespace_base):
     backend = SimpleNamespace(
@@ -121,12 +132,15 @@ def test_server_install_and_start_need_separate_approval_and_correlated_result(n
                    namespace_base=namespace_base)
     payload = dict(
         genesis_approved=True, source_image_base64=data["data"],
-        artifact_sha256=data["artifact_sha256"], namespace_base=namespace_base)
+        artifact_sha256=data["artifact_sha256"], namespace_base=namespace_base,
+        system_slot=6, sr_slot=9)
     assert client.post("/api/namespace-image/genesis-install", json={}).status_code == 400
     assert client.post("/api/namespace-image/genesis-start", json=payload).status_code == 400
     assert client.post("/api/namespace-image/genesis-install", json=payload).status_code == 200
     assert backend._wukong_pending_cmd["action"] == "install"
     assert backend._wukong_pending_cmd["namespace_base"] == namespace_base
+    assert backend._wukong_pending_cmd["system_slot"] == 6
+    assert backend._wukong_pending_cmd["sr_slot"] == 9
     # JSON command evidence must never contain retained raw bytes.
     import json
     json.dumps(backend._wukong_cmd_delivery)
@@ -141,6 +155,9 @@ def test_server_install_and_start_need_separate_approval_and_correlated_result(n
                        json=changed_root).status_code == 400
     assert backend._wukong_genesis_ready is not None
     assert backend._wukong_pending_cmd is None
+    changed_roles = dict(payload, system_slot=9, sr_slot=6)
+    assert client.post("/api/namespace-image/genesis-start",
+                       json=changed_roles).status_code == 400
     assert client.post("/api/namespace-image/genesis-start", json=payload).status_code == 200
     assert backend._wukong_pending_cmd["action"] == "start"
     assert backend._wukong_pending_cmd["genesis_epoch"] == 1

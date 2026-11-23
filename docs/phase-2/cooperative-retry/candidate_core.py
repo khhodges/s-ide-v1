@@ -9,7 +9,7 @@ assertions and exported stop conditions, never successful zero-result operations
 from amaranth import (Assert, Cat, ClockDomain, ClockSignal, Const, DomainRenamer,
                       Elaboratable, Module, Mux, ResetSignal, Signal)
 from hardware.core import ChurchCore
-        from hardware.runtime_receiver_context import RuntimeReceiverContext
+from hardware.runtime_receiver_context import RuntimeReceiverContext
 from hardware.boot_rom import BootRom
 from hardware.wukong_top import _WUKONG_ROM, _WUKONG_BOOT_WINDOW_BYTES
 from hardware.reset_marker import RESET_MARKER_WORD
@@ -260,7 +260,6 @@ class CandidateRuntimeCoreTop(Elaboratable):
             self.admission.memory, runtime_metadata=self.admission.metadata,
             runtime_namespace_v2=boot_metadata_frame, peripherals=peripherals)
         self.core = self.bridge.core
-        from hardware.runtime_receiver_context import RuntimeReceiverContext
         self.receiver_origin = RuntimeReceiverContext(memory_bytes=ALLOCATION_BYTES)
         self.start_pending = Signal()
         self.start_epoch = Signal(32)
@@ -280,7 +279,8 @@ class CandidateRuntimeCoreTop(Elaboratable):
             bridge.start.eq(
                 self.start_pending & ~bridge.held & binding_live &
                 (self.start_epoch == ctl.epoch)),
-            origin.load.eq(metadata.done & metadata.valid & ~metadata.fault),
+            origin.load.eq((ctl.state == ctl.READY) & metadata.valid &
+                           ~metadata.fault & ~origin.configured),
             origin.held.eq(bridge.held),
             origin.custody_active.eq(0),
             origin.image_valid.eq(

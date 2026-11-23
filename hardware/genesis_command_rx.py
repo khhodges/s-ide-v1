@@ -7,6 +7,7 @@ short command closes. Real UART byte timing exceeds this; overrun fails
 explicitly rather than dropping bytes. GenesisSerial owns active composition.
 """
 from amaranth import Array, Cat, Elaboratable, Module, Mux, Signal
+from shared.genesis_image import METADATA_BYTES
 
 
 class GenesisCommandRX(Elaboratable):
@@ -27,7 +28,7 @@ class GenesisCommandRX(Elaboratable):
 
     def elaborate(self, platform):
         m = Module()
-        maximum = 22 + 48 + self.image_bytes
+        maximum = 22 + METADATA_BYTES + 32 + self.image_bytes
         active, escaped, replaying = Signal(), Signal(), Signal()
         count, expected = Signal(range(maximum + 1)), Signal(range(maximum + 1))
         header = Signal(176)

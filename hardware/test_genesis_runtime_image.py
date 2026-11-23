@@ -28,7 +28,8 @@ def image(value=37, version=7, thread_words=256, *,
     egt = 0x4a000006 | (version + 16) << 16
     for slot, location, authority in (
             (0, base, root_auth), (1, thread_at, thread_auth),
-            (6, entry_at, (version + 16) << 21 | 255)):
+            (6, entry_at, (version + 16) << 21 | 255),
+            (9, entry_at + 512, (version + 17) << 21 | 63)):
         at = base + namespace_words - (slot + 1) * 4
         words[at:at + 4] = [
             location, authority, integrity32(location, authority), 0]
@@ -45,6 +46,8 @@ def image(value=37, version=7, thread_words=256, *,
         encode_turing(TuringOpcode.IADD, dr_dst=2, dr_src=0, imm=value),
         encode_turing(TuringOpcode.BRANCH, imm=-1)]
     words[entry_at + 255] = egt
+    words[entry_at + 512:entry_at + 514] = [
+        31 << 27 | 1 << 23 | 1 << 10, encode_turing(TuringOpcode.BRANCH, imm=-1)]
     return struct.pack("<32768I", *words)
 
 
@@ -80,7 +83,8 @@ def test_actual_production_top_accepts_two_images_and_rejects_bad_replacement():
 
         async def installed(raw, epoch, corrupt=False, *, namespace_base=0):
             nonlocal request_id
-            metadata = image_metadata(raw, namespace_base=namespace_base)
+            metadata = image_metadata(raw, namespace_base=namespace_base,
+                                      system_slot=6, sr_slot=9)
             # Let the running core observe replacement/reset first. Clock
             # pausing is a simulation speedup only once the core is held.
             request_id += 1
@@ -119,10 +123,13 @@ def test_actual_production_top_accepts_two_images_and_rejects_bad_replacement():
             assert ctx.get(a.admitted_digest) == int.from_bytes(digest, "big")
             assert ctx.get(a.metadata.bound_namespace) == int(
                 metadata["boot_namespace"], 16)
+            assert ctx.get(a.metadata.bound_system) == metadata["runtime_system_view"]
+            assert ctx.get(a.metadata.bound_sr) == metadata["runtime_sr_view"]
             print(f"Genesis epoch {epoch}: received RAM hash and V2 binding verified", flush=True)
             # A physical host waits for the matched FINISH reply before opening
             # another command. Let this accelerated fixture drain that reply.
             await ctx.tick().repeat(100)
+            assert ctx.get(runtime.receiver_origin.configured)
             # STATUS must not abort a READY image and may use an unknown epoch.
             await command(0, 0)
             assert ctx.get(ctl.state) == ctl.READY
@@ -162,6 +169,8 @@ def test_actual_production_top_accepts_two_images_and_rejects_bad_replacement():
             else:
                 raise AssertionError("Production core did not execute the installed image")
             assert ctx.get(a.admitted_epoch) == epoch
+            assert ctx.get(runtime.receiver_origin.is_system)
+            assert ctx.get(bridge.runtime_m_control_authorized)
             print(f"Genesis epoch {epoch}: installed code executed DR2={value}", flush=True)
         await installed(image(12, 31), 3, corrupt=True)
         # Negative START probes run with the execution clock enabled: a
@@ -174,7 +183,7 @@ def test_actual_production_top_accepts_two_images_and_rejects_bad_replacement():
         # An interrupted subsequent replacement cannot restart prior bytes.
         request_id += 1
         interrupted = encode(Frame.command(
-            request_id, frame(1, 3, 131072) + bytes(48 + 131072)))
+            request_id, frame(1, 3, 131072) + bytes(56 + 131072)))
         await send(interrupted[:23])
         await ctx.tick().repeat(20)
         ctx.set(rx.error, 1)

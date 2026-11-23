@@ -3,6 +3,11 @@
 Local implementation only. No synthesis, board operation, saved LUMP change,
 live Namespace change or installed-image replacement.
 
+**Historical stage document:** the integration descriptions below describe the
+original local admission stage. For the current framed Genesis role payload,
+runtime provisioning and remaining IDE integration boundary, see
+[Genesis runtime role metadata](genesis-role-metadata.md).
+
 ## Integration boundary
 
 `CandidateAdmission` composes real banked RAM, `StarterTransport`,

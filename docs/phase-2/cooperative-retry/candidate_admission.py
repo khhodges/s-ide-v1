@@ -31,7 +31,8 @@ class CandidateAdmission(Elaboratable):
         self.boot_metadata_frame = boot_metadata_frame
         self.boot_namespace = Signal(96)
         self.boot_thread_gt = Signal(32)
-        self.metadata = CandidateBootMetadata() if runtime_binding else None
+        self.metadata = (CandidateBootMetadata(require_roles=boot_metadata_frame)
+                         if runtime_binding else None)
         if (len({a for a, _ in self.trusted_words}) != len(self.trusted_words) or
                 any(type(a) is not int or a % 4 or not 0 <= a < ALLOCATION_BYTES or
                     type(v) is not int or not 0 <= v <= 0xffffffff

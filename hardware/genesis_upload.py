@@ -13,7 +13,11 @@ def execute(data, ser, *, timeout=15.0):
     if action not in ("install", "start"):
         raise ValueError("Unsupported Genesis action")
     raw = base64.b64decode(data.get("data", ""), validate=True)
-    metadata = image_metadata(raw, namespace_base=data.get("namespace_base", 0))
+    if data.get("system_slot") is None or data.get("sr_slot") is None:
+        raise ValueError("Genesis requires selected SYSTEM and SR role slots")
+    metadata = image_metadata(
+        raw, namespace_base=data.get("namespace_base", 0),
+        system_slot=data["system_slot"], sr_slot=data["sr_slot"])
     for key in ("artifact_sha256", "artifact_size", "artifact_identity"):
         if data.get(key) != metadata[key]:
             raise ValueError("Genesis command does not match its exact image")

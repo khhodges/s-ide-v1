@@ -86,7 +86,7 @@ def test_framed_lifecycle_replies_and_hardware_assigned_application_types():
 
         # Send BEGIN prefix with bounded test-only gap, then stream all bytes
         # one per cycle. This tests the real fixed-size CSI3 word receiver.
-        payload = bytes(48 + 131072)
+        payload = bytes(56 + 131072)
         content = Frame.command(4, frame(1, 0, 131072) + payload)
         encoded = encode(content)
         await send(encoded[:23])

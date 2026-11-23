@@ -54,9 +54,10 @@ class RunningSerial:
 
 def start_command():
     raw = image()
-    metadata = image_metadata(raw)
+    metadata = image_metadata(raw, system_slot=6, sr_slot=9)
     return dict(
         protocol=PROTOCOL, action="start", genesis_epoch=7,
+        system_slot=6, sr_slot=9,
         data=base64.b64encode(raw).decode("ascii"),
         **{key: metadata[key] for key in (
             "artifact_sha256", "artifact_size", "artifact_identity")})

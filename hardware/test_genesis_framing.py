@@ -7,7 +7,7 @@ from shared.genesis_framing import (
     BOUNDARY, ESCAPE, VERSION, CommandRejected, Decoder, Frame, FrameError,
     Kind, PendingReply, Result, encode, iter_encode,
 )
-from shared.genesis_image import IMAGE_BYTES, frame as legacy_command
+from shared.genesis_image import IMAGE_BYTES, METADATA_BYTES, frame as legacy_command
 
 
 def raw_wire(content):
@@ -87,7 +87,7 @@ def test_command_headers_and_bounded_bulk_encoding_preserve_opaque_image():
     for operation in (0, 2, 3, 4):
         item = Frame.command(1 + operation, legacy_command(operation, 7))
         assert decode(encode(item)) == [item]
-    metadata, digest = bytes([BOUNDARY]) * 16, bytes([ESCAPE]) * 32
+    metadata, digest = bytes([BOUNDARY]) * METADATA_BYTES, bytes([ESCAPE]) * 32
     image = bytes(range(256)) * (IMAGE_BYTES // 256)
     payload = legacy_command(1, 7, IMAGE_BYTES) + metadata + digest + image
     item = Frame.command(6, payload)
