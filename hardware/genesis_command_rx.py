@@ -82,7 +82,6 @@ class GenesisCommandRX(Elaboratable):
         expected_after_header = 22 + 48 + self.image_bytes
         # Actual outer content counts version/kind plus the 20-byte command
         # prefix; BEGIN then carries 16 metadata, 32 digest and image bytes.
-        end_count = Signal(18)
         m.d.comb += [
             decoded.eq(Mux(escaped, self.byte ^ 0x20, self.byte)),
             decoded_valid.eq(self.valid & in_frame & ~is_boundary &
@@ -97,9 +96,9 @@ class GenesisCommandRX(Elaboratable):
             self.transport_valid.eq(
                 ((phase == REPLAY) |
                  ((phase == BEGIN) & decoded_valid & (count >= 22)))),
-            self.transport_byte.eq(
-                header[:128].word_select(15 - replay, 8)
-                if phase == REPLAY else decoded),
+            self.transport_byte.eq(Mux(
+                phase == REPLAY, header[:128].word_select(15 - replay, 8),
+                decoded)),
             self.transport_error.eq(failure_pulse),
         ]
 
@@ -230,10 +229,11 @@ class GenesisCommandRX(Elaboratable):
                                      phase.eq(WAIT), in_frame.eq(0)]
             with m.If(phase == REPLAY):
                 with m.If(replay == 15):
-                    m.d.sync += [
-                        replay.eq(0),
-                        phase.eq(BEGIN) if provisional else phase.eq(WAIT),
-                    ]
+                    m.d.sync += replay.eq(0)
+                    with m.If(provisional):
+                        m.d.sync += phase.eq(BEGIN)
+                    with m.Else():
+                        m.d.sync += phase.eq(WAIT)
                 with m.Else():
                     m.d.sync += replay.eq(replay + 1)
         return m
