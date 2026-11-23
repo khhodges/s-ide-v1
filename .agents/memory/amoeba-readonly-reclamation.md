@@ -112,3 +112,14 @@ superseding the earlier 16-slot target for this candidate.
 
 **How to apply:** Account for support views before claiming the complete design
 fits. Do not resize saved/live tables or the other Namespace on this approval.
+
+Separate entry-Thread admission/restore rejection from native inspector coverage.
+
+**Why:** Malformed saved references in the starting Thread can fault while its
+homes are restored, before SR executes. A malformed Thread header can prevent
+image admission altogether. Neither result exercises SR's own negative branch.
+
+**How to apply:** Assert the actual rejection phase and fault, not merely that
+reception never starts. Use a separately justified dormant inspection context
+when testing malformed contents inside SR; do not weaken startup checks to
+force execution or report early rejection as complete root-inspection coverage.

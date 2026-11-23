@@ -1281,9 +1281,9 @@ isValidation = true
 name = "genesis-lazy-load-tests"
 author = "agent"
 
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python3 -m pytest -p no:cacheprovider hardware/test_genesis_lazy.py hardware/test_genesis_lazy_native.py -q"
-
 [workflows.workflow.metadata]
 isValidation = true
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 -m pytest -p no:cacheprovider hardware/test_genesis_lazy.py hardware/test_genesis_lazy_native.py hardware/test_genesis_reuse_boundary.py -q"

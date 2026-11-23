@@ -169,3 +169,62 @@ The receiver's physical exclusion starts at setup; reuse safety must hold
 unqualified until an exact-image native range-retention implementation covers
 those roots in an exclusive retirement window. A digest, zeroed range, allocator
 ticket, or host-supplied `safe` bit cannot close this gate.
+
+### Native saved-home retention slice
+
+The optional disposable `prepare(retention_probe=True)` image now adds a
+private, object-bounded R view of its existing 1024-word entry Thread at slot
+15. It does not allocate another Thread body. SR retains its existing private
+Namespace view; neither view is supplied by a retirement caller. These are
+disposable bindings only, not modifications to the selected saved design.
+
+`hardware/genesis_reuse_testbench.py` compiles a test-only SR probe and inserts
+its invocation at the very beginning of native SYSTEM execution, before receiver
+setup. The probe checks the exact admitted Thread header, reads only its twelve
+saved capability homes, interprets Inform references under the local Namespace,
+and reads the corresponding V2 tail-first descriptors as data. It computes
+descriptor integrity32 and checked byte-range overlap in native instructions,
+including the candidate's whole capacity rather than only payload bytes.
+It does not LOAD the references being inspected. Stale-generation overlaps
+are conservatively retained.
+
+This is deliberately **not a complete collector**. An overlapping reference
+returns the disposable diagnostic status 1; missing coverage, unsupported
+references, invalid geometry or no overlap in this partial inventory returns
+status 2 (UNPROVEN). There is **no CLEAR result or continuation into setup**.
+Both outcomes terminate through native HARDFAULT after clearing the temporary
+inspection registers. These numbers and the disposable method ordinal are not
+new production API assignments, nor a transferable release authorization.
+
+The native test observes all SR DREAD requests at the actual memory interface
+and checks their field set, separately from CALL/RETURN's architectural memory
+traffic. It also observes that receiver ownership never begins and that there
+are no writes to destination/slack, saved homes or the alias descriptor.
+Malformed entry-Thread geometry is rejected during admission; invalid seals,
+out-of-RAM extents and an unresolved saved Outform are rejected during initial
+Thread restoration before SR executes. The tests assert those phases and exact
+faults separately: they do **not** exercise the probe's own malformed-input
+branches. Testing those branches needs a justified dormant inspection context,
+not a weakening of startup checks.
+The existing unguarded counterexample remains as historical gap coverage, and
+the default fresh-allocation test image remains unchanged.
+
+The entry Thread view and local descriptor interpretation are now executable
+native evidence, not merely planning rows. **Gate R remains open:** peer
+Namespace/Thread bindings, protected RETURN chains, active cached authority,
+capability-bearing storage, maintenance-view confinement and the exclusive
+allocator Release/Allocate transition are not covered by this slice. The
+candidate range here is compiled into disposable native software; a production
+retirement path must obtain it from protected allocator ownership state before
+any clearing. No allocator or production receiver safety claim follows from
+this preflight-only test.
+
+Local verification: all **11** boundary cases passed in **77.15 seconds**,
+including the original unguarded counterexample, six native SR outcomes and
+four explicitly classified earlier rejections. The unchanged default preloaded
+fresh-reception/publication/release/execution regression also passed in the
+preceding combined run. Python compilation, shell syntax and diff checks passed.
+The expanded Genesis validation and release-suite commands match and now include
+these boundary tests. The global workflow-name sync check still fails for
+pre-existing missing workflows; its workflow and suite name sets are unchanged
+from HEAD. This local result is not a full release-suite pass.

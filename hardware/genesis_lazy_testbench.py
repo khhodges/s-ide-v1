@@ -34,7 +34,7 @@ def receiver_operations(source, registers):
         rewrite, source)
 
 
-def prepare():
+def prepare(*, retention_probe=False, capacity_words=None):
     words = list(struct.unpack("<32768I", image(thread_words=1024)))
     root = int(image_metadata(struct.pack("<32768I", *words))["boot_namespace"], 16)
     payload_words = compile_words(PAYLOAD_SOURCE)
@@ -80,6 +80,12 @@ done:
  BRANCH done
 }
 }""")
+    if retention_probe:
+        from hardware.genesis_reuse_testbench import inspection_sources
+        sr, system = inspection_sources(
+            sr, system, len(payload_words) if capacity_words is None else capacity_words)
+    elif capacity_words is not None:
+        raise ValueError("capacity override is only for the disposable retention probe")
     sr, system = compile_words(sr), compile_words(system)
     assert len(boot) <= 1024 and len(system) <= 2048 and len(sr) <= 8192
 
@@ -95,6 +101,10 @@ done:
     descriptor(12, 0, 32767, 46)  # Native SR's whole-NS data capability.
     descriptor(13, M_BIT_PORT, 0, 0)
     descriptor(14, 0x40000000, 0x3ff, 0)  # Existing Artix7 GT window.
+    if retention_probe:
+        # Private local read-only alias, not another Thread allocation or a
+        # caller-selected root. The broader namespace view remains SR-private.
+        descriptor(15, 16, 1023, 11)
     for slot, name in ((5, "test.Installed"), (6, "test.LazyPeer")):
         at = 32768 - (slot + 1) * 4
         words[at:at+4] = name_words(name)
@@ -103,7 +113,8 @@ done:
         (7, 0x4000, system, 3,
          (system_gt, sr_gt, gt(13, 2), gt(14, 3), gt(14, 3))),
         (4, 0x10000, sr, 7,
-         (sr_gt, gt(13, 2), gt(12, 3, 46), gt(14, 3), gt(14, 3))),
+          (sr_gt, gt(13, 2), gt(12, 3, 46), gt(14, 3), gt(14, 3)) +
+          ((gt(15, 1, 11),) if retention_probe else ())),
     ):
         descriptor(slot, base // 4, len(code)-1, seq)
         start = base // 4
