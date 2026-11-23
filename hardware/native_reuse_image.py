@@ -31,13 +31,19 @@ def descriptor(base, words, version=7):
     return [base // 4, authority, integrity32(base // 4, authority), 0]
 
 
+def device_descriptor(address, words):
+    """V2 RAM locations are word offsets; device locations stay byte addresses."""
+    authority = words - 1
+    return [address, authority, integrity32(address, authority), 0]
+
+
 def thread_header(size):
     return 31 << 27 | (size.bit_length() - 7) << 23 | 32 << 10 | 0x20C
 
 
 def build(*, peer_data_base=0x12000, peer_home=False, peer_frame=False,
           local_frame=False, local_home=False, clist_root=False, escaped_pool=False,
-          local_alias=False):
+          local_alias=False, replacement=False):
     """Compile a closed design; optional references are *real RAM contents*.
 
     No test parameter selects a result. Overlap and retention are evaluated by
@@ -96,6 +102,21 @@ method Run() {
         state=state, headers=headers,
         thread_headers=[thread_header(1024), thread_header(256), thread_header(256)],
     )
+    delivery = None
+    if replacement:
+        from hardware.native_reuse_delivery import sources as delivery_sources
+        # Same root identity as image_metadata; checked again on final bytes.
+        root_auth = descriptor(0, 128)[1]
+        namespace = (0x02000000 | 7 << 16) | root_auth << 64
+        changed = compile_words(PAYLOAD_SOURCE.replace("#77", "#88"))
+        system_source, install_source, delivery = delivery_sources(
+            changed, namespace, base=BASE, capacity=CAPACITY, ticket=state[5])
+        system = compile_words(system_source)
+        sr_caps.append(gt(14, 3, version=0))
+        cap_lists[1] = [gt(7), gt(4), gt(20, 3),
+                        gt(13, 2, version=0), gt(14, 3, version=0)]
+        profile["unresolved"] = {(0, delivery["slot"]): name_words("test.Installed")}
+        profile["delivery"] = delivery
     # SR's own canonical header/size and descriptor are part of its native
     # binding checks. Fixed-width constant emission makes this converge.
     sr = [0] * 8192
@@ -118,16 +139,22 @@ method Run() {
         }
         if local_alias:
             local[24] = descriptor(BASE, len(body))
+        if replacement:
+            local[13] = device_descriptor(0xFFFFFF1C, 1)
+            local[14] = device_descriptor(0x40000000, 1024)
+            profile["devices"] = [local[13], local[14]]
         profile["known"] = [local, remote]
         codes = [boot, system, sr, pmm, peer]
         profile["code_headers"] = [code[0] for code in codes]
         profile["code_views"] = [
-            (11, 0, len(boot), 2, {}), (12, 0, len(system), 2, {}),
+            (11, 0, len(boot), 2, {}), (12, 0, len(system), len(cap_lists[1]), {}),
             (13, 0, len(sr), len(sr_caps), {8: sr_caps[8]}),
             (14, 0, len(pmm), 3, {2: cap_lists[3][2]}),
             (15, 1, len(peer), 2, {}),
         ]
         source = program(profile)
+        if replacement:
+            source = source.rsplit("}", 1)[0] + install_source + "}\n"
         new_sr = compile_words(source)
         if len(new_sr) == len(sr) and new_sr[0] == sr[0]:
             sr = new_sr
@@ -136,6 +163,7 @@ method Run() {
     else:
         raise AssertionError("native inventory/header constants did not converge")
     assert len(sr) <= 8192 and len(pmm) <= 2048
+    assert len(boot) <= 1024 and len(system) <= 1024
     words = [0] * 32768
 
     def put(base, data):
@@ -147,6 +175,8 @@ method Run() {
         for slot, entry in profile["known"][context].items():
             put(ns_base + (NS_WORDS[context] - (slot + 1) * 4) * 4, entry)
     put((NS_WORDS[0] - 7 * 4) * 4, name_words("test.LazyPeer"))
+    if replacement:
+        put((NS_WORDS[0] - (delivery["slot"] + 1) * 4) * 4, name_words("test.Installed"))
     for address, code, caps in zip(
             (0x2000, SYSTEM_BASE, SR_BASE, PMM_BASE, 0x1A000),
             (boot, system, sr, pmm, peer), cap_lists):
@@ -183,4 +213,6 @@ method Run() {
             put(address + (caps - 4) * 4, [gt(5), 0x1000 | (caps - 3)])
     raw = struct.pack("<32768I", *words)
     metadata = image_metadata(raw, system_slot=7, sr_slot=4)
+    if replacement:
+        assert int(metadata["boot_namespace"], 16) == namespace
     return raw, metadata, profile, source

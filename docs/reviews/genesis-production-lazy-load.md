@@ -66,11 +66,14 @@ The internal 256/64/128-byte decoder coordinates used to reuse the existing
 adapters are **not physical MMIO mappings**. The old isolated trial addresses
 are not installed as production aliases.
 
-Bounds come from the admitted Namespace: allocations must start beyond its
-64-byte header and end before its tail table. The direct window separately
-checks alignment, counts, whole-RAM aperture, ticket progression, drain and
-exclusive receiver custody. Setup does not prove that an allocator has made
-the proposed range free or invalidated old references.
+The admitted Namespace identifies the authorized SYSTEM/SR origin; it does not
+contain the allocator's physical pool. Following the owner's independent-pool
+approval, setup accepts allocations anywhere within the physical RAM aperture.
+The direct window retains alignment, count, whole-RAM, ticket-progression, drain
+and exclusive-custody checks. Setup is not an allocation grant: trusted native
+software must already have established ownership and safe invalidation before
+allocator clearing and reception. A sender cannot select the destination or
+make a range free merely by supplying a ticket.
 
 Image replacement resets the receiver and staged controls as volatile
 image-owned state. It is not a rollback promise or evidence for Thread-local

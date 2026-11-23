@@ -25,8 +25,10 @@ def core_signals():
 
 @pytest.mark.parametrize("case", [
     "valid", "no_role", "other_thread", "bad_selector",
-    "evidence_write", "command_via_data", "outside_namespace", "incomplete_setup",
-    "accepted_context_frozen",
+    "evidence_write", "command_via_data", "outside_selected_bounds", "incomplete_setup",
+    "accepted_context_frozen", "independent_pool", "ram_end",
+    "outside_ram", "range_overflow", "unaligned", "zero_capacity",
+    "payload_exceeds_capacity",
 ])
 def test_four_word_adapter_enforces_context_and_native_setup(case):
     from hardware.direct_lump_receiver import DirectLumpReceiver
@@ -49,8 +51,11 @@ def test_four_word_adapter_enforces_context_and_native_setup(case):
         ctx.set(origin.service, 0x4a000007)
         ctx.set(origin.valid, case != "no_role")
         ctx.set(origin.is_system, 1)
-        ctx.set(dut.setup.minimum_base, 4096)
-        ctx.set(dut.setup.maximum_end, 8192)
+        ram_cases = ("independent_pool", "ram_end", "outside_ram",
+                     "range_overflow", "unaligned", "zero_capacity",
+                     "payload_exceeds_capacity")
+        ctx.set(dut.setup.minimum_base, 0 if case in ram_cases else 4096)
+        ctx.set(dut.setup.maximum_end, 131072 if case in ram_cases else 8192)
         ctx.set(receiver.window.fabric_quiescent, 1)
 
         async def write(address, data, fault=False):
@@ -81,8 +86,14 @@ def test_four_word_adapter_enforces_context_and_native_setup(case):
             await write(SELECTOR, 0)
             await write(DATA, 77, fault=True)
             return
-        fields = [5, 9, 0, 4, 1, 0,
-                  8000 if case == "outside_namespace" else 4096, 64, 64] + [0] * 8
+        base = {
+            "outside_selected_bounds": 8000, "independent_pool": 0x10000,
+            "ram_end": 131072 - 256, "outside_ram": 131072,
+            "range_overflow": 0xFFFFFF00, "unaligned": 0x10001,
+        }.get(case, 4096)
+        capacity = {"range_overflow": 0x40000000, "zero_capacity": 0,
+                    "payload_exceeds_capacity": 32}.get(case, 64)
+        fields = [5, 9, 0, 4, 1, 0, base, capacity, 64] + [0] * 8
         for index, value in enumerate(fields, 1):
             if case == "incomplete_setup" and index == 17:
                 continue
@@ -111,9 +122,11 @@ def test_four_word_adapter_enforces_context_and_native_setup(case):
         assert not ctx.get(dut.read_fault)
         await ctx.tick()
         assert ctx.get(dut.read_valid)
-        expected = 0 if case == "valid" else 1
+        expected = 0 if case in ("valid", "independent_pool", "ram_end") else 1
         assert ctx.get(dut.read_data) == expected
-        assert bool(ctx.get(receiver.window.owned)) == (case == "valid")
+        assert bool(ctx.get(receiver.window.owned)) == (expected == 0)
+        if expected == 0:
+            assert ctx.get(receiver.window.frozen_base) == base
 
     sim.add_testbench(bench)
     sim.run()

@@ -36,7 +36,8 @@ capabilities {
 method RetireAndReuse() {
  LOAD CR10, CR6, #6
  LOAD CR9, CR6, #7
-""")
+""".replace("test.PeerCode R", "test.PeerCode R, test.Artix7 RW"
+            if profile.get("delivery") else "test.PeerCode R"))
     # Protected, single-record ownership state, not caller arguments.
     for index, value in enumerate(profile["state"][:10]):
         emit(f"DREAD DR2, CR9, #{index}")
@@ -154,7 +155,9 @@ thread_{number}_home:
         for slot in range(32):
             if slot in profile["known"][context]:
                 continue
-            expected = name_words("test.LazyPeer") if context == 0 and slot == 6 else [0] * 4
+            expected = profile.get("unresolved", {}).get(
+                (context, slot),
+                name_words("test.LazyPeer") if context == 0 and slot == 6 else [0] * 4)
             offset = profile["ns_words"][context] - (slot + 1) * 4
             for i, value in enumerate(expected):
                 const("DR4", offset + i)
@@ -240,6 +243,13 @@ reference_integrity:
  MCMP DR7, DR10
  BRANCHNE unproven
 """)
+    # Exact, prevalidated device descriptors cannot overlap physical RAM.
+    # Never exempt arbitrary non-RAM addresses or a slot class.
+    for number, (location, authority, *_rest) in enumerate(profile.get("devices", ())):
+        const("DR2", location)
+        emit(f"MCMP DR8, DR2\n BRANCHNE reference_not_device_{number}")
+        expect("DR9", authority)
+        emit(f"BRANCH reference_done\nreference_not_device_{number}:")
     const("DR2", 32768)
     emit("""MCMP DR8, DR2
  BRANCHHS unproven

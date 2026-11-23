@@ -199,9 +199,8 @@ class PreloadedNative(Elaboratable):
             o.code_view.eq(self.core.receiver_code_view),
             o.thread_view.eq(self.core.receiver_thread_view),
             bridge.runtime_m_control_authorized.eq(o.valid & (o.is_system | o.is_sr)),
-            bridge.receiver.setup.minimum_base.eq(md.bound_namespace[32:64] + 64),
-            bridge.receiver.setup.maximum_end.eq(
-                md.bound_namespace[32:64] + (md.bound_table_offset << 2)),
+            bridge.receiver.setup.minimum_base.eq(0),
+            bridge.receiver.setup.maximum_end.eq(131072),
             self.serial.valid.eq(self.sim_genesis_rx.valid),
             self.serial.byte.eq(self.sim_genesis_rx.data), self.serial.ready.eq(1),
         ]

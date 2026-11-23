@@ -88,3 +88,26 @@ causes false failures.
 **How to apply:** Require the actual seal-last publication under SR inspection,
 allow only demonstrated unchanged/cache effects afterward, and assert that the
 target cannot execute before publication and custody release.
+
+Independent LUMP pools may lie outside either Namespace's resident extent.
+The owner approved reception into these allocator-owned ranges on 2026-11-23.
+
+**Why:** Namespace-only receiver bounds prevented composing an already-tested
+shared-gap allocator reuse path with production direct reception.
+
+**How to apply:** Namespace identity qualifies the admitted SYSTEM/SR origin;
+it does not contain or grant the allocator's pool. Keep physical RAM bounds,
+transfer matching, custody and drain checks. Trusted native software must prove
+ownership and safe reuse before setup; a ticket or sender-selected address is
+not authority. This approval does not authorize saved-design changes or board work.
+
+Exercise role-authorized operations after a real nested CALL/RETURN, not just
+immediately after entering a service.
+
+**Why:** Fresh-reception tests passed while composed reuse lost its receiver
+role after returning from retirement. The machine's legal code view changed
+from X to RX, although executable identity and bounds were unchanged.
+
+**How to apply:** Test the exact legal execution views and deny unrelated rights,
+identity and extent changes. Do not treat role flags as optional observation
+when the next hardware operation depends on them.

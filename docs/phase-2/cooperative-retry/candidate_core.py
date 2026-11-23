@@ -309,11 +309,12 @@ class CandidateRuntimeCoreTop(Elaboratable):
             window = self.direct.ingress.receiver.window
             m.d.comb += [
                 admission.runtime_memory.receiver_enabled.eq(window.owned | window.start),
-                self.bridge.receiver.setup.minimum_base.eq(
-                    metadata.bound_namespace[32:64] + 64),
-                self.bridge.receiver.setup.maximum_end.eq(
-                    metadata.bound_namespace[32:64] +
-                    (metadata.bound_table_offset << 2)),
+                # The admitted Namespace identifies the trusted SYSTEM, not
+                # the allocator's physical pool. Independent LUMPs may occupy
+                # RAM outside either Namespace. Software must establish the
+                # reservation before setup; hardware retains RAM/custody bounds.
+                self.bridge.receiver.setup.minimum_base.eq(0),
+                self.bridge.receiver.setup.maximum_end.eq(ALLOCATION_BYTES),
             ]
         binding_live = (
             metadata.valid & (metadata.bound_epoch == ctl.epoch) &

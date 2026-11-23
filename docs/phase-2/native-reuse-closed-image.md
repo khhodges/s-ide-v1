@@ -145,6 +145,11 @@ python3 -m pytest -p no:cacheprovider hardware/test_native_reuse.py -q
 
 This file is also included in the registered `genesis-lazy-load-tests` suite.
 
+The [independent-pool delivery composition](native-reuse-delivery.md) extends
+this image with receiver software and a new-slot replacement. Its temporal
+scratch/GT construction argument and device bindings are separate from the
+simpler closed image described above.
+
 The 19 cases were verified in targeted, disjoint groups. This result is not a
 claim that the entire registered release suite or final-bitstream qualification
 was rerun or passed.

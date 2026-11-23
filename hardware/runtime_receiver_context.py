@@ -11,11 +11,14 @@ from .configured_m_control import recipient_matches
 
 class _RuntimeRecipient:
     """The same view fields consumed by the existing protected origin matcher."""
-    def __init__(self, namespace, code):
+    def __init__(self, namespace, code, *, returned=False):
         self.namespace_base = namespace[32:64]
         self.namespace_limit = namespace[64:85]
         self.namespace_sequence = namespace[85:94]
-        self.execution_gt = code[:32]
+        # CALL installs X; RETURN's existing cLoad reconstructs RX. These are
+        # two exact structural views of the same admitted executable, not a
+        # wildcard over rights, slot, version, bounds or Namespace identity.
+        self.execution_gt = code[:32] | ((1 << 28) if returned else 0)
         self.execution_base = code[32:64]
         self.execution_limit = code[64:85]
 
@@ -81,9 +84,13 @@ class RuntimeReceiverContext(Elaboratable):
                 (self.image_epoch == epoch) & ~self.held)
         thread_valid = (self.thread_view[25:27] == 1) & ~self.thread_view[31] & ~self.thread_view[95]
         system_match = recipient_matches(
-            self.namespace_view, self.code_view, [_RuntimeRecipient(namespace, system)])
+            self.namespace_view, self.code_view, [
+                _RuntimeRecipient(namespace, system),
+                _RuntimeRecipient(namespace, system, returned=True)])
         sr_match = recipient_matches(
-            self.namespace_view, self.code_view, [_RuntimeRecipient(namespace, sr)])
+            self.namespace_view, self.code_view, [
+                _RuntimeRecipient(namespace, sr),
+                _RuntimeRecipient(namespace, sr, returned=True)])
         namespace_consistent = (
             (self.namespace_view[:16] == namespace[:16]) &
             (self.namespace_view[16:25] == self.namespace_view[85:94]))

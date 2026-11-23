@@ -67,6 +67,12 @@ def test_same_runtime_matcher_accepts_two_sets_without_software_constants():
             assert ctx.get(o.namespace) == r["identity"]
             assert ctx.get(o.thread) == thread
             assert ctx.get(gate.allow_setup)
+            # The actual RETURN path reconstructs RX from the same canonical
+            # admitted X view. Setup still requires the complete exact view.
+            ctx.set(o.code_view, r["system"] | (1 << 28))
+            assert ctx.get(o.valid) and ctx.get(o.is_system)
+            assert ctx.get(gate.allow_setup)
+            ctx.set(o.code_view, r["system"])
             ctx.set(gate.frozen_namespace, r["identity"])
             ctx.set(gate.frozen_owner, thread)
             ctx.set(gate.owned, 1)
@@ -79,10 +85,16 @@ def test_same_runtime_matcher_accepts_two_sets_without_software_constants():
             ctx.set(gate.release, 0)
             ctx.set(gate.begin_inspection, 1)
             assert ctx.get(gate.allow_begin_inspection)
+            ctx.set(o.code_view, r["sr"] | (1 << 28))
+            assert ctx.get(o.valid) and ctx.get(o.is_sr)
+            assert ctx.get(gate.allow_begin_inspection)
+            ctx.set(o.code_view, r["sr"])
             # Matching slot bits alone never qualify an execution view.
-            for mask in (1, 1 << 16, 1 << 27, 4 << 32, 1 << 64, 1 << 85, 1 << 95):
-                ctx.set(o.code_view, r["sr"] ^ mask)
-                assert not ctx.get(o.valid) and not ctx.get(gate.allow_begin_inspection)
+            for view in (r["sr"], r["sr"] | (1 << 28)):
+                for mask in (1, 1 << 16, 1 << 27, 1 << 29, 1 << 30,
+                             1 << 31, 4 << 32, 1 << 64, 1 << 85, 1 << 95):
+                    ctx.set(o.code_view, view ^ mask)
+                    assert not ctx.get(o.valid) and not ctx.get(gate.allow_begin_inspection)
             ctx.set(o.code_view, r["sr"])
             for mask in (1, 1 << 16, 4 << 32, 1 << 64, 1 << 85, 1 << 95):
                 ctx.set(o.namespace_view, r["namespace"] ^ mask)
@@ -106,6 +118,7 @@ def test_same_runtime_matcher_accepts_two_sets_without_software_constants():
 @pytest.mark.parametrize("case", [
     "not_held", "custody", "invalid_image", "same_slot", "bad_code",
     "bad_ns_version", "bad_code_version", "bad_code_end", "null_identity",
+    "rx_role_record",
 ])
 def test_unsafe_or_malformed_runtime_configuration_is_rejected(case):
     o = RuntimeReceiverContext()
@@ -121,6 +134,8 @@ def test_unsafe_or_malformed_runtime_configuration_is_rejected(case):
             r["sr"] = r["system"]
         elif case == "bad_code":
             r["system"] |= 1 << 27  # Inform parameter GT, not protected X view.
+        elif case == "rx_role_record":
+            r["system"] |= 1 << 28  # Binding records remain canonical X only.
         elif case == "bad_ns_version":
             r["namespace"] ^= 1 << 85
         elif case == "bad_code_version":
