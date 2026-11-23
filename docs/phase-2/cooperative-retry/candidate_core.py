@@ -9,6 +9,7 @@ assertions and exported stop conditions, never successful zero-result operations
 from amaranth import (Assert, Cat, ClockDomain, ClockSignal, Const, DomainRenamer,
                       Elaboratable, Module, Mux, ResetSignal, Signal)
 from hardware.core import ChurchCore
+        from hardware.runtime_receiver_context import RuntimeReceiverContext
 from hardware.boot_rom import BootRom
 from hardware.wukong_top import _WUKONG_ROM, _WUKONG_BOOT_WINDOW_BYTES
 from hardware.reset_marker import RESET_MARKER_WORD
@@ -46,7 +47,8 @@ class CandidateCoreBridge(Elaboratable):
             self.core = ChurchCore(
                 runtime_boot=True, runtime_fault_recovery=True,
                 runtime_namespace_v2=runtime_namespace_v2,
-                checked_memory=True, memory_bytes=ALLOCATION_BYTES)
+                checked_memory=True, memory_bytes=ALLOCATION_BYTES,
+                runtime_m_control=True)
         else:
             self.core = ChurchCore(expected_boot_guard=binding.boot_guard,
                               fault_boot_binding=binding,
@@ -59,6 +61,7 @@ class CandidateCoreBridge(Elaboratable):
         self.start = Signal()
         self.protocol_error = Signal()
         self.unsupported_mmio = Signal()
+        self.runtime_m_control_authorized = Signal()
 
     def elaborate(self, platform):
         m = Module()
@@ -95,6 +98,8 @@ class CandidateCoreBridge(Elaboratable):
                 active & ~boot_sent if self.runtime_metadata is None else 0),
             core.halt_req.eq(self.held),
             core.defer_fault_reset.eq(1),
+            core.runtime_m_control_authorized.eq(
+                self.runtime_m_control_authorized),
             rom.addr.eq(core.imem_addr[2:12]),
             mem.fetch.address.eq(core.imem_addr),
             mem.fetch.read.eq(active & ~rom_address),
@@ -255,6 +260,8 @@ class CandidateRuntimeCoreTop(Elaboratable):
             self.admission.memory, runtime_metadata=self.admission.metadata,
             runtime_namespace_v2=boot_metadata_frame, peripherals=peripherals)
         self.core = self.bridge.core
+        from hardware.runtime_receiver_context import RuntimeReceiverContext
+        self.receiver_origin = RuntimeReceiverContext(memory_bytes=ALLOCATION_BYTES)
         self.start_pending = Signal()
         self.start_epoch = Signal(32)
 
@@ -262,6 +269,7 @@ class CandidateRuntimeCoreTop(Elaboratable):
         m = Module()
         m.submodules.admission = admission = self.admission
         m.submodules.bridge = bridge = self.bridge
+        m.submodules.receiver_origin = origin = self.receiver_origin
         ctl, metadata = admission.control, admission.metadata
         binding_live = (
             metadata.valid & (metadata.bound_epoch == ctl.epoch) &
@@ -272,6 +280,21 @@ class CandidateRuntimeCoreTop(Elaboratable):
             bridge.start.eq(
                 self.start_pending & ~bridge.held & binding_live &
                 (self.start_epoch == ctl.epoch)),
+            origin.load.eq(metadata.done & metadata.valid & ~metadata.fault),
+            origin.held.eq(bridge.held),
+            origin.custody_active.eq(0),
+            origin.image_valid.eq(
+                (ctl.state == ctl.READY) | (ctl.state == ctl.RUNNING)),
+            origin.image_epoch.eq(ctl.epoch),
+            origin.binding_identity.eq(metadata.bound_namespace_identity),
+            origin.binding_namespace.eq(metadata.bound_namespace),
+            origin.binding_system.eq(metadata.bound_system),
+            origin.binding_sr.eq(metadata.bound_sr),
+            origin.namespace_view.eq(self.core.receiver_namespace_view),
+            origin.code_view.eq(self.core.receiver_code_view),
+            origin.thread_view.eq(self.core.receiver_thread_view),
+            bridge.runtime_m_control_authorized.eq(
+                origin.valid & (origin.is_system | origin.is_sr)),
         ]
         # START is accepted before the execution-domain reset is released.
         # Keep precisely that accepted epoch for the following core edge.

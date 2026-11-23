@@ -37,12 +37,17 @@ class CandidateBootMetadata(Elaboratable):
         self.image_epoch = Signal(32)
         self.namespace = Signal(96)
         self.thread_gt = Signal(32)
+        self.system_slot = Signal(13)
+        self.sr_slot = Signal(13)
         self.mem = Port("boot_metadata")
         self.busy, self.done, self.valid, self.fault = (
             Signal(name=n) for n in ("busy", "done", "valid", "fault"))
         self.error = Signal(4)
         self.bound_namespace = Signal(96)
+        self.bound_namespace_identity = Signal(128)
         self.bound_thread = Signal(96)
+        self.bound_system = Signal(96)
+        self.bound_sr = Signal(96)
         self.bound_thread_words = Signal(14)
         self.bound_namespace_slots = Signal(13)
         self.bound_table_offset = Signal(16)
@@ -53,12 +58,13 @@ class CandidateBootMetadata(Elaboratable):
 
     def elaborate(self, platform):
         m = Module()
-        state = Signal(range(6), init=self.HEADER_START)
+        ROLE_CHECK, ROLE_HEADERS = 6, 7
+        state = Signal(range(8), init=self.HEADER_START)
         accepted = Signal()
         root, entry, epoch = Signal(96), Signal(32), Signal(32)
-        index = Signal(range(25))
+        index = Signal(range(35))
         words = Array(Signal(32, name=f"pending_boot_word_{i}")
-                      for i in range(25))
+                      for i in range(35))
         root_seal, thread_seal = Signal(32), Signal(32)
         slots = words[0][10:23]
         table_words = Signal(16)
@@ -101,13 +107,27 @@ class CandidateBootMetadata(Elaboratable):
         with m.Elif(index < 24):
             m.d.comb += p.address.eq(
                 extent_end - 32 + ((index - 20) << 2))
-        with m.Else():
+        with m.Elif(index == 24):
             m.d.comb += p.address.eq(thread_base)
+        with m.Elif(index < 29):
+            m.d.comb += p.address.eq(
+                extent_end - ((self.system_slot + 1) << 4) +
+                ((index - 25) << 2))
+        with m.Elif(index < 33):
+            m.d.comb += p.address.eq(
+                extent_end - ((self.sr_slot + 1) << 4) +
+                ((index - 29) << 2))
+        with m.Elif(index == 33):
+            m.d.comb += p.address.eq(words[25] << 2)
+        with m.Else():
+            m.d.comb += p.address.eq(words[29] << 2)
 
         def clear_binding():
             m.d.sync += [
                 accepted.eq(0), self.bound_namespace.eq(0),
+                self.bound_namespace_identity.eq(0),
                 self.bound_thread.eq(0), self.bound_thread_words.eq(0),
+                self.bound_system.eq(0), self.bound_sr.eq(0),
                 self.bound_namespace_slots.eq(0), self.bound_table_offset.eq(0),
                 self.bound_epoch.eq(0),
                 *[word.eq(0) for word in self.bound_words],
@@ -130,6 +150,8 @@ class CandidateBootMetadata(Elaboratable):
                 (self.namespace[16:25] == 511) |
                 (self.namespace[32:34] != 0) |
                 (self.namespace[32:64] > ALLOCATION_BYTES - self.HEADER_WORDS * 4) |
+                (self.system_slot < 2) | (self.sr_slot < 2) |
+                (self.system_slot == self.sr_slot) |
                 ((self.thread_gt & 0xfe00ffff) != 0x02000001) |
                 (self.thread_gt[16:25] == 511)
             ):
@@ -166,6 +188,10 @@ class CandidateBootMetadata(Elaboratable):
                                 m.d.sync += state.eq(self.DESCRIPTOR_CHECK)
                             with m.Elif(index == 24):
                                 m.d.sync += state.eq(self.THREAD_CHECK)
+                            with m.Elif(index == 32):
+                                m.d.sync += state.eq(ROLE_CHECK)
+                            with m.Elif(index == 34):
+                                m.d.sync += state.eq(ROLE_HEADERS)
                             with m.Else():
                                 m.d.sync += [index.eq(index + 1),
                                              state.eq(self.REQUEST)]
@@ -237,9 +263,56 @@ class CandidateBootMetadata(Elaboratable):
                         fail(self.GEOMETRY)
                     with m.Else():
                         m.d.sync += [
+                            index.eq(25), state.eq(self.REQUEST),
+                        ]
+                with m.Case(ROLE_CHECK):
+                    system_end = words[25] + words[26][:21] + 1
+                    sr_end = words[29] + words[30][:21] + 1
+                    system_seal, sr_seal = Signal(32), Signal(32)
+                    integrity32_amaranth(m, words[25], words[26], system_seal)
+                    integrity32_amaranth(m, words[29], words[30], sr_seal)
+                    table_start_word = table_start >> 2
+                    with m.If(
+                        (self.system_slot >= slots) | (self.sr_slot >= slots) |
+                        (system_seal != words[27]) | (sr_seal != words[31]) |
+                        (words[28] != 0) | (words[32] != 0) |
+                        (words[26][30:32] != 0) | (words[30][30:32] != 0) |
+                        (words[26][21:30] == 511) |
+                        (words[30][21:30] == 511) |
+                        (words[25] < (root[32:64] >> 2) + self.HEADER_WORDS) |
+                        (words[29] < (root[32:64] >> 2) + self.HEADER_WORDS) |
+                        (system_end > table_start_word) |
+                        (sr_end > table_start_word)
+                    ):
+                        fail(self.BOUNDS)
+                    with m.Else():
+                        m.d.sync += [index.eq(33), state.eq(self.REQUEST)]
+                with m.Case(ROLE_HEADERS):
+                    sys_cw, sr_cw = words[33][10:23], words[34][10:23]
+                    sys_seq, sr_seq = words[26][21:30], words[30][21:30]
+                    sys_gt = 0x42000000 | (sys_seq << 16) | self.system_slot
+                    sr_gt = 0x42000000 | (sr_seq << 16) | self.sr_slot
+                    with m.If(
+                        (words[33][27:32] != 31) |
+                        (words[34][27:32] != 31) |
+                        (words[33][8:10] != 0) |
+                        (words[34][8:10] != 0) |
+                        (sys_cw == 0) | (sr_cw == 0) |
+                        (sys_cw > words[26][:21]) |
+                        (sr_cw > words[30][:21])
+                    ):
+                        fail(self.FORMAT)
+                    with m.Else():
+                        m.d.sync += [
                             self.bound_namespace.eq(root),
-                            self.bound_thread.eq(Cat(
-                                entry, thread_base, words[21])),
+                            self.bound_namespace_identity.eq(Cat(root, Const(0, 32))),
+                            self.bound_thread.eq(Cat(entry, thread_base, words[21])),
+                            self.bound_system.eq(Cat(
+                                sys_gt, (words[25] + 1) << 2,
+                                (sys_cw - 1) | (sys_seq << 21))),
+                            self.bound_sr.eq(Cat(
+                                sr_gt, (words[29] + 1) << 2,
+                                (sr_cw - 1) | (sr_seq << 21))),
                             self.bound_thread_words.eq(size),
                             self.bound_namespace_slots.eq(slots),
                             self.bound_table_offset.eq(words[3]),

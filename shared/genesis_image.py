@@ -18,7 +18,7 @@ def frame(operation, epoch, length=0):
     return b"CSI3" + struct.pack(">BBHII", operation, 0, 0, epoch, length)
 
 
-def image_metadata(raw, *, namespace_base=0):
+def image_metadata(raw, *, namespace_base=0, system_slot=None, sr_slot=None):
     """Derive metadata from the exact V2 bytes selected by Genesis.
 
     These are explicit correctness checks, not another authorization gate.
@@ -61,6 +61,44 @@ def image_metadata(raw, *, namespace_base=0):
     count = (thread_auth & 0x1fffff) + 1
     if not base + 16 <= start < base + table or start + count > base + table:
         raise ValueError("Genesis Boot.Thread is outside resident memory")
+
+    def role(slot, label):
+        if type(slot) is not int or not 2 <= slot < slots:
+            raise ValueError(f"Genesis {label} slot must name a non-root Namespace entry")
+        at = base + extent - (slot + 1) * 4
+        location, authority, seal, _ = words[at:at + 4]
+        if (authority & 0xc0000000 or
+                seal != (rol(location, 7) ^
+                         rol(authority & 0x3fffffff, 13) ^ 0xdeadbeef)):
+            raise ValueError(f"Genesis {label} entry has an invalid V2 seal")
+        sequence, limit = (authority >> 21) & 511, authority & 0x1fffff
+        code_at = location
+        end = code_at + limit + 1
+        if (sequence == 511 or code_at < base + 16 or
+                end > base + table or code_at >= len(words)):
+            raise ValueError(f"Genesis {label} executable is outside resident memory")
+        code_header = words[code_at]
+        code_words = (code_header >> 10) & 8191
+        if ((code_header >> 27) != 31 or ((code_header >> 8) & 3) != 0 or
+                not 0 < code_words <= limit):
+            raise ValueError(f"Genesis {label} entry is not a resident executable")
+        gt = 0x42000000 | sequence << 16 | slot
+        view = gt | ((code_at + 1) * 4) << 32 | (
+            (code_words - 1) | sequence << 21) << 64
+        return view
+
+    system_view = sr_view = None
+    # V2 Genesis commands carry role slot selectors from the IDE's selected
+    # Namespace configuration. Validate them against these exact image bytes.
+    # Legacy metadata-only callers may omit both while they prepare non-runtime
+    # fixtures; production upload requires them in genesis_upload.execute.
+    if (system_slot is None) != (sr_slot is None):
+        raise ValueError("Genesis SYSTEM and SR role slots must be supplied together")
+    if system_slot is not None:
+        if system_slot == sr_slot:
+            raise ValueError("Genesis SYSTEM and SR roles must use distinct entries")
+        system_view = role(system_slot, "SYSTEM")
+        sr_view = role(sr_slot, "SR")
     root = (0x02000000 | root_version << 16 |
             namespace_base << 32 | root_auth << 64)
     thread_gt = 0x02000001 | thread_version << 16
@@ -71,6 +109,9 @@ def image_metadata(raw, *, namespace_base=0):
                            (f":root={namespace_base:08x}" if namespace_base else "")),
         namespace_base=namespace_base,
         boot_namespace=f"{root:024x}", boot_thread_gt=thread_gt,
-        metadata_bytes=struct.pack("<4I", root & 0xffffffff, namespace_base,
-                                   root_auth, thread_gt),
+        metadata_bytes=struct.pack("<6I", root & 0xffffffff, namespace_base,
+                                   root_auth, thread_gt,
+                                   system_slot or 0, sr_slot or 0),
+        runtime_system_view=system_view,
+        runtime_sr_view=sr_view,
     )

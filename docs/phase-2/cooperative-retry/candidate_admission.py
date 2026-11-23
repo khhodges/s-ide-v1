@@ -103,6 +103,7 @@ class CandidateAdmission(Elaboratable):
         if self.runtime_binding:
             metadata = m.submodules.metadata = self.metadata
             pending_namespace, pending_thread = Signal(96), Signal(32)
+            pending_system_slot, pending_sr_slot = Signal(13), Signal(13)
             metadata_phase, hash_verified, metadata_owner = Signal(), Signal(), Signal()
             # This beat supplies the proof at the metadata acceptance edge;
             # the retained bit keeps it valid after SHA's done pulse ends.
@@ -125,6 +126,8 @@ class CandidateAdmission(Elaboratable):
                 metadata.image_epoch.eq(ctl.epoch),
                 metadata.namespace.eq(pending_namespace),
                 metadata.thread_gt.eq(pending_thread),
+                metadata.system_slot.eq(pending_system_slot),
+                metadata.sr_slot.eq(pending_sr_slot),
                 inspection_address.eq(Mux(
                     metadata_phase, mp.address, sha.address << 2)),
                 mp.ready.eq(mem.inspect.ready & metadata_phase & verifying),
@@ -152,20 +155,25 @@ class CandidateAdmission(Elaboratable):
                 ]
                 if self.boot_metadata_frame:
                     m.d.sync += [
-                        pending_namespace.eq(0), pending_thread.eq(0)]
+                        pending_namespace.eq(0), pending_thread.eq(0),
+                        pending_system_slot.eq(0), pending_sr_slot.eq(0)]
                 else:
                     m.d.sync += [
                         pending_namespace.eq(self.boot_namespace),
-                        pending_thread.eq(self.boot_thread_gt)]
+                        pending_thread.eq(self.boot_thread_gt),
+                        pending_system_slot.eq(0), pending_sr_slot.eq(0)]
             if self.boot_metadata_frame:
                 with m.If(tr.boot_metadata_valid & ~ctl.begin_accepted):
                     m.d.sync += [
                         pending_namespace.eq(tr.boot_namespace),
-                        pending_thread.eq(tr.boot_thread_gt)]
+                        pending_thread.eq(tr.boot_thread_gt),
+                        pending_system_slot.eq(tr.system_slot),
+                        pending_sr_slot.eq(tr.sr_slot)]
             with m.If(ctl.abort):
                 m.d.sync += [
                     metadata_phase.eq(0), hash_verified.eq(0), verifying.eq(0),
                     pending_namespace.eq(0), pending_thread.eq(0),
+                    pending_system_slot.eq(0), pending_sr_slot.eq(0),
                 ]
         elif self.trusted_words:
             addresses = Array(Const(a, 32) for a, _ in self.trusted_words)

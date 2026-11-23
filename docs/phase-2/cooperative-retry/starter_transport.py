@@ -39,6 +39,8 @@ class StarterTransport(Elaboratable):
         self.digest_valid = Signal()
         self.boot_namespace = Signal(96)
         self.boot_thread_gt = Signal(32)
+        self.system_slot = Signal(13)
+        self.sr_slot = Signal(13)
         self.boot_metadata_valid = Signal()
         self.control = StarterLifecycle(image_words=self.image_bytes // 4,
                                         combined_image=combined_image)
@@ -66,7 +68,7 @@ class StarterTransport(Elaboratable):
         count = Signal(4)
         data_mode = Signal()
         metadata_mode = Signal()
-        metadata_word_index = Signal(2)
+        metadata_word_index = Signal(3)
         digest_mode = Signal()
         digest_count = Signal(5)
         left = Signal(range(self.image_bytes + 1))
@@ -101,7 +103,8 @@ class StarterTransport(Elaboratable):
                 count.eq(0), data_mode.eq(0), metadata_mode.eq(0),
                 metadata_word_index.eq(0), digest_mode.eq(0),
                 self.digest_valid.eq(0), self.boot_metadata_valid.eq(0),
-                self.boot_namespace.eq(0), self.boot_thread_gt.eq(0), idle.eq(0)]
+                self.boot_namespace.eq(0), self.boot_thread_gt.eq(0),
+                self.system_slot.eq(0), self.sr_slot.eq(0), idle.eq(0)]
         with m.Else():
             with m.If(self.valid):
                 m.d.sync += idle.eq(0)
@@ -123,18 +126,27 @@ class StarterTransport(Elaboratable):
                 with m.Elif(metadata_mode):
                     m.d.sync += word.word_select(byte_index, 8).eq(self.byte)
                     with m.If(byte_index == 3):
-                        with m.If(metadata_word_index == 3):
+                        with m.If(metadata_word_index == 5):
                             m.d.sync += [
-                                self.boot_thread_gt.eq(Cat(word[:24], self.byte)),
+                                self.sr_slot.eq(word[:13]),
                                 self.boot_metadata_valid.eq(1),
                                 metadata_mode.eq(0), digest_mode.eq(1),
                                 digest_count.eq(0), byte_index.eq(0),
                                 metadata_word_index.eq(0), word.eq(0)]
                         with m.Else():
+                            with m.If(metadata_word_index < 3):
+                                with m.If(metadata_word_index < 2):
+                                    m.d.sync += self.boot_namespace.word_select(
+                                        metadata_word_index, 32).eq(
+                                            Cat(word[:24], self.byte))
+                                with m.Else():
+                                    m.d.sync += self.boot_thread_gt.eq(
+                                        Cat(word[:24], self.byte))
+                            with m.Elif(metadata_word_index == 3):
+                                m.d.sync += self.system_slot.eq(word[:13])
+                            with m.Else():
+                                m.d.sync += self.sr_slot.eq(word[:13])
                             m.d.sync += [
-                                self.boot_namespace.word_select(
-                                    metadata_word_index, 32).eq(
-                                        Cat(word[:24], self.byte)),
                                 metadata_word_index.eq(metadata_word_index + 1),
                                 byte_index.eq(0), word.eq(0)]
                     with m.Else():
@@ -165,6 +177,7 @@ class StarterTransport(Elaboratable):
                                     self.boot_metadata_valid.eq(0),
                                     self.boot_namespace.eq(0),
                                     self.boot_thread_gt.eq(0),
+                                    self.system_slot.eq(0), self.sr_slot.eq(0),
                                     left.eq(self.image_bytes), index.eq(0),
                                     byte_index.eq(0), metadata_word_index.eq(0),
                                     word.eq(0)]
