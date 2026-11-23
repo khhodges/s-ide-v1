@@ -2768,3 +2768,17 @@ mtime_ms = 1795224283420
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/cfea4b67-cf8d-40df-8010-c75e7bea3ca0/282e7125-eeaa-4852-b8b0-3ce48345bc57"
 storage_version_token = "1795266471303814"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "GKYL2GZ5iftM02-O-E7o0"
+uri = "file://docs/reviews/artix7-sd-register-interface.md"
+type = "text"
+title = "Artix7 SD — proposed register interface"
+description = "Review draft: exact registers, commands, buffer ownership, errors, timeouts and reset/removal behavior. Not implemented."
+logical_id = "2b7e656d-18b3-47a9-9677-40612572ee9c"
+content_hash = "sha256:9f37c4d46b3e7241d7f01bee08f76fe943ce170d8f9e76355f32e9b009cd5ecb"
+size = 12017
+mtime_ms = 1795437911567
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/2b7e656d-18b3-47a9-9677-40612572ee9c/d08ff699-07a5-4393-9915-04dcd14d0993"
+storage_version_token = "1795437930212319"
+content_type = "text/markdown"

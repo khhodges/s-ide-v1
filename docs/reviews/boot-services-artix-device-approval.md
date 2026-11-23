@@ -75,6 +75,11 @@ and inclusive word-offset limit `0x3FF` already enclose it and do not change.
 This reservation does not supply an SD register ABI or implement a controller;
 unimplemented accesses still fault.
 
+The owner subsequently selected SPI-mode SDHC with 512-byte single-block
+reads/writes, no DMA, bounded timeouts and explicit errors. The
+[exact register/completion/error interface](artix7-sd-register-interface.md)
+is a separate review draft, not yet an implemented or approved numerical ABI.
+
 The receiver's four addresses remain `0x4000001C`, `0x40000020`,
 `0x40000024`, and `0x40000028`. The last is transaction/commit, not Button.
 The proposed application UART and Button locations require corresponding
