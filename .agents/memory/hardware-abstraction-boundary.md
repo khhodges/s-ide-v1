@@ -124,9 +124,26 @@ and stream metadata/digest/the exact image into held installation RAM before
 closure. A later error leaves execution stopped with no rollback. Require
 exact closure, separate FINISH verification and separate START. Preserve the
 two-second inter-byte gap timeout, explicit overflow failure, and retained
-request/command/epoch outcome attribution. Decoder-error recovery is undecided;
-this rules approval authorizes neither a recovery mechanism nor RX implementation,
-tests or active protocol cutover. Do not add another authorization gate.
+request/command/epoch outcome attribution. This rules approval does not authorize
+RX implementation, tests or active protocol cutover. Do not add another
+authorization gate.
+
+The owner subsequently approved controller-directed UART BREAK as the
+FPGA command-receive recovery direction only.
+
+**Why:** A latched decoder failure needs an explicit new-stream boundary.
+Port reopening and host buffer clearing do not establish one at the FPGA;
+BREAK is distinguishable from valid escaped byte traffic.
+
+**How to apply:** The controller stops its writer and cancels/drains queued
+transmissions before BREAK. Qualified low followed by clean idle-high may clear
+only UART receive/parser state, then a fresh correlated QUERY discovers state.
+Preserve epoch, watchdog configuration and execution state: failed installations
+stay failed; running software is not rebooted; captured TX frames finish.
+Recovery is not an automatic retry or another authorization gate. Exact timing,
+physical adapter BREAK delivery, and recovery of a separately failed host
+receive decoder are unqualified. Direction approval authorizes no implementation,
+tests, active cutover or board work.
 
 The owner agreed to text-console HDMI first and requires the full Namespace
 to be tested after each device abstraction is added, one device at a time.
