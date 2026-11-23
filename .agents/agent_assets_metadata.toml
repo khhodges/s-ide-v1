@@ -2782,3 +2782,17 @@ mtime_ms = 1795440250444
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/2b7e656d-18b3-47a9-9677-40612572ee9c/a83fb5e5-4411-4e25-ba80-b101d4aeeadf"
 storage_version_token = "1795440266776606"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "wl2c7QlwGXXXkMUP_QM8U"
+uri = "file://docs/reviews/artix7-sd-pin-review.md"
+type = "text"
+title = "Wukong V3 SD — verified pin-map review"
+description = "Schematic-checked routing, nine passing source-consistency checks, and separate polarity, timing and build-freshness limitations."
+logical_id = "86cddef5-36be-40a2-9053-d2913e2e2b64"
+content_hash = "sha256:36f9c4e6cd5a5d35ab116c968f6fe0bca11978198861d825c554dc8a01ef20d1"
+size = 5095
+mtime_ms = 1795441936301
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/86cddef5-36be-40a2-9053-d2913e2e2b64/07451731-6a61-4d18-b1f0-bcbe478f287f"
+storage_version_token = "1795441967376135"
+content_type = "text/markdown"

@@ -1,0 +1,57 @@
+{
+  "schema": "church.artix7-sd-pin-review/v1",
+  "status": "review-only-not-active-constraints",
+  "board": "QMTECH Wukong V3",
+  "part": "xc7a100tfgg676-2",
+  "schematic": {
+    "title": "QMTECH-XC7A100T_200T-WUKONG-BOARD V3.0",
+    "sheet": 6,
+    "retainedPath": "generated-artifacts/wukong-v3-schematic.pdf",
+    "sha256": "bec53e6201c5c47a7059ce5b5af86e0f3a48535ebdf5643af7583171f7331aee",
+    "manufacturerDirectory": "https://github.com/ChinaQMTECH/QM_XC7A100T_WUKONG_BOARD/tree/master/V3/Hardware"
+  },
+  "signals": [
+    {"port": "sd_clk", "pin": "L4", "bank": 34, "socketPin": 5, "net": "CLK", "direction": "output", "ioStandard": "LVCMOS33", "idle": 0},
+    {"port": "sd_mosi", "pin": "J8", "bank": 35, "socketPin": 3, "net": "CMD", "direction": "output", "ioStandard": "LVCMOS33", "idle": 1},
+    {"port": "sd_miso", "pin": "M5", "bank": 34, "socketPin": 7, "net": "DAT0", "direction": "input", "ioStandard": "LVCMOS33", "externalPullupOhms": 4700},
+    {"port": "sd_cs_n", "pin": "J6", "bank": 35, "socketPin": 2, "net": "DAT3", "direction": "output", "ioStandard": "LVCMOS33", "idle": 1},
+    {"port": "sd_card_detect_n", "pin": "N6", "bank": 34, "socketPin": 9, "net": "CD", "direction": "input", "ioStandard": "LVCMOS33", "externalPullupOhms": 4700}
+  ],
+  "reservedHighImpedance": [
+    {"pin": "M7", "bank": 34, "socketPin": 8, "net": "DAT1"},
+    {"pin": "H6", "bank": 35, "socketPin": 1, "net": "DAT2"}
+  ],
+  "preservedPorts": {
+    "clk": "M21",
+    "rst_n": "M6",
+    "led0": "G21",
+    "led1": "G20",
+    "uart_tx_pin": "E3",
+    "uart_rx_pin": "F3"
+  },
+  "cardDetect": {
+    "rtlAssumption": "active-low",
+    "insertionPolarity": "unverified",
+    "reason": "R68 pulls CD high; the schematic does not show the fitted socket contact's insertion state."
+  },
+  "timing": {
+    "status": "not-qualified",
+    "executionClockHz": 25000000,
+    "initializationDivider": 128,
+    "transferDivider": 4,
+    "initializationSPIHz": 195312.5,
+    "transferSPIHz": 6250000,
+    "unresolved": [
+      "Fitted card/socket timing and insertion polarity",
+      "Input/output delay budgets, board flight time and uncertainty",
+      "Source-synchronous SPI constraints for both clock-enable rates",
+      "Implemented resource fit, timing closure and electrical qualification"
+    ]
+  },
+  "authorization": {
+    "adoptedIntoActiveXDC": false,
+    "synthesisAuthorized": false,
+    "boardOperationAuthorized": false,
+    "savedApplicationChangesAuthorized": false
+  }
+}

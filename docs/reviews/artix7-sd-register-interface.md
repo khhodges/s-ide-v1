@@ -249,6 +249,11 @@ Package-pin constraints, board timing, resource fit, actual card behavior and
 power-interruption durability remain unqualified. No vendor synthesis,
 programming, physical SD writes or saved-application changes were performed.
 
+The subsequent [pin review](artix7-sd-pin-review.md) confirms the documented
+five-pin socket routing, records nine source-consistency checks, and separates
+unassigned constraints, unverified insertion polarity, timing and source-set
+freshness from the local controller evidence.
+
 References: [approved MMIO map](boot-services-artix-device-approval.md),
 [board/controller proposal](../phase-2/wukong-v3-sd-ethernet-plan.md),
 [agreed storage methods](../phase-2/sd-storage-abstraction.md).
