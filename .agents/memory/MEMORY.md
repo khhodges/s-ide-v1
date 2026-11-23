@@ -19,6 +19,7 @@
 - [ISA review decisions](isa-review-index.md) — no TRY/AFB ISA changes; deferred Amoeba policy, scope, encoding, compatibility and conformance rules.
 - [Primary ISA/FPGA goal](isa-fpga-primary-release-goal.md) — align approved red-ISA through simulator and exact bitstream to physical acceptance; B.1.1+ is provisional.
 - [Final-form bitstream](final-form-bitstream-goal.md) — hardware fixes mechanisms only; software via whole image or Lazy Load; no per-application RTL constants; two-Namespace support flexible.
+- [Direct reception custody](direct-reception-custody.md) — exclude CPU reads and fetches as well as writes; drain old responses and release custody before a native target call.
 - [ISA history authority](isa-history-authority.md) — unique historical paragraphs remain evidence, not new normative decisions.
 - [Refresh provenance validation](refresh-provenance-validation.md) — generic refresh and legacy generation use distinct evidence schemas; preserve full localized-byte checks for both.
 - [Editor test contracts](editor-test-contracts.md) — guarded navigation needs stable editor identity and explicit consent; missing fixture state is not a runtime failure.

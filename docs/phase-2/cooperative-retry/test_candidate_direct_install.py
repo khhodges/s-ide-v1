@@ -91,6 +91,8 @@ def test_native_direct_installation_on_banked_ram():
                 tail.append(hex(nia))
                 tail = tail[-8:]
                 if base <= nia < base + count*4:
+                    assert not ctx.get(w.owned), "Target executed before custody release"
+                    assert publications == 1, "Target executed before SR publication"
                     target_retired.append(nia)
             if ctx.get(core.debug_dr_words[15]) == 99:
                 assert ctx.get(core.debug_dr_words[1]) == 0

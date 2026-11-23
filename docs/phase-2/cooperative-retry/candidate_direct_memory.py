@@ -1,9 +1,11 @@
 """Isolated DRX1 receiver to CandidateMemory; no core or installer integration.
 
 The adapter owns the direct-write seam and the inspection read channel.
-Setup/identity/digest inputs remain trusted fixture/controller inputs. Fresh
-private allocation is assumed: these ports do not prove stale-reference safety,
-read exclusion, reset recovery, or authority over a live application's memory.
+Setup/identity/digest inputs remain trusted fixture/controller inputs. CPU reads
+and writes are excluded during custody, and setup rejects a still-live read
+response from the offered range. Fresh allocation is still assumed: this does
+not prove stale-reference safety after release, reset recovery, or authority
+over a live application's memory.
 """
 from amaranth import Elaboratable, Module, Mux, Signal
 
@@ -45,7 +47,8 @@ class CandidateDirectMemory(Elaboratable):
             w.mem_done.eq(accepted),
             # All physical CandidateMemory writes pass the exclusion checks.
             # This says nothing about external queues or a live reset domain.
-            w.fabric_quiescent.eq(~mem.maintenance & ~self.memory_error),
+            w.fabric_quiescent.eq(~mem.maintenance & ~self.memory_error &
+                                  ~mem.reservation_reads_pending),
             w.other_valid.eq(0),
             u.cancel.eq(self.cancel | self.memory_error),
             mem.inspect.read.eq(h.read_valid & ~self.memory_error),

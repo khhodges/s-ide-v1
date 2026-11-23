@@ -175,6 +175,9 @@ register_suite "genesis-production-tests" \
 register_suite "genesis-layout-tests" \
     'python3 -m pytest hardware/test_genesis_namespace_layout.py hardware/test_fault_entry_v2.py hardware/test_namespace_header_v2.py docs/phase-2/cooperative-retry/test_candidate_boot_metadata.py -q'
 
+register_suite "direct-reception-custody-tests" \
+    'python3 -m pytest docs/phase-2/cooperative-retry/test_candidate_direct_memory.py docs/phase-2/cooperative-retry/test_candidate_memory.py docs/phase-2/cooperative-retry/test_candidate_direct_install.py hardware/test_fixed_install_loop.py -q'
+
 register_suite "amoeba-readonly-lifecycle-tests" \
     'node simulator/test_amoeba_readonly_lifecycle.js'
 
@@ -565,7 +568,7 @@ register_suite "check-ide-intro-base-path" \
 declare -A ALL_GROUPS
 
 # Explicit release only: expensive four-state RTL compilation is not a quick check.
-ALL_GROUPS["release"]="wukong-release-bundle genesis-production-tests"
+ALL_GROUPS["release"]="wukong-release-bundle genesis-production-tests direct-reception-custody-tests"
 
 ALL_GROUPS["boot"]="boot-image-matches-sim boot-image-loads-and-boots boot-image-upload-endpoint boot-image-serve-endpoints boot-layout-regression boot-entry-hw-image-tests three-instruction-boot-tests"
 
@@ -678,7 +681,7 @@ if [ "${#REQUESTED_SUITES[@]}" -eq 0 ]; then
     # Release replays require explicit selection (or --group release).
     for _idx in "${!ALL_SUITE_NAMES[@]}"; do
         case "${ALL_SUITE_NAMES[$_idx]}" in
-            method-dispatch-rtl|wukong-release-bundle|method-dispatch-rtl-release|genesis-production-tests) continue ;;
+            method-dispatch-rtl|wukong-release-bundle|method-dispatch-rtl-release|genesis-production-tests|direct-reception-custody-tests) continue ;;
         esac
         SUITE_NAMES+=("${ALL_SUITE_NAMES[$_idx]}")
         SUITE_CMDS+=("${ALL_SUITE_CMDS[$_idx]}")

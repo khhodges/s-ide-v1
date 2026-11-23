@@ -43,6 +43,9 @@ class CandidateMemory(Elaboratable):
         self.reservation_active = Signal()
         self.reservation_base = Signal(32)
         self.reservation_words = Signal(32)
+        # Read-only fabric evidence for setup: an already accepted CPU read
+        # into the offered reservation still has its synchronous response live.
+        self.reservation_reads_pending = Signal()
         self.cpu_enabled = Signal()
         self.receiver_enabled = Signal()
         self.maintenance = Signal()
@@ -82,13 +85,16 @@ class CandidateMemory(Elaboratable):
                 (reservation_end <= ALLOCATION_BYTES)),
         ]
 
-        def excluded_write(p):
+        def reserved_address(address):
+            return ((address < reservation_end) &
+                    (address + 4 > self.reservation_base))
+
+        def excluded_access(p):
             # Protect the complete reservation, not just received payload.
-            # Invalid active custody fails closed for competing writers.
-            overlap = ((p.address < reservation_end) &
-                       (p.address + 4 > self.reservation_base))
-            return (p.write & self.reservation_active &
-                    (~reservation_valid | overlap))
+            # Invalid active custody fails closed for competing CPU access
+            # and maintenance writes. Trusted inspection is routed separately.
+            return (requested(p) & self.reservation_active &
+                    (~reservation_valid | reserved_address(p.address)))
 
         # Image/clear own the write channel while stopped. CPU NS > C-list >
         # data use the shared access channel while running. Even an invalid
@@ -104,18 +110,28 @@ class CandidateMemory(Elaboratable):
                              access.read.eq(p.read), access.write.eq(p.write),
                              p.ready.eq(1),
                              p.error.eq(~valid(p, 0, ALLOCATION_BYTES) |
-                                        excluded_write(p)),
+                                        excluded_access(p)),
                              owner.eq(i)]
             prior = prior | requested(p)
 
         # Read-channel routing. The bank selector is captured alongside its
         # synchronous read, so changing the next address cannot relabel data.
+        pending_reads = Const(0)
         for channel, p, enabled, hi in (
                 (0, access, self.cpu_enabled & ~self.maintenance, ALLOCATION_BYTES),
                 (1, self.fetch, self.cpu_enabled & ~self.maintenance, ALLOCATION_BYTES),
                 (2, self.inspect, Const(1), TOTAL_BYTES)):
-            ok = valid(p, 0, hi, read_only=(channel != 0)) & ~excluded_write(p)
+            ok = valid(p, 0, hi, read_only=(channel != 0))
+            if channel != 2:
+                ok = ok & ~excluded_access(p)
             m.d.comb += [p.ready.eq(enabled & requested(p)), p.error.eq(~ok & p.ready)]
+            if channel != 2:
+                response_address = Signal(32, name=f"response_address_{channel}")
+                with m.If(p.ready & p.read & ok):
+                    m.d.sync += response_address.eq(p.address)
+                pending_reads = pending_reads | (
+                    self.reservation_active & p.rvalid & ~p.rerror &
+                    (~reservation_valid | reserved_address(response_address)))
             bank = Signal(2, name=f"read_bank_{channel}")
             m.d.sync += [p.rvalid.eq(p.ready & p.read), p.rerror.eq(p.error)]
             for i, (base, end) in enumerate(banks):
@@ -127,6 +143,7 @@ class CandidateMemory(Elaboratable):
                     m.d.sync += bank.eq(i)
             m.d.comb += p.rdata.eq(Mux(p.rvalid & ~p.rerror,
                                       Array(row[channel].data for row in reads)[bank], 0))
+        m.d.comb += self.reservation_reads_pending.eq(pending_reads)
         saved_owner = Signal(2)
         m.d.sync += saved_owner.eq(owner)
         for i, p in enumerate(cpu_ports):
@@ -154,7 +171,7 @@ class CandidateMemory(Elaboratable):
                       (p.address >= self.reservation_base) &
                       (p.address + 4 <= reservation_end))
             else:
-                ok = ok & ~excluded_write(p)
+                ok = ok & ~excluded_access(p)
             if p is not access:
                 m.d.comb += [p.ready.eq(selected), p.error.eq(selected & ~ok)]
             with m.If(selected):

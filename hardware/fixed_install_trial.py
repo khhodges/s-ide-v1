@@ -147,13 +147,12 @@ wait_receipt:
  CALL CR11, #8
  MCMP DR1, #0
  BRANCHNE system_bad
- CALL CR1, #0
- IADD DR7, DR2, #0
+ // Custody must end before calling the published target.
  LOAD CR11, CR6, #0
  CALL CR11, #1
  MCMP DR1, #0
  BRANCHNE system_bad
- IADD DR2, DR7, #0
+ CALL CR1, #0
  RETURNAL #0
 system_bad:
  IADD DR1, DR0, #1
@@ -165,7 +164,8 @@ method ReleaseFixedReceipt() {
  DWRITE DR2, CR3, #0
 """ + poll("CR3", "release_result") + """MCMP DR1, #0
  BRANCHNE release_bad
- RETURNAL #0
+ // Return the caller's unchanged target capability across this self-call.
+ RETURNAL #2
 release_bad:
  IADD DR1, DR0, #1
  RETURNAL #0
