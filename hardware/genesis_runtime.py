@@ -8,11 +8,13 @@ The legacy production profile retains its debugger and upload protocol.
 from importlib import import_module
 from types import SimpleNamespace
 
-from amaranth import ClockDomain, ClockSignal, Module, Signal
+from amaranth import ClockDomain, ClockSignal, Module, ResetInserter, Signal
 
 from .uart_rx import UartRx
 from .uart_tx import UartTx
 from .genesis_peripherals import GenesisPeripherals
+from .genesis_break_rx import GenesisBreakRX
+from .genesis_serial import GenesisSerial
 
 
 def runtime_module(name):
@@ -37,26 +39,32 @@ def elaborate_board(board, platform):
     runtime = m.submodules.runtime = runtime_module(
         "candidate_core").CandidateRuntimeCoreTop(
             clock_hz=board.clk_freq, boot_metadata_frame=True, peripherals=devices)
-    route = m.submodules.route = runtime_module(
-        "candidate_serial").CandidateSerial(
-            runtime.admission.transport, application=app_uart)
+    route = m.submodules.route = GenesisSerial(
+        runtime.admission.transport, app_uart, clock_hz=board.clk_freq)
     if board.sim_genesis_bytes:
         # Only the UART bit timing is replaced; installation bytes, actual
         # banked RAM hashing, binding and native execution remain real.
-        rx = SimpleNamespace(valid=Signal(), data=Signal(8), error=Signal())
+        rx = SimpleNamespace(valid=Signal(), data=Signal(8), error=Signal(),
+                             recover=Signal())
         tx = SimpleNamespace(start=Signal(), data=Signal(8), busy=0, done=0)
         board.sim_genesis_rx, board.sim_genesis_tx = rx, tx
         m.d.comb += board.uart_tx_pin.eq(1)
     else:
-        rx = m.submodules.uart_rx = UartRx(
-            clk_freq=board.clk_freq, baud=board.baud)
+        breaker = m.submodules.breaker = GenesisBreakRX(
+            clock_hz=board.clk_freq, baud=board.baud)
+        rx = UartRx(clk_freq=board.clk_freq, baud=board.baud)
+        m.submodules.uart_rx = ResetInserter(breaker.blocked)(rx)
         tx = m.submodules.uart_tx = UartTx(
             clk_freq=board.clk_freq, baud=board.baud)
-        m.d.comb += [rx.rx.eq(board.uart_rx_pin), board.uart_tx_pin.eq(tx.tx)]
+        m.d.comb += [
+            breaker.rx.eq(board.uart_rx_pin),
+            route.recover.eq(breaker.recovered),
+            rx.rx.eq(board.uart_rx_pin), board.uart_tx_pin.eq(tx.tx)]
+    if board.sim_genesis_bytes:
+        m.d.comb += route.recover.eq(rx.recover)
     # Authorization is the Genesis-directed IDE command on the trusted
     # controller channel. No button, FPGA key, or second metadata approval.
     m.d.comb += [
-        route.maintenance.eq(1),
         route.valid.eq(rx.valid), route.byte.eq(rx.data), route.error.eq(rx.error),
         route.ready.eq(~tx.busy & ~tx.done),
         tx.start.eq(route.tx_start), tx.data.eq(route.tx_data),

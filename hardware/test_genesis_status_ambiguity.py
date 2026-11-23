@@ -1,29 +1,24 @@
-"""Characterize the current host ambiguity, not a UART safety acceptance test.
-
-No serial device, server, or RTL simulator is used. The synthetic peer is
-already RUNNING and never accepts START. After a status query begins, it can
-emit application bytes before its genuine query reply, as a full-duplex UART
-can while the host is still transmitting the command header.
-"""
+"""Regression for the reproduced host ambiguity; no physical UART evidence."""
 import base64
-import json
 import struct
 
 import pytest
 
+from hardware.genesis_link import get_link, preserve_link_on_reopen
 from hardware.genesis_upload import execute
 from hardware.test_genesis_runtime_image import image
-from shared.genesis_image import PROTOCOL, frame, image_metadata
+from shared.genesis_framing import Decoder, Frame, Kind, encode
+from shared.genesis_image import PROTOCOL, image_metadata
 
 
 class RunningSerial:
-    def __init__(self, *, application_status_bytes):
-        self.application_status_bytes = application_status_bytes
+    def __init__(self, *, state=4):
         self.rx = bytearray()
         self.writes = []
-        self.epoch = 7
-        self.accepted_starts = 0
-        self.start_confirmations = 0
+        self.state, self.epoch = state, 7
+        self.decoder = Decoder()
+        self.accepted_starts = self.start_confirmations = 0
+        self.application = b"CS\x03\0\0\0\0\x07CS\x04\0\0\0\0\x07\x7e\x7d"
 
     @property
     def in_waiting(self):
@@ -38,49 +33,129 @@ class RunningSerial:
         pass
 
     def write(self, payload):
-        self.writes.append(bytes(payload))
-        if payload == frame(0, 0):
-            if self.application_status_bytes:
-                # Application output, not an installer-generated READY reply.
-                self.rx.extend(b"CS" + struct.pack(">BBI", 3, 0, self.epoch))
-            # The only genuine board reply: already RUNNING at query time.
-            self.rx.extend(b"CS" + struct.pack(">BBI", 4, 0, self.epoch))
-        elif payload == frame(3, self.epoch):
-            # This synthetic peer does not accept START while already running,
-            # and generates no fresh confirmation. No RTL claim is made here.
-            pass
-        else:
-            raise AssertionError(f"Unexpected synthetic serial command: {payload.hex()}")
+        for item in self.decoder.feed(payload):
+            assert item.kind == Kind.COMMAND
+            request_id = struct.unpack(">I", item.body[:4])[0]
+            op = item.body[8]
+            self.writes.append(op)
+            if op == 0:
+                self.rx.extend(b"".join(encode(Frame.application(byte))
+                                        for byte in self.application))
+                self.rx.extend(encode(Frame.reply(
+                    request_id, 0, 0, self.state, self.epoch)))
+                self.rx.extend(encode(Frame.event(4, self.epoch)))
+                self.rx.extend(encode(Frame.reply(
+                    0xffffffff, 3, 0, 4, self.epoch)))
+            elif op != 3:
+                raise AssertionError(f"Unexpected operation {op}")
+            # START deliberately receives no accepted outcome or fresh reply.
         return len(payload)
 
 
-def test_diagnose_application_bytes_misclassified_as_lifecycle_status():
+def start_command():
     raw = image()
     metadata = image_metadata(raw)
-    command = dict(
+    return dict(
         protocol=PROTOCOL, action="start", genesis_epoch=7,
         data=base64.b64encode(raw).decode("ascii"),
         **{key: metadata[key] for key in (
             "artifact_sha256", "artifact_size", "artifact_identity")})
-    plain = RunningSerial(application_status_bytes=False)
-    with pytest.raises(ValueError, match="no longer READY"):
-        execute(command, plain, timeout=0.25)
-    assert plain.writes == [frame(0, 0)]
 
-    ambiguous = RunningSerial(application_status_bytes=True)
-    result = execute(command, ambiguous, timeout=0.25)
-    # These assertions deliberately characterize the bug. Passing reproduces
-    # misclassification; it does NOT mean the helper safely rejected the data.
-    assert ambiguous.writes == [frame(0, 0), frame(3, 7)]
-    assert ambiguous.accepted_starts == ambiguous.start_confirmations == 0
-    assert result == dict(genesis_state="running", genesis_epoch=7)
-    print("HOST_STATUS_AMBIGUITY_REPRODUCED " + json.dumps({
-        "baseline": "genuine RUNNING query reply correctly blocked START",
-        "application_bytes": (b"CS" + struct.pack(">BBI", 3, 0, 7)).hex(),
-        "genuine_query_reply": (b"CS" + struct.pack(">BBI", 4, 0, 7)).hex(),
-        "sent_operations": [payload[4] for payload in ambiguous.writes],
-        "synthetic_peer_accepted_starts": ambiguous.accepted_starts,
-        "fresh_start_confirmations": ambiguous.start_confirmations,
-        "helper_result": result,
-        "scope": "synthetic host-parser characterization, not physical exploitation",
-    }, sort_keys=True), flush=True)
+
+def test_application_ready_lookalike_cannot_cause_start_while_running():
+    serial = RunningSerial()
+    with pytest.raises(ValueError, match="no longer READY"):
+        execute(start_command(), serial, timeout=0.05)
+    assert serial.writes == [0]
+    assert get_link(serial).drain_application() == serial.application
+    assert serial.accepted_starts == serial.start_confirmations == 0
+
+
+def test_query_event_and_old_start_reply_cannot_confirm_new_start():
+    serial = RunningSerial(state=3)
+    with pytest.raises(TimeoutError, match="matching FPGA command reply"):
+        execute(start_command(), serial, timeout=0.05)
+    assert serial.writes == [0, 3]
+    assert get_link(serial).drain_application() == serial.application
+    assert serial.accepted_starts == serial.start_confirmations == 0
+
+
+def test_unframed_legacy_status_is_rejected_without_fallback():
+    serial = RunningSerial()
+    serial.rx.extend(b"CS\x03\0\0\0\0\x07")
+    with pytest.raises(ValueError, match="Unframed"):
+        execute(start_command(), serial, timeout=0.05)
+    assert serial.writes == [0]
+
+
+def test_receive_recovery_is_explicit_queries_fresh_state_and_preserves_app(monkeypatch):
+    serial = RunningSerial()
+    breaks = []
+    serial.send_break = lambda *, duration: breaks.append(duration)
+    monkeypatch.setattr("hardware.genesis_link.time.sleep", lambda delay: None)
+    link = get_link(serial)
+    link.application.extend(b"preserve")
+    assert link.recover_receive() == (4, 7)
+    assert breaks == [0.010] and serial.writes == [0]
+    assert link.drain_application() == b"preserve" + serial.application
+    assert serial.accepted_starts == 0
+
+
+def test_receive_only_break_cannot_silently_reset_failed_host_decoder():
+    serial = RunningSerial()
+    link = get_link(serial)
+    with pytest.raises(ValueError, match="Unframed"):
+        link.feed(b"x")
+    with pytest.raises(ValueError, match="cannot repair"):
+        link.recover_receive()
+    assert serial.writes == []
+
+
+def test_serial_reopen_keeps_genesis_mode_partial_frames_and_captured_app():
+    before, after = RunningSerial(), RunningSerial()
+    link = get_link(before)
+    link.feed(encode(Frame.application(65)))
+    escaped = encode(Frame.application(0x7e))
+    link.feed(escaped[:4])
+    assert preserve_link_on_reopen(before, after) is link
+    assert get_link(after) is link and link.serial is after
+    link.feed(escaped[4:])
+    assert link.drain_application() == b"A\x7e"
+    assert not before.writes and not after.writes
+
+
+def test_serial_reopen_never_clears_a_failed_decoder_or_sends_commands():
+    before, after = RunningSerial(), RunningSerial()
+    link = get_link(before)
+    with pytest.raises(ValueError, match="Unframed"):
+        link.feed(b"x")
+    preserve_link_on_reopen(before, after)
+    assert get_link(after).decoder.failed
+    with pytest.raises(ValueError, match="already failed|Decoder failed"):
+        get_link(after).feed(encode(Frame.application(65)))
+    assert not before.writes and not after.writes
+
+
+def test_wrong_direction_frame_latches_failure_and_blocks_subsequent_commands():
+    from shared.genesis_image import frame
+    serial = RunningSerial()
+    link = get_link(serial)
+    with pytest.raises(ValueError, match="host-only"):
+        link.feed(encode(Frame.command(8, frame(0, 0))))
+    assert link.decoder.failed
+    with pytest.raises(ValueError, match="no commands were sent"):
+        link.exchange(frame(0, 0), epoch=None, timeout=0.01)
+    assert serial.writes == []
+
+
+def test_valid_rejection_preserves_later_app_without_poisoning_receive_stream():
+    from shared.genesis_framing import CommandRejected, PendingReply
+    link = get_link(RunningSerial())
+    link.pending = PendingReply(9, 3, 7)
+    raw = (encode(Frame.application(65)) +
+           encode(Frame.reply(9, 3, 1, 5, 7)) +
+           encode(Frame.application(66)))
+    with pytest.raises(CommandRejected, match="rejected"):
+        link.feed(raw)
+    assert not link.decoder.failed
+    assert link.drain_application() == b"AB"

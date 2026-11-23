@@ -53,6 +53,11 @@ class StarterTransport(Elaboratable):
         self.tx_byte = Signal(8)
         self.tx_last = Signal()
         self.tx_ack = Signal()
+        # Outcome of the actual header/lifecycle acceptance edge. Framed
+        # adapters must use this, not infer command success from raw STATUS.
+        self.response_valid = Signal()
+        self.response_accepted = Signal()
+        self.response_operation = Signal(8)
 
     def elaborate(self, platform):
         m = Module()
@@ -187,6 +192,24 @@ class StarterTransport(Elaboratable):
                 # A malformed active transaction cannot be resumed as data.
                 with m.If(active & ~valid_header):
                     m.d.comb += ctl.abort.eq(1)
+
+        header_accepted = Signal()
+        m.d.comb += header_accepted.eq(
+            valid_header & (
+                ((op == 0) & (length == 0)) |
+                (epoch_ok & (
+                    ((op == 1) & ctl.begin_accepted) |
+                    ((op == 2) & (length == 0) & (image == self.image) &
+                     (ctl.state == ctl.LOADING) &
+                     (ctl.words_received == self.image_bytes // 4)) |
+                    ((op == 3) & (length == 0) & (image == self.image) &
+                     ctl.start_accepted) |
+                    ((op == 4) & (length == 0) & (image == self.image) &
+                     active)))))
+        m.d.sync += self.response_valid.eq(complete)
+        with m.If(complete):
+            m.d.sync += [self.response_accepted.eq(header_accepted),
+                         self.response_operation.eq(op)]
 
         # Frozen status frames, serialized independently of command reception.
         # CS, state, selected image, epoch BE. No validation-success input.

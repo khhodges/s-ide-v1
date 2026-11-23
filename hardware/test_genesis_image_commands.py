@@ -9,6 +9,7 @@ from hardware.genesis_upload import execute
 from hardware.test_genesis_runtime_image import image
 from server.genesis_image_install import acknowledge, register
 from shared.genesis_image import PROTOCOL, frame, image_metadata
+from shared.genesis_framing import Decoder, Frame, Kind, encode
 
 
 def command(action="install", raw=None, **extra):
@@ -25,6 +26,8 @@ class Serial:
         self.rx = bytearray()
         self.writes = []
         self.partial = partial
+        self.decoder = Decoder()
+        self.wire_writes = []
 
     @property
     def in_waiting(self):
@@ -40,20 +43,26 @@ class Serial:
 
     def write(self, raw):
         import struct
-        self.writes.append(raw)
+        self.wire_writes.append(raw)
         if self.partial:
             return len(raw) - 1
-        op = raw[4]
-        if op == 1:
-            self.epoch += 1
-            self.state = 1
-        elif op == 2:
-            self.state = 3
-        elif op == 3:
-            self.state = 4
-        elif op == 4:
-            self.state = 5
-        self.rx.extend(b"CS" + struct.pack(">BBI", self.state, 0, self.epoch))
+        for item in self.decoder.feed(raw):
+            assert item.kind == Kind.COMMAND
+            request_id = struct.unpack(">I", item.body[:4])[0]
+            command = item.body[4:]
+            self.writes.append(command)
+            op = command[4]
+            if op == 1:
+                self.epoch += 1
+                self.state = 1
+            elif op == 2:
+                self.state = 3
+            elif op == 3:
+                self.state = 4
+            elif op == 4:
+                self.state = 5
+            self.rx.extend(encode(Frame.reply(
+                request_id, op, 0, self.state, self.epoch)))
         return len(raw)
 
 

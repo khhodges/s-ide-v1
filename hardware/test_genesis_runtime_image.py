@@ -12,6 +12,7 @@ from hardware.hw_types import TuringOpcode
 from hardware.integrity32 import integrity32
 from hardware.wukong_top import ChurchWukongXC7A100T
 from shared.genesis_image import frame, image_metadata
+from shared.genesis_framing import Frame, encode
 from shared.namespace_header import encode_namespace_header
 
 
@@ -57,6 +58,8 @@ def test_actual_production_top_accepts_two_images_and_rejects_bad_replacement():
     ctl, tr, rx = a.control, a.transport, top.sim_genesis_rx
 
     async def bench(ctx):
+        request_id = 0
+
         async def send(data):
             for byte in data:
                 ctx.set(rx.data, byte)
@@ -65,21 +68,38 @@ def test_actual_production_top_accepts_two_images_and_rejects_bad_replacement():
             ctx.set(rx.valid, 0)
             await ctx.tick()
 
+        async def command(op, epoch):
+            nonlocal request_id
+            request_id += 1
+            await send(encode(Frame.command(request_id, frame(op, epoch))))
+            # Bounded header replay, reply snapshot and byte-level serialization.
+            await ctx.tick().repeat(100)
+
         async def installed(raw, epoch, corrupt=False):
+            nonlocal request_id
             metadata = image_metadata(raw)
             # Let the running core observe replacement/reset first. Clock
             # pausing is a simulation speedup only once the core is held.
-            await send(frame(1, epoch - 1, len(raw)))
+            request_id += 1
+            digest = hashlib.sha256(raw).digest()
+            encoded = encode(Frame.command(
+                request_id, frame(1, epoch - 1, len(raw)) +
+                metadata["metadata_bytes"] +
+                (digest if not corrupt else bytes(32)) + raw))
+            # This fixture's small request IDs/epochs and fixed size do not
+            # escape the 22 content-prefix bytes. Only UART inter-byte timing
+            # is accelerated; leave the prefix replay handoff its 16 clocks.
+            assert len(encode(Frame.command(request_id, frame(0, 0)))) == 24
+            await send(encoded[:23])
+            await ctx.tick().repeat(20)
             assert ctx.get(bridge.held) and ctx.get(ctl.state) == ctl.LOADING
             ctx.set(bridge.execution_clock_enabled, 0)
             print(f"Genesis epoch {epoch}: replacement accepted; core held", flush=True)
-            await send(metadata["metadata_bytes"])
-            digest = hashlib.sha256(raw).digest()
-            await send(digest if not corrupt else bytes(32))
-            await send(raw)
+            await send(encoded[23:])
+            await ctx.tick().repeat(100)
             assert ctx.get(ctl.words_received) == 32768
             assert not ctx.get(a.metadata.valid)
-            await send(frame(2, epoch))
+            await command(2, epoch)
             for _ in range(220000):
                 assert ctx.get(bridge.held) and not ctx.get(core.retire_valid)
                 if ctx.get(ctl.state) != ctl.VERIFYING:
@@ -97,8 +117,11 @@ def test_actual_production_top_accepts_two_images_and_rejects_bad_replacement():
             assert ctx.get(a.metadata.bound_namespace) == int(
                 metadata["boot_namespace"], 16)
             print(f"Genesis epoch {epoch}: received RAM hash and V2 binding verified", flush=True)
+            # A physical host waits for the matched FINISH reply before opening
+            # another command. Let this accelerated fixture drain that reply.
+            await ctx.tick().repeat(100)
             # STATUS must not abort a READY image and may use an unknown epoch.
-            await send(frame(0, 0))
+            await command(0, 0)
             assert ctx.get(ctl.state) == ctl.READY
             ctx.set(bridge.execution_clock_enabled, 1)
             await ctx.tick().repeat(2)
@@ -106,7 +129,7 @@ def test_actual_production_top_accepts_two_images_and_rejects_bad_replacement():
             assert not ctx.get(core.retire_valid)
             # A stale START aborts READY under the existing fail-closed
             # protocol; it is not an ignorable probe before a valid START.
-            await send(frame(3, epoch))
+            await command(3, epoch)
             assert ctx.get(ctl.state) == ctl.RUNNING
 
         for epoch, value, version, size in ((1, 37, 7, 256), (2, 81, 19, 512)):
@@ -127,15 +150,19 @@ def test_actual_production_top_accepts_two_images_and_rejects_bad_replacement():
         # fixture-paused clock must not conceal accidental reset release.
         ctx.set(bridge.execution_clock_enabled, 1)
         await ctx.tick().repeat(2)
-        await send(frame(3, 3))
+        await command(3, 3)
         assert ctx.get(bridge.held) and not ctx.get(a.metadata.valid)
         assert not ctx.get(core.retire_valid)
         # An interrupted subsequent replacement cannot restart prior bytes.
-        await send(frame(1, 3, 131072))
+        request_id += 1
+        interrupted = encode(Frame.command(
+            request_id, frame(1, 3, 131072) + bytes(48 + 131072)))
+        await send(interrupted[:23])
+        await ctx.tick().repeat(20)
         ctx.set(rx.error, 1)
         await ctx.tick()
         ctx.set(rx.error, 0)
-        await send(frame(3, 4))
+        await command(3, 4)
         assert ctx.get(ctl.state) == ctl.FAILED
         assert ctx.get(bridge.held) and not ctx.get(a.metadata.valid)
         await ctx.tick().repeat(16)

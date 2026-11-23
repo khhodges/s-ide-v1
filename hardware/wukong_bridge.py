@@ -310,7 +310,7 @@ SENTINEL_V2_LEN   = 4      # 0xBC  N_INIT&0xFF  TU_VERSION  BUILD_VERSION
 # FPGA source's WUKONG_BUILD_VERSION when it runs on Windows. This is the
 # downloadable host-bridge version, intentionally tracked separately from
 # the FPGA build version.
-BRIDGE_VERSION    = 28
+BRIDGE_VERSION    = 29
 # Hold a complete bounded acceptance run while HTTPS catches up. This does
 # not promise unlimited recording; any overflow must be explicitly reported.
 TRACE_BACKLOG_CAPACITY = 8192
@@ -2303,6 +2303,43 @@ def select_bridge_protocol(ser, requested, clock=time.monotonic):
         'bitstream; do not select it to work around an unreadable stream.')
 
 
+def open_bridge_serial(port, baud, protocol):
+    """Genesis and passive modes must not toggle reset/control lines on open."""
+    if protocol == 'legacy':
+        return serial.Serial(port, baud, timeout=0.05)
+    handle = serial.Serial(port=None, baudrate=baud, timeout=0.05)
+    handle.dtr = False
+    handle.rts = False
+    handle.port = port
+    handle.open()
+    return handle
+
+
+def initialize_serial_protocol(ser, protocol):
+    """Select strict Genesis explicitly; never probe it with legacy commands."""
+    if protocol == 'genesis':
+        from hardware.genesis_link import get_link
+        get_link(ser)
+        print('[Genesis] framed controller selected; no automatic QUERY, '
+              'install, START, receive flush or legacy probing', flush=True)
+        return None
+    expected_n_init = _compute_expected_n_init()
+    if expected_n_init is None:
+        print('WARNING: boot_rom not importable — N_INIT sentinel byte will not be validated',
+              file=sys.stderr)
+    else:
+        print(f'Boot sentinel: expecting N_INIT={expected_n_init} '
+              f'(0x{expected_n_init & 0xFF:02X}) from board')
+    try:
+        ser.reset_input_buffer()
+    except Exception:
+        pass
+    print('[bridge] acquiring frame sync — unaligned bytes will be '
+          'discarded until the first valid trace frame or boot sentinel',
+          flush=True)
+    return expected_n_init
+
+
 def monitor_ucv4(ser, initial=b'', out=print, clock=time.monotonic):
     """Console-only observer: no HTTP command polling, UART writes or recovery."""
     out('[UCV4 READ ONLY] Console monitoring only; IDE control is disconnected. '
@@ -2365,9 +2402,10 @@ def main():
                         help='Serial port (default: auto-detect; COMx on Windows, '
                              '/dev/ttyUSB* on Linux)')
     parser.add_argument('--baud', type=int, default=57600, help='Baud rate')
-    parser.add_argument('--protocol', choices=('auto', 'ucv4', 'legacy'), default='auto',
-                        help='auto passively detects UCV4 (read-only); legacy control '
-                             'requires explicit selection of a confirmed legacy bitstream')
+    parser.add_argument('--protocol', choices=('auto', 'ucv4', 'legacy', 'genesis'), default='auto',
+                        help='auto passively detects UCV4 (read-only); select genesis '
+                             'explicitly for the matching framed image controller; '
+                             'legacy requires a confirmed legacy bitstream')
     parser.add_argument('--ide', default='http://localhost:5000', help='IDE base URL')
     parser.add_argument('--pair-code', help='Single-use connection code created by the IDE')
     parser.add_argument(
@@ -2482,14 +2520,7 @@ def main():
 
     # Open with control lines deasserted before any passive protocol probe.
     try:
-        if args.protocol == 'legacy':
-            ser = serial.Serial(port, args.baud, timeout=0.05)
-        else:
-            ser = serial.Serial(port=None, baudrate=args.baud, timeout=0.05)
-            ser.dtr = False
-            ser.rts = False
-            ser.port = port
-            ser.open()
+        ser = open_bridge_serial(port, args.baud, args.protocol)
     except serial.SerialException as e:
         print(f'ERROR opening {port}: {e}', file=sys.stderr)
         return 1
@@ -2511,26 +2542,7 @@ def main():
             return 1
         return 0
 
-    # Compute the expected N_INIT from the current boot_rom.py tables once at
-    # startup.  Used to validate the N_INIT byte that the board sends after the
-    # sentinel magic byte (0xBB for old/stale bitstreams, 0xBC for current ones).
-    expected_n_init = _compute_expected_n_init()
-    if expected_n_init is None:
-        print('WARNING: boot_rom not importable — N_INIT sentinel byte will not be validated',
-              file=sys.stderr)
-    else:
-        print(f'Boot sentinel: expecting N_INIT={expected_n_init} '
-              f'(0x{expected_n_init & 0xFF:02X}) from board')
-
-    # Attach flush: discard OS-buffered partial stream so we don't start
-    # decoding in the middle of a packet the board sent before we attached.
-    try:
-        ser.reset_input_buffer()
-    except Exception:
-        pass
-    print('[bridge] acquiring frame sync — unaligned bytes will be '
-          'discarded until the first valid trace frame or boot sentinel',
-          flush=True)
+    expected_n_init = initialize_serial_protocol(ser, protocol)
     sync = StreamSync(out=lambda msg: print(msg, flush=True))
     session_id = uuid.uuid4().hex
     bridge_state = 'connected'
@@ -2770,13 +2782,25 @@ def main():
                            'waiting for serial port', attempt + 1)
             found = _find_serial_port(port)
             try:
-                s = serial.Serial(found, args.baud, timeout=0.05)
+                s = open_bridge_serial(
+                    found, args.baud,
+                    'genesis' if getattr(ser, "_genesis_link", None) is not None
+                    else 'legacy')
                 if found != port:
                     print(f'[bridge] USB renumbered: {port} → {found}', flush=True)
                     port = found
                 print(f'[bridge] serial port reopened ({port})', flush=True)
                 _bridge_status('reconnected', 'connected',
                                f'serial port available: {port}')
+                if getattr(ser, "_genesis_link", None) is not None:
+                    from hardware.genesis_link import preserve_link_on_reopen
+                    preserve_link_on_reopen(ser, s)
+                    # A USB handle change is not a receive-stream recovery or
+                    # permission to flush APP output and resume raw scanning.
+                    buf.clear()
+                    print('[Genesis] serial handle reopened; strict receive '
+                          'state preserved without automatic recovery', flush=True)
+                    return s
                 # Attach flush + quiet resync: drop the frame lock and any
                 # partial buffer so we re-acquire alignment without spraying
                 # misaligned payload bytes as console text.
@@ -2810,7 +2834,31 @@ def main():
                 buf.clear()
                 continue
             if chunk:
-                buf.extend(chunk)
+                genesis_link = getattr(ser, "_genesis_link", None)
+                if genesis_link is not None:
+                    # Genesis traffic must never enter the legacy magic-byte
+                    # trace/status scanner. Keep one decoder across commands.
+                    if not genesis_link.decoder.failed:
+                        try:
+                            genesis_link.feed(chunk)
+                        except ValueError as exc:
+                            # Stay failed explicitly; never hand the remainder
+                            # to the permissive historical packet scanner.
+                            _bridge_status('genesis_stream_error', 'serial_error',
+                                           f'Genesis receive stream failed: {exc}')
+                            print(f'[Genesis] receive stream failed: {exc}; '
+                                  'automatic resynchronization disabled', flush=True)
+                else:
+                    buf.extend(chunk)
+            genesis_link = getattr(ser, "_genesis_link", None)
+            if genesis_link is not None:
+                application_output = genesis_link.drain_application()
+                if application_output:
+                    delivery_worker.submit('console', {
+                        'text': application_output.decode(
+                            'utf-8', errors='backslashreplace'),
+                        'ts': time.time(),
+                    })
 
             i = 0
             while i < len(buf):
@@ -3333,6 +3381,10 @@ def main():
                                            'dequeued command target differs from bridge identity')
                             continue
                         if cmd in ('s', 'r', 'h', 'q', 'b', 'f', 'k'):
+                            if getattr(ser, "_genesis_link", None) is not None:
+                                print('[Genesis] legacy debugger command refused; '
+                                      'use framed Genesis controls', flush=True)
+                                continue
                             if flow_trace and cmd == 's':
                                 flow_trace.step()
                             elif flow_trace and cmd in ('r', 'f'):
@@ -3361,6 +3413,11 @@ def main():
                                 _leftover = _handle_upload(
                                     data, ser, ide_base, verify_tls, session_id,
                                     device_uid)
+                                if getattr(ser, "_genesis_link", None) is not None:
+                                    # No pending legacy boot/snapshot request
+                                    # may inject a raw command into Genesis.
+                                    _boot_q_pending = False
+                                    buf.clear()
                                 if _leftover:
                                     # Bytes read during the ACK wait that are
                                     # NOT the 0x06 ACK byte (e.g. trace packets
@@ -3458,7 +3515,7 @@ def _handle_upload(data, ser, ide_base, verify_tls, session_id=None,
         Whether to verify the TLS certificate on IDE requests.
     """
     global _uploaded_trace_rows, _uploaded_trace_digest, _uploaded_boot_n_init
-    if data.get('protocol') == 'genesis-csi3-v1':
+    if data.get('protocol') in ('genesis-csi3-v1', 'genesis-framed-v1'):
         from hardware.genesis_upload import execute
         _uploaded_trace_rows, _uploaded_trace_digest = {}, None
         try:

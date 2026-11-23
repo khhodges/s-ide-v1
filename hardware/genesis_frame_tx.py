@@ -1,4 +1,4 @@
-"""Isolated Genesis output framing; not connected to any active UART.
+"""Fixed-size Genesis output framing, composed by GenesisSerial.
 
 submit/ready captures a complete typed record. accepted acknowledges custody,
 not wire completion. A producer must withdraw submit after that handshake.

@@ -7,7 +7,7 @@ from shared.namespace_header import (
 )
 
 IMAGE_BYTES = 131072
-PROTOCOL = "genesis-csi3-v1"
+PROTOCOL = "genesis-framed-v1"
 
 
 def frame(operation, epoch, length=0):

@@ -1521,7 +1521,10 @@ def download_wukong_bridge():
     p = os.path.join(os.path.dirname(__file__), "..", "hardware", "wukong_bridge.py")
     if not os.path.isfile(p):
         return jsonify({"ok": False, "error": "Wukong bridge is unavailable"}), 404
-    return send_file(os.path.abspath(p), as_attachment=True,
+    from io import BytesIO
+    from server.bridge_download import bridge_download
+    payload = bridge_download(os.path.dirname(os.path.dirname(os.path.abspath(p))))
+    return send_file(BytesIO(payload), as_attachment=True,
                      download_name="wukong_bridge.py",
                      mimetype="application/octet-stream",
                      max_age=0)

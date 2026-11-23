@@ -166,6 +166,12 @@ register_suite "method-dispatch-gate-tests" \
 register_suite "method-dispatch-rtl-release" \
     'python3 -m pytest scripts/test_method_dispatch_release.py -q && python3 scripts/check_method_dispatch_release.py'
 
+register_suite "genesis-framing-tests" \
+    'python3 -m pytest hardware/test_genesis_framing.py hardware/test_genesis_frame_tx.py hardware/test_genesis_command_rx.py hardware/test_genesis_serial.py hardware/test_genesis_image_commands.py hardware/test_genesis_status_ambiguity.py hardware/test_genesis_bridge_startup.py tests/server/test_bridge_download_button.py -q'
+
+register_suite "genesis-production-tests" \
+    'python3 -m pytest hardware/test_genesis_runtime_image.py hardware/test_genesis_build_independence.py hardware/test_genesis_uart_native.py hardware/test_genesis_uart.py hardware/test_genesis_leds.py -q'
+
 register_suite "amoeba-readonly-lifecycle-tests" \
     'node simulator/test_amoeba_readonly_lifecycle.js'
 
@@ -556,7 +562,7 @@ register_suite "check-ide-intro-base-path" \
 declare -A ALL_GROUPS
 
 # Explicit release only: expensive four-state RTL compilation is not a quick check.
-ALL_GROUPS["release"]="wukong-release-bundle"
+ALL_GROUPS["release"]="wukong-release-bundle genesis-production-tests"
 
 ALL_GROUPS["boot"]="boot-image-matches-sim boot-image-loads-and-boots boot-image-upload-endpoint boot-image-serve-endpoints boot-layout-regression boot-entry-hw-image-tests three-instruction-boot-tests"
 
@@ -669,7 +675,7 @@ if [ "${#REQUESTED_SUITES[@]}" -eq 0 ]; then
     # Release replays require explicit selection (or --group release).
     for _idx in "${!ALL_SUITE_NAMES[@]}"; do
         case "${ALL_SUITE_NAMES[$_idx]}" in
-            method-dispatch-rtl|wukong-release-bundle|method-dispatch-rtl-release) continue ;;
+            method-dispatch-rtl|wukong-release-bundle|method-dispatch-rtl-release|genesis-production-tests) continue ;;
         esac
         SUITE_NAMES+=("${ALL_SUITE_NAMES[$_idx]}")
         SUITE_CMDS+=("${ALL_SUITE_CMDS[$_idx]}")

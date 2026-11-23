@@ -1,239 +1,120 @@
-"""Strict framed command ingress for the Genesis CSI3 runtime path.
+"""Strict Genesis command framing, with bounded prefix storage only.
 
-Small commands are buffered through their closing delimiter before any CSI3
-byte reaches StarterTransport. BEGIN is provisional: its validated CSI3 header
-is forwarded immediately, then metadata, digest and image bytes stream without
-a second image buffer. Any malformed, interrupted, overlong or unaccepted
-input latches failure; callers may clear only the parser with recover.
+Short commands cannot reach CSI3 until exact frame closure. BEGIN alone is
+provisional: replay its validated header, then stream payload into held RAM.
+The producer must leave 16 system clocks after a BEGIN header and after a
+short command closes. Real UART byte timing exceeds this; overrun fails
+explicitly rather than dropping bytes. GenesisSerial owns active composition.
 """
-from amaranth import Cat, Elaboratable, Module, Mux, Signal
-
-from shared.genesis_framing import BOUNDARY, ESCAPE, VERSION, Kind
+from amaranth import Array, Cat, Elaboratable, Module, Mux, Signal
 
 
 class GenesisCommandRX(Elaboratable):
     def __init__(self, *, clock_hz=25_000_000, image_bytes=131072):
         if type(clock_hz) is not int or clock_hz <= 0:
             raise ValueError("clock_hz must be a positive integer")
-        if type(image_bytes) is not int or image_bytes <= 0:
-            raise ValueError("image_bytes must be a positive integer")
+        if type(image_bytes) is not int or not 0 < image_bytes <= 131072:
+            raise ValueError("image_bytes must fit the approved allocation")
         self.clock_hz, self.image_bytes = clock_hz, image_bytes
-
-        self.valid = Signal()
+        self.valid, self.uart_error, self.recover = Signal(), Signal(), Signal()
         self.byte = Signal(8)
-        self.uart_error = Signal()
-        self.recover = Signal()
-
-        self.transport_valid = Signal()
+        self.transport_valid, self.transport_error = Signal(), Signal()
         self.transport_byte = Signal(8)
-        self.transport_error = Signal()
-
-        # A pulse at exact closing-boundary acceptance. BEGIN's lifecycle
-        # acceptance is separately provisional and may precede this pulse.
-        self.command_valid = Signal()
-        self.request_id = Signal(32)
+        self.command_valid, self.command_sent = Signal(), Signal()
+        self.request_id, self.epoch = Signal(32), Signal(32)
         self.operation = Signal(8)
-        self.epoch = Signal(32)
-        self.failed = Signal()
-        self.provisional_begin = Signal()
+        self.failed, self.provisional_begin = Signal(), Signal()
 
     def elaborate(self, platform):
         m = Module()
-        WAIT, FRAME, REPLAY, BEGIN = range(4)
-        phase = Signal(2, init=WAIT)
-        in_frame = Signal()
-        escaped = Signal()
-        count = Signal(range(131143))
-        expected = Signal(range(131143))
+        maximum = 22 + 48 + self.image_bytes
+        active, escaped, replaying = Signal(), Signal(), Signal()
+        count, expected = Signal(range(maximum + 1)), Signal(range(maximum + 1))
         header = Signal(176)
-        replay = Signal(4)
-        gap = Signal(range(self.clock_hz * 2 + 1))
-        failure_pulse = Signal()
-        command_pulse = Signal()
-        last_request = Signal(32)
-        last_op = Signal(8)
-        last_epoch = Signal(32)
-        provisional = Signal()
-
-        current = self.byte
-        is_boundary = current == BOUNDARY
-        is_escape = current == ESCAPE
-        decoded = Signal(8)
-        decoded_valid = Signal()
-        next_header = Cat(Mux(escaped, current ^ 0x20, current), header[:168])
-        command_header = next_header[:128]
-        req = Cat(next_header[128:136], next_header[136:144],
-                  next_header[144:152], next_header[152:160])
-        op = command_header[88:96]
-        cmd_image = command_header[80:88]
-        reserved = command_header[64:80]
-        cmd_epoch = command_header[32:64]
-        length = command_header[:32]
-        begin_ok = ((op == 1) & (length == self.image_bytes))
-        short_ok = (((op == 0) | (op == 2) | (op == 3) | (op == 4)) &
-                    (length == 0))
-        header_ok = (
-            (next_header[168:176] == VERSION) &
-            (next_header[160:168] == Kind.COMMAND) &
-            (req != 0) &
-            (command_header[96:128] == int.from_bytes(b"CSI3", "big")) &
-            (cmd_image == 0) & (reserved == 0) &
-            (begin_ok | short_ok))
-        expected_after_header = 22 + 48 + self.image_bytes
-        # Actual outer content counts version/kind plus the 20-byte command
-        # prefix; BEGIN then carries 16 metadata, 32 digest and image bytes.
+        replay_index = Signal(4)
+        gap = Signal(range(self.clock_hz * 2))
+        decoded = Mux(escaped, self.byte ^ 0x20, self.byte)
+        boundary, escape = self.byte == 0x7e, self.byte == 0x7d
+        escape_ok = (self.byte == 0x5e) | (self.byte == 0x5d)
+        content = self.valid & active & ~boundary & (~escape | escaped)
+        candidate = Cat(decoded, header[:168])
+        op, length = candidate[88:96], candidate[:32]
+        valid_header = (
+            (candidate[168:176] == 1) & (candidate[160:168] == 2) &
+            (candidate[128:160] != 0) &
+            (candidate[96:128] == int.from_bytes(b"CSI3", "big")) &
+            (candidate[64:88] == 0) &
+            (((op == 1) & (length == self.image_bytes)) |
+             (((op == 0) | ((op >= 2) & (op <= 4))) & (length == 0))))
+        fault = Signal()
         m.d.comb += [
-            decoded.eq(Mux(escaped, self.byte ^ 0x20, self.byte)),
-            decoded_valid.eq(self.valid & in_frame & ~is_boundary &
-                              (~escaped | ((self.byte == (BOUNDARY ^ 0x20)) |
-                                           (self.byte == (ESCAPE ^ 0x20)))) &
-                              (~is_escape | escaped)),
-            self.provisional_begin.eq(provisional),
-            self.request_id.eq(last_request),
-            self.operation.eq(last_op),
-            self.epoch.eq(last_epoch),
-            self.command_valid.eq(command_pulse),
-            self.transport_valid.eq(
-                ((phase == REPLAY) |
-                 ((phase == BEGIN) & decoded_valid & (count >= 22)))),
+            fault.eq(~self.failed & (
+                self.uart_error | (self.valid & replaying) |
+                (active & ~self.valid & (gap == self.clock_hz * 2 - 1)) |
+                (self.valid & ~replaying & (
+                    (~active & ~boundary) |
+                    (active & boundary & (escaped | (count < 22) |
+                                           (count != expected))) |
+                    (active & ~boundary & escaped & ~escape_ok) |
+                    (content & (count >= expected) & (count >= 22)) |
+                    (content & (count == 0) & (decoded != 1)) |
+                    (content & (count == 1) & (decoded != 2)) |
+                    (content & (count == 21) & ~valid_header))))),
+            self.transport_error.eq(fault),
+            self.transport_valid.eq(~self.failed & ~fault & ~self.recover & (
+                replaying | (content & self.provisional_begin & (count >= 22)))),
             self.transport_byte.eq(Mux(
-                phase == REPLAY, header[:128].word_select(15 - replay, 8),
+                replaying,
+                Array(header[i:i + 8] for i in range(120, -1, -8))[replay_index],
                 decoded)),
-            self.transport_error.eq(failure_pulse),
         ]
-
-        # Single-cycle event outputs; decoder failure is latched until an
-        # explicit BREAK-qualified recovery pulse.
-        m.d.sync += [failure_pulse.eq(0), command_pulse.eq(0)]
+        m.d.sync += [self.command_valid.eq(0), self.command_sent.eq(0)]
         with m.If(self.recover):
             m.d.sync += [
-                phase.eq(WAIT), in_frame.eq(0), escaped.eq(0), count.eq(0),
-                expected.eq(0), header.eq(0), replay.eq(0), gap.eq(0),
-                failure_pulse.eq(0), command_pulse.eq(0), self.failed.eq(0),
-                provisional.eq(0), last_request.eq(0), last_op.eq(0),
-                last_epoch.eq(0),
-            ]
+                self.failed.eq(0), active.eq(0), escaped.eq(0), replaying.eq(0),
+                count.eq(0), expected.eq(0), header.eq(0), replay_index.eq(0),
+                gap.eq(0), self.provisional_begin.eq(0),
+                self.request_id.eq(0), self.operation.eq(0), self.epoch.eq(0)]
+        with m.Elif(fault):
+            m.d.sync += [
+                self.failed.eq(1), active.eq(0), replaying.eq(0),
+                self.provisional_begin.eq(0), escaped.eq(0)]
         with m.Elif(~self.failed):
-            with m.If((phase == REPLAY) & self.valid):
-                # A conforming 57,600-baud UART leaves far more than 16 system
-                # clocks between bytes. Any violated handoff is explicit.
-                m.d.sync += [self.failed.eq(1), failure_pulse.eq(1)]
-                with m.If(provisional | (phase == BEGIN)):
-                    m.d.sync += [phase.eq(WAIT), in_frame.eq(0),
-                                 provisional.eq(0)]
-            with m.Elif(self.uart_error):
-                m.d.sync += [self.failed.eq(1), failure_pulse.eq(1),
-                             phase.eq(WAIT), in_frame.eq(0),
-                             provisional.eq(0)]
-            with m.Elif((phase == FRAME) & in_frame & ~self.valid):
-                with m.If(gap == self.clock_hz * 2 - 1):
-                    m.d.sync += [self.failed.eq(1), failure_pulse.eq(1),
-                                 phase.eq(WAIT), in_frame.eq(0),
-                                 provisional.eq(0), gap.eq(0)]
+            with m.If(active & ~self.valid & ~replaying):
+                m.d.sync += gap.eq(gap + 1)
+            with m.If(replaying):
+                with m.If(replay_index == 15):
+                    m.d.sync += [replaying.eq(0), self.command_sent.eq(1)]
                 with m.Else():
-                    m.d.sync += gap.eq(gap + 1)
-            with m.If(self.valid & ~self.uart_error & (phase != REPLAY)):
+                    m.d.sync += replay_index.eq(replay_index + 1)
+            with m.Elif(self.valid):
                 m.d.sync += gap.eq(0)
-                with m.If(is_boundary):
-                    with m.If(~in_frame):
+                with m.If(boundary):
+                    with m.If(~active):
                         m.d.sync += [
-                            in_frame.eq(1), phase.eq(FRAME), escaped.eq(0),
-                            count.eq(0), expected.eq(0), header.eq(0),
-                            provisional.eq(0),
-                        ]
+                            active.eq(1), count.eq(0), expected.eq(22),
+                            header.eq(0), escaped.eq(0),
+                            self.provisional_begin.eq(0)]
                     with m.Else():
-                        with m.If(escaped | (count != expected) |
-                                  (count < 22)):
-                            m.d.sync += [self.failed.eq(1),
-                                         failure_pulse.eq(1), phase.eq(WAIT),
-                                         in_frame.eq(0), provisional.eq(0)]
-                        with m.Else():
-                            m.d.sync += [
-                                in_frame.eq(0), escaped.eq(0),
-                                command_pulse.eq(1), phase.eq(REPLAY),
-                                replay.eq(0),
-                            ]
-                            with m.If(provisional):
-                                # BEGIN was already streamed provisionally.
-                                m.d.sync += phase.eq(WAIT)
-                            with m.Else():
-                                # Short commands are now known to be complete;
-                                # replay only their 16-byte legacy CSI3 header.
-                                m.d.sync += phase.eq(REPLAY)
-                with m.Elif(~in_frame):
-                    m.d.sync += [self.failed.eq(1), failure_pulse.eq(1)]
-                with m.Elif(escaped):
-                    with m.If((self.byte != (BOUNDARY ^ 0x20)) &
-                              (self.byte != (ESCAPE ^ 0x20))):
-                        m.d.sync += [self.failed.eq(1), failure_pulse.eq(1),
-                                     phase.eq(WAIT), in_frame.eq(0),
-                                     provisional.eq(0)]
-                    with m.Else():
-                        m.d.sync += escaped.eq(0)
-                        m.d.sync += header.eq(Cat(decoded, header[:168]))
-                        with m.If(count < 22):
-                            m.d.sync += count.eq(count + 1)
-                            with m.If(count == 21):
-                                with m.If(~header_ok):
-                                    m.d.sync += [self.failed.eq(1),
-                                                 failure_pulse.eq(1),
-                                                 phase.eq(WAIT), in_frame.eq(0)]
-                                with m.Else():
-                                    m.d.sync += [
-                                        last_request.eq(req), last_op.eq(op),
-                                        last_epoch.eq(cmd_epoch),
-                                    ]
-                                    with m.If(begin_ok):
-                                        m.d.sync += [
-                                            expected.eq(expected_after_header),
-                                            phase.eq(REPLAY), replay.eq(0),
-                                            provisional.eq(1),
-                                        ]
-                                    with m.Else():
-                                        m.d.sync += expected.eq(22)
-                        with m.Elif(phase == BEGIN):
-                            m.d.sync += count.eq(count + 1)
-                        with m.Else():
-                            m.d.sync += [self.failed.eq(1),
-                                         failure_pulse.eq(1),
-                                         phase.eq(WAIT), in_frame.eq(0)]
-                with m.Elif(is_escape):
+                        m.d.sync += [
+                            active.eq(0), self.command_valid.eq(1),
+                            escaped.eq(0)]
+                        with m.If(~self.provisional_begin):
+                            m.d.sync += [replaying.eq(1), replay_index.eq(0)]
+                with m.Elif(escape & ~escaped):
                     m.d.sync += escaped.eq(1)
                 with m.Else():
-                    m.d.sync += header.eq(Cat(self.byte, header[:168]))
+                    m.d.sync += [escaped.eq(0), count.eq(count + 1)]
                     with m.If(count < 22):
-                        m.d.sync += count.eq(count + 1)
+                        m.d.sync += header.eq(candidate)
                         with m.If(count == 21):
-                            with m.If(~header_ok):
-                                m.d.sync += [self.failed.eq(1),
-                                             failure_pulse.eq(1),
-                                             phase.eq(WAIT), in_frame.eq(0)]
-                            with m.Else():
+                            m.d.sync += [
+                                self.request_id.eq(candidate[128:160]),
+                                self.operation.eq(op),
+                                self.epoch.eq(candidate[32:64])]
+                            with m.If(op == 1):
                                 m.d.sync += [
-                                    last_request.eq(req), last_op.eq(op),
-                                    last_epoch.eq(cmd_epoch),
-                                ]
-                                with m.If(begin_ok):
-                                    m.d.sync += [
-                                        expected.eq(expected_after_header),
-                                        phase.eq(REPLAY), replay.eq(0),
-                                        provisional.eq(1),
-                                    ]
-                                with m.Else():
-                                    m.d.sync += expected.eq(22)
-                    with m.Elif(phase == BEGIN):
-                        m.d.sync += count.eq(count + 1)
-                    with m.Else():
-                        m.d.sync += [self.failed.eq(1),
-                                     failure_pulse.eq(1),
-                                     phase.eq(WAIT), in_frame.eq(0)]
-            with m.If(phase == REPLAY):
-                with m.If(replay == 15):
-                    m.d.sync += replay.eq(0)
-                    with m.If(provisional):
-                        m.d.sync += phase.eq(BEGIN)
-                    with m.Else():
-                        m.d.sync += phase.eq(WAIT)
-                with m.Else():
-                    m.d.sync += replay.eq(replay + 1)
+                                    self.provisional_begin.eq(1),
+                                    expected.eq(maximum),
+                                    replaying.eq(1), replay_index.eq(0)]
         return m

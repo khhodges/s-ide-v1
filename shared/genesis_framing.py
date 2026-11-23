@@ -1,4 +1,4 @@
-"""Standalone Genesis framing reference; NOT enabled in the bridge or RTL.
+"""Genesis framing reference shared by the matching bridge and FPGA protocol.
 
 Wire: 7E, escaped(version:u8, kind:u8, body), 7E. Reserved bytes 7E/7D
 become 7D followed by byte XOR 20. Integers are big-endian.

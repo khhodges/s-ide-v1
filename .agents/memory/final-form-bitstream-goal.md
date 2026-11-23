@@ -27,24 +27,18 @@ BIT; LUMP revisions are software inputs, not elaboration constants). Its first
 action is a shared-runtime contract plus an executable acceptance harness. Check
 it before telling the owner there is no schedule data.
 
-**Working cadence (owner, 2026-11-21: "take it in minimal steps so I can manage
-details and costs"):** run the bitstream plan one step at a time in the main
-chat. Before each step say what it involves (chat only, edits plus short local
-test, longer run, or build host/board). After it, stop with one screen of
-result. Ask before editing sources, running tests over about two minutes, or
-using the build host or board. Each step needs the owner's approval first.
-For each approved RTL step, run at most one capped 120-second test command,
-then stop on failure or timeout. Corrections and another attempt require fresh
-approval; do not turn a failed step into an unapproved debugging loop.
+**Working cadence update (owner, 2026-11-22):** after reviewing the blockers,
+the owner asked to fix all of them "without my help." For this remediation,
+continue implementation, bounded local verification and corrections without
+repeated small-step approval requests. This supersedes the original
+2026-11-21 stop-after-each-step cadence for that work.
 
-**Step 1 finding (inferred classification, read from source):** the candidate
-RTL is a function of three constructor inputs (prepared image words, derived
-Boot binding, lazy records). Only four groups are application-derived: the lazy
-table, one hash engine per distinct lazy length, the Boot trust-root values
-copied from one image (9 words, two GTs, 18-bit version guard), and, when the
-configured form is used, the SecurityRegulator M-control recipient identity.
-The whole-image path already takes its digest from the host at run time. The
-candidate top does not wire the recipient list (legacy slot-5 gate remains).
+**Why:** Requiring fresh permission for every local correction no longer
+matches the owner's explicit instruction.
+
+**How to apply:** Report meaningful milestones and actual remaining blockers.
+Do not interpret this as physical-board programming approval, invent an
+unresolved SD ABI, or call isolated component evidence whole-task completion.
 
 **Two-Namespace support must be flexible, not rigid (owner, 2026-11-21):** the
 owner's reply to the memory/aperture options. Sizes and placement of both
@@ -80,10 +74,9 @@ and their volatile state; invalid/interrupted installation stays stopped, with
 no rollback promise. The owner clarified on 2026-11-22 that the IDE, acting
 under their direction as Genesis, supplies the trusted root and entry metadata.
 This is the intended trust path, not permission to accept unauthenticated
-metadata from image bytes or arbitrary UART senders. The existing IDE-to-board
-debug/upload channel does not yet implement this whole-image CSI3 controller
-operation. The existing nine-word and fixed-guard checks use a different Boot
-ABI from the selected Namespace V2 image.
+metadata from image bytes or arbitrary UART senders. Do not assume the legacy
+debug/upload flow implements the Genesis whole-image operation. Historical
+fixed-guard Boot fixtures do not establish acceptance of Namespace V2 images.
 
 **Why:** Genesis-directed IDE operation is the owner's chosen source of runtime
 Boot metadata; the current debugger and native-image upload are distinct flows

@@ -21,6 +21,7 @@ from hardware.integrity32 import integrity32
 from hardware.test_genesis_runtime_image import image
 from hardware.test_genesis_uart import peripherals, serial_fixture
 from shared.genesis_image import image_metadata
+from shared.genesis_framing import Frame, encode
 
 
 @pytest.mark.parametrize("case", ["normal", "read_only", "bounds", "invalid_value", "reserved"])
@@ -65,7 +66,7 @@ def test_native_uart_tx_status_and_capability_denials(case):
     devices = peripherals()
     m.submodules.bridge = bridge = runtime_module("candidate_core").CandidateCoreBridge(
         mem, runtime_metadata=metadata, runtime_namespace_v2=True, peripherals=devices)
-    route, _, wire, observer = serial_fixture(m, devices)
+    route, _, wire, observer = serial_fixture(m, devices, framed=True)
     core, q, mp = bridge.core, mem.inspect, metadata.mem
     m.d.comb += [
         mem.cpu_enabled.eq(~bridge.held), mem.maintenance.eq(bridge.held),
@@ -141,10 +142,11 @@ def test_native_uart_tx_status_and_capability_denials(case):
                 assert ctx.get(devices.leds.on) == 0
                 return
             assert not ctx.get(core.fault_catastrophic)
-            if (ctx.get(core.debug_dr_words[5]) == 77 and observed == [65] and
+            expected_wire = list(encode(Frame.application(65)))
+            if (ctx.get(core.debug_dr_words[5]) == 77 and observed == expected_wire and
                     not ctx.get(wire.busy) and not ctx.get(wire.done)):
                 assert case == "normal"
-                assert accepted == [65] and errors == []
+                assert accepted == expected_wire and errors == []
                 assert statuses == [0, 1]
                 assert ctx.get(core.debug_dr_words[2]) == 0
                 assert ctx.get(core.debug_dr_words[3]) == 1

@@ -67,7 +67,8 @@ def build_inputs(profile=None):
             top="church_wukong_xc7a100t", clockHz=25_000_000,
             inputClockHz=50_000_000, clockMode="mmcm-25mhz",
             uartBaud=57600, allocationBytes=131072, stagingBytes=16384,
-            imageProtocol="CSI3-namespace-v2", startsEmpty=True)
+            imageProtocol="CSI3-namespace-v2",
+            wireProtocol="genesis-framed-v1", startsEmpty=True)
     if profile == CONTINUATION_NAME:
         path = ROOT / "generated-artifacts/data-access-validation/admitted.bin"
         raw = path.read_bytes()

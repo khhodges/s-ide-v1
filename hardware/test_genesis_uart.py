@@ -17,25 +17,35 @@ def peripherals():
     return GenesisPeripherals(port("cpu_mmio"), port_factory=port)
 
 
-def serial_fixture(m, devices):
+def serial_fixture(m, devices, *, framed=False):
     """Synthetic installer producer; real arbiter, transmitter and wire observer."""
-    tr = SimpleNamespace(**{
-        key: Signal(8 if key in ("byte", "tx_byte") else 1)
-        for key in ("maintenance", "valid", "error", "byte",
-                    "tx_req", "tx_byte", "tx_last", "tx_ack")})
+    if framed:
+        from hardware.genesis_serial import GenesisSerial
+        m.submodules.transport = tr = runtime_module(
+            "starter_transport").StarterTransport(
+                clock_hz=160, general_image=True, combined_image=True,
+                boot_metadata_frame=True)
+    else:
+        tr = SimpleNamespace(**{
+            key: Signal(8 if key in ("byte", "tx_byte") else 1)
+            for key in ("maintenance", "valid", "error", "byte",
+                        "tx_req", "tx_byte", "tx_last", "tx_ack")})
     app = devices.uart
-    m.submodules.route = route = runtime_module("candidate_serial").CandidateSerial(
-        tr, application=app)
+    m.submodules.route = route = (
+        GenesisSerial(tr, app, clock_hz=160) if framed else
+        runtime_module("candidate_serial").CandidateSerial(tr, application=app))
     m.submodules.wire = wire = UartTx(clk_freq=160, baud=10)
     # Test-only observer of the modeled TX pin; not an application RX register.
     m.submodules.observer = observer = UartRx(clk_freq=160, baud=10)
     m.d.comb += [
-        route.maintenance.eq(1), route.ready.eq(~wire.busy & ~wire.done),
+        route.ready.eq(~wire.busy & ~wire.done),
         wire.start.eq(route.tx_start), wire.data.eq(route.tx_data),
         app.wire_busy.eq(wire.busy), app.wire_done.eq(wire.done),
         app.installer_busy.eq(route.application_blocked),
         observer.rx.eq(wire.tx),
     ]
+    if not framed:
+        m.d.comb += route.maintenance.eq(1)
     return route, tr, wire, observer
 
 
