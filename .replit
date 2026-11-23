@@ -235,6 +235,10 @@ args = "mandatory-call-admission-tests"
 task = "workflow.run"
 args = "save-bind-run-browser-tests"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "artix7-sd-tests"
+
 [[workflows.workflow]]
 name = "Church Machine IDE"
 author = "agent"
@@ -1265,6 +1269,17 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 -m pytest tests/server/test_save_bind_run_browser.py -q"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[workflows.workflow]]
+name = "artix7-sd-tests"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 -m pytest -p no:cacheprovider hardware/test_sd_spi.py hardware/test_genesis_sd.py hardware/test_genesis_sd_native.py -q"
 
 [workflows.workflow.metadata]
 isValidation = true

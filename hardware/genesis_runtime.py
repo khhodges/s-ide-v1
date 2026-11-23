@@ -1,7 +1,7 @@
 """Hardware-only Genesis board composition.
 
 This is selected by the real RTL exporter, not a second build entrypoint.
-Only the physical LEDs and application TX/STATUS are mapped. Other CPU MMIO
+LEDs, application TX/STATUS and the approved SPI SDHC interface are mapped. Other CPU MMIO
 hard-fails; staged/static-table service and the legacy debugger remain absent.
 The legacy production profile retains its debugger and upload protocol.
 """
@@ -34,7 +34,8 @@ def elaborate_board(board, platform):
         m.d.comb += [clock.clk_in.eq(board.clk),
                      ClockSignal("sync").eq(clock.clk_out)]
     port = runtime_module("candidate_memory").Port
-    devices = GenesisPeripherals(port("device_mmio"), port_factory=port)
+    devices = GenesisPeripherals(
+        port("device_mmio"), port_factory=port, clock_hz=board.clk_freq)
     leds, app_uart = devices.leds, devices.uart
     runtime = m.submodules.runtime = runtime_module(
         "candidate_core").CandidateRuntimeCoreTop(
@@ -73,9 +74,13 @@ def elaborate_board(board, platform):
         leds.install_error.eq(runtime.admission.install_error),
         leds.catastrophic.eq(runtime.core.fault_catastrophic),
         board.led[0].eq(leds.pins[0]), board.led[1].eq(leds.pins[1]),
+        board.sd_cs_n.eq(devices.sd.cs_n), board.sd_clk.eq(devices.sd.sck),
+        board.sd_mosi.eq(devices.sd.mosi), devices.sd.miso.eq(board.sd_miso),
+        devices.sd.card_present.eq(~board.sd_card_detect_n),
     ]
     board.model_leds = leds
     board.model_uart = app_uart
+    board.model_sd = devices.sd
     board.model_runtime = runtime
     board.model_core = runtime.core
     if board.sim_mode:

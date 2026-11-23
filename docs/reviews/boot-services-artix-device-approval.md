@@ -65,20 +65,19 @@ the selected RTL. Do not confuse byte offsets with word-offset limits.
 | `0x080–0x0FF` | Reserved | M-control is explicitly excluded |
 | `0x100–0x1FF` | Ethernet | Reserved control-register window; detailed interface and board support require verification |
 | `0x200–0x2FF` | HDMI text console | Reserved control-register window; detailed interface and board connection require verification |
-| `0x300–0x33F` | SD | Approved window within the same Artix7 GT; register ABI/controller implementation remains unresolved |
+| `0x300–0x33F` | SD | Same Artix7 GT; SPI SDHC register ABI/local RTL approved; local card-model evidence only, not board qualification |
 | `0x340–0xFFF` | Expansion | Reserved; no implied implementation |
 
 SD is addressed through the existing Artix7 capability, not a separate
 Namespace entry or GT. Its absolute window is `0x40000300–0x4000033F`
 (aligned register word offsets `0xC0–0xCF`). The Artix7 base `0x40000000`
 and inclusive word-offset limit `0x3FF` already enclose it and do not change.
-This reservation does not supply an SD register ABI or implement a controller;
-unimplemented accesses still fault.
-
 The owner subsequently selected SPI-mode SDHC with 512-byte single-block
-reads/writes, no DMA, bounded timeouts and explicit errors. The
+reads/writes, no DMA, bounded timeouts and explicit errors, then approved the
 [exact register/completion/error interface](artix7-sd-register-interface.md)
-is a separate review draft, not yet an implemented or approved numerical ABI.
+and local RTL implementation on 2026-11-23. Its eight implemented registers
+occupy `0x300–0x31F`; `0x320–0x33F` remains reserved and faults.
+Local SPI card-model tests are not physical SD qualification.
 
 The receiver's four addresses remain `0x4000001C`, `0x40000020`,
 `0x40000024`, and `0x40000028`. The last is transaction/commit, not Button.

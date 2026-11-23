@@ -27,7 +27,9 @@ def test_production_export_is_independent_of_whole_image_and_legacy_payloads(mon
                     "fault_boot_binding"} & kwargs.keys()
         assert not {"imageSha256", "expectedBootGuard", "image"} & record.keys()
         top = ChurchWukongXC7A100T(**kwargs)
-        ports = [top.clk, top.rst_n, *top.led, top.uart_tx_pin, top.uart_rx_pin]
+        ports = [top.clk, top.rst_n, *top.led, top.uart_tx_pin, top.uart_rx_pin,
+                 top.sd_cs_n, top.sd_clk, top.sd_mosi, top.sd_miso,
+                 top.sd_card_detect_n]
         text = rtlil.convert(top, ports=ports, name="church_wukong_xc7a100t",
                              emit_src=False)
         hashes.append(hashlib.sha256(text.encode()).hexdigest())

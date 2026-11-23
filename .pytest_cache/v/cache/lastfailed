@@ -1,4 +1,10 @@
 {
   "tests/gates/test_m_bit_device.py::test_other_abstraction_cannot_select_hidden_private_bank": true,
-  "tests/hardware/test_dwrite_acceptance_capture.py::test_unit_binds_all_accepted_inputs[129127226108723331075-999-32767-True-5-None]": true
+  "tests/hardware/test_dwrite_acceptance_capture.py::test_unit_binds_all_accepted_inputs[129127226108723331075-999-32767-True-5-None]": true,
+  "hardware/test_genesis_sd.py::test_abort_during_active_phases_cannot_publish_success[read-remove]": true,
+  "hardware/test_genesis_sd.py::test_abort_during_active_phases_cannot_publish_success[read-reset]": true,
+  "hardware/test_genesis_sd.py::test_abort_during_active_phases_cannot_publish_success[read-global_reset]": true,
+  "hardware/test_genesis_sd.py::test_abort_during_active_phases_cannot_publish_success[write-remove]": true,
+  "hardware/test_genesis_sd.py::test_abort_during_active_phases_cannot_publish_success[write-reset]": true,
+  "hardware/test_genesis_sd.py::test_abort_during_active_phases_cannot_publish_success[write-global_reset]": true
 }

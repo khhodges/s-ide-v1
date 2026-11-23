@@ -1,11 +1,13 @@
-# Artix7 SD register interface — review draft
+# Artix7 SD register interface
 
-**Status: DRAFT — register ABI and RTL implementation not yet approved.**
+**Status: OWNER APPROVED for local RTL implementation and tests, 2026-11-23.**
 
 The owner selected SPI-mode SDHC, 512-byte single-block reads/writes, no DMA,
-bounded timeouts and explicit errors. That direction and the shared Artix7
-window are approved; the numerical interface below is proposed for review.
-No controller is implemented by this document.
+bounded timeouts and explicit errors, then approved this numerical
+register/completion/error contract and local RTL implementation. Synthesis,
+physical constraints, board operation and saved-application changes are not
+authorized by that approval. Local implementation and evidence are recorded
+below; they are not physical qualification.
 
 ## 1. Scope and authority
 
@@ -23,7 +25,7 @@ No controller is implemented by this document.
   software driver copies data and loops over blocks; those methods and saved
   applications are not implemented or changed here.
 
-## 2. Exact register proposal
+## 2. Exact register interface
 
 All accesses are aligned, full 32-bit words. R/W below describe bus direction,
 not new GT permission encodings. Misaligned, reserved, wrong-direction and
@@ -150,7 +152,7 @@ failure, timeout, CRC failure, write rejection or removal clears READY,
 capacity and buffer validity; successful INIT is required before further I/O.
 On failure, no read sector or write success is published.
 
-Proposed fixed bounds, measured by clock enables from the 25 MHz domain:
+Approved fixed bounds, measured by clock enables from the 25 MHz domain:
 INIT total 1,000 ms; individual command-response wait 100 ms; read-data token
 250 ms; write-busy release 1,000 ms; READ/WRITE total 1,500 ms; SYNC total
 1,000 ms. Nested waits cannot extend their enclosing total. These are support
@@ -197,13 +199,55 @@ The driver polls, yields and returns through existing scheduling rules.
 An SD wait does not renew, disable or exempt SYSTEM from the watchdog.
 No new completion interrupt or hidden authority is introduced.
 
-After ABI approval, local tests must cover address/direction/GT bounds,
+Local tests must cover address/direction/GT bounds,
 all command transitions, parameter latching, sticky results, byte order,
 128-word limits, no partial read exposure, no stale write replay, CRC and
 status failures, each timeout, reset/removal in each phase and no DMA writes.
 Native core tests must prove actual device requests and buffer transfers, not
 only capability construction. SPI card-model tests precede synthesis or
 physical testing; model passes are not card/board qualification.
+
+## 7. Local implementation and verification
+
+The Genesis runtime now connects the eight registers through its shared
+Artix7 peripheral router. `GenesisSD` owns the private sector buffer,
+`SDHCProtocol` executes the checked card protocol, and `SDSPIByte` implements
+mode-0, MSB-first wire timing with the approved production dividers.
+No application-RAM/DMA port is present.
+
+The independent SPI-pin card model checks command CRCs, supplies checked CSD
+and sectors, verifies write CRCs and retains sectors for subsequent reads.
+It is test-only and is never a fallback for absent physical media.
+
+The focused local suite passed 56 tests, including:
+
+- Native V2 core initialization, all 128 word writes, card transfer, readback,
+  and permission/bounds/reserved-address denials through one Artix7 GT.
+- Production 128/4 divider timing, accepted-byte latching and CRC vectors.
+- Sector byte order, exhaustion/rewind, incomplete/stale write refusal,
+  sticky results, reported write protection and detected-capacity bounds.
+- Unsupported cards, command/CSD/data CRC and card-status failures, command,
+  token, busy and whole-operation deadlines.
+- Reset, removal and whole-image/controller reset during startup, command
+  initialization, read token/data/CRC, write data/response/busy and Sync waits.
+- Idle removal retaining an old result while invalidating media/buffer state,
+  and reinsertion requiring a new INIT.
+
+The native fixture preloads disposable image RAM and supplies its verified
+precondition; it does not itself perform a CSI3 upload. Its harness drives only
+SPI card pins and startup metadata. The core, not the harness, issues every
+MMIO command and buffer access.
+
+Seventeen existing regression checks also passed (313.63 seconds): LED and
+application-UART behavior/native denials, the production-top two-image
+installation/execution/M-read and failed-replacement proof, and identical
+production RTL export across different software inputs. The export comparison
+includes the new logical SD ports; it is not vendor synthesis or timing proof.
+
+Genesis exposes logical CS, CLK, MOSI, MISO and active-low card-detect ports.
+Package-pin constraints, board timing, resource fit, actual card behavior and
+power-interruption durability remain unqualified. No vendor synthesis,
+programming, physical SD writes or saved-application changes were performed.
 
 References: [approved MMIO map](boot-services-artix-device-approval.md),
 [board/controller proposal](../phase-2/wukong-v3-sd-ethernet-plan.md),

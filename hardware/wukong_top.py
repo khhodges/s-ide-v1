@@ -541,6 +541,12 @@ class ChurchWukongXC7A100T(Elaboratable):
         self.rst_n        = Signal(init=1)  # Active-low button   (M6) — constrained, reserved
         self.uart_tx_pin  = Signal(init=1)  # UART TX (E3) — idles HIGH
         self.uart_rx_pin  = Signal(init=1)  # UART RX (F3) — idles HIGH; step/run/halt/bp cmds
+        # Genesis SD logical ports. Physical constraints require separate review.
+        self.sd_cs_n = Signal(init=1)
+        self.sd_clk = Signal()
+        self.sd_mosi = Signal(init=1)
+        self.sd_miso = Signal(init=1)
+        self.sd_card_detect_n = Signal(init=1)
         # Test-only input. It is ignored in hardware builds (sim_mode=False)
         # and lets the full-top UART regression exercise the real fault capture
         # and recovery sequencer without corrupting production boot memory.

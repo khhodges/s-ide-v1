@@ -113,7 +113,9 @@ are reserved without implying implementation. The owner then directed that SD
 be added in the reserved expansion area and approved byte offsets `0x300–0x33F`
 for its window. On 2026-11-23 the owner selected SPI-mode SDHC with 512-byte
 single-block reads/writes, no DMA, bounded timeouts and explicit errors.
-The exact register/completion/error ABI still requires review before RTL.
+The owner then approved the exact register/completion/error contract and local
+RTL implementation. That approval does not authorize synthesis, physical-board
+operation, pin-constraint adoption or saved-application changes.
 Taxi I/O is not a
 hardware device; Taxi is an isolated software/simulator demonstration. The
 Button device is distinct from physical maintenance authorization.
@@ -125,8 +127,8 @@ or SD-specific GT.
 to the Artix7 gt.”
 
 **How to apply:** Keep the existing Artix7 extent and address SD through its
-approved subrange. Do not interpret this grouping instruction as approval of
-an unspecified SD register ABI or as evidence that the controller works.
+approved subrange. The subsequent explicit register-contract approval permits
+local RTL/tests, not claims of physical controller qualification.
 
 **Why:** The Artix7 V1 device set was already owner-approved; SD is a subsequent
 explicit addition and should consume reserved expansion rather than silently
@@ -134,10 +136,9 @@ rewrite V1 offsets. Taxi's name refers to a software demonstration, not a board
 peripheral.
 
 **How to apply:** Keep the V1 assignments fixed, use the approved SD subrange
-and selected SPI SDHC direction, and obtain review of the exact register ABI
-before RTL. Controller selection is not register-map approval or physical
-programming permission. Do not treat the connected card as implemented or
-qualified hardware.
+and selected SPI SDHC direction. Apply the subsequently approved register
+contract, without extending it silently. Controller/ABI/local-RTL approval
+is not physical programming permission or proof about the connected card.
 
 **Owner's testing-first scope (2026-11-21):** testing the architecture is the
 only objective at this stage. Avoid work that blocks or could block progress;
@@ -192,6 +193,17 @@ correcting the fixture, without changing RTL, allowed native execution to pass.
 **How to apply:** Capture the first fault's instruction/address, capability
 state and device bus activity together. An empty bus trace does not establish
 that the device decoder rejected an operation.
+
+For stateful/non-idempotent MMIO, retain the ordered accepted-request history,
+not just the last faulting address.
+
+**Why:** A native polling fixture reissued an already accepted command because
+its loop returned to the command write; the peripheral correctly refused it.
+Only the request history distinguished software reissue from initial rejection.
+
+**How to apply:** Include read/write direction and command payload through the
+first fault. Diagnose control flow before relaxing a controller's busy/result
+guards; component passes alone do not establish native request sequencing.
 
 **Blocker reporting rule (owner, 2026-11-22):** explain each hidden dependency
 separately and state its consequence for progress.

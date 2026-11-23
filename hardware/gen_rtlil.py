@@ -463,6 +463,9 @@ def generate_rtlil_wukong(output_dir="build", *, profile=None):
         + list(top.led)
         + [top.uart_tx_pin, top.uart_rx_pin]
     )
+    if top.genesis_runtime:
+        ports += [top.sd_cs_n, top.sd_clk, top.sd_mosi, top.sd_miso,
+                  top.sd_card_detect_n]
 
     print(f"  [gen_rtlil] Starting convert() at {time.strftime('%H:%M:%S')} — shape cache + gc disabled")
     sys.stdout.flush()
