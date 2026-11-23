@@ -110,6 +110,24 @@ unsolicited events cannot confirm START. Correlation IDs are not authorization
 or cross-reset freshness gates. Finish already-started output frames on reset.
 Do not switch the active bridge before matching FPGA framing is available.
 
+The owner approved receive-boundary rules only on 2026-11-22: QUERY, START,
+FINISH and ABORT act only after exact valid frame closure. START retains
+READY/epoch/initialization checks; FINISH success means verified READY; ABORT
+remains installation abort, not a running-software halt.
+
+**Why:** A header-triggered action would precede detection of a malformed
+outer frame. Whole-image buffering would defeat the approved streaming path.
+
+**How to apply:** BEGIN is the explicit provisional exception: a validated
+header plus lifecycle acceptance may stop old execution, advance the epoch
+and stream metadata/digest/the exact image into held installation RAM before
+closure. A later error leaves execution stopped with no rollback. Require
+exact closure, separate FINISH verification and separate START. Preserve the
+two-second inter-byte gap timeout, explicit overflow failure, and retained
+request/command/epoch outcome attribution. Decoder-error recovery is undecided;
+this rules approval authorizes neither a recovery mechanism nor RX implementation,
+tests or active protocol cutover. Do not add another authorization gate.
+
 The owner agreed to text-console HDMI first and requires the full Namespace
 to be tested after each device abstraction is added, one device at a time.
 

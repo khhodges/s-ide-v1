@@ -1,17 +1,4 @@
 {
   "tests/gates/test_m_bit_device.py::test_other_abstraction_cannot_select_hidden_private_bank": true,
-  "tests/hardware/test_dwrite_acceptance_capture.py::test_unit_binds_all_accepted_inputs[129127226108723331075-999-32767-True-5-None]": true,
-  "hardware/test_boot_rom_no_false_halt.py::test_consecutive_switch_fault_stays_on_first_issuer": true,
-  "hardware/test_boot_rom_no_false_halt.py::test_successful_switch_retires_once_then_advances": true,
-  "hardware/test_boot_rom_no_false_halt.py::test_delayed_fault_retires_on_issuing_instruction[call-permission]": true,
-  "hardware/test_boot_rom_no_false_halt.py::test_delayed_fault_retires_on_issuing_instruction[switch-missing-m]": true,
-  "hardware/test_boot_rom_no_false_halt.py::test_delayed_fault_retires_on_issuing_instruction[change-permission]": true,
-  "hardware/test_boot_rom_no_false_halt.py::test_turing_arithmetic_register_and_immediate_forms": true,
-  "hardware/test_boot_rom_no_false_halt.py::test_nested_call_return_without_boot_special_case": true,
-  "hardware/test_boot_rom_no_false_halt.py::test_saved_pc_three_never_bypasses_core_cload[False]": true,
-  "hardware/test_boot_rom_no_false_halt.py::test_saved_pc_three_never_bypasses_core_cload[True]": true,
-  "hardware/test_boot_rom_no_false_halt.py::test_three_instruction_boot_root_return_is_underflow": true,
-  "tests/hardware/test_boot_rom_no_false_halt.py::TestFaultHaltRtlSource::test_fault_halt_sets_step_mode": true,
-  "tests/hardware/test_boot_rom_no_false_halt.py::TestBridgeSentinelHaltOrdering::test_halt_byte_sent_after_sentinel_consumed": true,
-  "tests/hardware/test_boot_rom_no_false_halt.py::TestBridgeSentinelHaltOrdering::test_snapshot_gate_armed_after_halt_on_sentinel": true
+  "tests/hardware/test_dwrite_acceptance_capture.py::test_unit_binds_all_accepted_inputs[129127226108723331075-999-32767-True-5-None]": true
 }
