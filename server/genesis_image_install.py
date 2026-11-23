@@ -22,12 +22,16 @@ def register(app, backend):
         try:
             if action == "install":
                 raw = base64.b64decode(data.get("source_image_base64", ""), validate=True)
-                prepared = image_metadata(raw)
+                prepared = image_metadata(raw, namespace_base=data.get("namespace_base", 0))
             else:
                 saved = backend._wukong_genesis_ready
                 if not saved:
                     raise ValueError("No Genesis image is confirmed READY; install one first")
                 raw, prepared = saved["raw"], saved["prepared"]
+                if ("namespace_base" in data and
+                        data["namespace_base"] != prepared["namespace_base"]):
+                    raise ValueError(
+                        "Selected Genesis root Namespace changed; install that root before START")
             claimed = data.get("artifact_sha256")
             if claimed != prepared["artifact_sha256"]:
                 raise ValueError("Select the exact image digest for this Genesis command")
@@ -56,6 +60,7 @@ def register(app, backend):
             command = dict(
                 cmd="u", protocol=PROTOCOL, action=action,
                 id=command_id, data=base64.b64encode(raw).decode("ascii"),
+                namespace_base=prepared["namespace_base"],
                 **target, **identity, target_device_uid=target["device_uid"],
                 target_session_id=target["bridge_session"])
             if action == "start":

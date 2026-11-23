@@ -13,7 +13,7 @@ def execute(data, ser, *, timeout=15.0):
     if action not in ("install", "start"):
         raise ValueError("Unsupported Genesis action")
     raw = base64.b64decode(data.get("data", ""), validate=True)
-    metadata = image_metadata(raw)
+    metadata = image_metadata(raw, namespace_base=data.get("namespace_base", 0))
     for key in ("artifact_sha256", "artifact_size", "artifact_identity"):
         if data.get(key) != metadata[key]:
             raise ValueError("Genesis command does not match its exact image")

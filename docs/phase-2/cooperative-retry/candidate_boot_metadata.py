@@ -62,7 +62,10 @@ class CandidateBootMetadata(Elaboratable):
         root_seal, thread_seal = Signal(32), Signal(32)
         slots = words[0][10:23]
         table_words = Signal(16)
-        expected_table_offset = Signal(16)
+        expected_table_offset = Signal(32)
+        extent_words = Signal(32)
+        extent_end = Signal(35)
+        table_start = Signal(35)
         thread_base = Signal(32)
         thread_end = Signal(35)
         root_end = Signal(35)
@@ -78,7 +81,10 @@ class CandidateBootMetadata(Elaboratable):
                           (self.image_epoch == self.bound_epoch) & ~self.start),
             self.fault.eq(self.error != 0),
             table_words.eq(slots << 2),
-            expected_table_offset.eq(Const(self.IMAGE_WORDS, 16) - table_words),
+            extent_words.eq(Const(1, 32) << (words[0][23:27] + 13)),
+            extent_end.eq(root[32:64] + (extent_words << 2)),
+            expected_table_offset.eq(extent_words - table_words),
+            table_start.eq(root[32:64] + (expected_table_offset << 2)),
             root_end.eq(root[32:64] + ((root[64:85] + 1) << 2)),
             thread_base.eq(words[20] << 2),
             thread_end.eq(thread_base + ((words[21][:21] + 1) << 2)),
@@ -88,13 +94,13 @@ class CandidateBootMetadata(Elaboratable):
             p.wdata.eq(0),
         ]
         with m.If(index < self.HEADER_WORDS):
-            m.d.comb += p.address.eq(index << 2)
+            m.d.comb += p.address.eq(root[32:64] + (index << 2))
         with m.Elif(index < 20):
             m.d.comb += p.address.eq(
-                self.ROOT_DESCRIPTOR_BYTE + ((index - 16) << 2))
+                extent_end - 16 + ((index - 16) << 2))
         with m.Elif(index < 24):
             m.d.comb += p.address.eq(
-                self.THREAD_DESCRIPTOR_BYTE + ((index - 20) << 2))
+                extent_end - 32 + ((index - 20) << 2))
         with m.Else():
             m.d.comb += p.address.eq(thread_base)
 
@@ -122,7 +128,8 @@ class CandidateBootMetadata(Elaboratable):
                 (self.namespace[:16] != 0) |
                 (self.namespace[25:27] != 1) |
                 (self.namespace[16:25] == 511) |
-                (self.namespace[32:64] != 0) |
+                (self.namespace[32:34] != 0) |
+                (self.namespace[32:64] > ALLOCATION_BYTES - self.HEADER_WORDS * 4) |
                 ((self.thread_gt & 0xfe00ffff) != 0x02000001) |
                 (self.thread_gt[16:25] == 511)
             ):
@@ -169,17 +176,19 @@ class CandidateBootMetadata(Elaboratable):
                         reserved_nonzero = reserved_nonzero | (words[header_index] != 0)
                     with m.If(
                         (header[27:32] != 31) |
-                        (header[23:27] != 2) |
+                        (header[23:27] > 9) |
+                        (extent_end > ALLOCATION_BYTES) |
                         (header[8:10] != 1) |
                         (header[:8] != 0) |
                         (words[1] != NAMESPACE_HEADER_V2_TAG) |
-                        (words[2] != 0) |
+                        (words[2] != root[32:64]) |
                         (words[3] != expected_table_offset) |
                         (slots < 2) |
+                        (table_words + self.HEADER_WORDS > extent_words) |
                         (expected_table_offset < self.HEADER_WORDS) |
                         (words[4][:2] != 0) |
-                        (words[4] < self.HEADER_WORDS * 4) |
-                        (words[4] >= (words[3] << 2)) |
+                        (words[4] < root[32:64] + self.HEADER_WORDS * 4) |
+                        (words[4] >= table_start) |
                         (words[5] != 6) |
                         reserved_nonzero
                     ):
@@ -193,9 +202,8 @@ class CandidateBootMetadata(Elaboratable):
                     with m.Elif(
                         (root[:16] != 0) | (root[25:27] != 1) |
                         (root[16:25] == 511) |
-                        (root[32:64] != 0) |
                         (root[64:96] != words[17]) |
-                        (words[16] != 0) |
+                        (words[16] != root[32:64] >> 2) |
                         (words[17][21:30] != root[16:25]) |
                         (words[17][:21] != table_words - 1) |
                         words[17][31] |
@@ -208,9 +216,9 @@ class CandidateBootMetadata(Elaboratable):
                         root[95] |
                         (root_end > ALLOCATION_BYTES) |
                         words[21][31] |
-                        (words[20] < self.HEADER_WORDS) |
-                        (words[20] >= words[3]) |
-                        (thread_end > (words[3] << 2))
+                        (words[20] < (root[32:64] >> 2) + self.HEADER_WORDS) |
+                        (words[20] >= (table_start >> 2)) |
+                        (thread_end > table_start)
                     ):
                         fail(self.BOUNDS)
                     with m.Else():

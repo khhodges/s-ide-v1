@@ -553,6 +553,7 @@ class ChurchCore(Elaboratable):
         runtime_namespace = Signal(96)
         runtime_thread = Signal(96)
         runtime_epoch = Signal(32)
+        runtime_namespace_extent = Signal(32)
         if self.runtime_fault_recovery:
             runtime_words = Array(Signal(32, name=f"started_boot_word_{i}")
                                   for i in range(9))
@@ -568,6 +569,7 @@ class ChurchCore(Elaboratable):
                 fault_entry.binding_namespace.eq(runtime_namespace),
                 fault_entry.binding_thread.eq(runtime_thread),
                 fault_entry.binding_thread_words.eq(runtime_thread[64:85] + 1),
+                fault_entry.binding_namespace_extent_words.eq(runtime_namespace_extent),
                 fault_entry.binding_epoch.eq(runtime_epoch),
                 fault_entry.image_epoch.eq(self.runtime_boot_image_epoch),
                 *[fault_entry.binding_words[i].eq(runtime_words[i]) for i in range(9)],
@@ -706,6 +708,8 @@ class ChurchCore(Elaboratable):
                         ]
                 with m.Elif(namespace_commit):
                     m.d.sync += self.boot_namespace_admitted.eq(1)
+                    if self.runtime_namespace_v2:
+                        m.d.sync += runtime_namespace_extent.eq(reader.namespace_extent_words)
                 with m.If(thread.fault):
                     m.d.sync += [
                         namespace_error.eq(thread.fault_type),
@@ -771,6 +775,7 @@ class ChurchCore(Elaboratable):
                     if self.runtime_boot:
                         m.d.sync += [
                             runtime_namespace.eq(self.runtime_boot_namespace),
+                            runtime_namespace_extent.eq(0),
                             runtime_thread.eq(self.runtime_boot_thread),
                             runtime_epoch.eq(self.runtime_boot_binding_epoch),
                         ]

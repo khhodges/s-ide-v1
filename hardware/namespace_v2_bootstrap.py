@@ -42,7 +42,7 @@ class NamespaceV2Bootstrap(Elaboratable):
                 (self.binding_epoch == epoch))
         m.d.comb += [
             extent.eq(Const(1, 32) << (words[0][23:27] + 13)),
-            extent_end.eq(extent << 2),
+            extent_end.eq(root[32:64] + (extent << 2)),
             table_words.eq(words[0][10:23] << 2),
             table_offset.eq(extent - table_words),
             self.valid.eq(accepted & live),
@@ -72,14 +72,15 @@ class NamespaceV2Bootstrap(Elaboratable):
                     fail(6)
                 with m.Elif((root[:16] != 0) | (root[25:27] != 1) |
                             (root[16:25] == 511) | root[95] |
-                            (root[32:64] != 0)):
+                            (root[32:34] != 0) |
+                            (root[32:64] > self.capacity_words * 4 - 64)):
                     fail(2)
                 with m.Else():
                     m.next = "READ"
             with m.State("READ"):
                 m.d.comb += self.mem_rd_en.eq(live)
                 with m.If(index < 16):
-                    m.d.comb += self.mem_addr.eq(index << 2)
+                    m.d.comb += self.mem_addr.eq(root[32:64] + (index << 2))
                 with m.Else():
                     m.d.comb += self.mem_addr.eq(
                         extent_end - 16 + ((index - 16) << 2))
@@ -106,11 +107,13 @@ class NamespaceV2Bootstrap(Elaboratable):
                     (words[0][27:32] != 31) | (words[0][8:10] != 1) |
                     (words[0][:8] != 0) | (words[0][23:27] > 9) |
                     (extent > self.capacity_words) |
+                    (extent_end > self.capacity_words * 4) |
                     (words[0][10:23] < 2) | (table_words + 16 > extent) |
-                    (words[1] != NAMESPACE_HEADER_V2_TAG) | (words[2] != 0) |
+                    (words[1] != NAMESPACE_HEADER_V2_TAG) |
+                    (words[2] != root[32:64]) |
                     (words[3] != table_offset) | (words[5] != 6) | reserved |
-                    (words[4][:2] != 0) | (words[4] < 64) |
-                    (words[4] >= (table_offset << 2))
+                    (words[4][:2] != 0) | (words[4] < root[32:64] + 64) |
+                    (words[4] >= root[32:64] + (table_offset << 2))
                 ):
                     fail(1)
                 with m.Else():
@@ -120,7 +123,7 @@ class NamespaceV2Bootstrap(Elaboratable):
                 with m.If(~live):
                     fail(6)
                 with m.Elif(
-                    (words[16] != 0) | (words[17] != root[64:96]) |
+                    (words[16] != root[32:64] >> 2) | (words[17] != root[64:96]) |
                     (words[17][21:30] != root[16:25]) |
                     (words[17][:21] != table_words - 1) | words[17][31]
                 ):

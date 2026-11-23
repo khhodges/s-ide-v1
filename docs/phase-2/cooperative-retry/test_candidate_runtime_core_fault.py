@@ -20,6 +20,7 @@ from test_candidate_runtime_core_boot import _runtime_core_image
 @pytest.mark.parametrize("case", [
     "relocated_32k", "full_128k", "cancel_activation",
     "v2_256", "v2_512", "v2_cancel_activation",
+    "v2_small", "v2_relocated", "v2_relocated_cancel_activation",
 ])
 def test_runtime_core_fault_continuation(case):
     memory = module("candidate_memory")
@@ -28,13 +29,19 @@ def test_runtime_core_fault_continuation(case):
     if v2:
         import struct
         from hardware.test_genesis_runtime_image import image
-        from candidate_test_support import derive_v2_boot_metadata
+        from shared.genesis_image import image_metadata
 
         boot_words = 512 if case == "v2_512" else 256
-        raw = image(thread_words=boot_words)
+        ns_base = 32768 if "relocated" in case else 0
+        ns_words = 8192 if ("relocated" in case or case == "v2_small") else 32768
+        raw = image(thread_words=boot_words, namespace_base=ns_base,
+                    namespace_words=ns_words)
         words = list(struct.unpack("<32768I", raw))
-        root, _, thread = derive_v2_boot_metadata(raw)
-        ns_base, boot_base, entry_base = 0, 64, words[4]
+        prepared = image_metadata(raw, namespace_base=ns_base)
+        root = int(prepared["boot_namespace"], 16)
+        boot_base, entry_base = ns_base + 64, words[ns_base // 4 + 4]
+        thread = (prepared["boot_thread_gt"] | boot_base << 32 |
+                  words[ns_base // 4 + ns_words - 7] << 64)
         egt = words[entry_base // 4 + 255]
     else:
         (words, root, thread, ns_base, boot_base, boot_words,
@@ -46,7 +53,8 @@ def test_runtime_core_fault_continuation(case):
     caps, source_caps = boot_words - 12, source_words - 12
 
     def descriptor(slot, base, authority):
-        i = len(words) - (slot + 1) * 4 if v2 else ns_base // 4 + slot * 4
+        i = (ns_base // 4 + ns_words - (slot + 1) * 4 if v2
+             else ns_base // 4 + slot * 4)
         words[i:i + 4] = [base // 4, authority, integrity32(base // 4, authority), 0]
 
     descriptor(4, source_base, source_auth)
@@ -151,7 +159,7 @@ def test_runtime_core_fault_continuation(case):
         snapshot, frame_addresses = {}, ()
         recovery_start = None
         source_namespace = None
-        source_descriptor = (memory.ALLOCATION_BYTES - 5 * 16 if v2
+        source_descriptor = (ns_base + ns_words * 4 - 5 * 16 if v2
                              else ns_base + 4 * 16)
         source_authority_address = source_descriptor + 4
 
@@ -211,7 +219,18 @@ def test_runtime_core_fault_continuation(case):
                 pc = ctx.get(core.retire_nia)
                 if ctx.get(core.retire_fault_valid):
                     assert not fault_seen, (case, cycle, ctx.get(core.fault), retired)
-                    assert pc == source_code + 4
+                    assert pc == source_code + 4, {
+                        "case": case, "cycle": cycle, "pc": hex(pc),
+                        "fault": ctx.get(core.fault),
+                        "boot_state": ctx.get(core.boot_state),
+                        "namespace_stage": ctx.get(core.boot_namespace_admitted),
+                        "thread_stage": ctx.get(core.boot_thread_validated),
+                        "activation_stage": ctx.get(core.boot_thread_activated),
+                        "boot_fault_slot": ctx.get(core.boot_fault_slot),
+                        "cr15": [hex(ctx.get(w)) for w in core.debug_cr_words[15]],
+                        "cr12": [hex(ctx.get(w)) for w in core.debug_cr_words[12]],
+                        "retired": retired,
+                    }
                     assert ctx.get(core.fault) == FaultType.INVALID_OP
                     assert ctx.get(core.active_thread_slot) == 4
                     assert ctx.get(core.active_thread_base) == source_base
@@ -296,8 +315,8 @@ def test_runtime_core_fault_continuation(case):
         locations = set(frame_addresses)
         locations.update(range(ns_base, ns_base + (64 if v2 else 48), 4))
         if v2:
-            locations.update(range(memory.ALLOCATION_BYTES - 32,
-                                   memory.ALLOCATION_BYTES, 4))
+            locations.update(range(ns_base + ns_words * 4 - 32,
+                                   ns_base + ns_words * 4, 4))
         locations.update(range(source_descriptor, source_descriptor + 16, 4))
         locations.update(address for address, _ in recovery)
         for address in sorted(locations):

@@ -16,17 +16,20 @@ from shared.genesis_framing import Frame, encode
 from shared.namespace_header import encode_namespace_header
 
 
-def image(value=37, version=7, thread_words=256):
+def image(value=37, version=7, thread_words=256, *,
+          namespace_base=0, namespace_words=32768):
     words = [0] * 32768
-    slots, thread_at, entry_at = 256, 16, 4096
-    words[:16] = encode_namespace_header(0, len(words), slots, entry_at * 4)
+    base = namespace_base // 4
+    slots, thread_at, entry_at = 256, base + 16, base + 4096
+    words[base:base + 16] = encode_namespace_header(
+        namespace_base, namespace_words, slots, entry_at * 4)
     root_auth = version << 21 | (slots * 4 - 1)
     thread_auth = (version + 4) << 21 | (thread_words - 1)
     egt = 0x4a000006 | (version + 16) << 16
     for slot, location, authority in (
-            (0, 0, root_auth), (1, thread_at, thread_auth),
+            (0, base, root_auth), (1, thread_at, thread_auth),
             (6, entry_at, (version + 16) << 21 | 255)):
-        at = len(words) - (slot + 1) * 4
+        at = base + namespace_words - (slot + 1) * 4
         words[at:at + 4] = [
             location, authority, integrity32(location, authority), 0]
     caps = thread_words - 12
@@ -75,9 +78,9 @@ def test_actual_production_top_accepts_two_images_and_rejects_bad_replacement():
             # Bounded header replay, reply snapshot and byte-level serialization.
             await ctx.tick().repeat(100)
 
-        async def installed(raw, epoch, corrupt=False):
+        async def installed(raw, epoch, corrupt=False, *, namespace_base=0):
             nonlocal request_id
-            metadata = image_metadata(raw)
+            metadata = image_metadata(raw, namespace_base=namespace_base)
             # Let the running core observe replacement/reset first. Clock
             # pausing is a simulation speedup only once the core is held.
             request_id += 1
@@ -132,8 +135,23 @@ def test_actual_production_top_accepts_two_images_and_rejects_bad_replacement():
             await command(3, epoch)
             assert ctx.get(ctl.state) == ctl.RUNNING
 
-        for epoch, value, version, size in ((1, 37, 7, 256), (2, 81, 19, 512)):
-            await installed(image(value, version, size), epoch)
+        for epoch, value, version, size, base in (
+                (1, 37, 7, 256, 0), (2, 81, 19, 512, 65536)):
+            # Both independently sized Namespaces coexist in each image, with
+            # a 32 KiB gap available for independent objects. Select each root
+            # through controller metadata, not a fixed-half hardware profile.
+            raw = image(value, version, size, namespace_base=base,
+                        namespace_words=16384 if base else 8192)
+            words = list(struct.unpack("<32768I", raw))
+            if base:
+                other = list(struct.unpack("<32768I", image(namespace_words=8192)))
+                words[:8192] = other[:8192]
+            else:
+                other = list(struct.unpack("<32768I", image(
+                    80, 18, 512, namespace_base=65536, namespace_words=16384)))
+                words[16384:] = other[16384:]
+            words[8192:8196] = [0xabcdef12, 0x11223344, 0x55667788, epoch]
+            await installed(struct.pack("<32768I", *words), epoch, namespace_base=base)
             for _ in range(1800):
                 assert not ctx.get(core.fault_valid), (
                     ctx.get(core.imem_addr), ctx.get(core.fault))

@@ -18,21 +18,26 @@ from shared.genesis_image import image_metadata
 
 @pytest.mark.parametrize("case", [
     "low", "high", "corrupt_descriptor", "wrong_identity", "boot_overlap",
-    "header_overlap", "table_overlap", "epoch_loss", "denied_write",
+    "header_overlap", "table_overlap", "epoch_loss", "denied_write", "bad_extent",
 ])
-def test_v2_fault_entry_uses_tail_descriptors_and_preserves_continuation(case):
-    raw = image(thread_words=512 if case == "high" else 256)
+@pytest.mark.parametrize("ns_base,ns_words", [(0, 32768), (0, 8192), (32768, 8192)])
+def test_v2_fault_entry_uses_tail_descriptors_and_preserves_continuation(case, ns_base, ns_words):
+    raw = image(thread_words=512 if case == "high" else 256,
+                namespace_base=ns_base, namespace_words=ns_words)
     words = list(struct.unpack("<32768I", raw))
+    end = ns_base // 4 + ns_words
     count = 512 if case == "high" else 256
-    base = 0x18000 if case in ("high", "header_overlap") else 64
-    if base != 64:
-        words[base // 4:base // 4 + count] = words[16:16 + count]
-        words[-8] = base // 4
-        words[-6] = integrity32(words[-8], words[-7])
-    prepared = image_metadata(struct.pack("<32768I", *words))
+    base = (ns_base + ns_words * 2 if case in ("high", "header_overlap")
+            else ns_base + 64)
+    if base != ns_base + 64:
+        start = ns_base // 4 + 16
+        words[base // 4:base // 4 + count] = words[start:start + count]
+        words[end - 8] = base // 4
+        words[end - 6] = integrity32(words[end - 8], words[end - 7])
+    prepared = image_metadata(struct.pack("<32768I", *words), namespace_base=ns_base)
     root = int(prepared["boot_namespace"], 16)
-    target = prepared["boot_thread_gt"] | base << 32 | words[-7] << 64
-    binding_words = [*words[-4:], *words[-8:-4], words[base // 4]]
+    target = prepared["boot_thread_gt"] | base << 32 | words[end - 7] << 64
+    binding_words = [*words[end - 4:end], *words[end - 8:end - 4], words[base // 4]]
     source, source_count, source_gt = 0x12000, 256, 0x020b0004
     source_caps = source_count - 12
     caps = count - 12
@@ -41,7 +46,7 @@ def test_v2_fault_entry_uses_tail_descriptors_and_preserves_continuation(case):
     original = tuple(words)
     # Post-admission corruption, never endorsed as a normal memory writer.
     if case == "corrupt_descriptor":
-        words[-2] ^= 1
+        words[end - 2] ^= 1
 
     m = Module()
     memory = runtime_module("candidate_memory")
@@ -71,13 +76,14 @@ def test_v2_fault_entry_uses_tail_descriptors_and_preserves_continuation(case):
         ctx.set(ctl.binding_namespace, root)
         ctx.set(ctl.binding_thread, target ^ (1 if case == "wrong_identity" else 0))
         ctx.set(ctl.binding_thread_words, count)
+        ctx.set(ctl.binding_namespace_extent_words, ns_words + (case == "bad_extent"))
         ctx.set(ctl.binding_epoch, 9)
         ctx.set(ctl.image_epoch, 9)
         for signal, value in zip(ctl.binding_words, binding_words):
             ctx.set(signal, value)
         source_base = {
-            "boot_overlap": base, "header_overlap": 0,
-            "table_overlap": 131072 - 4096,
+            "boot_overlap": base, "header_overlap": ns_base,
+            "table_overlap": end * 4 - 4096,
         }.get(case, source)
         ctx.set(ctl.thread, source_gt | source_base << 32 | (
             11 << 21 | (source_count - 1)) << 64)
@@ -95,6 +101,7 @@ def test_v2_fault_entry_uses_tail_descriptors_and_preserves_continuation(case):
         # Accepted metadata must not follow later changes of its data inputs.
         ctx.set(ctl.binding_namespace, 0)
         ctx.set(ctl.binding_thread, 0)
+        ctx.set(ctl.binding_namespace_extent_words, 0)
         for signal in ctl.binding_words:
             ctx.set(signal, 0)
         for _ in range(260):
@@ -120,8 +127,8 @@ def test_v2_fault_entry_uses_tail_descriptors_and_preserves_continuation(case):
         assert bool(ctx.get(ctl.catastrophic)) != success
         if success:
             assert reads[:9] == [
-                *range(131072 - 16, 131072, 4),
-                *range(131072 - 32, 131072 - 16, 4), base]
+                *range(end * 4 - 16, end * 4, 4),
+                *range(end * 4 - 32, end * 4 - 16, 4), base]
             assert commits[0] == (base + (caps + 1) * 4, source_gt)
             assert commits[1] == (base + (caps + 2) * 4, root & 0xffffffff)
             assert ctx.get(ctl.bound_namespace) == root
@@ -139,13 +146,13 @@ def test_v2_fault_entry_uses_tail_descriptors_and_preserves_continuation(case):
         changed = dict(commits)
         for address in [base + 68, *range(base + (caps - 2) * 4,
                                         base + (caps + 1) * 4, 4),
-                        *range(131072 - 32, 131072, 4)]:
+                        *range(end * 4 - 32, end * 4, 4)]:
             ctx.set(mem.inspect.read, 1)
             ctx.set(mem.inspect.address, address)
             await ctx.tick()
             assert ctx.get(mem.inspect.rvalid) and not ctx.get(mem.inspect.rerror)
             expected = original[address // 4]
-            if case == "corrupt_descriptor" and address == 131072 - 8:
+            if case == "corrupt_descriptor" and address == end * 4 - 8:
                 expected ^= 1
             assert address not in changed
             assert ctx.get(mem.inspect.rdata) == expected

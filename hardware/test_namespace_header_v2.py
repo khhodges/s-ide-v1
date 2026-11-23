@@ -167,7 +167,7 @@ def test_header_encoder_rejects_entry_in_tail_table_at_either_base(base):
 
 
 @pytest.mark.parametrize("base", (0x10000, 0x10004))
-def test_placed_header_does_not_relax_base_zero_reset_admission(base):
+def test_placed_header_reads_only_controller_selected_base(base):
     from amaranth.sim import Simulator
     from hardware.namespace_v2_bootstrap import NamespaceV2Bootstrap
 
@@ -186,15 +186,13 @@ def test_placed_header_does_not_relax_base_zero_reset_admission(base):
         ctx.set(dut.start, 1)
         await ctx.tick()
         ctx.set(dut.start, 0)
-        faulted = False
         for _ in range(6):
-            assert not ctx.get(dut.mem_rd_en)
             assert not ctx.get(dut.valid)
-            if ctx.get(dut.fault):
-                assert ctx.get(dut.error) == 2  # Existing root-binding rejection.
-                faulted = True
+            assert not ctx.get(dut.fault)
+            if ctx.get(dut.mem_rd_en):
+                assert ctx.get(dut.mem_addr) == base
             await ctx.tick()
-        assert faulted
+        assert ctx.get(dut.mem_rd_en)
 
     sim.add_testbench(bench)
     sim.run()

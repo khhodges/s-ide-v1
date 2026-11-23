@@ -151,6 +151,7 @@ class FaultEntry(Elaboratable):
         self.binding_namespace = Signal(96)
         self.binding_thread = Signal(96)
         self.binding_thread_words = Signal(32)
+        self.binding_namespace_extent_words = Signal(32)
         self.binding_epoch = Signal(32)
         self.image_epoch = Signal(32)
         self.binding_words = Array(Signal(32, name=f"fault_binding_word_{i}")
@@ -183,6 +184,7 @@ class FaultEntry(Elaboratable):
         binding_live = Const(1)
         if self.runtime_binding:
             thread_words, epoch = Signal(32), Signal(32)
+            namespace_words = Signal(32)
             checks_d = Array(Signal(32, name=f"fault_checked_word_{i}")
                              for i in range(9))
             root = self.bound_namespace
@@ -192,23 +194,27 @@ class FaultEntry(Elaboratable):
             if self.namespace_v2:
                 # The admitted words retain root-then-Thread order, whereas
                 # V2 descriptors run backwards from the allocation's tail.
+                namespace_end = Signal(35)
+                m.d.comb += namespace_end.eq(root[32:64] + (namespace_words << 2))
                 checks_a = Array(
-                    [Const(self.memory_bytes - 16 + i * 4, 32) for i in range(4)] +
-                    [Const(self.memory_bytes - 32 + i * 4, 32) for i in range(4)] +
-                    [base])
+                    [namespace_end - 16 + i * 4 for i in range(4)] +
+                    [namespace_end - 32 + i * 4 for i in range(4)] + [base])
                 table_bytes = Signal(24)
                 table_start = Signal(35)
                 m.d.comb += [
                     table_bytes.eq((root[64:85] + 1) << 2),
-                    table_start.eq(Const(self.memory_bytes, 35) - table_bytes),
+                    table_start.eq(namespace_end - table_bytes),
                 ]
                 namespace_geometry = (
-                    (root[:16] == 0) & (root[32:64] == 0) &
+                    (root[:16] == 0) &
+                    (namespace_words >= 8192) &
+                    ((namespace_words & (namespace_words - 1)) == 0) &
+                    (namespace_end <= self.memory_bytes) &
                     (root[64:85] >= 7) & (root[64:66] == 3) &
                     (root[64:85] <= 8191 * 4 - 1) &
-                    (table_bytes <= self.memory_bytes - 64) &
+                    (table_bytes + 64 <= (namespace_words << 2)) &
                     ((target[:32] & 0xfe00ffff) == 0x02000001) &
-                    (base >= 64) & (target_end <= table_start))
+                    (base >= root[32:64] + 64) & (target_end <= table_start))
             else:
                 checks_a = Array(
                     [root[32:64] + 16 + i * 4 for i in range(8)] + [base])
@@ -273,7 +279,8 @@ class FaultEntry(Elaboratable):
             # A faulting Thread must not save over the V2 physical header or
             # any Namespace descriptor, not merely the two Boot descriptors.
             protected_overlap = protected_overlap | (
-                (source < 64) | ((source < self.memory_bytes) & (end > table_start)))
+                ((source < root[32:64] + 64) & (end > root[32:64])) |
+                ((source < namespace_end) & (end > table_start)))
         if self.runtime_binding:
             stash = FaultStash(runtime_binding=True, memory_bytes=self.memory_bytes)
             m.d.comb += [
@@ -309,6 +316,7 @@ class FaultEntry(Elaboratable):
                     m.d.sync += [index.eq(0), row.eq(0), self.save_error.eq(0)]
                     if self.runtime_binding:
                         m.d.sync += [
+                            namespace_words.eq(self.binding_namespace_extent_words),
                             self.bound_namespace.eq(self.binding_namespace),
                             self.bound_thread.eq(self.binding_thread),
                             thread_words.eq(self.binding_thread_words),

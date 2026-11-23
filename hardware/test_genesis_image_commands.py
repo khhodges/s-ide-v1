@@ -14,7 +14,7 @@ from shared.genesis_framing import Decoder, Frame, Kind, encode
 
 def command(action="install", raw=None, **extra):
     raw = image() if raw is None else raw
-    meta = image_metadata(raw)
+    meta = image_metadata(raw, namespace_base=extra.pop("namespace_base", 0))
     meta.pop("metadata_bytes")
     return dict(protocol=PROTOCOL, action=action,
                 data=base64.b64encode(raw).decode("ascii"), **meta, **extra)
@@ -66,16 +66,21 @@ class Serial:
         return len(raw)
 
 
-def test_bridge_install_never_starts_and_uses_exact_little_endian_bytes():
-    data = command()
+@pytest.mark.parametrize("namespace_base", [0, 65536])
+def test_bridge_install_never_starts_and_uses_exact_little_endian_bytes(namespace_base):
+    raw = image(namespace_base=namespace_base,
+                namespace_words=8192 if namespace_base else 32768)
+    data = command(raw=raw, namespace_base=namespace_base)
     ser = Serial()
     assert execute(data, ser) == dict(genesis_state="ready", genesis_epoch=1)
     assert [x[4] for x in ser.writes] == [0, 1, 2]
     raw = base64.b64decode(data["data"])
     assert ser.writes[1] == (
-        frame(1, 0, len(raw)) + image_metadata(raw)["metadata_bytes"] +
+        frame(1, 0, len(raw)) + image_metadata(
+            raw, namespace_base=namespace_base)["metadata_bytes"] +
         bytes.fromhex(data["artifact_sha256"]) + raw)
-    started = execute(command("start", genesis_epoch=1), ser)
+    started = execute(command("start", raw=raw, namespace_base=namespace_base,
+                              genesis_epoch=1), ser)
     assert started == dict(genesis_state="running", genesis_epoch=1)
     assert [x[4] for x in ser.writes[-2:]] == [0, 3]
 
@@ -98,7 +103,8 @@ def test_bridge_can_replace_a_failed_image_but_never_retries_short_writes():
     assert [x[4] for x in ser.writes] == [0, 4, 1, 2]
 
 
-def test_server_install_and_start_need_separate_approval_and_correlated_result():
+@pytest.mark.parametrize("namespace_base", [0, 65536])
+def test_server_install_and_start_need_separate_approval_and_correlated_result(namespace_base):
     backend = SimpleNamespace(
         _wukong_control_auth=lambda: (True, None),
         _wukong_target_error=lambda data: (
@@ -110,14 +116,17 @@ def test_server_install_and_start_need_separate_approval_and_correlated_result()
     app = Flask(__name__)
     register(app, backend)
     client = app.test_client()
-    data = command()
+    data = command(raw=image(namespace_base=namespace_base,
+                             namespace_words=8192 if namespace_base else 32768),
+                   namespace_base=namespace_base)
     payload = dict(
         genesis_approved=True, source_image_base64=data["data"],
-        artifact_sha256=data["artifact_sha256"])
+        artifact_sha256=data["artifact_sha256"], namespace_base=namespace_base)
     assert client.post("/api/namespace-image/genesis-install", json={}).status_code == 400
     assert client.post("/api/namespace-image/genesis-start", json=payload).status_code == 400
     assert client.post("/api/namespace-image/genesis-install", json=payload).status_code == 200
     assert backend._wukong_pending_cmd["action"] == "install"
+    assert backend._wukong_pending_cmd["namespace_base"] == namespace_base
     # JSON command evidence must never contain retained raw bytes.
     import json
     json.dumps(backend._wukong_cmd_delivery)
@@ -127,9 +136,15 @@ def test_server_install_and_start_need_separate_approval_and_correlated_result()
     acknowledge(backend, dict(ok=True, genesis_state="ready", genesis_epoch=1), delivery)
     backend._wukong_pending_cmd = None
     backend._upload_in_flight = False
+    changed_root = dict(payload, namespace_base=namespace_base ^ 65536)
+    assert client.post("/api/namespace-image/genesis-start",
+                       json=changed_root).status_code == 400
+    assert backend._wukong_genesis_ready is not None
+    assert backend._wukong_pending_cmd is None
     assert client.post("/api/namespace-image/genesis-start", json=payload).status_code == 200
     assert backend._wukong_pending_cmd["action"] == "start"
     assert backend._wukong_pending_cmd["genesis_epoch"] == 1
+    assert backend._wukong_pending_cmd["namespace_base"] == namespace_base
     assert backend._wukong_genesis_ready is None
     backend._wukong_control_auth = lambda: (False, (dict(error="forbidden"), 403))
     assert client.post("/api/namespace-image/genesis-install", json=payload).status_code == 403

@@ -229,8 +229,11 @@ class BootThreadValidation(Elaboratable):
                         m.next = "DESCRIPTOR_CHECK"
             with m.State("DESCRIPTOR_CHECK"):
                 if self.namespace_v2:
-                    body_outside = ((d[0] < 16) |
-                        ((d[0] + d[1][:21] + 1) > extent - (slots << 2)))
+                    # Descriptor locations are absolute physical word
+                    # addresses; extent is relative to the selected Namespace.
+                    body_outside = ((d[0] < (namespace_base >> 2) + 16) |
+                        ((d[0] + d[1][:21] + 1) >
+                         (namespace_base >> 2) + extent - (slots << 2)))
                 else:
                     body_outside = ((d[0] << 2) < table_end)
                 with m.If(cancelled):

@@ -44,3 +44,15 @@ Thread activation re-reads the stored word address and consumes it as bytes.
 **How to apply:** Exercise the complete handoff with nonzero locations and
 versions. Preserve the saved layout and apply conversion at each actual
 stored-descriptor boundary, never by weakening context validation.
+
+Vary Namespace origin and extent independently in native boot and recovery
+probes; passing header admission alone does not establish either execution path.
+
+**Why:** A zero origin makes absolute and relative address comparisons agree,
+and a full-aperture extent makes a Namespace tail indistinguishable from the
+physical RAM tail. Those coincidences can hide separate Thread-admission and
+fault-recovery errors even after the image/header checks accept relocation.
+
+**How to apply:** Include small roots at zero and nonzero bases, nonzero
+versions, outside-root objects and native fault/continuation checks. Keep
+fixture address expectations tied to the chosen geometry as well.
