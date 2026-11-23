@@ -172,6 +172,9 @@ register_suite "genesis-framing-tests" \
 register_suite "genesis-production-tests" \
     'python3 -m pytest docs/phase-2/cooperative-retry/test_candidate_runtime_core_fault.py -k v2 -q && python3 -m pytest hardware/test_genesis_runtime_image.py hardware/test_genesis_build_independence.py hardware/test_genesis_uart_native.py hardware/test_genesis_uart.py hardware/test_genesis_leds.py -q'
 
+register_suite "genesis-lazy-load-tests" \
+    'python3 -m pytest -p no:cacheprovider hardware/test_genesis_lazy.py hardware/test_genesis_lazy_native.py -q'
+
 register_suite "artix7-sd-tests" \
     'python3 -m pytest -p no:cacheprovider hardware/test_sd_spi.py hardware/test_genesis_sd.py hardware/test_genesis_sd_native.py hardware/test_sd_pin_review.py -q'
 
@@ -571,7 +574,7 @@ register_suite "check-ide-intro-base-path" \
 declare -A ALL_GROUPS
 
 # Explicit release only: expensive four-state RTL compilation is not a quick check.
-ALL_GROUPS["release"]="wukong-release-bundle genesis-production-tests direct-reception-custody-tests artix7-sd-tests"
+ALL_GROUPS["release"]="wukong-release-bundle genesis-production-tests genesis-lazy-load-tests direct-reception-custody-tests artix7-sd-tests"
 
 ALL_GROUPS["boot"]="boot-image-matches-sim boot-image-loads-and-boots boot-image-upload-endpoint boot-image-serve-endpoints boot-layout-regression boot-entry-hw-image-tests three-instruction-boot-tests"
 
@@ -684,7 +687,7 @@ if [ "${#REQUESTED_SUITES[@]}" -eq 0 ]; then
     # Release replays require explicit selection (or --group release).
     for _idx in "${!ALL_SUITE_NAMES[@]}"; do
         case "${ALL_SUITE_NAMES[$_idx]}" in
-            method-dispatch-rtl|wukong-release-bundle|method-dispatch-rtl-release|genesis-production-tests|direct-reception-custody-tests|artix7-sd-tests) continue ;;
+            method-dispatch-rtl|wukong-release-bundle|method-dispatch-rtl-release|genesis-production-tests|genesis-lazy-load-tests|direct-reception-custody-tests|artix7-sd-tests) continue ;;
         esac
         SUITE_NAMES+=("${ALL_SUITE_NAMES[$_idx]}")
         SUITE_CMDS+=("${ALL_SUITE_CMDS[$_idx]}")

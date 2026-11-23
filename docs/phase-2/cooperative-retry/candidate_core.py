@@ -7,7 +7,7 @@ memory faults. Missing MMIO owners or unexpected bus collisions remain explicit
 assertions and exported stop conditions, never successful zero-result operations.
 """
 from amaranth import (Assert, Cat, ClockDomain, ClockSignal, Const, DomainRenamer,
-                      Elaboratable, Module, Mux, ResetSignal, Signal)
+                      Elaboratable, Module, Mux, ResetInserter, ResetSignal, Signal)
 from hardware.core import ChurchCore
 from hardware.runtime_receiver_context import RuntimeReceiverContext
 from hardware.boot_rom import BootRom
@@ -43,6 +43,7 @@ class CandidateCoreBridge(Elaboratable):
         self.runtime_metadata = runtime_metadata
         self.service = service
         self.peripherals = peripherals
+        self.receiver = None  # Optional protected Genesis four-register owner.
         if runtime:
             self.core = ChurchCore(
                 runtime_boot=True, runtime_fault_recovery=True,
@@ -124,6 +125,19 @@ class CandidateCoreBridge(Elaboratable):
         mmio = mmio_address & requests[2]
         service_read, service_valid, service_grant, service_error = (
             Signal(32), Signal(), Signal(), Signal())
+        receiver = self.receiver
+        receiver_address = Const(0)
+        if receiver is not None:
+            from hardware.genesis_receiver import DATA, TRANSACTION
+            m.submodules.receiver = ResetInserter(self.held)(receiver)
+            receiver_address = ((core.dmem_addr >= DATA) &
+                                (core.dmem_addr <= TRANSACTION))
+            m.d.comb += [
+                receiver.enabled.eq(active & ~core.fault_entry_active &
+                                    mem.cpu_enabled & ~mem.maintenance),
+                core.device_read_fault.eq(receiver.read_fault),
+                core.device_write_fault.eq(receiver.write_fault),
+            ]
         if self.service is not None:
             m.submodules.service = svc = self.service
             p = svc.bus
@@ -136,8 +150,9 @@ class CandidateCoreBridge(Elaboratable):
                 svc.report_start.eq(core.retire_valid & ~core.retire_fault_valid &
                                     (core.retire_instr[27:32] == 5)),
                 p.address.eq(core.dmem_addr), p.wdata.eq(core.device_write_data),
-                p.read.eq(mmio & core.dmem_rd_en),
-                p.write.eq(mmio & core.dmem_wr_en & core.device_write_request),
+                p.read.eq(mmio & core.dmem_rd_en & ~receiver_address),
+                p.write.eq(mmio & core.dmem_wr_en & core.device_write_request &
+                           ~receiver_address),
                 service_read.eq(p.rdata), service_valid.eq(p.rvalid & ~p.rerror),
                 service_grant.eq(p.ready & p.write & ~p.error),
                 service_error.eq((p.ready & p.error) |
@@ -158,12 +173,18 @@ class CandidateCoreBridge(Elaboratable):
                                    mem.cpu_enabled & ~mem.maintenance),
                 devices.reset.eq(self.held),
                 p.address.eq(core.dmem_addr), p.wdata.eq(core.device_write_data),
-                p.read.eq(mmio & core.dmem_rd_en),
-                p.write.eq(mmio & core.dmem_wr_en & core.device_write_request),
-                service_read.eq(p.rdata), service_valid.eq(p.rvalid & ~p.rerror),
-                service_grant.eq(p.ready & p.write & ~p.error),
+                p.read.eq(mmio & core.dmem_rd_en & ~receiver_address),
+                p.write.eq(mmio & core.dmem_wr_en & core.device_write_request &
+                           ~receiver_address),
+                service_read.eq(Mux(receiver.read_valid, receiver.read_data, p.rdata)
+                                if receiver is not None else p.rdata),
+                service_valid.eq((p.rvalid & ~p.rerror) |
+                                 (receiver.read_valid if receiver is not None else 0)),
+                service_grant.eq((p.ready & p.write & ~p.error) |
+                    ((active & core.device_write_accepted & receiver.selected &
+                      ~receiver.write_fault) if receiver is not None else 0)),
                 service_error.eq((p.ready & p.error) | (p.rvalid & p.rerror) |
-                    (mmio & ~p.ready) |
+                    (mmio & ~receiver_address & ~p.ready) |
                     (mmio & core.dmem_wr_en & ~core.device_write_request)),
             ]
         m.d.comb += [
@@ -249,18 +270,31 @@ class CandidateRuntimeCoreTop(Elaboratable):
 
     Trusted controller metadata enters admission before BEGIN. The existing
     transport supplies its maintenance precondition; sender authentication and
-    Lazy Load/service integration are deliberately outside this composition.
+    Optional Genesis direct reception uses admitted native SYSTEM/SR context;
+    historical staged/static-table services remain outside this composition.
     """
     def __init__(self, *, clock_hz=25_000_000, boot_metadata_frame=False,
-                 peripherals=None):
+                 peripherals=None, direct_receiver=False):
         self.admission = CandidateAdmission(
             clock_hz=clock_hz, runtime_binding=True,
-            boot_metadata_frame=boot_metadata_frame)
+            boot_metadata_frame=boot_metadata_frame,
+            runtime_when_running=direct_receiver)
         self.bridge = CandidateCoreBridge(
             self.admission.memory, runtime_metadata=self.admission.metadata,
             runtime_namespace_v2=boot_metadata_frame, peripherals=peripherals)
         self.core = self.bridge.core
         self.receiver_origin = RuntimeReceiverContext(memory_bytes=ALLOCATION_BYTES)
+        self.direct = None
+        if direct_receiver:
+            if not boot_metadata_frame or peripherals is None:
+                raise ValueError("Genesis direct receiver requires admitted roles and peripheral routing")
+            from hardware.genesis_receiver import GenesisReceiver
+            from .candidate_direct_memory import CandidateDirectMemory
+            self.direct = CandidateDirectMemory(
+                self.admission.memory, pool_base=0, pool_words=ALLOCATION_BYTES // 4,
+                inspection_port=self.admission.runtime_memory.inspect)
+            self.bridge.receiver = GenesisReceiver(
+                self.core, self.direct.ingress.receiver, self.receiver_origin)
         self.start_pending = Signal()
         self.start_epoch = Signal(32)
 
@@ -270,6 +304,17 @@ class CandidateRuntimeCoreTop(Elaboratable):
         m.submodules.bridge = bridge = self.bridge
         m.submodules.receiver_origin = origin = self.receiver_origin
         ctl, metadata = admission.control, admission.metadata
+        if self.direct is not None:
+            m.submodules.direct = ResetInserter(ctl.execution_reset)(self.direct)
+            window = self.direct.ingress.receiver.window
+            m.d.comb += [
+                admission.runtime_memory.receiver_enabled.eq(window.owned | window.start),
+                self.bridge.receiver.setup.minimum_base.eq(
+                    metadata.bound_namespace[32:64] + 64),
+                self.bridge.receiver.setup.maximum_end.eq(
+                    metadata.bound_namespace[32:64] +
+                    (metadata.bound_table_offset << 2)),
+            ]
         binding_live = (
             metadata.valid & (metadata.bound_epoch == ctl.epoch) &
             (admission.admitted_epoch == ctl.epoch) &
@@ -282,7 +327,8 @@ class CandidateRuntimeCoreTop(Elaboratable):
             origin.load.eq((ctl.state == ctl.READY) & metadata.valid &
                            ~metadata.fault & ~origin.configured),
             origin.held.eq(bridge.held),
-            origin.custody_active.eq(0),
+            origin.custody_active.eq(
+                self.direct.ingress.receiver.window.owned if self.direct is not None else 0),
             origin.image_valid.eq(
                 (ctl.state == ctl.READY) | (ctl.state == ctl.RUNNING)),
             origin.image_epoch.eq(ctl.epoch),

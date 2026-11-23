@@ -1,0 +1,146 @@
+# Genesis production direct Lazy Load
+
+## Scope
+
+Local implementation of the owner's request to connect production Lazy Load,
+using the existing admitted SYSTEM/SR roles. No ISA change, saved application
+update, synthesized bitstream, physical operation or live allocator adoption.
+
+The Genesis production top now composes its native core with the existing
+direct receiver and shared banked RAM. Length, expected digest, destination,
+slot, session, request and ticket are staged by native SYSTEM software at run
+time. They are not RTL parameters or a constructor-time artifact table.
+The wire carries identity and opaque bytes, not a destination or an authority
+grant. Native SR remains responsible for checking/localizing/publishing.
+
+This supplies the mechanism for a **fresh private allocation**. It does not
+establish safe reclamation, clearing, stale-reference invalidation, reuse,
+allocator policy or suspended-CALL resumption in a live pool.
+
+## Four-register receiver window
+
+Use the existing Artix7 capability; no new Namespace device entry or external
+receiver aperture. Word offsets below are relative to Artix7's byte base
+`0x40000000`.
+
+| Address | Word offset | Register | Direction | Behavior |
+|---|---:|---|---|---|
+| `0x4000001C` | 7 | DATA | R/W | Access the selected bank/index. Command-word writes through DATA reject. |
+| `0x40000020` | 8 | STATE | R | Read the selected bank's word-zero status/result. |
+| `0x40000024` | 9 | SELECTOR | R/W | Bits 9:8 select bank; bits 7:0 select word index; other bits must be zero. |
+| `0x40000028` | 10 | TRANSACTION | W | Write the selected bank's word-zero command; reads reject. |
+
+Selector writes require an actual admitted SYSTEM/SR origin. The selector is
+bound to the exact Namespace identity, protected Thread view and executable
+role, not just a slot or caller-supplied CR token. Each context must select
+before accessing DATA/STATE/TRANSACTION. A capability used to write SELECTOR
+needs W; a separate R view may then read the same context's DATA/STATE.
+Holding the Artix7 GT alone does not provision a receiver role.
+
+Setup/release dispatch occurs one cycle after actual native command acceptance.
+The adapter freezes the accepted authority, Namespace and Thread; it does not
+reauthorize from a later live context. This breaks acceptance/reservation/fault
+feedback while retaining exclusion on the actual reservation-start edge.
+
+Banks retain the existing protected receiver register semantics:
+
+- **0 — evidence:** indexes 0–33, read-only. Word 0 reports owned, drained,
+  ready-for-verification, verified, error and hashing flags in bits 0–5.
+  Genesis bit 4 includes a failed/cancelled transport as well as a digest
+  mismatch. Other words report the frozen transfer identity, geometry,
+  expected/measured digest and owner. Reads require the current transfer owner
+  and SYSTEM or SR. No packet or selector can write evidence.
+- **1 — SR inspection/localization:** indexes 0–15 are selectable, but only the
+  existing adapter's defined operations succeed. Words 1–5 stage the session,
+  request and ticket; words 7–8 stage localization offset/data. Commands 1/2/3
+  begin inspection, end inspection and localize one word. R0 reports
+  success/rejected/pending/no-result as 0/1/2/3; R6 reports inspection held.
+  Exact transfer matching and the protected current SR origin remain required.
+- **2 — SYSTEM setup/release:** selectable indexes 0–31; defined staging
+  words are 1–17: slot, session low/high, request, ticket low/high, byte base,
+  allocation words, payload words and eight SHA-256 words in digest order.
+  Commands 1/2 arm and release. R0 is 0/1/2/3 as above. Other reads/writes
+  reject. All fields must be staged by the same qualified context.
+
+The internal 256/64/128-byte decoder coordinates used to reuse the existing
+adapters are **not physical MMIO mappings**. The old isolated trial addresses
+are not installed as production aliases.
+
+Bounds come from the admitted Namespace: allocations must start beyond its
+64-byte header and end before its tail table. The direct window separately
+checks alignment, counts, whole-RAM aperture, ticket progression, drain and
+exclusive receiver custody. Setup does not prove that an allocator has made
+the proposed range free or invalidated old references.
+
+Image replacement resets the receiver and staged controls as volatile
+image-owned state. It is not a rollback promise or evidence for Thread-local
+reset/reuse safety.
+
+## Framed transport
+
+The matching Genesis framed implementation adds command **5**, with the
+existing CSI3 command header's epoch and length fields. Its body is one DRX1
+packet: 48-byte little-endian identity/count header, followed by an exact
+power-of-two payload of 64–32768 words.
+
+The receiver accepts this only for the current RUNNING image epoch and an
+already armed native SYSTEM assignment. DRX1 must match the frozen Namespace,
+slot, session, request, ticket and word count. It cannot arm an allocation or
+change its digest/destination. Unsupported pipelining, malformed framing,
+timeout, mismatched packets and corruption fail explicitly.
+
+Receipt goes directly to the final reservation. RAM hashing does not start
+until the exact outer frame closes. Without that condition, a native poller
+could publish a payload before a truncated or overlong container is rejected.
+No partial/extra frame can become verification evidence.
+
+Command-5 replies use the existing request-correlated typed reply:
+
+- **OK:** the complete frame was accepted and hashing of actual reserved RAM
+  matched the native assignment.
+- **Rejected:** no successful verification; custody is not released by a reply.
+- Broken framing may instead latch the stream failure and require the
+  existing explicit recovery operation; no implicit retry/resynchronization.
+
+**OK does not mean published or executed.** Native SR must perform inspection,
+localization and publication; SYSTEM must explicitly release custody before
+calling the target. Application output cannot fabricate a typed reply.
+
+`Frame.lazy` provides the matching host encoding. The bridge's Genesis
+`action="lazy"` accepts an immutable base64 DRX1 packet and exact
+`genesis_epoch`, requires a correlated RUNNING query, sends command 5 through
+the existing single-writer link and returns `genesis_lazy="ram-verified"`.
+It does not synthesize native assignments, infer software identities, choose
+slots, retry, publish, execute or release custody. A matching Genesis FPGA
+implementation is required; there is no legacy fallback.
+
+## Verification boundaries
+
+The focused tests include:
+
+- Context-bound selectors, unqualified/wrong-Thread accesses, unsupported
+  selectors, write-to-evidence, command-through-DATA rejection, incomplete
+  staging and out-of-Namespace setup.
+- Actual banked-RAM writes/hash and correlated command-5 replies; wrong ticket,
+  stale epoch, corruption, truncation and extra-frame content.
+- An explicit proof that hashing/verification cannot precede outer closure.
+- Host refusal of malformed packets and incorrect image state/epoch.
+- A fast preloaded native diagnostic fixture that validates SYSTEM/SR
+  descriptors from RAM, not host-supplied executable views.
+- A full production-top fixture that first streams, hashes and admits its
+  disposable V2 image, provisions roles, then executes native SYSTEM setup,
+  framed DRX reception, SR localization/seal-last publication, SYSTEM custody
+  release, target CALL and Boot completion.
+
+The disposable software uses the shared compiler unchanged. It adapts its own
+source-level register accesses to this window and its own SR publication
+offsets to the V2 tail table. Its target Inform is materialized using the
+ordinary authorized M/scratch path; this is not qualification of all historical
+V1 SR conversion methods. The harness supplies transport bytes and observes
+RAM commits/retirement; it never supplies core read data, publishes a descriptor,
+changes core registers or grants success.
+
+The full fixture models decoded UART bytes, not physical UART timing. Its
+fresh test allocation is not a general allocator or reclamation proof.
+Watchdog, remaining devices, IDE role sourcing, complete source-freshness
+coverage, vendor fit/timing and physical acceptance remain separate work.

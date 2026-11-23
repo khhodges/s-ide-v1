@@ -18,7 +18,8 @@ def _big_endian(value):
 
 
 class GenesisFrameTX(Elaboratable):
-    def __init__(self):
+    def __init__(self, *, allow_lazy=False):
+        self.allow_lazy = allow_lazy
         self.submit = Signal()
         self.ready = Signal()
         self.accepted = Signal()
@@ -50,7 +51,8 @@ class GenesisFrameTX(Elaboratable):
         valid_record = (
             (self.kind == 1) |
             ((self.kind == 3) & (self.request_id != 0) &
-             (self.command <= 4) & (self.result <= 1) & (self.state <= 5)) |
+             (self.command <= (5 if self.allow_lazy else 4)) &
+             (self.result <= 1) & (self.state <= 5)) |
             ((self.kind == 4) & (self.state <= 5)))
         m.d.comb += [
             self.busy.eq(phase != 0),

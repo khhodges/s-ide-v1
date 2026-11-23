@@ -235,6 +235,10 @@ args = "mandatory-call-admission-tests"
 task = "workflow.run"
 args = "save-bind-run-browser-tests"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "genesis-lazy-load-tests"
+
 [[workflows.workflow]]
 name = "Church Machine IDE"
 author = "agent"
@@ -1269,6 +1273,17 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 -m pytest tests/server/test_save_bind_run_browser.py -q"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[workflows.workflow]]
+name = "genesis-lazy-load-tests"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 -m pytest -p no:cacheprovider hardware/test_genesis_lazy.py hardware/test_genesis_lazy_native.py -q"
 
 [workflows.workflow.metadata]
 isValidation = true

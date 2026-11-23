@@ -1,4 +1,8 @@
-"""Isolated SYSTEM setup/status aperture; no live address or allocator grant."""
+"""Protected SYSTEM setup/status aperture; routing is assigned by its caller.
+
+This is not an allocation grant. Genesis reuses it behind its four-word window;
+isolated historical trials retain their explicit private test apertures.
+"""
 from amaranth import Array, Cat, Const, Elaboratable, Module, Mux, Signal
 from .receiver_access_gate import ReceiverAccessGate
 
@@ -16,6 +20,10 @@ class ReceiverSetupPort(Elaboratable):
         self.access = ReceiverAccessGate(services)
         self.read_fault, self.write_fault, self.selected = Signal(), Signal(), Signal()
         self.read_valid, self.read_data = Signal(), Signal(32)
+        # Optional trusted runtime bounds. Defaults preserve the isolated
+        # full-aperture fixtures; Genesis derives these from admitted RAM.
+        self.minimum_base = Signal(32)
+        self.maximum_end = Signal(35, init=131072)
 
     def elaborate(self, platform):
         m = Module()
@@ -32,6 +40,9 @@ class ReceiverSetupPort(Elaboratable):
         mask, stage_key, result_key = Signal(17), Signal(256), Signal(256)
         key = Cat(o.namespace, o.thread, o.service)
         pending, releasing, rejected = Signal(), Signal(), Signal()
+        dispatch = Signal()
+        accepted_namespace, accepted_owner = Signal(128), Signal(96)
+        accepted_setup_authority = Signal()
         result = Signal(2, init=3)
         command = wr & (wi == 0)
         release = command & (c.device_write_data == 2)
@@ -49,18 +60,29 @@ class ReceiverSetupPort(Elaboratable):
                 (stage & w.owned))),
         ]
         issue = command & ~self.write_fault & c.device_write_accepted
-        prepared = (mask == (1 << 17)-1) & (stage_key == key) & (fields[0] <= 65535)
+        allocation_end = Signal(35)
+        m.d.comb += allocation_end.eq(fields[6] + (fields[7] << 2))
+        prepared = ((mask == (1 << 17)-1) & (stage_key == key) &
+                    (fields[0] <= 65535) &
+                    (fields[6] >= self.minimum_base) &
+                    (allocation_end <= self.maximum_end))
         release_ok = w.owned & w.drained & ~r.inspection_held & ~r.hasher.busy & (
             (w.state == w.SEALED) | (w.state == w.FAILED))
         m.d.comb += [
-            w.start.eq(issue & ~release & prepared),
-            w.authorized.eq(a.allow_setup), w.namespace.eq(o.namespace), w.owner.eq(o.thread),
+            # Dispatch one cycle after the real core acceptance. Driving
+            # reservation-start combinationally from that acceptance feeds
+            # memory rejection back through fault routing into acceptance.
+            # Freeze authority/context here, not from a later caller.
+            w.start.eq(dispatch & ~releasing & ~rejected),
+            w.authorized.eq(accepted_setup_authority),
+            w.namespace.eq(accepted_namespace), w.owner.eq(accepted_owner),
             w.slot.eq(fields[0]), w.session.eq(Cat(fields[1], fields[2])),
             w.request.eq(fields[3]), w.ticket.eq(Cat(fields[4], fields[5])),
             w.base.eq(fields[6]), w.allocation_words.eq(fields[7]), w.payload_words.eq(fields[8]),
             w.expected_digest.eq(Cat(*[fields[i] for i in reversed(range(9, 17))])),
-            r.release.eq(issue & release & release_ok),
+            r.release.eq(dispatch & releasing & ~rejected & release_ok),
         ]
+        m.d.sync += dispatch.eq(0)
         with m.If(stage & ~self.write_fault & c.device_write_accepted):
             m.d.sync += [fields[index].eq(c.device_write_data),
                          mask.eq(Mux(stage_key == key, mask, 0) | (Const(1, 17) << index)),
@@ -68,8 +90,10 @@ class ReceiverSetupPort(Elaboratable):
         with m.If(issue):
             m.d.sync += [pending.eq(1), releasing.eq(release), mask.eq(0),
                          rejected.eq(Mux(release, ~release_ok, ~prepared)),
-                         result.eq(2), result_key.eq(key)]
-        with m.Elif(pending):
+                         result.eq(2), result_key.eq(key), dispatch.eq(1),
+                         accepted_namespace.eq(o.namespace), accepted_owner.eq(o.thread),
+                         accepted_setup_authority.eq(a.allow_setup)]
+        with m.Elif(pending & ~dispatch):
             m.d.sync += [pending.eq(0), result.eq(Mux(
                 ~rejected & Mux(releasing, ~w.owned, w.start_accepted), 0, 1))]
         accepted = rd & ~self.read_fault & c.device_read_accepted

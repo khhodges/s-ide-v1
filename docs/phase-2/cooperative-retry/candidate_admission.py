@@ -21,13 +21,15 @@ class CandidateAdmission(Elaboratable):
     publishes metadata only after actual received-RAM hashing and validation.
     """
     def __init__(self, *, clock_hz=25_000_000, trusted_words=(),
-                 runtime_binding=False, boot_metadata_frame=False):
+                 runtime_binding=False, boot_metadata_frame=False,
+                 runtime_when_running=False):
         self.trusted_words = tuple(trusted_words)
         if runtime_binding and self.trusted_words:
             raise ValueError("Runtime admission cannot pin application Boot words")
         if boot_metadata_frame and not runtime_binding:
             raise ValueError("Boot metadata framing requires runtime admission")
         self.runtime_binding = runtime_binding
+        self.runtime_when_running = runtime_when_running
         self.boot_metadata_frame = boot_metadata_frame
         self.boot_namespace = Signal(96)
         self.boot_thread_gt = Signal(32)
@@ -211,7 +213,8 @@ class CandidateAdmission(Elaboratable):
         rt = self.runtime_memory
         runtime_selected = self.runtime_allowed & rt.receiver_enabled
         m.d.comb += [
-            self.runtime_allowed.eq(~ctl.execution_reset & ~tr.maintenance &
+            self.runtime_allowed.eq(~ctl.execution_reset &
+                                    (~tr.maintenance | self.runtime_when_running) &
                                     ~hashing & ~ctl.begin_accepted),
             mem.receive.write.eq(rt.receive.write & runtime_selected),
             mem.receive.address.eq(rt.receive.address),

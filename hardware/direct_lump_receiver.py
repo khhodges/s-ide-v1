@@ -19,6 +19,9 @@ class DirectLumpReceiver(Elaboratable):
         self.inspection_accepted, self.inspection_rejected = Signal(), Signal()
         self.verified, self.digest_error, self.control_rejected = Signal(), Signal(), Signal()
         self.measured_digest = Signal(256)
+        # Raw DRX1 callers retain their existing behavior. Framed production
+        # ingress withholds this until exact outer-frame closure.
+        self.transport_complete = Signal(init=1)
         # Read-only word-indexed evidence ABI; no physical MMIO address assigned.
         self.evidence_index, self.evidence_word = Signal(6), Signal(32)
         self.localize, self.localize_rejected, self.localize_done = Signal(), Signal(), Signal()
@@ -52,7 +55,8 @@ class DirectLumpReceiver(Elaboratable):
                                         (self.end_inspection & ~end_ok)),
             self.control_rejected.eq(w.rejected | self.inspection_rejected | self.localize_rejected |
                                      (self.release & (h.busy | self.inspection_held))),
-            h.start.eq(w.ready_for_verification & ~started & ~w.cancel & ~self.release),
+            h.start.eq(w.ready_for_verification & ~started & ~w.cancel &
+                       ~self.release & self.transport_complete),
             h.base.eq(w.frozen_base), h.words.eq(w.frozen_words),
         ]
         m.d.sync += self.inspection_accepted.eq(0)

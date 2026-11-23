@@ -55,3 +55,36 @@ installation success alone does not prove that a replacement read gate works.
 deny a same-slot, wrong-executable-view request before receiver setup. Keep the
 read decision latched at instruction acceptance: neither losing authorization
 nor acquiring it later may change an already accepted decision.
+
+Framed reception must withhold RAM verification until the exact outer frame
+closes, even when all inner DRX payload bytes have already arrived.
+
+**Why:** A concurrent native poller could otherwise publish correctly hashed
+bytes before an overlong or truncated container is rejected.
+
+**How to apply:** Test a complete inner payload with its outer closing delimiter
+withheld: hashing, verification and publication must not begin. Preserve this
+boundary when changing framing or adding ingress routes.
+
+Accepted setup commands must freeze their authorization/context and dispatch
+from registered state, not combinationally from the core's routed acceptance.
+
+**Why:** Setup-edge exclusion affects memory rejection; fault routing affects
+the core's accepted-write signal. Connecting those directly makes a
+combinational feedback loop even when cycle-level simulations settle.
+
+**How to apply:** Preserve setup-edge exclusion and snapshot the native command
+instead of weakening custody or relying only on simulator passes. Check an
+actual RTL export as well as behavioral execution.
+
+Publication observations must distinguish real descriptor changes from
+post-publication same-value authority rewrites and non-authoritative cache
+updates made by capability loading.
+
+**Why:** An Inform load after returning from SR can produce those writes under
+SYSTEM, so treating every descriptor-area write as a fresh SR publication
+causes false failures.
+
+**How to apply:** Require the actual seal-last publication under SR inspection,
+allow only demonstrated unchanged/cache effects afterward, and assert that the
+target cannot execute before publication and custody release.

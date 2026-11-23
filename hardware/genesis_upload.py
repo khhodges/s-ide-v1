@@ -3,6 +3,7 @@ import base64
 
 from hardware.genesis_link import get_link
 from shared.genesis_image import PROTOCOL, frame, image_metadata
+from shared.genesis_framing import Frame
 
 
 def execute(data, ser, *, timeout=15.0):
@@ -10,9 +11,21 @@ def execute(data, ser, *, timeout=15.0):
     if data.get("protocol") != PROTOCOL:
         raise ValueError("Unsupported Genesis protocol; matching framed FPGA required")
     action = data.get("action")
-    if action not in ("install", "start"):
+    if action not in ("install", "start", "lazy"):
         raise ValueError("Unsupported Genesis action")
     raw = base64.b64decode(data.get("data", ""), validate=True)
+    if action == "lazy":
+        epoch = data.get("genesis_epoch")
+        if type(epoch) is not int or not 1 <= epoch <= 0xffffffff:
+            raise ValueError("Direct delivery requires the current admitted image epoch")
+        command = Frame.lazy(1, epoch, raw).body[4:]
+        link = get_link(ser)
+        state, current = link.exchange(frame(0, 0), epoch=None, timeout=timeout)
+        if state != 4 or current != epoch:
+            raise ValueError("Direct delivery requires that exact RUNNING Genesis image")
+        link.exchange(command, epoch=epoch, timeout=timeout)
+        return dict(genesis_state="running", genesis_epoch=epoch,
+                    genesis_lazy="ram-verified")
     if data.get("system_slot") is None or data.get("sr_slot") is None:
         raise ValueError("Genesis requires selected SYSTEM and SR role slots")
     metadata = image_metadata(

@@ -11,12 +11,13 @@ from shared.genesis_image import METADATA_BYTES
 
 
 class GenesisCommandRX(Elaboratable):
-    def __init__(self, *, clock_hz=25_000_000, image_bytes=131072):
+    def __init__(self, *, clock_hz=25_000_000, image_bytes=131072, allow_lazy=False):
         if type(clock_hz) is not int or clock_hz <= 0:
             raise ValueError("clock_hz must be a positive integer")
         if type(image_bytes) is not int or not 0 < image_bytes <= 131072:
             raise ValueError("image_bytes must fit the approved allocation")
         self.clock_hz, self.image_bytes = clock_hz, image_bytes
+        self.allow_lazy = allow_lazy
         self.valid, self.uart_error, self.recover = Signal(), Signal(), Signal()
         self.byte = Signal(8)
         self.transport_valid, self.transport_error = Signal(), Signal()
@@ -25,6 +26,9 @@ class GenesisCommandRX(Elaboratable):
         self.request_id, self.epoch = Signal(32), Signal(32)
         self.operation = Signal(8)
         self.failed, self.provisional_begin = Signal(), Signal()
+        self.provisional_lazy, self.lazy_begin = Signal(), Signal()
+        self.lazy_valid, self.lazy_error = Signal(), Signal()
+        self.lazy_byte = Signal(8)
 
     def elaborate(self, platform):
         m = Module()
@@ -40,13 +44,16 @@ class GenesisCommandRX(Elaboratable):
         content = self.valid & active & ~boundary & (~escape | escaped)
         candidate = Cat(decoded, header[:168])
         op, length = candidate[88:96], candidate[:32]
+        lazy_bytes = length - 48
         valid_header = (
             (candidate[168:176] == 1) & (candidate[160:168] == 2) &
             (candidate[128:160] != 0) &
             (candidate[96:128] == int.from_bytes(b"CSI3", "big")) &
             (candidate[64:88] == 0) &
             (((op == 1) & (length == self.image_bytes)) |
-             (((op == 0) | ((op >= 2) & (op <= 4))) & (length == 0))))
+             (((op == 0) | ((op >= 2) & (op <= 4))) & (length == 0)) |
+             ((op == 5) & self.allow_lazy & (length >= 304) & (length <= 131120) &
+              ((lazy_bytes & (lazy_bytes - 1)) == 0))))
         fault = Signal()
         m.d.comb += [
             fault.eq(~self.failed & (
@@ -61,7 +68,11 @@ class GenesisCommandRX(Elaboratable):
                     (content & (count == 0) & (decoded != 1)) |
                     (content & (count == 1) & (decoded != 2)) |
                     (content & (count == 21) & ~valid_header))))),
-            self.transport_error.eq(fault),
+            self.transport_error.eq(fault & ~self.provisional_lazy),
+            self.lazy_error.eq(fault & self.provisional_lazy),
+            self.lazy_valid.eq(~self.failed & ~fault & ~self.recover &
+                               content & self.provisional_lazy & (count >= 22)),
+            self.lazy_byte.eq(decoded),
             self.transport_valid.eq(~self.failed & ~fault & ~self.recover & (
                 replaying | (content & self.provisional_begin & (count >= 22)))),
             self.transport_byte.eq(Mux(
@@ -69,12 +80,14 @@ class GenesisCommandRX(Elaboratable):
                 Array(header[i:i + 8] for i in range(120, -1, -8))[replay_index],
                 decoded)),
         ]
-        m.d.sync += [self.command_valid.eq(0), self.command_sent.eq(0)]
+        m.d.sync += [self.command_valid.eq(0), self.command_sent.eq(0),
+                     self.lazy_begin.eq(0)]
         with m.If(self.recover):
             m.d.sync += [
                 self.failed.eq(0), active.eq(0), escaped.eq(0), replaying.eq(0),
                 count.eq(0), expected.eq(0), header.eq(0), replay_index.eq(0),
                 gap.eq(0), self.provisional_begin.eq(0),
+                self.provisional_lazy.eq(0),
                 self.request_id.eq(0), self.operation.eq(0), self.epoch.eq(0)]
         with m.Elif(fault):
             m.d.sync += [
@@ -96,11 +109,12 @@ class GenesisCommandRX(Elaboratable):
                             active.eq(1), count.eq(0), expected.eq(22),
                             header.eq(0), escaped.eq(0),
                             self.provisional_begin.eq(0)]
+                        m.d.sync += self.provisional_lazy.eq(0)
                     with m.Else():
                         m.d.sync += [
                             active.eq(0), self.command_valid.eq(1),
                             escaped.eq(0)]
-                        with m.If(~self.provisional_begin):
+                        with m.If(~self.provisional_begin & ~self.provisional_lazy):
                             m.d.sync += [replaying.eq(1), replay_index.eq(0)]
                 with m.Elif(escape & ~escaped):
                     m.d.sync += escaped.eq(1)
@@ -118,4 +132,8 @@ class GenesisCommandRX(Elaboratable):
                                     self.provisional_begin.eq(1),
                                     expected.eq(maximum),
                                     replaying.eq(1), replay_index.eq(0)]
+                            with m.Elif(op == 5):
+                                m.d.sync += [
+                                    self.provisional_lazy.eq(1),
+                                    expected.eq(22 + length), self.lazy_begin.eq(1)]
         return m

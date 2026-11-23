@@ -1,7 +1,8 @@
 """Hardware-only Genesis board composition.
 
 This is selected by the real RTL exporter, not a second build entrypoint.
-LEDs, application TX/STATUS and the approved SPI SDHC interface are mapped. Other CPU MMIO
+LEDs, application TX/STATUS, the approved SPI SDHC interface and the protected
+four-register direct receiver are mapped. Other CPU MMIO
 hard-fails; staged/static-table service and the legacy debugger remain absent.
 The legacy production profile retains its debugger and upload protocol.
 """
@@ -39,9 +40,11 @@ def elaborate_board(board, platform):
     leds, app_uart = devices.leds, devices.uart
     runtime = m.submodules.runtime = runtime_module(
         "candidate_core").CandidateRuntimeCoreTop(
-            clock_hz=board.clk_freq, boot_metadata_frame=True, peripherals=devices)
+             clock_hz=board.clk_freq, boot_metadata_frame=True, peripherals=devices,
+             direct_receiver=True)
     route = m.submodules.route = GenesisSerial(
-        runtime.admission.transport, app_uart, clock_hz=board.clk_freq)
+        runtime.admission.transport, app_uart, clock_hz=board.clk_freq,
+        lazy=runtime.direct)
     if board.sim_genesis_bytes:
         # Only the UART bit timing is replaced; installation bytes, actual
         # banked RAM hashing, binding and native execution remain real.

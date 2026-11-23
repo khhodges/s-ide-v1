@@ -29,7 +29,7 @@ MAX_COMMAND_BODY = 4 + 16 + METADATA_BYTES + 32 + IMAGE_BYTES
 _COMMAND = struct.Struct(">4sBBHII")
 _REPLY = struct.Struct(">IBBBI")
 _EVENT = struct.Struct(">BI")
-_SUCCESS_STATES = {0: range(6), 1: (1,), 2: (3,), 3: (4,), 4: (5,)}
+_SUCCESS_STATES = {0: range(6), 1: (1,), 2: (3,), 3: (4,), 4: (5,), 5: (4,)}
 
 
 class Kind(IntEnum):
@@ -66,8 +66,13 @@ def _command_size(body):
     magic, op, image, reserved, _, length = _COMMAND.unpack_from(body, 4)
     if (request == 0 or magic != b"CSI3" or op not in _SUCCESS_STATES or
             image != 0 or reserved != 0 or
-            length != (IMAGE_BYTES if op == 1 else 0)):
+            (op != 5 and length != (IMAGE_BYTES if op == 1 else 0))):
         raise FrameError("Invalid command header")
+    if op == 5:
+        count = length - 48
+        if count < 256 or count > IMAGE_BYTES or count & (count - 1):
+            raise FrameError("Invalid direct LUMP length")
+        return 20 + length
     return 20 + (METADATA_BYTES + 32 + length if op == 1 else 0)
 
 
@@ -107,6 +112,22 @@ class Frame:
         if not isinstance(legacy_bytes, bytes):
             raise FrameError("Command bytes must be immutable")
         return cls(Kind.COMMAND, struct.pack(">I", request) + legacy_bytes)
+
+    @classmethod
+    def lazy(cls, request, epoch, drx_packet):
+        """Deliver bytes only; the native SYSTEM assignment supplies authority.
+
+        An OK reply means actual-RAM hashing succeeded, not SR publication or
+        execution. Never manufacture an assignment or destination from packets.
+        """
+        _uint(epoch, 32, "image epoch")
+        if not isinstance(drx_packet, bytes) or len(drx_packet) < 48:
+            raise FrameError("An immutable DRX1 packet is required")
+        if (drx_packet[:4] != b"DRX1" or
+                int.from_bytes(drx_packet[44:48], "little") * 4 != len(drx_packet) - 48):
+            raise FrameError("DRX1 header does not match its payload")
+        return cls.command(request, _COMMAND.pack(
+            b"CSI3", 5, 0, 0, epoch, len(drx_packet)) + drx_packet)
 
     @classmethod
     def reply(cls, request, command, result, state, epoch):
