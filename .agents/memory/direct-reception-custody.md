@@ -36,10 +36,22 @@ the current requester.
 
 **Why:** Constructor-time SYSTEM/SR tables prevent software-only changes, but
 moving those values into input signals alone does not establish their admission
-provenance. A local native fixture can demonstrate role matching while its
-Boot and M-control configuration still contains image-specific constants.
+provenance. A local native fixture can demonstrate runtime receiver/M-control
+matching while its Boot configuration still contains image-specific constants.
 
 **How to apply:** Exercise both Namespace records on the same matcher,
 epoch/image invalidation, ambiguous origins and attempted live/custody-held
-reconfiguration. Treat the production controller connection and runtime
-M-control provisioning as separate unproven dependencies until actually wired.
+reconfiguration. Treat the production controller connection and fixed Boot
+fixture configuration as separate dependencies until actually replaced.
+
+The configured M-control recipient lookup authorizes M-object **reads**.
+Writes retain their existing exact-capability authorization; do not add a
+SYSTEM/SR role restriction to writes as part of replacing the read lookup.
+
+**Why:** Native installation can succeed using only M-object writes, so an
+installation success alone does not prove that a replacement read gate works.
+
+**How to apply:** Execute real M-object DREADs under both qualified roles and
+deny a same-slot, wrong-executable-view request before receiver setup. Keep the
+read decision latched at instruction acceptance: neither losing authorization
+nor acquiring it later may change an already accepted decision.

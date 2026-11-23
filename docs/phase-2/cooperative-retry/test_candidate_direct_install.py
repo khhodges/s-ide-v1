@@ -6,15 +6,21 @@ from amaranth.sim import Simulator
 
 from hardware.direct_receive_protocol import frame
 from hardware.integrity32 import integrity32
+from hardware.hw_types import FaultType, M_BIT_PORT, TuringOpcode
 from hardware.test_wukong_upload_fsm import _install_amaranth_elaboration_caches
 from candidate_test_support import module
 
 
-@pytest.mark.parametrize("runtime_receiver", [False, True])
-def test_native_direct_installation_on_banked_ram(runtime_receiver):
+@pytest.mark.parametrize("mode", ["static", "runtime", "runtime_wrong_view"])
+def test_native_direct_installation_on_banked_ram(mode):
+    runtime_receiver = mode != "static"
+    denied = mode == "runtime_wrong_view"
     fixture = module("candidate_direct_install_fixture")
-    image = fixture.prepare()
+    image = fixture.prepare(m_control_probe=True)
     dut = fixture.NativeDirectInstall(image, runtime_receiver=runtime_receiver)
+    if runtime_receiver:
+        assert dut.core.runtime_m_control
+        assert dut.core.m_control_recipients is None
     _install_amaranth_elaboration_caches()
     sim = Simulator(dut)
     sim.add_clock(1e-6)
@@ -46,6 +52,10 @@ def test_native_direct_installation_on_banked_ram(runtime_receiver):
                 ctx.set(signal, role.execution_gt | role.execution_base << 32 |
                         (role.execution_limit |
                          ((role.execution_gt >> 16) & 511) << 21) << 64)
+            if denied:
+                # Structurally valid trusted-fixture record, but not the
+                # actual protected executable view. Slot alone still matches.
+                ctx.set(o.binding_system, ctx.get(o.binding_system) + (4 << 32))
             ctx.set(o.load, 1)
             await ctx.tick()
             ctx.set(o.load, 0)
@@ -63,6 +73,7 @@ def test_native_direct_installation_on_banked_ram(runtime_receiver):
         descriptor = list(image.words[20:24])
         peer = list(image.words[24:28])
         publications = 0
+        m_reads = set()
         saw_setup = saw_verified = saw_held = False
         tail = []
         for cycle in range(100000):
@@ -75,6 +86,15 @@ def test_native_direct_installation_on_banked_ram(runtime_receiver):
             assert not ctx.get(dut.adapter.memory_error)
             assert not ctx.get(u.protocol_error)
             assert not ctx.get(core.fault_catastrophic)
+            if denied and ctx.get(core.fault_valid):
+                assert ctx.get(core.fault) == FaultType.PERM_S
+                assert ctx.get(core.retire_instr) >> 27 == TuringOpcode.DREAD
+                assert ctx.get(core.debug_cr_words[11][1]) == M_BIT_PORT
+                assert not ctx.get(dut.origin.valid)
+                assert not ctx.get(core.runtime_m_control_authorized)
+                assert not saw_setup and not ctx.get(w.owned)
+                assert not received and not localized and not publications
+                return
             assert not ctx.get(core.fault_valid), (
                 f"Native fault {ctx.get(core.fault):#x} at {ctx.get(core.imem_addr):#x}; "
                 f"received={len(received)}, localized={localized}, "
@@ -118,6 +138,14 @@ def test_native_direct_installation_on_banked_ram(runtime_receiver):
                     assert peer == list(image.words[24:28]), "Peer entry changed"
             if ctx.get(core.retire_valid):
                 nia = ctx.get(core.retire_nia)
+                if (ctx.get(core.retire_instr) >> 27 == TuringOpcode.DREAD and
+                        ctx.get(core.debug_cr_words[11][1]) == M_BIT_PORT):
+                    assert not denied
+                    role = ctx.get(core.receiver_code_view) & 0xffff
+                    assert role in (7, 4)
+                    m_reads.add(role)
+                    if runtime_receiver:
+                        assert ctx.get(core.runtime_m_control_authorized)
                 tail.append(hex(nia))
                 tail = tail[-8:]
                 if base <= nia < base + count*4:
@@ -126,6 +154,7 @@ def test_native_direct_installation_on_banked_ram(runtime_receiver):
                     target_retired.append(nia)
             if ctx.get(core.debug_dr_words[15]) == 99:
                 assert ctx.get(core.debug_dr_words[1]) == 0
+                assert m_reads == {7, 4}, "Both native roles must actually read the M object"
                 assert ctx.get(core.debug_dr_words[2]) == 77
                 assert ctx.get(core.debug_dr_words[0]) == 0
                 assert saw_setup and saw_verified and saw_held

@@ -41,7 +41,7 @@ class DirectInstallImage:
     fault_boot: FaultBootBinding
 
 
-def prepare():
+def prepare(*, m_control_probe=False):
     """Reproduce the existing success profile; bind only disposable C-lists."""
     mem = guarded_fixture()
     mem[0x1000 + 245*4] = mem[0x1000 + 246*4] = 0
@@ -49,6 +49,24 @@ def prepare():
     namespace = sum(mem.get(i*4, 0) << (32*i) for i in range(4))
     payload_words = compile_words(PAYLOAD_SOURCE)
     sr_source, system_source, payload, expected_caps = sources(payload_words, namespace)
+    if m_control_probe:
+        # Disposable native software only. Exercise the read authorization that
+        # consumes the recipient table; ordinary M-object writes do not.
+        for marker, source in (
+                ("method Run() {", system_source),
+                ("method InstallFixedProfile() {", sr_source)):
+            if source.count(marker) != 1:
+                raise ValueError("Requalify the disposable M-control probe entry")
+        system_source = system_source.replace("ide.MControl W", "ide.MControl RW")
+        sr_source = sr_source.replace("ide.MControl W", "ide.MControl RW")
+        system_source = system_source.replace("method Run() {", """method Run() {
+ LOAD CR11, CR6, #2
+ DREAD DR14, CR11, #0
+""", 1)
+        sr_source = sr_source.replace("method InstallFixedProfile() {", """method InstallFixedProfile() {
+ LOAD CR11, CR6, #1
+ DREAD DR14, CR11, #0
+""", 1)
     sr, system = compile_words(sr_source), compile_words(system_source)
     boot = compile_words("""abstraction test.Boot {
 capabilities { SELF E, test.System E }
@@ -84,8 +102,8 @@ done:
     sr_gt, system_gt = gt(4, PERM_MASK_E, 7), gt(7, PERM_MASK_E, 3)
     for base, code, caps in (
             (0x2000, boot, (gt(3, PERM_MASK_E, 73), system_gt)),
-            (0x4000, system, (system_gt, sr_gt, gt(13, 2), gt(14, 1), gt(16, 3))),
-            (0x6000, sr, (sr_gt, gt(13, 2), gt(1, 3, 46), gt(14, 1), gt(15, 3)))):
+            (0x4000, system, (system_gt, sr_gt, gt(13, 3 if m_control_probe else 2), gt(14, 1), gt(16, 3))),
+            (0x6000, sr, (sr_gt, gt(13, 3 if m_control_probe else 2), gt(1, 3, 46), gt(14, 1), gt(15, 3)))):
         for i, value in enumerate(caps):
             mem[base + (len(code)-len(caps)+i)*4] = value
     image = tuple(mem.get(i*4, 0) for i in range(ALLOCATION_BYTES // 4))
@@ -111,7 +129,8 @@ class NativeDirectInstall(Elaboratable):
             self.memory, pool_base=DESTINATION, pool_words=4096)
         self.core = ChurchCore(
             expected_boot_guard=GUARD, fault_boot_binding=image.fault_boot,
-            m_control_recipients=image.recipients, checked_memory=True,
+            m_control_recipients=None if runtime_receiver else image.recipients,
+            runtime_m_control=runtime_receiver, checked_memory=True,
             memory_bytes=ALLOCATION_BYTES)
         self.held = Signal(init=1)
         self.bus_error = Signal()
@@ -142,6 +161,8 @@ class NativeDirectInstall(Elaboratable):
             m.d.comb += [
                 self.origin.held.eq(self.held),
                 self.origin.custody_active.eq(self.adapter.ingress.receiver.window.owned),
+                core.runtime_m_control_authorized.eq(
+                    self.origin.valid & (self.origin.is_system | self.origin.is_sr)),
             ]
         rom_words = list(_WUKONG_ROM)
         rom_words[1] = RESET_MARKER_WORD

@@ -8,6 +8,16 @@ from hardware.receiver_access_gate import ReceiverAccessGate
 from hardware.runtime_receiver_context import RuntimeReceiverContext, RuntimeReceiverContexts
 
 
+@pytest.mark.parametrize("kwargs", [
+    {},
+    {"checked_memory": True, "m_control_recipients": ()},
+])
+def test_runtime_m_control_requires_checked_exclusive_configuration(kwargs):
+    from hardware.core import ChurchCore
+    with pytest.raises(ValueError, match="Runtime M-control"):
+        ChurchCore(runtime_m_control=True, **kwargs)
+
+
 def record(base=0, version=7, slot=7, sr_slot=4):
     def code(at, index, seq):
         return (0x42000000 | seq << 16 | index |

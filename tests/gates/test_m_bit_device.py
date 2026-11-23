@@ -150,6 +150,15 @@ def test_other_abstraction_cannot_read_namespace_m_register():
     assert not result["mem_read"]
 
 
+def test_rejected_m_read_cannot_borrow_authorization_from_a_later_context():
+    cap = _cap(GT_TYPE_INFORM, PERM_MASK_R, M_BIT_PORT) | M_BIT_DEVICE_NS_SLOT
+    result = _read(cap, value=0xFFFF, namespace_authorized=False,
+                   authorization_after_start=True)
+    assert result["fault"] == FaultType.PERM_S
+    assert not result["m_read"]
+    assert not result["mem_read"]
+
+
 def test_raw_read_address_is_not_m_register_authority():
     result = _read(_cap(GT_TYPE_INFORM, PERM_MASK_R, M_BIT_PORT))
     assert result["fault"] == FaultType.PERM_S

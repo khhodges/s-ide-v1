@@ -72,7 +72,15 @@ class ChurchCore(Elaboratable):
                  runtime_boot=False, runtime_fault_recovery=False,
                  monitor_clear_enabled=False, fault_boot_binding=None,
                  checked_memory=False, memory_bytes=65536,
-                 m_control_recipients=None, runtime_namespace_v2=False):
+                 m_control_recipients=None, runtime_namespace_v2=False,
+                 runtime_m_control=False):
+        if runtime_m_control and (not checked_memory or m_control_recipients is not None):
+            raise ValueError("Runtime M-control requires checked memory and excludes fixed recipients")
+        self.runtime_m_control = runtime_m_control
+        # Trusted wrapper wire, qualified from THIS core's protected execution
+        # views by the runtime origin matcher; never a bus argument or CR6 bit.
+        # DREAD latches this decision on instruction acceptance as before.
+        self.runtime_m_control_authorized = Signal()
         if runtime_namespace_v2 and not runtime_boot:
             raise ValueError("Namespace V2 requires runtime Boot")
         self.runtime_namespace_v2 = runtime_namespace_v2
@@ -1996,7 +2004,9 @@ class ChurchCore(Elaboratable):
         namespace_exec_gt = View(
             GT_LAYOUT, View(CAP_REG_LAYOUT, u_regs.cr14_code).word0_gt)
         namespace_exec_authorized = Signal()
-        if self.m_control_recipients is None:
+        if self.runtime_m_control:
+            m.d.comb += namespace_exec_authorized.eq(self.runtime_m_control_authorized)
+        elif self.m_control_recipients is None:
             m.d.comb += namespace_exec_authorized.eq(
                 (namespace_exec_gt.gt_type == GT_TYPE_INFORM) &
                 (namespace_exec_gt.slot_id == NAMESPACE_EXEC_SLOT) &
