@@ -5,7 +5,7 @@
     "path": "hardware/genesis_wukong_v3_sd_candidate.xdc",
     "baselinePath": "hardware/wukong_xc7a100t.xdc",
     "usage": "Explicit Genesis-only overlay, alongside the unchanged baseline",
-    "automaticallySelectedByBuild": false
+    "automaticallySelectedByBuild": true
   },
   "board": "QMTECH Wukong V3",
   "part": "xc7a100tfgg676-2",

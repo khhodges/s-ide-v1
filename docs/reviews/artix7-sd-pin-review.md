@@ -55,8 +55,10 @@ The subsequent owner approval permits these five assignments in
 [`hardware/genesis_wukong_v3_sd_candidate.xdc`](../../hardware/genesis_wukong_v3_sd_candidate.xdc),
 a **Genesis-only overlay**, used alongside—not instead of—the unchanged
 `hardware/wukong_xc7a100t.xdc`. It contains only the five LVCMOS33 pin bindings.
-It is not automatically selected by any build script. Legacy constraints,
-build profiles, RTL, saved images and packaging behavior remain unchanged.
+Genesis export bundles now select both files through their dedicated
+`genesis_candidate_build.tcl`; historical build scripts and their six-port
+constraints remain unchanged. This is build preparation, not synthesis
+authorization. See [Genesis build preflight](../phase-2/genesis-build-preflight.md).
 
 A build using only the historical XDC still has unconstrained SD ports; the
 candidate overlay resolves their proposed pin/IOSTANDARD assignments only
@@ -64,13 +66,13 @@ when explicitly added to the appropriate Genesis build. It does not supply
 timing closure. Do not downgrade UCIO-1 or NSTD-1 to bypass a problem, and do
 not reuse a frozen package as though it contains the new SD controller.
 
-There is a separate source-freshness issue: the exporter still stamps the
-historical `WUKONG_SOURCES` list, which does not enumerate the new Genesis SD
-modules. Its current digest cannot establish that a retained export contains
-the current SD implementation. Before any hardware freeze, reconcile a
-Genesis-specific complete source set without rewriting historical manifests.
-That is distinct from assigning package pins and from the already-passing
-software-independence comparison.
+The separate source-freshness gap is now addressed for new Genesis exports:
+the exporter selects a Genesis-specific manifest covering the real production
+elaboration closure, including SD and the dynamically imported runtime blocks.
+Exports retain per-file source/build hashes and source snapshots and include a
+portable consistency verifier. The historical `WUKONG_SOURCES` declaration and
+retained manifests were not rewritten. Old exports are not retrospectively
+certified; the new candidate requires a fresh verified export.
 
 ## Unresolved polarity and timing
 

@@ -8,6 +8,17 @@ Generated Verilog/RTLIL cannot be trusted based on timestamps alone. The hardwar
 
 **How to apply:** Keep the fingerprint inputs aligned with the active generation path, and regenerate artifacts before running the vendor synthesis flow when the readiness check reports a mismatch.
 
+Keep software-independent build provenance separate from historical
+image-pinned provenance; never repair freshness by rewriting retained evidence.
+
+**Why:** Reusing an old image-dependent manifest for a new software-independent
+generation path can omit newly loaded mechanisms while falsely making a
+historical application image look like a current hardware input.
+
+**How to apply:** Check the actual production elaboration closure, including
+dynamically imported modules outside the usual hardware directory. A complete
+new export does not retrospectively certify older exports or their constraints.
+
 A passing pre-synthesis check for one output directory is not proof that every
 committed RTL copy is current; also run the committed-artifact freshness tests.
 

@@ -94,7 +94,7 @@ def test_review_does_not_claim_polarity_or_physical_qualification():
 
 def test_candidate_overlay_contains_only_the_five_approved_pin_assignments():
     candidate = REVIEW["candidateConstraints"]
-    assert candidate["automaticallySelectedByBuild"] is False
+    assert candidate["automaticallySelectedByBuild"] is True
     assert candidate["baselinePath"] == "hardware/wukong_xc7a100t.xdc"
     assert candidate["path"] == "hardware/genesis_wukong_v3_sd_candidate.xdc"
     commands = [
@@ -114,6 +114,9 @@ def test_candidate_overlay_contains_only_the_five_approved_pin_assignments():
         row["port"]: (row["pin"], row["ioStandard"]) for row in REVIEW["signals"]
     }
     assert len(commands) == 5
+    from hardware.genesis_build_verify import BUILD_FILES
+    assert candidate["path"] in BUILD_FILES.values()
+    assert candidate["baselinePath"] in BUILD_FILES.values()
 
 
 def test_documented_rates_match_production_spi_defaults_and_genesis_clock():

@@ -170,7 +170,7 @@ register_suite "genesis-framing-tests" \
     'python3 -m pytest hardware/test_genesis_framing.py hardware/test_genesis_frame_tx.py hardware/test_genesis_command_rx.py hardware/test_genesis_serial.py hardware/test_genesis_image_commands.py hardware/test_genesis_status_ambiguity.py hardware/test_genesis_bridge_startup.py tests/server/test_bridge_download_button.py -q'
 
 register_suite "genesis-production-tests" \
-    'python3 -m pytest docs/phase-2/cooperative-retry/test_candidate_runtime_core_fault.py -k v2 -q && python3 -m pytest hardware/test_genesis_runtime_image.py hardware/test_genesis_build_independence.py hardware/test_genesis_uart_native.py hardware/test_genesis_uart.py hardware/test_genesis_leds.py -q'
+    'python3 -m pytest docs/phase-2/cooperative-retry/test_candidate_runtime_core_fault.py -k v2 -q && python3 -m pytest hardware/test_genesis_runtime_image.py hardware/test_genesis_build_independence.py hardware/test_genesis_build_inputs.py hardware/test_genesis_uart_native.py hardware/test_genesis_uart.py hardware/test_genesis_leds.py -q'
 
 register_suite "genesis-lazy-load-tests" \
     'python3 -m pytest -p no:cacheprovider hardware/test_genesis_lazy.py hardware/test_genesis_lazy_native.py hardware/test_genesis_reuse_boundary.py hardware/test_native_reuse.py hardware/test_native_reuse_delivery.py hardware/test_native_reuse_lifecycle.py -q'

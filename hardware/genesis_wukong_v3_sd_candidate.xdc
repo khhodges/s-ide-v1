@@ -1,7 +1,8 @@
 ## Genesis-only Wukong V3 candidate SD pin overlay.
 ## Owner approved these five pin bindings on 2026-11-23.
 ## Add alongside hardware/wukong_xc7a100t.xdc, not instead of it.
-## No build script selects this overlay automatically.
+## Genesis export bundles select this alongside the baseline XDC through
+## genesis_candidate_build.tcl. Historical build scripts remain unchanged.
 ##
 ## Pin assignments only: not synthesis, timing, DRC or physical qualification.
 ## The sd_card_detect_n RTL convention assumes insertion LOW; fitted-socket

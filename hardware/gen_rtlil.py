@@ -4,7 +4,7 @@ import sys
 import subprocess
 from amaranth import ClockSignal
 from amaranth.back.rtlil import convert
-from .readiness import WUKONG_SOURCES, stamp_text
+from .readiness import GENESIS_SOURCES, WUKONG_SOURCES, stamp_text
 
 
 def _extract_port_body(text, start):
@@ -451,6 +451,11 @@ def generate_rtlil_wukong(output_dir="build", *, profile=None):
     # Default new exports to the software-independent path. The historical
     # image-pinned profiles remain explicit, reproducible legacy inputs.
     kwargs, profile_record = build_inputs(GENESIS_NAME if profile is None else profile)
+    genesis = bool(kwargs.get("genesis_runtime"))
+    sources = GENESIS_SOURCES if genesis else WUKONG_SOURCES
+    if genesis:
+        from .genesis_build_inputs import capture_inputs, stage_inputs
+        captured = capture_inputs()
     if profile_record:
         output = Path(output_dir).resolve()
         if output == ROOT / "build" or (output.exists() and any(output.iterdir())):
@@ -480,7 +485,7 @@ def generate_rtlil_wukong(output_dir="build", *, profile=None):
         # Yosys reject the generated IL before it can emit the Vivado input.
         if profile_record:
             f.write("# church-guarded-profile: " + json.dumps(profile_record, sort_keys=True) + "\n")
-        f.write(stamp_text(rtlil_text, WUKONG_SOURCES, comment_prefix="# "))
+        f.write(stamp_text(rtlil_text, sources, comment_prefix="# "))
 
     print(f"Generated: {il_path}")
     print(f"  File size: {len(rtlil_text):,} bytes")
@@ -494,7 +499,7 @@ def generate_rtlil_wukong(output_dir="build", *, profile=None):
         with open(v_path, "w", encoding="utf-8") as f:
             if profile_record:
                 f.write("// church-guarded-profile: " + json.dumps(profile_record, sort_keys=True) + "\n")
-            f.write(stamp_text(generated_verilog, WUKONG_SOURCES))
+            f.write(stamp_text(generated_verilog, sources))
     if profile_record:
         if not Path(v_path).is_file():
             raise ValueError("Guarded Verilog generation did not produce an output")
@@ -503,9 +508,13 @@ def generate_rtlil_wukong(output_dir="build", *, profile=None):
             generatedFilesSha256={
                 Path(p).name: hashlib.sha256(Path(p).read_bytes()).hexdigest()
                 for p in (il_path, v_path)})
+        if genesis:
+            profile_record.update(captured)
         with open(Path(output_dir) / "guarded-profile.json", "x") as output:
             json.dump(profile_record, output, indent=2)
             output.write("\n")
+        if genesis:
+            stage_inputs(output_dir, captured)
 
     return il_path
 
