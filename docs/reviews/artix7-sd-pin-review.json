@@ -1,6 +1,12 @@
 {
   "schema": "church.artix7-sd-pin-review/v1",
-  "status": "review-only-not-active-constraints",
+  "status": "owner-approved-candidate-pin-bindings",
+  "candidateConstraints": {
+    "path": "hardware/genesis_wukong_v3_sd_candidate.xdc",
+    "baselinePath": "hardware/wukong_xc7a100t.xdc",
+    "usage": "Explicit Genesis-only overlay, alongside the unchanged baseline",
+    "automaticallySelectedByBuild": false
+  },
   "board": "QMTECH Wukong V3",
   "part": "xc7a100tfgg676-2",
   "schematic": {
@@ -49,6 +55,7 @@
     ]
   },
   "authorization": {
+    "candidatePinBindingsApproved": true,
     "adoptedIntoActiveXDC": false,
     "synthesisAuthorized": false,
     "boardOperationAuthorized": false,

@@ -116,6 +116,16 @@ single-block reads/writes, no DMA, bounded timeouts and explicit errors.
 The owner then approved the exact register/completion/error contract and local
 RTL implementation. That approval does not authorize synthesis, physical-board
 operation, pin-constraint adoption or saved-application changes.
+On 2026-11-23 the owner subsequently approved the five reviewed SD pin bindings
+in **separate Genesis-only candidate constraints**, leaving historical
+constraints untouched. This supersedes only the earlier restriction on
+candidate pin adoption, not the synthesis, board-operation, saved-application
+or unresolved polarity/timing boundaries.
+**Why:** The owner explicitly accepted “Approve candidate pin bindings” after
+those limits were stated.
+**How to apply:** Keep this pin-only candidate approval separate from automatic
+build selection, physical qualification and any permission to synthesize or
+operate the board.
 Taxi I/O is not a
 hardware device; Taxi is an isolated software/simulator demonstration. The
 Button device is distinct from physical maintenance authorization.

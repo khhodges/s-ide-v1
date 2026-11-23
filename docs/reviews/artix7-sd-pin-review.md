@@ -1,6 +1,8 @@
 # Wukong V3 SD pin review
 
-**Status: review-only pin proposal. No active XDC change or synthesis approval.**
+**Status: owner approved candidate pin bindings on 2026-11-23.**
+The separate Genesis-only SD overlay is implemented. Historical constraints
+and automatic build selection are unchanged. Synthesis is not approved.
 
 ## Verified evidence
 
@@ -15,7 +17,7 @@ inspection was performed in this review.
 The machine-readable companion is
 [`artix7-sd-pin-review.json`](artix7-sd-pin-review.json).
 
-## Exact pin-only proposal
+## Approved pin-only candidate bindings
 
 Directions are relative to the FPGA. LVCMOS33 follows the documented 3.3 V
 socket supply and bank 34/35 supplies; electrical and fitted-board
@@ -49,11 +51,18 @@ is required.
 - Existing retained-build packaging scripts copy historical constraints.
   They are not evidence that an SD-capable Genesis package is ready.
 
-No active constraints, build profile, RTL, saved image or packaging behavior
-was changed by this review. With the present port list and XDC, a new physical
-implementation still has unconstrained SD ports. Do not downgrade UCIO-1 or
-NSTD-1 to bypass that problem, and do not reuse a frozen package as though it
-contains the new SD controller.
+The subsequent owner approval permits these five assignments in
+[`hardware/genesis_wukong_v3_sd_candidate.xdc`](../../hardware/genesis_wukong_v3_sd_candidate.xdc),
+a **Genesis-only overlay**, used alongside—not instead of—the unchanged
+`hardware/wukong_xc7a100t.xdc`. It contains only the five LVCMOS33 pin bindings.
+It is not automatically selected by any build script. Legacy constraints,
+build profiles, RTL, saved images and packaging behavior remain unchanged.
+
+A build using only the historical XDC still has unconstrained SD ports; the
+candidate overlay resolves their proposed pin/IOSTANDARD assignments only
+when explicitly added to the appropriate Genesis build. It does not supply
+timing closure. Do not downgrade UCIO-1 or NSTD-1 to bypass a problem, and do
+not reuse a frozen package as though it contains the new SD controller.
 
 There is a separate source-freshness issue: the exporter still stamps the
 historical `WUKONG_SOURCES` list, which does not enumerate the new Genesis SD
@@ -91,12 +100,17 @@ approved divider constants. These are source-consistency/pin-uniqueness
 checks, not package legality, DRC, timing or physical qualification.
 They do not require the ignored schematic PDF to exist in a fresh checkout.
 
-The nine local review checks passed. The retained PDF's checksum and rendered
+The original nine local review checks passed. The retained PDF's checksum and rendered
 J9 wiring were verified separately; the tests do not claim to parse a schematic
 or establish insertion polarity.
 
-The next decision is whether to adopt **these pin assignments only** into
-candidate constraints. That would not establish insertion polarity, timing,
-resource fit or card behavior, and would not authorize synthesis or board
-operation. Those limitations remain explicit rather than silently treating
-the pin map as a complete physical build.
+After approval, an additional check compares the actual overlay commands with
+all five reviewed bindings and rejects duplicate or additional commands.
+The updated ten-check suite covers the candidate file and authorization
+boundary as well as the earlier source-consistency checks.
+
+Approval and implementation cover **these pin assignments only** in candidate
+constraints. They do not establish insertion polarity, timing, resource fit or
+card behavior, and do not authorize synthesis or board operation. No timing
+exceptions, new clocks, internal pull settings or unused-pin configuration
+changes were added.

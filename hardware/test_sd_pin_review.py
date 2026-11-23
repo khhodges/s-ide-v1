@@ -77,13 +77,43 @@ def test_pin_uniqueness_and_preserved_active_assignments():
 
 
 def test_review_does_not_claim_polarity_or_physical_qualification():
-    assert REVIEW["status"] == "review-only-not-active-constraints"
+    assert REVIEW["status"] == "owner-approved-candidate-pin-bindings"
     assert REVIEW["cardDetect"]["insertionPolarity"] == "unverified"
     assert REVIEW["cardDetect"]["rtlAssumption"] == "active-low"
     assert REVIEW["timing"]["status"] == "not-qualified"
-    assert all(value is False for value in REVIEW["authorization"].values())
+    assert REVIEW["authorization"] == {
+        "candidatePinBindingsApproved": True,
+        "adoptedIntoActiveXDC": False,
+        "synthesisAuthorized": False,
+        "boardOperationAuthorized": False,
+        "savedApplicationChangesAuthorized": False,
+    }
     assert REVIEW["schematic"]["sheet"] == 6
     assert re.fullmatch("[0-9a-f]{64}", REVIEW["schematic"]["sha256"])
+
+
+def test_candidate_overlay_contains_only_the_five_approved_pin_assignments():
+    candidate = REVIEW["candidateConstraints"]
+    assert candidate["automaticallySelectedByBuild"] is False
+    assert candidate["baselinePath"] == "hardware/wukong_xc7a100t.xdc"
+    assert candidate["path"] == "hardware/genesis_wukong_v3_sd_candidate.xdc"
+    commands = [
+        line.strip() for line in (ROOT / candidate["path"]).read_text().splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    actual = {}
+    for command in commands:
+        match = re.fullmatch(
+            r"set_property -dict \{ PACKAGE_PIN (\w+) IOSTANDARD (LVCMOS33) \} "
+            r"\[get_ports \{ (\w+) \}\];", command)
+        assert match, f"Unexpected command outside pin-only approval: {command}"
+        pin, standard, port = match.groups()
+        assert port not in actual, f"Duplicate candidate assignment: {port}"
+        actual[port] = (pin, standard)
+    assert actual == {
+        row["port"]: (row["pin"], row["ioStandard"]) for row in REVIEW["signals"]
+    }
+    assert len(commands) == 5
 
 
 def test_documented_rates_match_production_spi_defaults_and_genesis_clock():

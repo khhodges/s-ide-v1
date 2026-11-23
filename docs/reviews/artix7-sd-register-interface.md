@@ -250,9 +250,10 @@ power-interruption durability remain unqualified. No vendor synthesis,
 programming, physical SD writes or saved-application changes were performed.
 
 The subsequent [pin review](artix7-sd-pin-review.md) confirms the documented
-five-pin socket routing, records nine source-consistency checks, and separates
-unassigned constraints, unverified insertion polarity, timing and source-set
-freshness from the local controller evidence.
+five-pin socket routing. The owner then approved those bindings in a separate
+Genesis-only candidate XDC overlay, not automatically selected by builds.
+That pin-only approval leaves insertion polarity, timing and source-set
+freshness unresolved and does not authorize synthesis or board operation.
 
 References: [approved MMIO map](boot-services-artix-device-approval.md),
 [board/controller proposal](../phase-2/wukong-v3-sd-ethernet-plan.md),
