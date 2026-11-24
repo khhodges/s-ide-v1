@@ -16,3 +16,17 @@ connectivity coverage. Require direct cell/pin and explicit INIT evidence, or
 independently demonstrated equivalent connectivity, for each affected bit.
 Report absent mappings as unresolved. Do not expand a finite approved vendor
 check or relaunch automatically to improve coverage.
+
+Do not assume a vendor design object's `NAME` is the source top-module name
+after opening a checkpoint. Record actual identity properties before comparing
+them, and distinguish project/design object labels from the netlist's top.
+
+**Why:** A read-only inspection opened the expected part and a log-identified
+expected netlist, but its uninstrumented NAME-equals-top guard stopped collection.
+The actual property value was not recorded, leaving an avoidable evidence gap.
+
+**How to apply:** Use vendor-documented top/netlist metadata for identity checks
+and include expected and actual values in every rejection. Offline vendor stubs
+must not encode unverified identity-property assumptions as if they were facts.
+Also classify bare Tcl exceptions and nonzero exit status independently of
+`ERROR:`-prefixed diagnostics; successful report retrieval is not vendor success.
