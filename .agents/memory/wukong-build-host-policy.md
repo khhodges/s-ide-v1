@@ -37,6 +37,16 @@ configured build-specific identity worked without provisioning new access.
 authorized build identity before requesting replacement credentials. Never
 print key material or import the live application merely to reuse its helper.
 
+Temporary SSH identity references can disappear when the sandbox restarts.
+
+**Why:** An earlier working identity-path cache was absent even though the
+existing configured build credentials remained available.
+
+**How to apply:** Reconstruct a temporary, owner-only identity privately from an
+existing authorized credential; normalize/validate its framing without logging
+key bytes. Keep private keys out of project files and staged build bundles, and
+retain public host-key pins separately so changed host keys are rejected.
+
 **Why:** Reused build directories and stale generated RTL can otherwise produce
 a successful-looking artifact that does not correspond to the active sources.
 

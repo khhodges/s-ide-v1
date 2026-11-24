@@ -107,6 +107,11 @@ The subsequently resumed
 component contracts but remained inconclusive after bounded broad and short-cone
 checks. It did not establish equivalence or authorize a replacement vendor build.
 
+After reviewing the partial state-mapped proof results, the owner separately
+authorized a [60-minute, synthesis-only feasibility trial](genesis-flat-synthesis-trial.md)
+of the exact flat export. That experiment does not adopt either export as an
+approved candidate or authorize implementation or hardware operations.
+
 Scripts, generated outputs, per-stage hashes, successful checks and failed
 attempt logs are retained separately under:
 
