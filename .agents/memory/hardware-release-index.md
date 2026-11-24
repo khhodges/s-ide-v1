@@ -4,6 +4,7 @@ description: Build-host, staging, artifact tracking, and release authority const
 ---
 
 - [Diagnostic export evidence](diagnostic-export-evidence.md) — an internally valid older export does not qualify newly tested receiver behavior.
+- [Export alias initialization](export-alias-initialization.md) — mixed alias metadata is not unknown live state; source initialization does not prove vendor-cell properties.
 - [Vendor observer portability](vendor-observer-portability.md) — Icarus acceptance does not prove xvlog compatibility; reuse verified synthesis after observer-only failures.
 - [W7 qualification method](w7-qualification-method.md) — reviewed route completeness and correct grants are separate obligations; bind physical claims to installed bytes.
 - [Wukong operator identity](wukong-operator-device-identity.md) — reuse the confirmed board's operator UID, never infer identity from COM3.

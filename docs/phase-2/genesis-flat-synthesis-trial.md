@@ -43,6 +43,14 @@ vendor run was launched. The next technical review should trace the affected
 initialization properties and clock/reset assumptions against the reference;
 the whole-design equivalence gap remains open.
 
+The subsequent [initialization warning review](genesis-initialization-warning-review.md)
+traced all six mixed aliases: unknown metadata bits are constant-zero
+connections, while all 63 live backing-register bits have explicit zero
+initializers matching the frozen reference intent. This narrows the source
+cause but does not verify the synthesized cells' initialization properties.
+The review also records an internal vendor subprocess abort message despite
+the successful parent flow. The run must not be described as warning-free.
+
 Only source inputs and trial controls were staged to the existing vendor host.
 No image or bitstream was transferred to a board. Implementation, bitstream
 generation, installation and programming remain unauthorized.
