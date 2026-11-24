@@ -74,3 +74,15 @@ observations; fail closed on unsupported logic or bounds. Use a live adjacent
 bit as a negative control. Count proved-irrelevant bits separately from physical
 zero INIT mappings, preserve historical receipts, and do not extend a source
 irrelevance result into whole synthesized-design equivalence or release proof.
+
+Exercise the supervisor's actual preflight policy against the exact staged
+guard files, not only stubbed vendor commands.
+
+**Why:** Executable-stage tests can pass while a separate supervisor rejects a
+benign word inside a real guard's comment, preventing vendor startup entirely.
+Blank assertion messages then hide which policy check failed.
+
+**How to apply:** Distinguish standalone comments from executable Tcl when
+scanning reviewed, hash-pinned guards; retain command-denial tests and explicit
+failure messages. A pre-vendor stop is not a vendor/design failure and does not
+waive a no-automatic-retry authorization boundary.
