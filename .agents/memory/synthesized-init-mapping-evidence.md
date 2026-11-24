@@ -42,3 +42,20 @@ The source fileset exposed TOP but with an empty value.
 module identity, and retain checkpoint hash/provenance checks. Do not replace
 an absent value with an assumed module name, or reject the correct module
 because the new in-memory design label differs.
+
+When wire aliases no longer identify a synthesized register, independently
+checked original-cell metadata can establish startup correspondence without
+pretending to prove its full transition logic.
+
+**Why:** Actual Q connections and zero INIT were retained alongside explicit
+original-cell markers, file paths and line numbers that pointed to the exact
+backing-register assignments in the hash-pinned input. A strict wire-name
+matcher did not consume that additional evidence.
+
+**How to apply:** Require the full tuple: validated input hash, original-cell
+marker, exact source file/assignment line/register bit, actual unique direct Q
+driver, and explicit matching INIT. Validate against already established
+controls and negative/corrupted metadata cases. Keep the original automated
+receipt immutable and report supplemental offline proof separately. Missing
+inversion properties remain unknown, not default zero; startup correspondence
+is not whole-design or transition equivalence. Missing cells remain unresolved.
