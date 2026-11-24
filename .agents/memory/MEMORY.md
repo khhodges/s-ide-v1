@@ -147,6 +147,7 @@
 - [Development Image preparation](development-image-preparation.md) — new development builds must use the latest compilation of every LUMP kind, never stale saved bindings; transfer stays separate.
 - [Namespace DNA containment](namespace-dna-containment.md) — NS[1] encloses all slots; Metadata Slot[0] and Slot[1] form its text header.
 - [Hardware control trust](hardware-control-trust-index.md) — earlier button-free profile uses server-held per-board keys; final-form whole-image approval is IDE-only.
+- [Open bridge bring-up](open-bridge-bringup.md) — owner approved temporary bridge-only security removal for unknown PCs/boards; restore explicitly after physical two-board testing.
 - [Lazy loading policy](lazy-loading-policy.md) — approved fetches by default; plus-marked later-version tests use new slots; include Resolve and Retirement.
 - [SecurityMonitor GT construction](gt-construction-port.md) — Create(GTvars) packs DATA then reads it as a GT under monitor M; older port proposals are not prerequisites.
 - [Pass Bit and caller identity](pass-bit-caller-identity.md) — private passcodes remain valid; recorded caller E-GT identity must include Namespace ID.

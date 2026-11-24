@@ -5555,6 +5555,9 @@ def _wukong_control_auth():
     not accept query parameters: they are routinely retained in browser and
     proxy logs.
     """
+    from shared.bridge_connection_policy import open_bridge_request
+    if open_bridge_request(request.path, request.method):
+        return True, None
     # Flask's test client inherits the workspace REPORT_TOKEN when validation
     # runs with Replit secrets enabled.  The bridge lifecycle tests model
     # local development and intentionally omit that deployment-only header.
@@ -24967,19 +24970,21 @@ def wukong_command_ack_post():
 def wukong_skip_fault_completion_post():
     """Accept post-skip reason-3 board evidence, never a write-ACK surrogate."""
     global _wukong_latest_trace, _wukong_skip_pending
-    token = os.environ.get('REPORT_TOKEN', '').strip()
-    if not token:
-        return jsonify({
-            'accepted': False, 'decision': 'auth_unavailable',
-            'error': 'REPORT_TOKEN is not configured',
-        }), 503
-    supplied = request.headers.get('Authorization', '')
-    from server.bridge_pairing import authorized as _paired_completion_authorized
-    if not hmac.compare_digest(supplied, f'Bearer {token}') and not _paired_completion_authorized():
-        return jsonify({
-            'accepted': False, 'decision': 'unauthorized',
-            'error': 'Unauthorized',
-        }), 401
+    from shared.bridge_connection_policy import open_bridge_request
+    if not open_bridge_request(request.path, request.method):
+        token = os.environ.get('REPORT_TOKEN', '').strip()
+        if not token:
+            return jsonify({
+                'accepted': False, 'decision': 'auth_unavailable',
+                'error': 'REPORT_TOKEN is not configured',
+            }), 503
+        supplied = request.headers.get('Authorization', '')
+        from server.bridge_pairing import authorized as _paired_completion_authorized
+        if not hmac.compare_digest(supplied, f'Bearer {token}') and not _paired_completion_authorized():
+            return jsonify({
+                'accepted': False, 'decision': 'unauthorized',
+                'error': 'Unauthorized',
+            }), 401
     data = request.get_json(silent=True) or {}
     try:
         command_id = int(data.get('command_id'))

@@ -39,5 +39,5 @@ def test_missing_identity_has_actionable_non_secret_notice():
 
 def test_main_validates_before_opening_port():
     main = source[source.index("def main():"):]
-    assert main.index("configured_device_uid(args.device_uid)") < main.index("serial.Serial(")
+    assert main.index("configured_device_uid(args.device_uid)") < main.index("open_bridge_serial(")
     assert "print(device_identity_notice(device_uid), flush=True)" in main

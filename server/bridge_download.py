@@ -7,6 +7,7 @@ from pathlib import Path
 
 
 MODULES = (
+    "shared.bridge_connection_policy",
     "shared.namespace_header",
     "shared.genesis_image",
     "shared.genesis_framing",

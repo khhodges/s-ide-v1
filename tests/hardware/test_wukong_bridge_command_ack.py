@@ -175,6 +175,8 @@ class TestWriteSuccess:
 
     def test_skip_completion_is_not_sent_without_report_token(
             self, monkeypatch):
+        # Retain the secure-mode restoration contract.
+        monkeypatch.setattr(bridge.bridge_connection_policy, 'BRIDGE_SECURITY_DISABLED', False)
         monkeypatch.delenv('REPORT_TOKEN', raising=False)
         called = []
         monkeypatch.setattr(bridge.requests, 'post',
@@ -264,6 +266,7 @@ def test_main_reconnects_after_read_failure_and_acknowledges_after_write(
     session, and a consumed command must not look delivered before its write
     acknowledgement reaches the server.
     """
+    monkeypatch.setattr(bridge.bridge_connection_policy, 'BRIDGE_SECURITY_DISABLED', False)
     timeline = []
     serials = []
     command_pending = True

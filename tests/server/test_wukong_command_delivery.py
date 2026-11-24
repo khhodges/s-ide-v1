@@ -896,6 +896,8 @@ class TestTestingOnlySkipFault:
 
     def test_completion_requires_auth_session_and_exact_hardware_sequence(
             self, client, monkeypatch):
+        from shared import bridge_connection_policy
+        monkeypatch.setattr(bridge_connection_policy, 'BRIDGE_SECURITY_DISABLED', False)
         monkeypatch.setenv('REPORT_TOKEN', 'report-secret')
         incident = self._seed_fault()
         cmd_id = _post_cmd(client, 'k').get_json()['id']
@@ -927,6 +929,8 @@ class TestTestingOnlySkipFault:
 
     def test_completion_is_unavailable_without_report_token(
             self, client, monkeypatch):
+        from shared import bridge_connection_policy
+        monkeypatch.setattr(bridge_connection_policy, 'BRIDGE_SECURITY_DISABLED', False)
         monkeypatch.delenv('REPORT_TOKEN', raising=False)
         response = client.post('/hardware/wukong/skip-fault-completion',
                                json={})

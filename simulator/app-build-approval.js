@@ -154,20 +154,49 @@ const BuildApprovalView = {
         if (input) input.value = '';
     },
 
-    openBridgePairing() {
+    async openBridgePairing() {
         const dialog = document.getElementById('baBridgePairing');
         document.getElementById('baPairServer').textContent = 'Connecting to: ' + location.origin;
         const target = window.TargetState?.resolve();
         const uid = document.getElementById('baPairUid');
         uid.value = target?.deviceUid || '';
         uid.oninput = () => window.TargetState?.select({deviceUid: uid.value.trim() || null});
-        document.getElementById('baPairStatus').textContent =
-            'Leave your existing PowerShell bridge running. Approve its waiting request above.';
+        const status = document.getElementById('baPairStatus');
+        status.textContent = 'Checking connection mode…';
+        document.getElementById('baPairCreate').disabled = true;
+        document.getElementById('baPairCommand').value = '';
+        document.getElementById('baPairCommand').hidden = true;
+        document.getElementById('baPairCopy').hidden = true;
+        this._bridgeSecurityDisabled = null;
         dialog.showModal();
-        this.refreshBridgeReconnect();
         clearInterval(this._reconnectTimer);
-        this._reconnectTimer = setInterval(() => this.refreshBridgeReconnect(), 4000);
         dialog.oncancel = () => this.closeBridgePairing();
+        try {
+            const response = await fetch('/api/bridge-connection', {cache: 'no-store'});
+            if (!response.ok) throw new Error('Cannot check bridge mode. Refresh this IDE after its server is updated.');
+            const policy = await response.json();
+            if (typeof policy.security_disabled !== 'boolean') throw new Error('Invalid bridge connection mode.');
+            if (!dialog.open) return;
+            this._bridgeSecurityDisabled = policy.security_disabled;
+            const open = this._bridgeSecurityDisabled;
+            document.getElementById('baBridgeSecurityNotice').textContent = open ?
+                'TEMPORARY OPEN BRIDGE TEST: pairing and connection authorization are disabled. Anyone who can reach this IDE can send bridge-control requests. FPGA capability checks are unchanged.' :
+                'Use the IDE access token entered above to create a one-time connection command.';
+            document.getElementById('baReconnectHeading').hidden = open;
+            document.getElementById('baReconnectList').hidden = open;
+            document.getElementById('baBridgeStartDetails').open = open;
+            document.getElementById('baPairUid').placeholder = open ? 'Optional — leave blank for an unidentified board' : 'Physical board UID';
+            status.textContent = open ?
+                'Choose the serial port and protocol, then create a command. No token, pairing code or known board UID is needed.' :
+                'Leave your existing PowerShell bridge running. Approve its waiting request above.';
+            document.getElementById('baPairCreate').disabled = false;
+            if (!open) {
+                this.refreshBridgeReconnect();
+                this._reconnectTimer = setInterval(() => this.refreshBridgeReconnect(), 4000);
+            }
+        } catch (error) {
+            status.textContent = error.message;
+        }
     },
 
     async refreshBridgeReconnect() {
@@ -232,13 +261,34 @@ const BuildApprovalView = {
         const uid = document.getElementById('baPairUid').value.trim();
         window.TargetState?.select({deviceUid: uid || null});
         const port = document.getElementById('baPairPort').value.trim();
-        if (!/^[a-zA-Z0-9_.-]{1,128}$/.test(uid) || !/^(auto|COM[0-9]+)$/i.test(port)) {
-            status.textContent = 'Enter a board UID and a Windows port such as COM4 (or auto).';
+        const protocol = document.getElementById('baPairProtocol').value;
+        if (this._bridgeSecurityDisabled === null || this._bridgeSecurityDisabled === undefined) {
+            status.textContent = 'Reopen Connect bridge to check the server connection mode.';
+            return;
+        }
+        if ((!uid && !this._bridgeSecurityDisabled) ||
+                (uid && !/^[a-zA-Z0-9_.-]{1,128}$/.test(uid)) ||
+                !/^(auto|COM[0-9]+)$/i.test(port) ||
+                !['auto', 'ucv4', 'genesis'].includes(protocol)) {
+            status.textContent = 'Enter a Windows port such as COM4 (or auto) and a valid protocol. A board UID is optional only during the open bridge test.';
             return;
         }
         clearInterval(this._pairTimer);
         output.hidden = copy.hidden = true;
         output.value = '';
+        if (this._bridgeSecurityDisabled) {
+            const quote = value => "'" + String(value).replace(/'/g, "''") + "'";
+            output.value = [
+                "$ErrorActionPreference = 'Stop'",
+                "$bridge = Join-Path $env:USERPROFILE 'wukong_bridge.py'",
+                `Invoke-WebRequest -UseBasicParsing -Uri ${quote(location.origin + '/dl/wukong-bridge')} -OutFile $bridge`,
+                `py -3.13 "$bridge" --port ${quote(port)} --baud 57600 --protocol ${quote(protocol)} --ide ${quote(location.origin)}` +
+                    (uid ? ` --device-uid ${quote(uid)}` : ''),
+            ].join('\r\n');
+            output.hidden = copy.hidden = false;
+            status.textContent = 'Copy and run. No pairing or authorization is needed. Each unidentified bridge gets its own temporary routing label; this is not a verified board identity.';
+            return;
+        }
         button.disabled = true;
         status.textContent = 'Verifying IDE access…';
         try {
@@ -256,7 +306,7 @@ const BuildApprovalView = {
                 "$ErrorActionPreference = 'Stop'",
                 "$bridge = Join-Path $env:USERPROFILE 'wukong_bridge_paired.py'",
                 `Invoke-WebRequest -UseBasicParsing -Uri ${quote(location.origin + '/dl/wukong-bridge')} -OutFile $bridge`,
-                `py -3.13 $bridge --port ${quote(port)} --baud 57600 --device-uid ${quote(uid)} --ide ${quote(location.origin)} --pair-code ${quote(data.code)}`,
+                `py -3.13 "$bridge" --port ${quote(port)} --baud 57600 --protocol ${quote(protocol)} --device-uid ${quote(uid)} --ide ${quote(location.origin)} --pair-code ${quote(data.code)}`,
             ].join('\r\n');
             output.hidden = copy.hidden = false;
             status.textContent = 'Access verified. Copy and run within 5 minutes. Waiting for your bridge…';

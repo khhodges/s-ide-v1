@@ -1693,14 +1693,20 @@
             </form>
             <dialog id="baBridgePairing" style="background:#171b30;color:#eee;border:1px solid #68718c;border-radius:8px;max-width:640px;width:90%;margin:auto;padding:1.4rem;max-height:85vh;overflow-y:auto">
                 <h3>Connect your physical FPGA</h3>
-                <p>Use the token entered above. No second token is needed in PowerShell.</p>
+                <p id="baBridgeSecurityNotice" role="status">Checking bridge connection mode…</p>
                 <p id="baPairServer" style="overflow-wrap:anywhere"></p>
-                <p>This connects to the IDE shown here, not a different published IDE. Pairing does not install an image or reflash the FPGA.</p>
-                <h4>Reconnect without stopping PowerShell</h4>
+                <p>This connects to the IDE shown here. Connecting does not install an image or reflash the FPGA.</p>
+                <h4 id="baReconnectHeading">Reconnect without stopping PowerShell</h4>
                 <div id="baReconnectList" role="status" aria-live="polite">Checking for a running bridge…</div>
-                <details><summary>Start a new bridge instead</summary>
+                <details id="baBridgeStartDetails"><summary>Start a bridge</summary>
                 <label>Serial port <input id="baPairPort" value="auto" placeholder="COM4"></label>
-                <label>Board UID <input id="baPairUid" autocomplete="off" placeholder="Physical board UID"></label>
+                <label>Board UID <input id="baPairUid" autocomplete="off" placeholder="Optional during the open bridge test"></label>
+                <label>Protocol <select id="baPairProtocol">
+                    <option value="auto">Auto — old UCV4 console monitor</option>
+                    <option value="ucv4">UCV4 — old bitstream, console monitor</option>
+                    <option value="genesis">Genesis — only after installing the Genesis bitstream</option>
+                </select></label>
+                <p>UCV4 monitors the old bitstream in PowerShell only. Genesis requires its matching bitstream; selecting it does not install that bitstream.</p>
                 <p><button id="baPairCreate" type="button" onclick="BuildApprovalView.createBridgePairing()">Create connection command</button></p>
                 <textarea id="baPairCommand" readonly hidden rows="7" aria-label="PowerShell connection command" style="width:100%;box-sizing:border-box"></textarea>
                 <button id="baPairCopy" type="button" hidden onclick="BuildApprovalView.copyBridgePairing()">Copy command</button>
@@ -1709,6 +1715,7 @@
                 <p id="baPairStatus" role="status" aria-live="polite"></p>
                 <button type="button" onclick="BuildApprovalView.closeBridgePairing()">Close</button>
             </dialog>
+            <p><button type="button" class="ba-refresh-btn" onclick="BuildApprovalView.openBridgePairing()">Connect bridge</button></p>
             <div class="ba-primary" aria-label="Load development image">
                 <label for="baRevisionSelect">Namespace</label>
                 <select id="baRevisionSelect" style="max-width:100%" aria-label="Choose a saved Namespace or bitstream build" onchange="if(typeof BuildApprovalView!=='undefined')BuildApprovalView.selectRevisionId(this.value);BuildApprovalView._updateLoadBtn()"><option value="">Select a Namespace or bitstream build…</option></select>

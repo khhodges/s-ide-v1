@@ -80,6 +80,7 @@ def test_target_matching_rejects_another_live_bridge_session():
 
 def test_all_protected_bridge_posts_use_report_token_and_exact_target(
         monkeypatch):
+    monkeypatch.setattr(bridge.bridge_connection_policy, 'BRIDGE_SECURITY_DISABLED', False)
     monkeypatch.setenv('REPORT_TOKEN', 'existing-report-token')
     calls = []
 

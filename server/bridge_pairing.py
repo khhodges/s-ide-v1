@@ -131,6 +131,14 @@ def authorized():
 
 
 def register(app, authenticate):
+    @app.get("/api/bridge-connection")
+    def bridge_connection_policy():
+        from shared.bridge_connection_policy import BRIDGE_SECURITY_DISABLED
+        response = jsonify(security_disabled=BRIDGE_SECURITY_DISABLED,
+                           known_uid_required=not BRIDGE_SECURITY_DISABLED)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
     @app.post("/api/bridge-pairing/validate")
     def validate_saved_pairing():
         # Read-only validation: no renewal, grant creation or command polling.

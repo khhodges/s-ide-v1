@@ -60,6 +60,9 @@ import time
 import uuid
 import zlib
 
+# Also embedded in the standalone download: server and bridge use one policy.
+# Import after adding the repository root below (or the download bootstrap).
+
 # Separate connect/read limits for HTTPS over an internet/proxied connection.
 # These are network limits, not UART ACK or board-state confirmation deadlines.
 IDE_HTTP_TIMEOUT = (3.0, 2.0)
@@ -110,6 +113,15 @@ class CommandPoll:
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
+from shared import bridge_connection_policy
+if bridge_connection_policy.BRIDGE_SECURITY_DISABLED:
+    BRIDGE_AUTH_GUIDANCE = (
+        'This bridge uses the temporary open connection policy, but the IDE '
+        'rejected it; this does not diagnose UART health. '
+        'Check the --ide address and update that IDE to the same '
+        'open-bridge version, then restart the bridge. '
+        'No REPORT_TOKEN or pairing code is required by '
+        'this bridge; an older published IDE can still reject it.')
 try:
     from shared.architecture_contracts import (
         PROFILES as ARCH_PROFILES,
@@ -310,7 +322,7 @@ SENTINEL_V2_LEN   = 4      # 0xBC  N_INIT&0xFF  TU_VERSION  BUILD_VERSION
 # FPGA source's WUKONG_BUILD_VERSION when it runs on Windows. This is the
 # downloadable host-bridge version, intentionally tracked separately from
 # the FPGA build version.
-BRIDGE_VERSION    = 29
+BRIDGE_VERSION    = 30
 # Hold a complete bounded acceptance run while HTTPS catches up. This does
 # not promise unlimited recording; any overflow must be explicitly reported.
 TRACE_BACKLOG_CAPACITY = 8192
@@ -1816,7 +1828,7 @@ def _post_skip_fault_completion(ide_base, payload, verify_tls,
                                 max_attempts=None):
     """Record board-originated post-skip snapshot evidence."""
     token = os.environ.get('REPORT_TOKEN', '').strip()
-    if not token:
+    if not token and not bridge_connection_policy.BRIDGE_SECURITY_DISABLED:
         print('  [skip completion] REPORT_TOKEN absent; completion remains fail-closed',
               flush=True)
         return None
@@ -1901,7 +1913,9 @@ def try_parse_utf8_sequence(buf, i):
 
 
 def _bridge_auth_headers():
-    """Return the configured bridge credential without embedding a secret."""
+    """Return no credentials during the explicitly approved open bridge test."""
+    if bridge_connection_policy.BRIDGE_SECURITY_DISABLED:
+        return {}
     token = os.environ.get('REPORT_TOKEN', '').strip()
     return {'Authorization': f'Bearer {token}'} if token else {}
 
@@ -2078,6 +2092,9 @@ def configured_device_uid(value):
 
 
 def device_identity_notice(uid):
+    if uid.startswith('unidentified-'):
+        return ('[bridge] temporary connection label: ' + uid +
+                ' (not a verified board identity; no pre-known UID required)')
     if uid:
         return '[bridge] configured device UID: ' + uid
     return ('[bridge] HARDWARE CONTROLS BLOCKED: no device UID configured. '
@@ -2410,7 +2427,8 @@ def main():
     parser.add_argument('--pair-code', help='Single-use connection code created by the IDE')
     parser.add_argument(
         '--device-uid', default=os.environ.get('WUKONG_DEVICE_UID', ''),
-        help='Physical board UID for target-routed commands (or WUKONG_DEVICE_UID)',
+        help='Optional board/routing label during the open bridge test '
+             '(or WUKONG_DEVICE_UID); an unknown board gets a temporary label',
     )
     parser.add_argument('--insecure', action='store_true',
                         help='Skip TLS certificate verification')
@@ -2436,7 +2454,15 @@ def main():
         parser.error('--calls-only requires --phase1-golden')
 
     ide_base    = args.ide.rstrip('/')
-    if args.pair_code or sys.platform == 'win32':
+    if not ide_base.startswith(('http://', 'https://')):
+        parser.error('--ide must be an HTTP or HTTPS URL')
+    if bridge_connection_policy.BRIDGE_SECURITY_DISABLED:
+        print('[bridge] WARNING: TEMPORARY OPEN BRIDGE TEST. Pairing, tokens '
+              'and known-board authorization are disabled. Anyone able to '
+              'reach this IDE can send bridge-control requests. '
+              'FPGA capability checks are unchanged.', flush=True)
+        args.pair_code = None
+    elif args.pair_code or sys.platform == 'win32':
         if not ide_base.startswith('https://') or args.insecure:
             parser.error('IDE pairing requires HTTPS with certificate verification')
         try:
@@ -2481,6 +2507,10 @@ def main():
         device_uid = configured_device_uid(args.device_uid)
     except ValueError as exc:
         parser.error(str(exc))
+    if not device_uid and bridge_connection_policy.BRIDGE_SECURITY_DISABLED:
+        # Routing only, NOT authentication or an inferred physical identity.
+        # Different PCs/ports get different labels without preregistration.
+        device_uid = 'unidentified-' + uuid.uuid4().hex
     print(device_identity_notice(device_uid), flush=True)
 
     # HTTPS carries the bridge credential: verify the server certificate by
