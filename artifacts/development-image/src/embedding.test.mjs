@@ -19,6 +19,13 @@ assert.equal(redirectStandalone(w), false, "embedded frame never redirects (no l
 assert.equal(w.location.replaced, null);
 w = mk({ getElementById: () => null }, "");
 assert.equal(redirectStandalone(w), true, "foreign frame is sent to the IDE");
+assert.equal(ideUrl("?view=review&review=latest"), "/simulator/#development-image?review=latest");
+assert.equal(ideUrl("?view=review&review=" + "a".repeat(64)), "/simulator/#development-image?review=" + "a".repeat(64));
+assert.equal(ideUrl("?view=review&review=../x"), "/simulator/#development-image?review=latest", "invalid id falls back to latest, never passes through");
+assert.equal(ideUrl("?review=latest"), "/simulator/#development-image", "review needs view=review");
+w = mk(undefined, "?view=review&review=latest");
+assert.equal(redirectStandalone(w), true);
+assert.equal(w.location.replaced, "/simulator/#development-image?review=latest");
 console.log("PASS standalone redirect preserves selection; embedded never loops");
 import { acceptLoadRequest, loadRequestReady } from "./embedding.ts";
 {

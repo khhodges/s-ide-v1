@@ -77,5 +77,36 @@ function run(hash){
     assert(app.includes('"Switch to Next Bitstream Design"')&&app.includes('openDesigner(entry.selection_key)'),'Memory Glass Switch goes to Next Bitstream Design (standalone fallback: designer)');
     const nb=fs.readFileSync(dir+'/../artifacts/development-image/src/NextBitstreamDesign.tsx','utf8');
     assert(nb.includes('aria-label="Switch to Namespace Designer"')&&nb.includes('DevelopmentImageView.openDesigner(returnKey)'),'Next Bitstream Design Switch closes the loop to the designer');
+    {
+        const H='a'.repeat(64);
+        let r=run('#development-image?review='+H);
+        const V=r.win.DevelopmentImageView;
+        assert.equal(JSON.stringify(V.parseHash('#development-image?namespace=x')),JSON.stringify({view:'development-image',namespace:'x'}),'legacy parseHash shape');
+        assert.equal(V.parseHash('#development-image?review=../x').review,undefined,'invalid review rejected');
+        assert.equal(V.routeFor('design:1'),'#development-image?namespace=design%3A1');
+        assert.equal(V.frameSrc('design:1'),'/development-image/?namespace=design%3A1');
+        assert.equal(V.frameSrc('design:1',H),'/development-image/?view=review&review='+H,'review frame mounts only review');
+        r.win.switchView('development-image');
+        assert.equal(r.frame.attrs.src,'/development-image/?view=review&review='+H);
+        assert.equal(r.win.location.hash,'#development-image?review='+H);
+        // Review mode: no load handoff delivery, selection messages ignored.
+        let posted=0; r.frame.contentWindow.postMessage=()=>{posted++;};
+        r.listeners.message({origin:'https://ide.test',source:r.frame.contentWindow,data:{type:'development-image:ready'}});
+        r.listeners.message({origin:'https://ide.test',source:r.frame.contentWindow,data:{type:'development-image:selection',namespace:'design:9'}});
+        assert.equal(posted,0); assert.equal(V.selection(),'');
+        await assert.rejects(V.selectForSimulation(), /review is read-only/);
+        // Return to prior namespace without persisting another.
+        r=run('#development-image?namespace=design%3A5'); let remembered=[];
+        r.win.NamespaceSelection={current:()=>'x',read:()=>'x',remember:k=>remembered.push(k)};
+        r.win.switchView('development-image');
+        r.win.DevelopmentImageView.openReview('latest');
+        await assert.rejects(r.win.DevelopmentImageView.selectForSimulation(), /review is read-only/);
+        assert.equal(r.frame.attrs.src,'/development-image/?view=review&review=latest');
+        assert.equal(r.win.location.hash,'#development-image?namespace=design%3A5&review=latest');
+        r.listeners.message({origin:'https://ide.test',source:r.frame.contentWindow,data:{type:'development-image:review-close'}});
+        assert.equal(r.frame.attrs.src,'/development-image/?namespace=design%3A5');
+        assert.equal(r.win.location.hash,'#development-image?namespace=design%3A5');
+        assert.equal(remembered.length,0,'review never persists a Namespace');
+    }
     console.log('PASS Development Image IDE routing and two-way Switch with exact selection and draft guards');
 })().catch(e=>{console.error(e);process.exit(1);});

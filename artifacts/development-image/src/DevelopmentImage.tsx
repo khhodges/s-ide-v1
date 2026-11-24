@@ -233,6 +233,12 @@ export default function DevelopmentImage({onSwitch}: {onSwitch?: (selectionKey: 
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
   }
 
+  function openPrivateReview() {
+    const host = window.parent as Window & {DevelopmentImageView?: {openReview(id: string): void}};
+    if (host !== window && host.DevelopmentImageView?.openReview) host.DevelopmentImageView.openReview("latest");
+    else location.assign(location.pathname + "?view=review&review=latest");
+  }
+
   async function editSelectedObject() {
     if (!selected || !input || busy.current) return;
     const entry=entries.find(item=>(item.selection_key || item.id)===namespace);
@@ -374,6 +380,8 @@ export default function DevelopmentImage({onSwitch}: {onSwitch?: (selectionKey: 
             <button disabled={sending || loading || !!confirmation || !input?.id.startsWith("design:") || !sendAllowed(input)} onClick={() => void prepareInspection()}>Prepare application image</button>
           </div>
         </div>
+        <button type="button" onClick={openPrivateReview} disabled={sending || !!confirmation}
+          title="Open the read-only retained private build review. Nothing is prepared, installed or sent.">Private build review</button>
         <button type="button" className="kiss-primary" onClick={() => void switchToDesigner()}
           disabled={loading || sending || !entries.find(entry=>(entry.selection_key || entry.id)===namespace)?.selection_key}
           aria-label={onSwitch ? "Switch to Next Bitstream Design" : "Switch to Namespace Designer"} title={onSwitch ? "Open the next-bitstream planning workspace without saving or sending" : "Return to this Namespace designer without saving or sending"}>{onSwitch ? "Switch → Next Bitstream Design" : "Switch → Namespace Designer"}</button>

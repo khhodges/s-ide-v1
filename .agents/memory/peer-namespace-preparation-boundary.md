@@ -40,3 +40,15 @@ separate archive-deletion testing or LUMP history policy.
 **How to apply:** Keep cleanup scoped to derived receipts and their unreachable
 local snapshots. Preserve retained preparation evidence and exact saved pairs;
 do not extend this authorization to deleting historical LUMP binaries.
+
+Keep pair preparation, complete reference resolution, Genesis format admission,
+and physical execution as separate claims. Preserve unresolved imports as NULL;
+do not invent grants or objects to make a preparation appear complete.
+
+**Why:** The linker can mechanically prepare a pair with unresolved imports.
+Preparation success therefore does not establish that the application can run.
+
+**How to apply:** Inspect and report the exact frozen binding rows and format
+errors. Review source and localized bytes from the retained inputs, not newer
+live catalog artifacts. Missing authority requires a separate design decision,
+not an implicit repair during review.

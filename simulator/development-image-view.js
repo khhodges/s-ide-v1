@@ -6,13 +6,18 @@
     const VIEW = 'development-image';
     const APP = '/development-image/';
     let selection = '';
+    // Read-only review selection; independent of NamespaceSelection.
+    let review = '';
+    const REVIEW_ID = /^([0-9a-f]{64}|latest)$/;
     let explicitSelection = false;
     let selectionEpoch = 0;
     let simulationMessage = 'Run or Step prepares the selected saved Namespace for private simulation. FPGA Load is a separate action.';
     function renderSimulation(message) {
         if (message) simulationMessage = message;
         const host = document.getElementById('developmentImageSimulationStatus');
-        if (host) host.textContent = simulationMessage;
+        if (host) host.textContent = review
+            ? 'Private build review is read-only. Close it before running or preparing a Namespace.'
+            : simulationMessage;
     }
     function changedSelection(next) {
         if (selection !== next) {
@@ -25,6 +30,7 @@
         renderSimulation();
     }
     async function selectForSimulation() {
+        if (review) throw Error('Private build review is read-only. Close it before running or preparing a Namespace. Nothing ran.');
         const ticket = selectionEpoch, exact = selection;
         if (!exact) throw Error('Select a saved Namespace in Development Image before running.');
         let key = exact;
@@ -55,7 +61,7 @@
     let loadCounter = 0;
     function deliverLoad() {
         const el = frame();
-        if (!pendingLoad || !el || !el.contentWindow) return;
+        if (review || !pendingLoad || !el || !el.contentWindow) return;
         el.contentWindow.postMessage({type: 'development-image:load',
             namespace: pendingLoad.namespace, requestId: pendingLoad.requestId,
             ...(pendingLoad.action ? {action:pendingLoad.action} : {})}, root.location.origin);
@@ -63,6 +69,7 @@
     function requestLoad(namespace, action) {
         if (typeof namespace !== 'string' || !namespace || namespace.startsWith('bitstream:')) return false;
         loadCounter += 1;
+        review = '';
         pendingLoad = {namespace, requestId: 'ba-' + Date.now().toString(36) + '-' + loadCounter, action};
         show(namespace);
         deliverLoad();
@@ -74,29 +81,38 @@
         const at = raw.indexOf('?');
         const view = at < 0 ? raw : raw.slice(0, at);
         const params = new URLSearchParams(at < 0 ? '' : raw.slice(at + 1));
-        return {view, namespace: params.get('namespace') || ''};
+        const out = {view, namespace: params.get('namespace') || ''};
+        const r = params.get('review');
+        if (r && REVIEW_ID.test(r)) out.review = r;
+        return out;
     }
-    function routeFor(namespace) {
-        return '#' + VIEW + (namespace ? '?namespace=' + encodeURIComponent(namespace) : '');
+    function routeFor(namespace, reviewId) {
+        const q = [];
+        if (namespace) q.push('namespace=' + encodeURIComponent(namespace));
+        if (reviewId) q.push('review=' + encodeURIComponent(reviewId));
+        return '#' + VIEW + (q.length ? '?' + q.join('&') : '');
     }
-    function frameSrc(namespace) {
+    function frameSrc(namespace, reviewId) {
+        // Review frames load ONLY the review component (no namespace, no legacy views).
+        if (reviewId) return APP + '?view=review&review=' + encodeURIComponent(reviewId);
         return APP + (namespace ? '?namespace=' + encodeURIComponent(namespace) : '');
     }
     function isActive() { return !!document.getElementById(VIEW)?.classList.contains('active'); }
     function frame() { return document.getElementById('developmentImageFrame'); }
     function syncHash() {
         if (parseHash(root.location.hash).view !== VIEW && !isActive()) return;
-        const next = routeFor(selection);
+        const next = routeFor(selection, review);
         if (root.location.hash !== next)
             root.history.replaceState(null, '', root.location.pathname + root.location.search + next);
     }
     function load(force) {
         const el = frame();
         if (!el) return;
-        const src = frameSrc(selection);
+        const src = frameSrc(selection, review);
         if (force || el.getAttribute('src') !== src) el.setAttribute('src', src);
     }
     function show(namespace) {
+        review = '';
         if (typeof namespace === 'string') {
             explicitSelection = true;
             changedSelection(namespace);
@@ -104,6 +120,24 @@
         } else if (!explicitSelection) changedSelection(root.NamespaceSelection?.current() ?? root.NamespaceSelection?.read() ?? selection);
         load(false);
         if (!isActive()) root.switchView(VIEW); else syncHash();
+    }
+    function openReview(id) {
+        const next = typeof id === 'string' && REVIEW_ID.test(id) ? id : 'latest';
+        selectionEpoch++; // Cancel pending Run/Step preparation, not the saved selection.
+        review = next;
+        pendingLoad = null;
+        renderSimulation();
+        load(false);
+        if (!isActive()) root.switchView(VIEW); else syncHash();
+        return true;
+    }
+    function closeReview() {
+        if (!review) return;
+        review = '';
+        // Return to the prior Namespace frame; selection is unchanged and not re-persisted.
+        renderSimulation();
+        load(false);
+        syncHash();
     }
     async function openDesigner(key) {
         if (typeof key !== 'string' || !/^namespace:(legacy|ascending|phase1|copy:[a-f0-9]{32})$/.test(key))
@@ -138,6 +172,7 @@
         selection = initial.namespace;
         root.NamespaceSelection?.remember(selection);
     }
+    if (initial.view === VIEW && initial.review) review = initial.review;
 
     const original = root.switchView;
     if (typeof original === 'function' && !original._developmentImage) {
@@ -161,6 +196,12 @@
             if (isActive() && views.includes(route.view)) root.switchView(route.view);
             return;
         }
+        if (route.review) {
+            if (route.namespace && route.namespace !== selection) { explicitSelection = true; changedSelection(route.namespace); }
+            openReview(route.review);
+            return;
+        }
+        review = '';
         show(route.namespace || undefined);
     });
 
@@ -169,6 +210,16 @@
         const el = frame();
         if (!el || event.origin !== root.location.origin || event.source !== el.contentWindow) return;
         const data = event.data || {};
+        if (review) {
+            // Review frames never receive load handoffs or change Namespace selection.
+            if (data.type === 'development-image:height' && Number.isFinite(data.height))
+                el.style.height = Math.max(480, Math.ceil(data.height)) + 'px';
+            else if (data.type === 'development-image:review-close') closeReview();
+            else if (data.type === 'development-image:review' && typeof data.review === 'string' && REVIEW_ID.test(data.review)) {
+                review = data.review; syncHash();
+            }
+            return;
+        }
         if (data.type === 'development-image:ready') {
             deliverLoad();
         } else if (data.type === 'development-image:load-accepted') {
@@ -186,7 +237,7 @@
     });
 
     root.DevelopmentImageView = {show, openDesigner, openFromNamespace, requestLoad,
-        isActive, selectForSimulation, renderSimulation, stop,
+        isActive, selectForSimulation, openReview, closeReview, review: () => review, renderSimulation, stop,
         pendingLoad: () => pendingLoad, parseHash, routeFor, frameSrc,
         selection: () => selection};
 })(window);

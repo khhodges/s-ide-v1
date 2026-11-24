@@ -2,6 +2,8 @@ import { useState } from "react";
 import DevelopmentImage from "./DevelopmentImage";
 import NextBitstreamDesign from "./NextBitstreamDesign";
 import TargetBuildPreview from "./TargetBuildPreview";
+import PrivateBuildReview from "./PrivateBuildReview";
+import { reviewFromSearch } from "./embedding";
 
 export type Mode = "image" | "target" | "saved";
 /** Read-only direct view: ?view=target shows the target preview (same iframe hosting rules apply). */
@@ -12,6 +14,14 @@ export const initialMode = (search: string): Mode => {
 
 // All views stay mounted so drafts and in-flight state survive Switch cycles.
 export default function App() {
+  // Direct review loads mount ONLY the read-only review: no legacy view (which
+  // may prepare or accept load handoffs) is constructed in this document.
+  const [review] = useState(() => reviewFromSearch(window.location.search));
+  if (review) return <PrivateBuildReview initialId={review} />;
+  return <Workbench />;
+}
+
+function Workbench() {
   const [mode, setMode] = useState<Mode>(() => initialMode(window.location.search));
   const [returnKey, setReturnKey] = useState("");
   const [error, setError] = useState("");

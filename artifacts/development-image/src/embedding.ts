@@ -11,10 +11,26 @@ export function isEmbeddedInIde(win: Window = window): boolean {
   }
 }
 
+/** Exact retained review id (64 lowercase hex) or "latest"; anything else is rejected. */
+export function validReviewId(value: string | null | undefined): string | null {
+  return typeof value === "string" && (/^[0-9a-f]{64}$/.test(value) || value === "latest") ? value : null;
+}
+/** Review selection from ?view=review&review=<id-or-latest>; null for every other view. */
+export function reviewFromSearch(search: string): string | null {
+  const params = new URLSearchParams(search);
+  if (params.get("view") !== "review") return null;
+  return validReviewId(params.get("review")) ?? "latest";
+}
+
 export function ideUrl(search: string): string {
   const params = new URLSearchParams(search);
   const namespace = params.get("selection") || params.get("namespace");
-  return IDE_ROUTE + (namespace ? "?namespace=" + encodeURIComponent(namespace) : "");
+  const review = reviewFromSearch(search);
+  const query = [
+    ...(namespace ? ["namespace=" + encodeURIComponent(namespace)] : []),
+    ...(review ? ["review=" + encodeURIComponent(review)] : []),
+  ];
+  return IDE_ROUTE + (query.length ? "?" + query.join("&") : "");
 }
 
 /**
