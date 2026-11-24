@@ -1,5 +1,11 @@
 # Initialization task audit and targeted execution
 
+**Later local result:** the nine source bits left unresolved by the reviews
+below were subsequently proved observationally irrelevant without another
+vendor run. See [the bounded irrelevance certificate](genesis-stash-upper-bit-irrelevance.md).
+Current source-startup accounting is 54 physical zero-INIT mappings plus nine
+proved-irrelevant source bits; this is not whole-design or release acceptance.
+
 ## Scope and authorization
 
 The owner requested an audit of the recent initialization tasks and execution

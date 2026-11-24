@@ -58,4 +58,19 @@ driver, and explicit matching INIT. Validate against already established
 controls and negative/corrupted metadata cases. Keep the original automated
 receipt immutable and report supplemental offline proof separately. Missing
 inversion properties remain unknown, not default zero; startup correspondence
-is not whole-design or transition equivalence. Missing cells remain unresolved.
+is not whole-design or transition equivalence. Missing cells remain unresolved
+unless an independent, explicitly scoped irrelevance or correspondence proof
+closes their obligations.
+
+Source-state bits need not have physical INIT evidence if a bounded dependency
+certificate proves they cannot affect any explicit observation.
+
+**Why:** Upper operand bits can feed wider arithmetic while every consumer
+discards their entire possible influence. Register absence alone cannot show
+this, but complete bit-level consumer accounting and modular arithmetic can.
+
+**How to apply:** Include all cell consumers, output ports and preserved/debug
+observations; fail closed on unsupported logic or bounds. Use a live adjacent
+bit as a negative control. Count proved-irrelevant bits separately from physical
+zero INIT mappings, preserve historical receipts, and do not extend a source
+irrelevance result into whole synthesized-design equivalence or release proof.
