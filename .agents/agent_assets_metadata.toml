@@ -2824,3 +2824,17 @@ mtime_ms = 1795555924191
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/bf1987f8-7527-4ab9-bf3d-e061fc66bd6d/7d919fc9-a30b-418f-a735-6fe379c88ebb"
 storage_version_token = "1795555996772986"
 content_type = "text/html"
+
+[[outputs]]
+id = "hn_kmrzNs0Xk3bYsjk-an"
+uri = "file://generated-artifacts/genesis-review-2026-11-24/with-amoeba-threads/current-review.html"
+type = "html"
+title = "Private Thread templates and bound-pair review"
+description = "Validated Amoeba priming, exact three-Thread initializer checks, prepared 128 KiB pair, test results, and the remaining Genesis V2 format mismatch. Not a loadable image."
+logical_id = "fb3d92d0-6dce-4915-b8b1-27a734d53098"
+content_hash = "sha256:5e8ff0509e014b65ee5978e95046fdbacceb7051894b76720105fc6a97d98c48"
+size = 5526
+mtime_ms = 1795558036066
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/fb3d92d0-6dce-4915-b8b1-27a734d53098/108cfff1-61a9-481e-9a35-38360bf04804"
+storage_version_token = "1795558075340181"
+content_type = "text/html"

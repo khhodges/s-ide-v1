@@ -186,7 +186,9 @@ def stage(cfg, document, directory, entry_slot, *, saved_bound_bodies=None):
                     prepared.append(row)
                     continue
                 target = targets[0]
-                actor = reference(explicit["actorSlot"]) if explicit else None
+                # Priming an entry does not choose an application/actor. Keep
+                # CR1 NULL unless an actor was explicitly authored.
+                actor = reference(explicit["actorSlot"]) if explicit and "actorSlot" in explicit else None
                 entry_nia = explicit.get("entryNia", 0) if explicit else 0
                 # NIA must fit its encoded field, but whether it lies in the
                 # target's code is a runtime check, not an IDE build condition.

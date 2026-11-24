@@ -189,13 +189,14 @@ def validate(document):
         if "preparedThread" in row:
             binding = row["preparedThread"]
             if (kind != "thread" or slot == 2 or not isinstance(binding, dict)
-                    or not {"entrySlot", "actorSlot"}.issubset(binding)
+                    or "entrySlot" not in binding
                     or set(binding) - {"entrySlot", "actorSlot", "entryNia"}
                     or any(type(binding[k]) is not int for k in binding)):
-                raise ValueError("Prepared Thread requires explicit driver and actor slots on a non-entry Thread")
+                raise ValueError("Prepared Thread requires an explicit entry slot and optional actor slot on a non-entry Thread")
             if "entryNia" in binding and not 0 <= binding["entryNia"] < 0x7fff:
                 raise ValueError("Prepared Thread entry NIA must be 0–32766")
-            if any(not 0 < binding[key] <= 65535 for key in ("entrySlot", "actorSlot")):
+            if any(not 0 < binding[key] <= 65535
+                   for key in ("entrySlot", "actorSlot") if key in binding):
                 raise ValueError("Prepared Thread slots must fit the GT index field (1–65535)")
         if kind == "mmio":
             if name == "Artix7":

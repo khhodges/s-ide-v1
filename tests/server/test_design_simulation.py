@@ -65,6 +65,54 @@ def identifiers(response):
     return {key: response.json[key] for key in ("preparationId", "configurationHash")}
 
 
+def test_named_thread_entry_without_actor_keeps_null_homes_and_poison_root(setup_design):
+    root, _client, document, _path, _save = setup_design
+    document["rows"].append(dict(slot=13, name="SYSTEM.Thread", kind="thread",
+        policy="Resident", sequence=0, words=256,
+        preparedThread=dict(entrySlot=6, entryNia=0)))
+    from server.namespace_design_v1 import validate
+    from server.namespace_ascending_image import build_fresh_thread_lump
+    from server.boot_image import thread_layout, THREAD_STO_OFFSET
+    validate(document)
+    raw, rows, _ = design_simulation.stage(
+        design_simulation.configuration(document), document, root, 6)
+    words = struct.unpack(f"<{len(raw)//4}I", raw)
+    base = words[13 * 4]
+    layout = thread_layout(256, 32)
+    body = words[base:base + 256]
+    entry = next(row for row in rows if row["slot"] == 6)
+    expected = build_fresh_thread_lump(
+        allocation_words=256, stack_words=32, entry_slot=6,
+        entry_sequence=entry["seq"], entry_nia=0)
+    assert body == struct.unpack(">256I", expected)
+    assert body[layout["caps_start"] + 1:layout["caps_start"] + 12] == (0,) * 11
+    sto = body[THREAD_STO_OFFSET] & 0xfff
+    assert body[sto + 1] == body[layout["caps_start"]]
+    assert (body[sto + 2] >> 13) & 0x7fff == 0
+    assert (body[layout["stack_end"]] >> 13) & 0x7fff == 0x7fff
+    thread = next(row for row in rows if row["slot"] == 13)
+    assert thread["freshThreadImage"]["format"] == "fresh-thread-continuation-v1"
+    assert "actorSlot" not in thread["freshThreadImage"]
+
+
+@pytest.mark.parametrize("binding", [
+    {}, {"actorSlot": 6}, {"entrySlot": 6, "actorSlot": None},
+    {"entrySlot": 6, "actorSlot": 0}, {"entrySlot": 6, "actorSlot": 65536},
+    {"entrySlot": True}, {"entrySlot": 6, "entryNia": 32767},
+])
+def test_entry_only_thread_still_rejects_malformed_bindings(binding):
+    from server.namespace_design_v1 import validate
+    document = dict(format=FORMAT, capacityWords=16384, slotCount=64,
+        outputProfile="api", rows=[
+            dict(slot=1, name="Boot.NS", kind="namespace", policy="Resident", sequence=0),
+            dict(slot=2, name="Boot.Thread", kind="thread", policy="Resident", sequence=0, words=256),
+            dict(slot=13, name="SYSTEM.Thread", kind="thread", policy="Resident",
+                 sequence=0, words=256, preparedThread=binding),
+        ])
+    with pytest.raises(ValueError, match="Prepared Thread"):
+        validate(document)
+
+
 def test_explicit_fresh_thread_nia_survives_admission(setup_design):
     root, client, document, path, _ = setup_design
     for slot in (11, 12):
