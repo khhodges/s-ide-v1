@@ -50,7 +50,7 @@ Remote directory:
 
 All controls and evidence from that attempt remain unchanged.
 
-## Corrected preparation: not launched
+## Corrected preparation and separately approved launch
 
 A fresh local correction was prepared under
 `generated-artifacts/genesis-implementation-trial-corrected-2026-11-24/`.
@@ -74,10 +74,99 @@ All 111 frozen reference files were verified unchanged during preparation.
 Corrected profile SHA-256:
 `62333f8a967baa75cdc22197b31a980398c5791859bd202eccdc636a7759ecf7`
 
-**No corrected session has been launched.** There is no operation record or
-launch-approval record in that fresh directory. A new launch requires explicit
-owner approval because the earlier approval prohibited automatic retries,
-even though the blocked attempt never reached Vivado.
+The owner subsequently selected **Launch corrected trial**. That separate
+approval was recorded against the exact corrected profile before running its
+single-launch runner. The first failed attempt remains untouched.
+
+Owned remote directory:
+`/root/church-implementation-20261124T170018Z-62333f8a967b`
+
+Owned session: `church-implementation-20261124T170018Z`.
+
+The supervisor started at **17:00:31.982634 UTC / 12:00:31.982634 p.m.
+Eastern** on 24 November 2026. The observer confirmed actual vendor startup
+at **17:00:32.938231 UTC** with the expected checkpoint and corrected profile
+hashes.
+
+**The corrected trial ended with a constraint-validation error**, as recorded
+below. It did not reach optimization or placement. No automatic retry or
+budget extension is authorized.
+
+## Corrected attempt: retained implementation constraints were not loaded
+
+The trial ended at **17:01:42.909663 UTC / 12:01:42.909663 p.m. Eastern**,
+after **70.927 seconds**, with vendor exit code `1`; it did not time out.
+
+The checkpoint hash, part, actual design TOP and all physical port names and
+directions passed their identity checks. The first actual Tcl error was:
+
+> ERROR: IMPLEMENTATION_TCL: Incorrect retained pin or I/O standard for clk
+
+The last executed phase was `checking_constraints`. There was **no optimization,
+placement or routing**, and no physical fit, timing or DRC report was produced.
+The error did not print actual pin/standard values, so those values are unknown;
+the log does not distinguish an absent binding from an incorrect one.
+
+The supervisor's terminal `error` says `AssertionError: Routed checkpoint
+missing`. That is a **secondary artifact error**, not the first failure. The
+vendor echoes the whole Tcl script into its log, including the unexecuted
+completion-marker statement. The supervisor's substring check matched this
+echo rather than an executed marker. The nonzero vendor status still correctly
+prevented a success result, but the artifact assertion obscured the real error.
+
+All six declared reports and their byte counts were independently checked
+against the fetched receipt. The original run's complete before/after content
+inventory matched; no residual owned workers required termination.
+
+Corrected-attempt receipt SHA-256:
+`8aaaf80324ff4348ef035e9342d8eb867b9aa28daf324e4f18bfe492e18f7c2c`
+
+### Deferred constraint evidence
+
+The original synthesis log explicitly reports that implementation-specific
+constraints were deferred into:
+
+`work/genesis_flat_trial.runs/synth_1/.Xil/church_wukong_xc7a100t_propImpl.xdc`
+
+The copied checkpoint was opened without its original project context.
+Our implementation-only runner did **not** load that deferred constraint file.
+This is an omitted setup step, not a demonstrated FPGA resource or timing
+failure.
+
+The file's identity was already recorded in the original-run inventory.
+A subsequent **file-only** retrieval verified its exact **2,408 bytes** and
+SHA-256:
+
+`2264c530f0e877c352488dd7893f23568f71784513fba16f0701a4191da6763e`
+
+It contains source-provenance properties and all eleven originally approved
+package-pin/LVCMOS33 bindings, including `clk=M21`. It contains no clock
+creation or timing-exception commands. No vendor process was started to
+retrieve or inspect it.
+
+The local copy and separate diagnosis are retained under the corrected
+attempt's `constraint-review/` directory. The original inputs, failed controls
+and immutable receipt were not modified.
+
+### Required setup correction before another trial
+
+Any separately approved fresh trial must:
+
+1. Load the exact hash-identified deferred implementation XDC into the new
+   checkpoint copy before validation, not edit pin assignments or reload the
+   full original timing XDC unnecessarily.
+2. Preserve every existing pin, I/O-standard, clock and DRC-severity check;
+   print actual and expected values before rejecting a mismatch.
+3. Preserve the first vendor/Tcl error as the primary diagnosis. Accept a
+   completion marker only as an exact executed output line, never a substring
+   found in echoed source.
+4. Test the actual retained XDC in the offline setup harness, including the
+   missing-constraint case, rather than only fixtures that start preconstrained.
+
+**No additional implementation trial has been prepared or launched.**
+The former 90-minute authorization ended with this failed attempt. A fresh
+run requires separate approval; implementation, bitstream and board
+qualification remain open.
 
 ## Intended outputs if separately approved
 

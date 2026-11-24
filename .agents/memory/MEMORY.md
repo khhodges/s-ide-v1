@@ -164,3 +164,4 @@
 - [Taxi isolation qualification](taxi-boundary-qualification.md) — approved CR5 simulator correction only; denial probes must re-encode and assert exact faults; simulator evidence is not physical qualification.
 - [LUMP footprint composition](lump-footprint-composition.md) — embedded API/source frames, not code words, dominate LUMP size; each instance repeats them; weigh the API-only build form.
 - [Synthesized startup evidence](synthesized-init-mapping-evidence.md) — source origin, direct INIT and bounded irrelevance proofs stay distinct; absent names alone prove nothing.
+- [Standalone checkpoint context](standalone-checkpoint-constraints.md) — load retained deferred implementation XDC; echoed Tcl success statements are not executed markers.
