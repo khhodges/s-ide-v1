@@ -17,6 +17,20 @@ physical-only context over unnecessarily reloading clocks and exceptions.
 Keep all approved checks, report actual versus expected properties, and do
 not interpret this setup failure as fit, timing or a hardware defect.
 
+Reconcile the complete original setup, including explicitly configured DRC
+policy, rather than repairing checkpoint context one missing property at a time.
+
+**Why:** Restoring the retained physical XDC passed every pin check, but the
+next guard failed because the original project explicitly raised required rule
+severities to Error while the standalone runner assumed that policy was a
+checkpoint-retained tool default.
+
+**How to apply:** Log enabled state and severity independently for each rule;
+restore only the original stronger policy, never weaken it. Test from an
+initially incomplete standalone context, not preconfigured fixture defaults.
+Audit clocks, exceptions and configuration properties in the same setup pass.
+An unlogged combined condition cannot prove which property differed.
+
 Vendor logs echo Tcl source, including unexecuted success-marker statements.
 
 **Why:** A substring match found a marker in the echoed script after a Tcl
