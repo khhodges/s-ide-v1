@@ -13,6 +13,7 @@ Consult the relevant lesson before changing these tools:
 - [Auto-height iframe layout](iframe-content-height.md): stacked viewport-height panels can create runaway resizing and push controls offscreen.
 - [Full-top simulation budgets](full-top-simulation-budget.md): component timings do not bound real receive/hash/native-core checks; measure phases without weakening evidence.
 - [Generated source IPC](generated-source-ipc.md): operating-system argument limits are not compiler or machine limits; pass large source through stdin.
+- [Yosys round-trip proofs](yosys-roundtrip-equivalence.md): memory-ID failures and collision masks require explicit proof boundaries; compact initialization needs exact data checks.
 
 **Why:** These environment-specific constraints are not reliably discoverable
 from application source alone.
