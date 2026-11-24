@@ -102,6 +102,11 @@ The next proof harness must align all port-indexed contracts and use only
 netlist-specific proven noncollision conditions. Do not widen don't-cares,
 change RAM behavior, or relaunch a long build merely because the export is smaller.
 
+The subsequently resumed
+[aligned whole-design comparison](genesis-aligned-equivalence.md) matched the
+component contracts but remained inconclusive after bounded broad and short-cone
+checks. It did not establish equivalence or authorize a replacement vendor build.
+
 Scripts, generated outputs, per-stage hashes, successful checks and failed
 attempt logs are retained separately under:
 

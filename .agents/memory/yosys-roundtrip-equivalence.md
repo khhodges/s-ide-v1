@@ -31,6 +31,20 @@ simultaneous read/write impossible for each exact netlist; retain reachable
 collision behavior and positive/negative controls. Treat unknown literals as
 arbitrary values when extracting combinational SAT cones.
 
+Clean proof-only dead logic and distinguish internal-name obligations from
+observable behavior before interpreting a whole-design equivalence failure.
+
+**Why:** Memory read-back/normalization retained dead read-register state and
+generated aliases. A cleanup-only probe removed that dead state without changing
+the declared observable port contracts. An intermediate `$equiv` failure was
+not a reachable hardware counterexample.
+
+**How to apply:** Preserve the uncleaned evidence, audit the proof's observable
+interfaces, and use explicit state mapping or justified dead-logic cleanup.
+Do not ignore unproved internal obligations when downstream output proofs may
+depend on them, and do not treat matching initialization subsets as a complete
+initial-state correspondence proof.
+
 For large initialized memories, a verifier-only `write_verilog -extmem` export
 can avoid expensive conversion of thousands of individual initializer writes.
 
