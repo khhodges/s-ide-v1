@@ -45,6 +45,29 @@ Do not ignore unproved internal obligations when downstream output proofs may
 depend on them, and do not treat matching initialization subsets as a complete
 initial-state correspondence proof.
 
+Yosys JSON bit numbers are local to one dump, not durable identities.
+
+**Why:** Even dead-logic cleanup followed by JSON serialization renumbered
+surviving signals. Comparing numeric port-bit vectors across dumps incorrectly
+looked like an interface change.
+
+**How to apply:** Check named port directions/widths and reconstruct surviving
+bit correspondence from unchanged cell/port connections. Do not reuse numeric
+IDs across independently serialized models.
+
+Flattened and hierarchical optimization can retain different initialized
+registers without demonstrating a behavioral difference.
+
+**Why:** Hierarchical state may correspond to a constant or duplicated state
+after flattening. Names and matching initial values propose a relation; they
+do not prove its preservation.
+
+**How to apply:** Normalize enables/synchronous resets with `dffunmap`, compare
+next-state data and clocks, and check clock polarity. Constant-state candidates
+need explicit inductive preservation proofs. Claim equivalence only after every
+state constraint and observable output is covered; isolated passing output
+functions do not establish equal executions while the state relation is open.
+
 For large initialized memories, a verifier-only `write_verilog -extmem` export
 can avoid expensive conversion of thousands of individual initializer writes.
 

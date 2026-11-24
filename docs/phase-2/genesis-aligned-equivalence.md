@@ -10,7 +10,11 @@ inputs or release artifacts.
 **Final outcome of this attempt: inconclusive.** The broad comparison and both
 short-cone comparisons reached their local time limits. No whole-design
 equivalence certificate or reachable hardware-mismatch counterexample was
-obtained. No proof worker remains active.
+obtained. No worker from those attempts remains active.
+
+The owner subsequently authorized
+[smaller, explicitly state-mapped proofs](genesis-state-mapped-equivalence.md).
+Their evidence and outcome are separate from these timed-out comparisons.
 
 ## Contract preparation completed
 
