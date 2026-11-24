@@ -26,3 +26,4 @@ description: Build-host, staging, artifact tracking, and release authority const
 - [Flash capacity units](configuration-memory-capacity.md) — write_cfgmem uses MiB; the Wukong 64 Mbit flash requires size 8, not 64.
 - [Phase 1 clock](phase1-reduced-clock.md) — approved 25 MHz functional-test candidate first; memory integrity separately, with timing and programming gates preserved.
 - [BootBuild flash acceptance](bootbuild-flash-acceptance.md) — Phase 1 explicitly requires checking BootBuild.mcs on the physical FPGA.
+- [Synthesized INIT mappings](synthesized-init-mapping-evidence.md) — missing source aliases do not prove optimization or startup values; bit accounting is not connectivity coverage.

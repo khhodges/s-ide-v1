@@ -100,3 +100,8 @@ the absence of these warnings and inspect the affected synthesized-cell
 initialization, with explicit accounting for optimized-away bits. That check,
 further equivalence work, implementation and hardware operations are not
 authorized by preparation of this review copy.
+
+The owner subsequently accepted and explicitly requested launch of the
+[separately bounded vendor check](genesis-corrected-init-vendor-check.md).
+Its launch and eventual results are tracked separately; the correction
+itself has not been adopted as a release candidate.
