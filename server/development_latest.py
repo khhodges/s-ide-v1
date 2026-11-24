@@ -55,7 +55,11 @@ def latest_build(backend, document, directory):
                 source = inspected.get("editing_source", inspected.get("source"))
                 if not isinstance(source, str):
                     raise ValueError("Latest compilation has no verified source")
-                language = row_info.get("language") or "assembly"
+                # Older saved rows can omit language even when their verified
+                # source is CLOOMC. "english" is the trusted compile API's
+                # supported full auto-detection mode (the worker-only "auto"
+                # spelling is not accepted by that API).
+                language = row_info.get("language") or "english"
                 with backend.app.app_context():
                     response = backend.app.make_response(backend._compile_development_source(
                         dict(source=source, language=language, tier=2)))

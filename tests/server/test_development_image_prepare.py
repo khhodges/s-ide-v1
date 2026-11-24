@@ -21,6 +21,30 @@ def snapshots(root):
             for p in root.rglob("*") if p.is_file()}
 
 
+@pytest.mark.parametrize("language, expected", [(None, "english"), ("assembly", "assembly")])
+def test_latest_build_preserves_language_or_uses_normal_detection(
+        setup_design, monkeypatch, language, expected):
+    root, _client, _document, path, _ = setup_design
+    manifest_path = root / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    for row in manifest:
+        row["language"] = language
+    manifest_path.write_text(json.dumps(manifest))
+    before = snapshots(root)
+    seen = []
+    compile_source = app_module._compile_development_source
+
+    def capture(payload):
+        seen.append(payload["language"])
+        return compile_source(payload)
+
+    monkeypatch.setattr(app_module, "_compile_development_source", capture)
+    raw, prepared = build_saved_design(app_module, identity(path))
+    assert raw and prepared["freshness_policy"] == "latest-every-lump"
+    assert seen and set(seen) == {expected}
+    assert snapshots(root) == before
+
+
 def test_latest_sources_build_with_private_binding_and_no_live_mutation(setup_design, monkeypatch):
     root, client, document, path, _ = setup_design
     report = binding_report(document, root, digest(document), bind_now=True)
