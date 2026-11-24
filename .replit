@@ -4,7 +4,24 @@ expertMode = true
 integrations = ["resend:1.0.0"]
 
 [workflows]
-runButton = "Church Machine IDE"
+runButton = "Run Church Machine"
+
+[[workflows.workflow]]
+name = "Run Church Machine"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Church Machine IDE"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "artifacts/church-machine-ide-introduction: web"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "artifacts/development-image: web"
 
 [[workflows.workflow]]
 name = "Project"
@@ -237,7 +254,7 @@ args = "save-bind-run-browser-tests"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "genesis-lazy-load-tests"
+args = "native-memory-queue-tests"
 
 [[workflows.workflow]]
 name = "Church Machine IDE"
@@ -1278,12 +1295,12 @@ args = "python3 -m pytest tests/server/test_save_bind_run_browser.py -q"
 isValidation = true
 
 [[workflows.workflow]]
-name = "genesis-lazy-load-tests"
+name = "native-memory-queue-tests"
 author = "agent"
-
-[workflows.workflow.metadata]
-isValidation = true
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "python3 -m pytest -p no:cacheprovider hardware/test_genesis_lazy.py hardware/test_genesis_lazy_native.py hardware/test_genesis_reuse_boundary.py hardware/test_native_reuse.py hardware/test_native_reuse_delivery.py hardware/test_native_reuse_lifecycle.py -q"
+args = "node simulator/test_security_monitor_create_data.js && node simulator/test_queue_transfer_aliases.js && node simulator/test_queue_transfer_primitives.js && node simulator/test_native_memory_queues.js"
+
+[workflows.workflow.metadata]
+isValidation = true
