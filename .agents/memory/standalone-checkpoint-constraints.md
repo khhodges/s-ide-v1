@@ -25,7 +25,9 @@ policy, rather than repairing checkpoint context one missing property at a time.
 **Why:** Restoring the retained physical XDC passed every pin check, but the
 next guard failed because the original project explicitly raised required rule
 severities to Error while the standalone runner assumed that policy was a
-checkpoint-retained tool default.
+checkpoint-retained tool default. In the observed standalone Vivado 2026.1
+session, both required rules were enabled at Critical Warning before restoring
+the original stronger Error policy.
 
 **How to apply:** Log enabled state and severity independently for each rule;
 restore only the original stronger policy, never weaken it. Test from an
@@ -49,7 +51,9 @@ Clock fixtures must start without unproven timing context.
 **Why:** A standalone checkpoint archive had no XDC section, yet the offline
 fixture supplied clock objects without ever loading the original clock
 declaration. Physical/DRC/configuration checks passed in the vendor run, then
-the board-clock collection cardinality failed before optimization.
+the board-clock collection cardinality failed before optimization. A subsequent
+actual query confirmed an empty clock collection before reading the unchanged
+original XDCs and the expected primary/generated clocks afterward.
 
 **How to apply:** Restore the complete original constraint set when needed and
 log actual clock collections before checking cardinality. A failed “exactly one”

@@ -2796,3 +2796,17 @@ mtime_ms = 1795441936301
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/86cddef5-36be-40a2-9053-d2913e2e2b64/07451731-6a61-4d18-b1f0-bcbe478f287f"
 storage_version_token = "1795441967376135"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "OSXBopR0OxmqqrRjeopgQ"
+uri = "file://generated-artifacts/genesis-bitstream-original-constraints-2026-11-24/results/experimental-genesis.bit"
+type = "unspecified"
+title = "Experimental Genesis FPGA bitstream"
+description = "Verified 25 MHz XC7A100T experimental BIT, 3,826,002 bytes. Routing, constrained internal timing and DRC passed. Not programmed or physically qualified."
+logical_id = "4447f101-b56f-4455-a000-8b3ec35d7aaa"
+content_hash = "sha256:19eb5e16b801f0cce292ac2c37198a21f361ef7116580ebc0731b37eab1286d7"
+size = 3826002
+mtime_ms = 1795546133200
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/4447f101-b56f-4455-a000-8b3ec35d7aaa/292a476a-28f1-4b4a-9c15-3568e32b3b92"
+storage_version_token = "1795546205998208"
+content_type = "application/octet-stream"

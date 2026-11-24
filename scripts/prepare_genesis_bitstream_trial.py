@@ -3,6 +3,7 @@
 Preparation is local. The existing finite runner owns remote launch and cleanup.
 Previous attempts, source, clocks and physical constraint files remain immutable.
 """
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -11,6 +12,16 @@ import shutil
 WORKSPACE = Path(__file__).resolve().parents[1]
 PREVIOUS = WORKSPACE / "generated-artifacts/genesis-implementation-trial-constrained-2026-11-24"
 ROOT = WORKSPACE / "generated-artifacts/genesis-bitstream-attempt-2026-11-24"
+
+ORIGINAL_CONSTRAINTS = '''mark_phase inspecting_clock_context
+puts "CLOCKS_BEFORE_ORIGINAL_XDC=[get_clocks -quiet]"
+mark_phase loading_original_constraints
+read_xdc wukong_xc7a100t.xdc
+read_xdc genesis_wukong_v3_sd_candidate.xdc
+puts "CLOCKS_AFTER_ORIGINAL_XDC=[get_clocks -quiet]"
+report_clocks -file input-clocks.txt
+report_exceptions -file input-exceptions.txt
+'''
 
 SETUP = '''mark_phase restoring_project_context
 # Restore only settings explicitly present in the original project flow.
@@ -68,7 +79,11 @@ def replace_once(text, before, after):
     return text.replace(before, after, 1)
 
 
-def main():
+def main(original_constraints=False):
+    global ROOT
+    failed_bitstream = ROOT
+    if original_constraints:
+        ROOT = WORKSPACE / "generated-artifacts/genesis-bitstream-original-constraints-2026-11-24"
     ROOT.mkdir(exist_ok=False)
     receipt_path = PREVIOUS / "results/receipt.json"
     assert sha(receipt_path) == "f23ae9525b75ff0062e8ee8164d57f55adf5ecb32276f0f3396c61d08efc458a"
@@ -80,12 +95,26 @@ def main():
         assert sha(PREVIOUS / "results" / name) == info["sha256"]
     for name, digest in profile["payloadSha256"].items():
         assert sha(PREVIOUS / name) == digest
+    if original_constraints:
+        latest_receipt = failed_bitstream / "results/receipt.json"
+        assert sha(latest_receipt) == "c27c8aa4a3500f7b5d9fb3ba6d07f6592cca86239c3047601cbb7929d380d2e9"
+        latest = json.loads(latest_receipt.read_text())
+        assert latest["originalRunUnchanged"] is True and latest["bitstreamGenerated"] is False
+        latest_profile = json.loads((failed_bitstream / "profile.json").read_text())
+        assert sha(failed_bitstream / "profile.json") == latest["profileSha256"]
+        for name, info in latest["files"].items():
+            assert sha(failed_bitstream / "results" / name) == info["sha256"]
+        for name, digest in latest_profile["payloadSha256"].items():
+            assert sha(failed_bitstream / name) == digest
+        receipt_path = latest_receipt
     frozen = WORKSPACE / "generated-artifacts/genesis-candidate-preflight-2026-11-23-sv"
     expected = json.loads((WORKSPACE / "generated-artifacts/genesis-export-experiment-2026-11-24/export-summary.json").read_text())["frozenInputs"]
     assert {str(p.relative_to(frozen)): sha(p) for p in frozen.rglob("*") if p.is_file()} == expected
     inputs = WORKSPACE / "generated-artifacts/genesis-corrected-init-vendor-check-2026-11-24/inputs"
     for name in ("wukong_xc7a100t.xdc", "genesis_wukong_v3_sd_candidate.xdc"):
         assert sha(inputs / name) == profile["oldHashes"][name]
+        if original_constraints:
+            shutil.copyfile(inputs / name, ROOT / name)
     baseline = (inputs / "wukong_xc7a100t.xdc").read_text()
     for setting in ("CFGBVS", "CONFIG_VOLTAGE", "BITSTREAM.CONFIG.SPI_BUSWIDTH", "BITSTREAM.CONFIG.CONFIGRATE"):
         assert "set_property " + setting in baseline
@@ -93,6 +122,9 @@ def main():
         shutil.copyfile(PREVIOUS / name, ROOT / name)
 
     text = (PREVIOUS / "implement.tcl").read_text()
+    if original_constraints:
+        text = replace_once(text, "mark_phase loading_deferred_constraints\nread_xdc deferred-implementation.xdc\n",
+                            ORIGINAL_CONSTRAINTS)
     text = replace_once(text, "mark_phase checking_constraints\n", SETUP + "mark_phase checking_constraints\n")
     text = replace_once(text, '''        set check [get_drc_checks $rule]
         if {![get_property IS_ENABLED $check] || [get_property SEVERITY $check] ne "Error"} {
@@ -117,6 +149,12 @@ def main():
               '        assert text.count(block) == 1, "Changed approved setup/BIT block"\n'
               '        text = text.replace(block, "", 1)\n'
               '    baseline_validate(text, forbidden)\n')
+    if original_constraints:
+        policy = replace_once(policy, '    baseline_validate(text, forbidden)\n',
+            f'    original = {ORIGINAL_CONSTRAINTS!r}\n'
+            '    assert text.count(original) == 1, "Changed original-constraint loading block"\n'
+            '    text = text.replace(original, "read_xdc deferred-implementation.xdc\\n", 1)\n'
+            '    baseline_validate(text, forbidden)\n')
     (ROOT / "control_policy.py").write_text(policy)
     outcome = (PREVIOUS / "trial_outcome.py").read_text().replace(
         "def classify_vendor(", "def classify_implementation(")
@@ -172,18 +210,32 @@ def classify_vendor(code, console, checkpoint_exists, bitstream_exists):
         "previousAttemptReceiptSha256": sha(receipt_path),
         "frozenReferencesVerified": len(expected),
     })
+    if original_constraints:
+        profile["authorization"] = (
+            "Owner selected Run with original constraints: one fresh 5400-second, two-thread "
+            "experimental implementation and BIT attempt using both exact unchanged original "
+            "XDC files. No resynthesis, constraint edits, additional exceptions, DRC downgrades, "
+            "board operations or automatic retry.")
+        profile["originalConstraintFiles"] = {
+            name: sha(ROOT / name) for name in
+            ("wukong_xc7a100t.xdc", "genesis_wukong_v3_sd_candidate.xdc")}
     names = ("implement.tcl", "clock_guard.tcl", "custody.py", "supervise.py",
              "deferred-implementation.xdc", "control_policy.py", "baseline_policy.py", "trial_outcome.py")
+    if original_constraints:
+        names += ("wukong_xc7a100t.xdc", "genesis_wukong_v3_sd_candidate.xdc")
     profile["payloadSha256"] = {name: sha(ROOT / name) for name in names}
     (ROOT / "profile.json").write_text(json.dumps(profile, indent=2) + "\n")
     # The current request is the authorization. Do not reuse an earlier record.
     (ROOT / "launch-authorization.json").write_text(json.dumps({
         "approved": True, "profileSha256": sha(ROOT / "profile.json"),
-        "authorizationSource": "Current user request to try making a bitstream",
+        "authorizationSource": ("Owner selected Run with original constraints" if original_constraints
+                                else "Current user request to try making a bitstream"),
         "boardOperationsAuthorized": False,
     }, indent=2) + "\n")
     print("PREPARED", ROOT, "profileSha256=" + sha(ROOT / "profile.json"))
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--original-constraints", action="store_true")
+    main(parser.parse_args().original_constraints)
