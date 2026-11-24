@@ -95,6 +95,89 @@ excluded from Git and deployment.
 - Frozen `guarded-profile.json` SHA-256:
   `550dcd929f7b1f54c0bfca9c582429efc3b504632b8df7521c32d363291d0075`
 
-No Vivado synthesis, implementation, bitstream generation, network transfer or
-board operation was performed. This freezes engineering-candidate inputs,
-not a final-release approval.
+At completion of local preflight, no Vivado synthesis, implementation,
+bitstream generation, network transfer or board operation had been performed.
+That preflight froze engineering-candidate inputs, not a final-release approval.
+
+## Authorized vendor run — 23 November 2026
+
+The owner subsequently selected **Start candidate build**, authorizing
+experimental synthesis and implementation only, without programming or
+flashing. The exact bundle above was transferred to a fresh isolated vendor
+directory and reverified there before launch.
+
+Vivado **2026.1** started at **21:58:58 UTC**. The host was idle and the shared
+vendor lock was available. The run held that lock, limited workers to two and
+had a six-hour timeout. It obtained its synthesis license, but failed during
+RTL elaboration at **22:02:19 UTC** with exit code 1. Vivado reported
+`Synth 8-36: 'assert' is not declared`: the generated `.v` contains retained
+immediate assertions, but the candidate script had left the file in plain
+Verilog mode. This was not a resource-fit, timing or DRC result. No BIT exists
+for that attempt.
+
+The owned job's local control/evidence directory is
+`generated-artifacts/genesis-vendor-build-2026-11-23/`. Its observer will fetch
+terminal reports and any candidate outputs and verify their receipt hashes.
+The failed run's receipt and logs were fetched and hash-checked. No
+served/latest bitstream or existing build directory was replaced.
+
+### Input-language correction and fresh retry
+
+The candidate script now explicitly sets the generated file's type to
+**SystemVerilog** before synthesis. No assertion was removed and no RTL was
+regenerated or edited. Fourteen focused export/legacy-isolation/Tcl checks
+passed, including a guard requiring language selection before synthesis.
+
+The new bundle at
+`generated-artifacts/genesis-candidate-preflight-2026-11-23-sv/` has identical
+RTL bytes, source snapshots, source fingerprint and generated-RTL hashes. The
+only build-input change is `build.tcl`; the separately frozen profile hash is
+`c5d3aca3af6fa256f15a9cb96888917c871f8263cf0e1663b52c69f66f980d5e`.
+The failed bundle and evidence were preserved, not overwritten.
+
+After confirming the prior vendor processes had exited, memory recovered and
+the shared lock was available, the metadata-corrected retry was staged in a
+new remote directory. Its hashes and portable verifier passed. It started at
+**22:05:29 UTC**, under the existing engineering-candidate build authorization,
+without extending that authorization to hardware or application changes.
+The retry's control/evidence directory is
+`generated-artifacts/genesis-vendor-build-2026-11-23-systemverilog/`.
+Vendor success, implementation, fit, timing, DRC and BIT output remain pending.
+
+At the **22:36 UTC** check, actual vendor RTL elaboration and constraint
+validation had completed: the SystemVerilog setting resolved the earlier parser
+failure. Synthesis was still running, with its main process consuming CPU;
+there was no terminal receipt or implementation log. Host memory was tight
+(about 553 MiB available, with about 1.8 GiB swap used), but the sampled interval
+showed no active swapping. This is progress, not synthesis completion or fit
+evidence.
+
+Vendor warnings also remain to be reviewed: synthesis ignores a non-constant
+assertion, reports `rst_n` as having no load, and changes the BUFGCE `SIM_DEVICE`
+from `ULTRASCALE` to `7SERIES`. Parsing an assertion does not mean that Vivado
+implements it as a hardware check. No source or frozen build input was changed
+in response to these warnings.
+
+### Retry terminal outcome — six-hour timeout
+
+The corrected run ended at **04:05:34 UTC on 24 November 2026** with
+**exit code 124**, after the configured six-hour timeout. Its last recorded
+synthesis stage was **Cross Boundary and Area Optimization**. Although CPU
+time continued to increase during observation, synthesis never completed;
+CPU activity did not establish convergence.
+
+The observer fetched the terminal receipt and logs. All three receipt-declared
+outputs (vendor version, console log and Vivado log) passed local byte-count
+and SHA-256 checks against that receipt. The receipt matches the corrected
+frozen profile identified above. No synthesis-utilization report, implementation
+report, routed checkpoint, timing report, DRC report or BIT was produced.
+Consequently this run establishes neither resource fit nor a resource-fit
+failure, and provides no implemented timing or DRC result.
+
+At **04:06 UTC**, no Vivado processes remained, the shared vendor lock was
+available and host available memory had recovered to about 7.35 GiB. No retry
+was launched, no build input was changed and no programming occurred.
+The next engineering step is to diagnose synthesis complexity from the frozen
+RTL and retained logs before selecting another build attempt; extending the
+timeout alone has not been shown to solve the problem. The final-form bitstream
+task remains open.

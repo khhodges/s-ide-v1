@@ -26,6 +26,17 @@ access alone does not establish Windows SSH access.
 **How to apply:** Select the operator's existing key locally; never request its
 contents in chat or assume a default-key failure requires a new authorization.
 
+The same rule applies to Linux vendor-host staging: a configured legacy
+default identity may be unusable while the existing build-specific identity
+still authenticates successfully.
+
+**Why:** The default helper's identity could not be parsed, but the already
+configured build-specific identity worked without provisioning new access.
+
+**How to apply:** Validate identity framing privately and use the existing
+authorized build identity before requesting replacement credentials. Never
+print key material or import the live application merely to reuse its helper.
+
 **Why:** Reused build directories and stale generated RTL can otherwise produce
 a successful-looking artifact that does not correspond to the active sources.
 

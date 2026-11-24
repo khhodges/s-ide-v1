@@ -210,7 +210,14 @@ proc exec {args} {
 proc create_project {args} {lappend ::trace project}
 proc set_param {args} {}
 proc add_files {args} {lappend ::trace [lindex $args end]}
-proc set_property {args} {}
+proc set_property {args} {
+ if {[lindex $args 0] eq "file_type"} {
+  if {[lrange $args 1 end] ne {SystemVerilog church_wukong_xc7a100t.v}} {
+   error "Incorrect generated-RTL language selection"
+  }
+  lappend ::trace SYSTEMVERILOG
+ }
+}
 proc get_files {args} {return [lindex $args end]}
 proc current_fileset {} {return sources}
 proc update_compile_order {args} {}
@@ -253,9 +260,14 @@ proc get_property {key object} {
   }
  }
 }
-foreach command {launch_runs wait_on_run open_run close_design report_utilization
+foreach command {wait_on_run open_run close_design report_utilization
                  report_timing_summary report_drc write_checkpoint} {
  proc $command {args} {}
+}
+proc launch_runs {args} {
+ if {[lsearch -exact $::trace SYSTEMVERILOG] < 0} {
+  error "RTL language must be selected before synthesis"
+ }
 }
 proc get_drc_violations {args} {
  if {$::failure eq "routed-drc"} {return violation}
@@ -274,6 +286,7 @@ puts "MESSAGE=$message"
         assert "BITSTREAM" not in result.stdout
     else:
         assert "BITSTREAM" in result.stdout and "CLOCK_CHECKS=2" in result.stdout
+        assert "SYSTEMVERILOG" in result.stdout
         for filename in ("church_wukong_xc7a100t.v", "wukong_xc7a100t.xdc",
                          "genesis_wukong_v3_sd_candidate.xdc"):
             assert filename in result.stdout

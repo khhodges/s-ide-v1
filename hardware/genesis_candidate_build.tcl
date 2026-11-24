@@ -10,6 +10,9 @@ if {[file exists work] || [file exists candidate-EXPERIMENTAL.bit]} {
 set_param general.maxThreads 2
 create_project genesis_candidate work -part xc7a100tfgg676-2
 add_files -norecurse church_wukong_xc7a100t.v
+# Amaranth/Yosys retains immediate assertions. Parse their real language;
+# never remove assertions or change the frozen RTL to bypass elaboration.
+set_property file_type SystemVerilog [get_files church_wukong_xc7a100t.v]
 # Both are required. Never silently fall back to the historical port set.
 foreach constraint {wukong_xc7a100t.xdc genesis_wukong_v3_sd_candidate.xdc} {
     add_files -fileset constrs_1 -norecurse $constraint
