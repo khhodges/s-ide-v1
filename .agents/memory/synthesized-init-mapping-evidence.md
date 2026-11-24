@@ -30,3 +30,15 @@ and include expected and actual values in every rejection. Offline vendor stubs
 must not encode unverified identity-property assumptions as if they were facts.
 Also classify bare Tcl exceptions and nonzero exit status independently of
 `ERROR:`-prefixed diagnostics; successful report retrieval is not vendor success.
+
+Vivado checkpoint identity must distinguish `current_design.NAME` from
+`current_design.TOP`; the fileset's `TOP` may be empty after opening a checkpoint.
+
+**Why:** The observed opened-checkpoint design name was derived from the copied
+checkpoint filename, while the design object's TOP retained the correct module.
+The source fileset exposed TOP but with an empty value.
+
+**How to apply:** Record all actual metadata, prefer the exposed design TOP for
+module identity, and retain checkpoint hash/provenance checks. Do not replace
+an absent value with an assumed module name, or reject the correct module
+because the new in-memory design label differs.

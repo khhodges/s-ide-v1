@@ -129,3 +129,115 @@ Terminal receipt SHA-256:
 The local `review.json` records the distinction between the failed attempt and
 the retained earlier result. Any corrected metadata inspection requires a new
 explicitly approved attempt; this run's controls and evidence remain frozen.
+
+## Separately authorized corrected attempt
+
+The owner subsequently selected **“Run one corrected inspection”**, authorizing
+one new bounded attempt. It uses a fresh local evidence directory,
+`generated-artifacts/genesis-init-metadata-corrected-inspection-2026-11-24/`.
+The failed attempt's controls and evidence were not changed.
+
+The corrected supervisor started at **15:55:57.283579 UTC / 10:55:57.283579
+a.m. Eastern** on 24 November 2026. Vendor startup was confirmed at
+**15:55:57.963978 UTC**. The independent 900-second outer deadline is
+**16:10:57 UTC / 11:10:57 a.m. Eastern**, including a termination reserve.
+
+| Corrected attempt record | SHA-256 |
+| --- | --- |
+| New control profile | `8c4c8dffaeecf186b8aba178ab2666e8eb4e49bf4e9b78dc5d3149fac7d0f7d8` |
+| Required existing checkpoint | `da18134e33de9d053c4f46df82b64a62885074460a87c3ddcf08a4962330f89f` |
+
+The metadata correction distinguishes an object's design label from its netlist
+top. AMD's [UG835 link_design reference](https://docs.amd.com/r/en-US/ug835-vivado-tcl-commands/link_design?contentId=dmS0xeyvng_3ubseqw49wA)
+documents design `-name` and module `-top` as separate concepts; the
+[open_checkpoint reference](https://docs.amd.com/r/en-US/ug835-vivado-tcl-commands/open_checkpoint?contentId=Obd_rzB2J7s_qC1~sDBuXw)
+documents creation of a new in-memory project from a checkpoint.
+
+Rather than trusting a design label, this attempt requires the **exact
+previously measured checkpoint hash before Vivado starts**, in addition to the
+retained synthesis provenance checks. It records actual design/fileset property
+inventories and names, checks the part and complete physical-port names and
+directions, and cross-checks TOP metadata when exposed. Rejections include the
+actual values. Tcl failures are explicitly printed with `ERROR:` and exit
+nonzero.
+
+Twenty-five offline tests passed, including differing object labels, absent
+optional TOP metadata, wrong TOP, wrong part, wrong ports/directions, explicit
+Tcl error reporting, the prelaunch checkpoint pin, and the original conservative
+bit-accounting acceptance/denial cases. All 111 frozen references were verified
+again before staging.
+
+The remote directory is
+`/root/church-init-connectivity-20261124T155544Z-8c4c8dffaeec`;
+the owned session is `church-init-connectivity-20261124T155544Z`.
+The corrected attempt completed at **16:01:45.405125 UTC / 11:01:45.405125
+a.m. Eastern**, after **5 minutes 48.12 seconds**. It stayed within its
+independent 15-minute limit.
+
+### Corrected attempt result
+
+**The inspection completed successfully, but full initialization acceptance is
+still incomplete: 26 verified zero bits, 37 unresolved, zero observed nonzero
+mismatches.** This advances verified coverage by 25 bits from the prior result.
+
+The vendor exited `0`, the completion marker was present, and there were no
+critical warnings, errors or process-abort signatures. The ordinary flat-netlist
+floorplanning warning remained. The original run's content inventory was
+unchanged, and no residual owned workers required termination.
+
+Actual identity values explain the earlier guard failure:
+
+- Design-object `NAME`: `checkpoint_retained-synthesis`.
+- Design-object `TOP`: `church_wukong_xc7a100t`.
+- Source fileset `TOP`: empty.
+- Part: `xc7a100tfgg676-2`.
+- All 11 physical-port names and directions matched.
+
+The exact checkpoint hash matched the required prelaunch pin. The design label
+was not the top-module name; the exposed design `TOP` metadata was correct.
+
+| Source alias | Verified zero | Unresolved |
+| --- | ---: | ---: |
+| `route.result` | 1 | 0 |
+| `route.state` | 2 | 1 |
+| `runtime.bridge.core.fault_entry.$signal$8` | 22 | 0 |
+| `runtime.bridge.core.fault_entry.stash.words` | 0 | 22 |
+| `runtime.bridge.peripherals.sd.protocol.$signal$42` | 1 | 6 |
+| `runtime.bridge.peripherals.sd.protocol.received_crc` | 0 | 8 |
+| **Total** | **26** | **37** |
+
+The passing bits are `route.result[0]`, `route.state[1:2]`, all 22 live bits
+of the fault-entry signal, and SD protocol signal bit 3. Each has an exact
+alias/backing-net mapping, unique direct Q driver and explicit scalar
+`INIT=1'b0`. Original constant alias positions remain separately accounted.
+
+All 37 unresolved records report `missing_net` for both the exact alias and
+backing-net names. That does not establish a hardware initialization fault or
+prove any particular optimization.
+
+The supplemental cell inventory contains 634 diagnostic candidates. Of the 37
+unresolved source bits, 28 have an exact expected backing-register cell-name
+candidate with `FDRE` and `INIT=1'b0`; those are **not** counted as passing,
+because the required source-net connectivity was not collected. The nine
+remaining stash bits (13–21) lack an exact expected cell-name candidate too.
+No merging, renaming or removal explanation is accepted without evidence.
+
+### Independent local verification
+
+After retrieval, all eight declared evidence files were independently checked
+against receipt hashes and byte counts. Control payload/profile hashes and the
+checkpoint pin were checked again; all 63 accounting records were recomputed
+from the raw connectivity TSV and matched the retained report. All 111 frozen
+reference files were verified unchanged locally.
+
+Terminal receipt SHA-256:
+`ebafe552d402add6a243933bfa45e64ba83490f05eb3d4206ba9abb0d1769101`
+
+`initializationAuditPassed=false` and `inspectionAccepted=false` remain correct
+despite successful process completion. Whole-design equivalence, timing,
+physical qualification and the final-form bitstream work remain open.
+
+The authorized corrected attempt has ended. No synthesis, implementation,
+bitstream generation, board operation or further inspection was launched.
+Any additional targeted Q-pin/source-correspondence inspection requires
+separate approval.
