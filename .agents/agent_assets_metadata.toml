@@ -2810,3 +2810,17 @@ mtime_ms = 1795546133200
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/4447f101-b56f-4455-a000-8b3ec35d7aaa/292a476a-28f1-4b4a-9c15-3568e32b3b92"
 storage_version_token = "1795546205998208"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "onPkZZF6nOlnwE1ZbuGax"
+uri = "file://generated-artifacts/uart-only-review-2026-11-24/review.html"
+type = "html"
+title = "UART-only private correction — review"
+description = "Exact RW definition, bounded NS[15] mapping, compile/link evidence, seven passing modeled UART tests, and remaining Tunnel incompatibilities. No saved or hardware state changed."
+logical_id = "bf1987f8-7527-4ab9-bf3d-e061fc66bd6d"
+content_hash = "sha256:c5601fb18995291ac8931a7cba49c23511167dbb0b7fc99404fa55057d008cb4"
+size = 6318
+mtime_ms = 1795555924191
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/bf1987f8-7527-4ab9-bf3d-e061fc66bd6d/7d919fc9-a30b-418f-a735-6fe379c88ebb"
+storage_version_token = "1795555996772986"
+content_type = "text/html"
