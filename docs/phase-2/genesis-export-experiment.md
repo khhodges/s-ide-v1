@@ -93,10 +93,14 @@ No successful formal-equivalence claim is made for either variant.
 
 ## Next step and retained evidence
 
-The next useful check is a focused analysis of RAM collision behavior, read
-enables and simultaneous-access reachability, followed by a proof harness that
-accounts for those conditions. Do not widen don't-cares, change RAM behavior,
-or relaunch a long build merely because the export is smaller.
+The subsequently authorized
+[RAM collision investigation](genesis-ram-collision-investigation.md) aligned
+the reordered read ports and proved the changed-mask collisions unreachable in
+the reference and both export read-backs. Reachable collision controls remained
+defined. This resolves the mask-specific concern, not whole-design equivalence.
+The next proof harness must align all port-indexed contracts and use only
+netlist-specific proven noncollision conditions. Do not widen don't-cares,
+change RAM behavior, or relaunch a long build merely because the export is smaller.
 
 Scripts, generated outputs, per-stage hashes, successful checks and failed
 attempt logs are retained separately under:

@@ -17,6 +17,20 @@ analyze collision reachability before abstracting memories as common proof
 boundaries. Never ignore collision-mask differences to obtain a passing result.
 External clock primitives and assertion predicates need explicit proof scope.
 
+RAM read-port indices are not stable through Verilog round-trip and memory
+normalization.
+
+**Why:** Collection/read-back reordered access and inspection ports. An
+index-only collision query therefore tested a legitimately reachable
+inspection collision as if it belonged to the mutually exclusive CPU channel.
+
+**How to apply:** Align ports by preserved signal identity and correlate them
+with the source interface before comparing addresses, data and per-port masks.
+Permit differing collision-X bits only after proving the corresponding
+simultaneous read/write impossible for each exact netlist; retain reachable
+collision behavior and positive/negative controls. Treat unknown literals as
+arbitrary values when extracting combinational SAT cones.
+
 For large initialized memories, a verifier-only `write_verilog -extmem` export
 can avoid expensive conversion of thousands of individual initializer writes.
 
