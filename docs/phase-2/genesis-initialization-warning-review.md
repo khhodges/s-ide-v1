@@ -115,6 +115,9 @@ A later authorized vendor check should examine the synthesized flip-flop
 that the critical warnings are absent. The internal subprocess abort and
 separate clock/reset warnings also remain unresolved.
 
-No correction or further vendor check is authorized by this investigation.
+The owner subsequently authorized an isolated export-only correction for
+review. Its [preparation and offline comparison](genesis-initialization-export-correction.md)
+are recorded separately; the frozen candidate remains unchanged. No further
+vendor check was authorized.
 Whole-design equivalence, physical fit, timing closure, release approval and
 physical acceptance remain open.
