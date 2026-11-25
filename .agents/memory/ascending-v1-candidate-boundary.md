@@ -119,16 +119,16 @@ switch back. Do not claim the proposed path is executable evidence. Preserve
 the selected tuple-store Amoeba; any Genesis loader must be separately
 identified and explicitly adopted.
 
-The user approved trial-only M-control binding requirements on 2026-11-25:
-Boot's saved MControl at slot 14 maps to runtime slot 13, and Application
-receives an explicit runtime slot-13 MControl binding whose write capability
-is private to trusted relay/switching code, not Alice or Mallory.
+The user clarified on 2026-11-25: "All slots have the same role there is no
+special significance beyond slots 0, 1 & 2." This supersedes treating the
+earlier trial slot-13 MControl placement approval as a required mapping.
 
-**Why:** This was approved with the explicit warning that M-control write
-authority controls all sixteen M bits; it is not a hardware-enforced
-SWITCH-only grant.
+**Why:** The agent incorrectly promoted a fixed-slot implementation check into
+an architectural placement requirement. Ordinary slot numbers do not grant
+M-control or service roles.
 
-**How to apply:** Treat these as reviewed trial design requirements, not
-permission to provision grants, edit saved designs, implement software,
-compile, prepare images, publish or operate hardware. Keep the originals
-unchanged and review the remaining relay bindings separately.
+**How to apply:** Keep M-control write authority private to trusted switching
+code, but do not force saved MControl slot 14 to slot 13. Classify checks that
+require an ordinary slot number as implementation mismatches to review, not
+authority to change the saved layout. No implementation or hardware change
+is authorized by this clarification.

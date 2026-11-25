@@ -7,6 +7,21 @@ description: Canonical representation and custody rule for CR M state.
 > Earlier PassKey requirements in this document are superseded for this release;
 > M-control custody and ordinary machine protection remain.
 
+## Ordinary slot placement clarification
+
+The user clarified on 2026-11-25: "All slots have the same role there is no
+special significance beyond slots 0, 1 & 2." M-control therefore has no
+architecturally privileged slot-13 identity. This supersedes fixed-slot
+placement requirements in the historical guidance below.
+
+**Why:** A hardware check for slot 13 was incorrectly presented as a reason to
+relocate the saved M-control entry. That check is an implementation mismatch,
+not an architectural requirement.
+
+**How to apply:** Preserve object authority and capability validation without
+assigning roles by ordinary slot number. Report existing fixed-slot checks
+for review; do not silently relocate designs or change RTL.
+
 ## Authoritative issuance rule
 
 SecurityRegulator reporting is optional, non-blocking observation, never
