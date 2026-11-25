@@ -228,6 +228,28 @@ before the caller's explicitly authored target CALL. No cross-Thread CR/DR
 copying, forged frames or replay of a faulted CALL. The proposed CR1 result
 requires RETURNAL #2, not the earlier status-only request mask. This selection
 approves loading behavior only, not the entire numeric ABI or new startup
-bindings. Requester validation and exact trial caller adoption remain separate
-reviews. Preserve original saved callers and Amoeba. No implementation,
+bindings. Exact trial caller adoption remains a separate review.
+Preserve original saved callers and Amoeba. No implementation,
 compilation, image generation, provisioning or hardware work was authorized.
+
+The user approved the closed-trial requester validation condition on
+2026-11-25, as design only, rather than requiring general Namespace validation
+for this explicit pre-call demonstration.
+
+**Why:** Existing TPERM EXACT compares the complete 32-bit GT word, not resolved
+location/bounds or an independent Namespace identity. Equality to protected
+CR12 alone cannot distinguish colliding requester identities across Namespaces.
+
+**How to apply:** Freeze the two admitted Namespace configurations. Each allowed
+requester identity must identify a valid Application Thread and no valid Thread
+in the other admitted Namespace; no extra Namespace/Thread contexts may be
+created during this trial. This is not global uniqueness for all Thread GTs:
+entry Thread 2 identities can coincide because they are not allowed requesters.
+Relay uses separately configured identity-only references matching CR12's
+architectural form, not its S grants or masked caller data. LOAD and EXACT
+derive the requester selector; caller DR3 is not identity proof. Reject an
+unmatched identity before mailbox writes/SWITCH. Correlate replies with the
+requester's preserved request state. Do not generalize this scheme to arbitrary
+Namespace creation or qualify a colliding configuration. No implementation,
+test execution, GT issuance, saved-design changes or hardware work was
+authorized by this design choice.
