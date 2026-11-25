@@ -1,0 +1,19 @@
+; Isolated source candidate; does not modify the saved Alice/AliceDriver LUMPs.
+; Seeds Alice once, then repeatedly CALLs Reveal. Each RETURN is matched before
+; the branch, so this is a loop of completed calls rather than nested recursion.
+abstraction ide.AliceRevealLoop {
+    capabilities { SELF E, ide.Alice E }
+
+    method Run() {
+        ; Establish one known value before the read-only target loop.
+        IADD DR1, DR0, #731
+        LOAD CR1, CR6, #1
+        CALL CR1, #0
+
+    RevealAgain:
+        ; RETURN may clear scratch CRs; reload the local target E-GT each pass.
+        LOAD CR1, CR6, #1
+        CALL CR1, #1
+        BRANCH RevealAgain
+    }
+}
