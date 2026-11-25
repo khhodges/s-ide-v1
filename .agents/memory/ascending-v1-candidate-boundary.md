@@ -265,3 +265,10 @@ architectural registers or mistake the test-only condition for installed image
 admission logic. No RTL/production-source edits, saved-design changes, candidate
 generation, synthesis, provisioning, publishing or hardware commands are
 authorized by this test approval.
+
+The user subsequently approved the consolidated explicit pre-call ABI,
+including the additional eight-word private RelayWork record, on 2026-11-25.
+See [Genesis trial ABI](genesis-trial-abi.md) for the authoritative consolidated
+design. Its numeric fields/registers supersede the earlier unapproved drafts;
+implementation, selected startup/binary adoption and physical operations remain
+outside this approval.
