@@ -203,3 +203,22 @@ normally return, so a caller would CALL it once rather than branch back after a
 RETURN. Its entry/peer/Boot bindings and the change to the target-selector table
 remain unselected. This does not authorize compilation, publication, GT
 issuance or hardware work.
+
+### Dual-Namespace software image build
+
+The owner subsequently directed "make the image now" and clarified that "the
+image is the dual namespace image we started with." This authorizes building a
+separate software-image candidate from Boot.Services and
+AliceMallory.Application, using the selected saved Amoeba and Start, rather
+than further FPGA bitstream work or an unrelated standalone fixture.
+
+**Why:** The owner explicitly rejected delaying the build and corrected the
+meaning of "image." This supersedes the earlier no-image-generation boundary
+for the separate candidate, not the no-install/no-board-operation boundary.
+
+**How to apply:** Preserve the saved originals, build a private candidate and
+report structural validation separately from executable readiness. A saved
+front-table Namespace pair and a Genesis V2 image have different foundational
+slot/table conventions; converting only the header cannot establish a valid
+image. Preserve and document destination-local reference remapping, and never
+substitute temporary fixture grants for the image's actual unresolved bindings.

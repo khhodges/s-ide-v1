@@ -2838,3 +2838,17 @@ mtime_ms = 1795558036066
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/fb3d92d0-6dce-4915-b8b1-27a734d53098/108cfff1-61a9-481e-9a35-38360bf04804"
 storage_version_token = "1795558075340181"
 content_type = "text/html"
+
+[[outputs]]
+id = "aClKYZp01-LM_TxyTrtjH"
+uri = "file://generated-artifacts/genesis-dual-ns-amoeba-v4-2026-11-25/result/dual-namespace-v2-image.bin"
+type = "unspecified"
+title = "Dual-Namespace V2 candidate image"
+description = "128 KiB software image: Boot.Services and AliceMallory.Application with saved Amoeba v4. Structural byte checks passed; 18 Amoeba references per Namespace remain unresolved, so this is not a runtime-ready or installed image."
+logical_id = "62482dcc-9200-4f17-b1f3-57d7d3107cfb"
+content_hash = "sha256:ed41c60acc7cc9b5b4475c24643d0b0b77f5cf61ebb7f0edca525a8fdaeb251e"
+size = 131072
+mtime_ms = 1795646551297
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/62482dcc-9200-4f17-b1f3-57d7d3107cfb/eb0bda9f-ac7f-4822-9f02-0878709a2f74"
+storage_version_token = "1795646601480357"
+content_type = "application/octet-stream"
