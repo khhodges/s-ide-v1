@@ -164,7 +164,27 @@ separate four-word descriptor RW grants, distinct from the target executable
 GTs; neither SR nor the loader receives arbitrary table-wide publication
 authority. Reciprocal peers and explicit requester Thread S grants remain
 identity-bound. New full GT values remain unissued until separately approved
-localization and provisioning. Alias representation, payload reservations,
-SR private configuration, service binaries and startup continuations still
+localization and provisioning. Payload reservations, SR private configuration,
+service binaries and startup continuations still
 require review. This approval authorizes no implementation, saved-design
 edits, compilation, image preparation, publication or hardware commands.
+
+The user subsequently approved the trial's data-and-view representation on
+2026-11-25, again as design only: one explicit data category, with owned raw RAM
+storage or a bounded view of exact existing storage.
+
+**Why:** Existing MMIO, LUMP and peer-reference representations must not be
+misused to conceal shared RAM or descriptor authority. A view must not create
+a second allocation or silently follow a different named target.
+
+**How to apply:** Boot owns two separately declared, zero-initialized eight-word
+buffers. Its request reader and reply writer occupy proposed rows 16 and 17;
+Application views at its rows 16 and 17 grant the relay W and R respectively.
+Count the sixteen allocated words once against Boot's capacity. Each view has
+its own Namespace-qualified GT and generation; directional rights belong in
+the actual configured recipient GTs/C-lists, not merely descriptive labels.
+The five Boot descriptor views reference exact Application entries, allocate
+no body, and give SR RW over four words each. Resolve addresses from the exact
+target layout and frozen inputs, using explicit word offsets and counts.
+Bounds do not replace SR's publication policy. No implementation, allocation,
+GT issuance or image generation was authorized by approving this design.
