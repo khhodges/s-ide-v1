@@ -99,3 +99,19 @@ subjects for review, not permission to invent dependencies.
 **How to apply:** Propose one bounded next step for review at a time. Distinguish
 the SYSTEM Thread context from the executable SYSTEM role, and seek explicit
 approval before moving from read-only review into implementation or activation.
+
+For the separate Genesis V2 trial, the user approved Boot-owned service
+architecture on 2026-11-25: Boot.Services owns receiver access and publication
+through its SYSTEM/SecurityRegulator pair; an application-local SYSTEM context
+relays requests through explicitly configured shared state and peer bindings.
+This approves architecture only, not implementation or newly provisioned grants.
+
+**Why:** Application code must not be assumed to inherit Boot's admitted
+receiver authority. The user chose an explicit relay rather than silently
+duplicating privileged services in the application.
+
+**How to apply:** Review the mailbox, cross-Namespace transfer/return,
+reservation, publication and requester-resumption bindings before implementing.
+Do not assume registers survive a Namespace transfer or claim the proposed
+path is executable evidence. Preserve the selected tuple-store Amoeba; any
+Genesis loader must be separately identified and explicitly adopted.
