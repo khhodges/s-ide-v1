@@ -1,7 +1,8 @@
-"""Resolve latest saved sources and compile a private, coherent development graph.
+"""Select exact saved LUMPs or explicitly rebuild latest source revisions.
 
-Never publish revisions or rewrite the selected saved Namespace. Historical
-replays do not call this module. Missing/broken newest inputs never fall back.
+Ordinary Development Image builds use the exact saved selections. Source
+recompilation is a separate explicit operation and never overrides a selection.
+Neither path publishes revisions or rewrites the selected saved Namespace.
 Standalone callers obtain the backend from server.offline_preparation.offline_backend;
 the live server module must not be imported just to access compiler helpers.
 """
@@ -14,11 +15,95 @@ from contextlib import contextmanager
 from tempfile import TemporaryDirectory
 
 from server.lump_approvals import write_approvals
-from server.lump_integrity import compute_number
+from server.lump_integrity import compute_number, parse_canonical_filename
 
 
 @contextmanager
-def latest_build(backend, document, directory):
+def selected_build(backend, document, directory):
+    """Stage the exact LUMP binaries selected by this Namespace document.
+
+    Newer manifest entries, compiler changes and latest-source state are not
+    inputs. Binding may create private localized derivatives later; these
+    canonical source files remain byte-for-byte the selected saved artifacts.
+    """
+    from server.lump_approvals import read_approvals
+
+    source_dir = Path(directory)
+    resolved = copy.deepcopy(document)
+    source_approvals_path = source_dir / "approvals.json"
+    approval_bytes = source_approvals_path.read_bytes()
+    approvals = read_approvals(str(source_approvals_path), missing_ok=False)
+    evidence, selected_bytes, selected_approvals = [], {}, {}
+
+    with TemporaryDirectory(prefix="development-selected-") as temporary:
+        private = Path(temporary)
+        for row in resolved["rows"]:
+            name = row["name"]
+            if row["kind"] != "lump":
+                if row.get("selection"):
+                    raise ValueError(
+                        f"NS[{row['slot']}] {name}: this {row['kind']} has a compiled "
+                        "artifact selection that cannot be consumed as a LUMP.")
+                evidence.append(dict(slot=row["slot"], name=name, kind=row["kind"],
+                                     origin="current-definition", definition=copy.deepcopy(row)))
+                continue
+            try:
+                selection = row.get("selection")
+                filename = selection.get("filename") if isinstance(selection, dict) else None
+                expected = selection.get("binaryHash") if isinstance(selection, dict) else None
+                if (not isinstance(filename, str) or Path(filename).name != filename
+                        or not filename.endswith(".lump")):
+                    raise ValueError("No exact saved LUMP is selected")
+                source_path = source_dir / filename
+                if source_path.is_symlink() or not source_path.is_file():
+                    raise ValueError("Selected saved LUMP is missing or linked")
+                raw = source_path.read_bytes()
+                sha = hashlib.sha256(raw).hexdigest()
+                if not isinstance(expected, str) or sha != expected.lower():
+                    raise ValueError("Selected saved LUMP hash does not match the Namespace selection")
+                inspected = backend._inspect_lump_binary(raw)
+                identity = parse_canonical_filename(filename)
+                if (identity is None or identity[0] != name
+                        or compute_number(name, raw) != identity[2]):
+                    raise ValueError("Selected saved LUMP has a different canonical identity")
+                if filename in selected_bytes and selected_bytes[filename] != raw:
+                    raise ValueError("Conflicting selected bytes share one filename")
+                selected_bytes[filename] = raw
+                (private / filename).write_bytes(raw)
+                approval = approvals.get(sha)
+                if approval is not None:
+                    if approval.get("filename") not in (None, filename):
+                        raise ValueError("Selected LUMP approval names a different artifact")
+                    selected_approvals[sha] = approval
+                evidence.append(dict(
+                    slot=row["slot"], name=name, kind="lump",
+                    origin="selected-saved-binary",
+                    revision=selection.get("revision"),
+                    sourceArtifact=filename, sourceBinaryHash=sha,
+                    binaryHash=sha, filename=filename))
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                raise ValueError(
+                    f"NS[{row['slot']}] {name}: selected saved LUMP is unavailable or invalid: {exc}. "
+                    "No newer compilation was substituted; nothing was sent.") from exc
+
+        write_approvals(str(private / "approvals.json"), selected_approvals)
+        yield resolved, private, evidence
+
+        for filename, raw in selected_bytes.items():
+            if (source_dir / filename).read_bytes() != raw:
+                raise ValueError("A selected LUMP changed during preparation. Reopen the Namespace and retry.")
+        current_approvals = read_approvals(str(source_approvals_path), missing_ok=False)
+        for sha, approval in selected_approvals.items():
+            if current_approvals.get(sha) != approval:
+                raise ValueError("Selected LUMP approval changed during preparation. Retry.")
+
+
+@contextmanager
+def formal_recompile_latest_sources(backend, document, directory):
+    """Explicit-only formal path: recompile latest verified sources privately.
+
+    This must not be called by ordinary Development Image build or demo paths.
+    """
     manifest_path = Path(directory) / "manifest.json"
     manifest_bytes = manifest_path.read_bytes()
     manifest = json.loads(manifest_bytes)

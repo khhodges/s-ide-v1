@@ -243,7 +243,7 @@ export default function PrivateBuildReview({initialId}: {initialId: string}) {
 
       <nav className="pbr-tabs" role="tablist">
         {([["overview", "Overview"], ["namespaces", "Namespaces & slots"], ["references", `References (${review.bindingSummary.unresolvedReferences} unresolved)`],
-          ["threads", `Threads (${review.threads.length})`], ["compilations", `Compilations (${review.compilations.length})`],
+          ["threads", `Threads (${review.threads.length})`], ["compilations", `Build inputs (${review.compilations.length})`],
           ["image", `Image words (${review.imageWords.length})`], ["evidence", "Raw evidence"]] as Array<[Tab, string]>).map(([k, l]) =>
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "is-active" : undefined} onClick={() => setTab(k)}>{l}</button>)}
       </nav>
@@ -311,8 +311,16 @@ export default function PrivateBuildReview({initialId}: {initialId: string}) {
         {!review.threads.length && <p className="pbr-muted">No Threads recorded.</p>}</div>}
 
       {tab === "compilations" && <div className="pbr-card">{review.compilations.length
-        ? review.compilations.map((c, i) => <Json key={i} label={`compilation ${i}${typeof c.filename === "string" ? " · " + c.filename : ""}`} value={c} />)
-        : <p className="pbr-muted">No compilations recorded.</p>}</div>}
+        ? review.compilations.map((c, i) => {
+          const lump = c.kind === "lump";
+          const origin = c.origin === "selected-saved-binary"
+            ? `selected saved binary${c.revision == null ? "" : ` · revision ${c.revision}`}`
+            : c.origin === "latest-source-current-compiler"
+              ? `recompiled from saved source${c.revision == null ? "" : ` · source revision ${c.revision}`}`
+              : String(c.origin ?? c.kind ?? "input");
+          return <Json key={i} label={`${lump ? "LUMP" : String(c.kind ?? "input")} · NS[${c.slot ?? "?"}] ${c.name ?? ""} · ${origin}${typeof c.filename === "string" ? " · " + c.filename : ""}`} value={c} />;
+        })
+        : <p className="pbr-muted">No build inputs recorded.</p>}</div>}
 
       {tab === "image" && <div className="pbr-card"><Words title={`Image ${review.artifact.byteOrder}`} unit="byte" columns={[{label: "word", words: review.imageWords}]} /></div>}
 

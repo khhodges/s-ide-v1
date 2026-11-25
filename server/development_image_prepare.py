@@ -1,4 +1,4 @@
-"""Build a new development image from latest sources and current compilation.
+"""Build a new development image from exact saved Namespace selections.
 
 Binding is private to the build. No activation, installation or publication occurs.
 Standalone callers use server.offline_preparation.prepare_saved_design rather
@@ -16,7 +16,7 @@ from server.namespace_design_v1 import FORMAT, PHASE1_FORMAT, digest, validate
 
 def build_saved_design(backend, identifier, selection=None):
     from server.development_image_view import retained_document
-    from server.development_latest import latest_build
+    from server.development_latest import selected_build
     directory = Path(backend.NS_STATE_PATH).parent
     with backend._namespace_commit_guard(), binding_lock(directory):
         named_store = None
@@ -41,11 +41,11 @@ def build_saved_design(backend, identifier, selection=None):
         from server.peer_namespace_composition import has_peers, prepare_saved_pair
         if has_peers(saved):
             return prepare_saved_pair(backend, identifier, saved, store=named_store)
-        with latest_build(backend, saved, directory) as (document, private, inputs):
-            return _assemble_latest(backend, identifier, document, private, inputs)
+        with selected_build(backend, saved, directory) as (document, private, inputs):
+            return _assemble_selected(backend, identifier, document, private, inputs)
 
 
-def _assemble_latest(backend, identifier, document, directory, inputs):
+def _assemble_selected(backend, identifier, document, directory, inputs):
         from server.namespace_binding_report import binding_report
         from server.design_simulation import configuration, stage
         from server.uart_profile_install import prepare_image
@@ -149,8 +149,8 @@ def _assemble_latest(backend, identifier, document, directory, inputs):
             namespace_revision_id=identifier, size=len(raw),
             address_unit="byte", regions=regions)
         prepared.update(namespace_revision_id=identifier,
-                        source_kind="latest-compilation-image", namespace_fingerprint=fingerprint,
+                        source_kind="selected-saved-binaries-image", namespace_fingerprint=fingerprint,
                         hardware_certified=False, bindings_changed=True,
-                        build_inputs=inputs, freshness_policy="latest-every-lump",
+                        build_inputs=inputs, freshness_policy="selected-saved-binaries",
                         saved_namespace_changed=False)
         return raw, prepared

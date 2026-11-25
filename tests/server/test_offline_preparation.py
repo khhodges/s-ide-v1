@@ -52,12 +52,12 @@ with patch.object(socket.socket, "bind", forbidden), \
      patch.object(sqlite3, "connect", forbidden):
     from server.offline_preparation import offline_backend
     from server.development_image_prepare import build_saved_design
-    from server.development_latest import latest_build
+    from server.development_latest import formal_recompile_latest_sources
     from server.development_image_view import retained_document
     with offline_backend(source) as backend:
         assert "sqlalchemy" not in backend.app.extensions
         saved = retained_document(backend, identifier, None)
-        with latest_build(backend, saved, Path(backend.LUMPS_DIR)) as (_, private, inputs):
+        with formal_recompile_latest_sources(backend, saved, Path(backend.LUMPS_DIR)) as (_, private, inputs):
             import json, struct
             approvals = json.loads((private / "approvals.json").read_text())["approvals"]
             assert approvals
@@ -71,7 +71,7 @@ with patch.object(socket.socket, "bind", forbidden), \
                     damaged, hashlib.sha256(raw).hexdigest(), words)
         raw, prepared = build_saved_design(backend, identifier)
         assert len(raw) == 65536
-        assert prepared["freshness_policy"] == "latest-every-lump"
+        assert prepared["freshness_policy"] == "selected-saved-binaries"
         assert prepared["artifact_sha256"] == hashlib.sha256(raw).hexdigest()
         assert not prepared["saved_namespace_changed"]
         # Missing signing configuration must fail, never emit unsigned output.
@@ -101,21 +101,23 @@ def test_fresh_process_prepares_without_live_side_effects(setup_design):
     assert snapshots(root) == before
 
 
-def test_offline_uses_newest_source_and_rejects_invalid_newest(setup_design):
+def test_offline_uses_selected_saved_binary_and_rejects_corruption(setup_design):
     from server.offline_preparation import prepare_saved_design
     root, _, document, path, save = setup_design
-    latest = save("abstraction ide.SelfTest {\ncapabilities { SELF E }\nmethod Run {\n"
-                  "IADD DR1, DR0, #91\nHALT\n}\n}")
+    selected = document["rows"][-1]["selection"]
+    save("abstraction ide.SelfTest {\ncapabilities { SELF E }\nmethod Run {\n"
+         "IADD DR1, DR0, #91\nHALT\n}\n}")
     before = snapshots(root)
     _, prepared = prepare_saved_design(identity(path), lumps_directory=root)
     selected = next(row for row in prepared["build_inputs"] if row["kind"] == "lump")
-    assert selected["revision"] == latest["lump_version"]
-    assert selected["sourceArtifact"] == latest["filename"]
-    assert selected["sourceArtifact"] != document["rows"][-1]["selection"]["filename"]
+    assert selected["revision"] == document["rows"][-1]["selection"]["revision"]
+    assert selected["sourceArtifact"] == document["rows"][-1]["selection"]["filename"]
+    assert selected["sourceBinaryHash"] == document["rows"][-1]["selection"]["binaryHash"]
+    assert selected["origin"] == "selected-saved-binary"
     assert snapshots(root) == before
-    (root / latest["filename"]).write_bytes(b"invalid newest binary")
+    (root / document["rows"][-1]["selection"]["filename"]).write_bytes(b"invalid selected binary")
     before = snapshots(root)
-    with pytest.raises(ValueError, match="No older copy"):
+    with pytest.raises(ValueError, match="selected saved LUMP"):
         prepare_saved_design(identity(path), lumps_directory=root)
     assert snapshots(root) == before
 

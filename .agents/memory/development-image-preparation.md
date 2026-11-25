@@ -18,31 +18,28 @@ tool/board connections as blockers. No normal board-button timing, manual
 capture upload or shell-command sequence. Physical power/cabling requires
 appropriate controllable equipment or an explicit remaining manual boundary.
 
-The user requires: “the development image must be built from the latest copy
-of each and every LUMP of any kind.” Every included LUMP uses its latest
-compilation, including system, application, Thread and Namespace LUMPs and
-their dependencies. An older saved selection, cached binding, historical build
-or private candidate must not override a newer compilation.
+New Development Image builds and private demos use the exact precompiled LUMP
+binary selected in each Namespace. A newer saved revision, mutable source,
+current compiler, or cached binding must not silently replace that selection.
+Formal compilation remains a separate explicit workflow.
 
-**Why:** A corrected WukongCallHome went into an isolated image used for a
-bitstream while the saved Development Image still selected an older compiled
-copy. The user rejected this split as an unacceptable development workflow.
+**Why:** On 2026-11-25, the owner chose selected saved binaries for demos and
+builds to avoid confusion. The prior private review recompiled 14 selected
+LUMPs and produced different bytes for 12 of them.
 
-**How to apply:** This supersedes the former saved-binding-only/no-rebinding
-rule for NEW Development Image builds and the explicit-adoption rule where it
-would retain older development inputs. Resolve a coherent latest input set,
-rebuild derived bindings/layout as needed, and preserve exact identity evidence
-for the resulting build. A cache is usable only if it matches those inputs.
-Do not silently fall back to an older compilation to hide an error. Distinguish
-historical exact-byte replay from a new development build; keep history immutable.
-Source revision and compiler identity jointly define freshness: unchanged
-source can require different instruction bytes after a compiler correction.
+**How to apply:** Verify and preserve the selected filename, binary hash,
+revision and approval evidence. Fail closed when an exact selection is missing
+or invalid; never choose a matching-looking LUMP from another Namespace.
+Private capability binding may create a localized derivative, so distinguish
+the exact canonical input bytes from bound/runtime bytes in evidence and UI.
+Keep explicit formal compile/save operations separate from ordinary build and
+demo preparation.
 
-Fresh builds must reuse the normal compiler's authenticated source and
-relocation contracts, including unresolved SELF, rather than treating an old
-binding snapshot as authority or manufacturing replacement capabilities.
-**Why:** A private build must not become a second, less strict compiler-admission
-path merely because it does not publish its intermediate LUMPs.
+Build binding must use the normal authenticated relocation contracts from the
+selected artifact, including unresolved references, rather than manufacturing
+replacement capabilities.
+**Why:** Exact source selection does not authorize skipping normal linker checks
+or inventing a grant for a missing/ambiguous destination.
 
 Image construction does not itself authorize physical transfer, FPGA
 reprogramming, or replacing an image already running. Preserve authentication,

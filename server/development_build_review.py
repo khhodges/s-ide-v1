@@ -266,9 +266,15 @@ def create_pair_review(directory, inspect_lump):
             baseWord=base, capacityWords=document["capacityWords"],
             tableWords=document["slotCount"] * 4, slotCount=document["slotCount"], slots=slots))
     regression = assessment.get("regression_tests", {})
+    selected_lumps = [row for row in compilations if row["kind"] == "lump"]
+    exact_selected = all(row.get("origin") == "selected-saved-binary"
+                         and row.get("sourceBinaryHash") == row.get("binaryHash")
+                         for row in selected_lumps)
     checks = [
-        dict(name="Latest source compilation", state="passed",
-             detail=f"{sum(row['kind'] == 'lump' for row in compilations)} included LUMP compilations passed at snapshot time. These inputs are now frozen."),
+        dict(name="Selected saved LUMP binaries", state="passed" if exact_selected else "failed",
+             detail=(f"{len(selected_lumps)} selected LUMP binaries were used byte-for-byte as canonical inputs. "
+                     "No source recompilation was performed." if exact_selected else
+                     "At least one LUMP input was not the exact selected saved binary.")),
         dict(name="Private pair preparation", state="passed", detail="The retained ascending pair passed its own preparation checks; not Genesis admission."),
         dict(name="Capability resolution", state="failed" if totals["unresolvedReferences"] else "passed",
              detail=f"{totals['unresolvedReferences']} unresolved references remain NULL. No grants, objects, or automatic fetch guarantees were invented."),

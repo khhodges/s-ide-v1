@@ -20,7 +20,7 @@ try {
     assert(!/install|command|stop|upload/.test(url), "Inspection must never control hardware");
     return {ok: true, json: async () => url.includes("/inspect")
       ? {id: "design:one", name: "New Layout", rows: [{location: 9000}], warnings: []}
-      : {namespace_revision_id: "design:one", freshness_policy: "latest-every-lump",
+      : {namespace_revision_id: "design:one", freshness_policy: "selected-saved-binaries",
           artifact_sha256: "hash", size: 65536,
           layout_rows: bad ? undefined : [{slot: 6, location: 160, allocationWords: 64}]}};
   };

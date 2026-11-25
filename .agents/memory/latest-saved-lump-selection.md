@@ -3,10 +3,10 @@ name: Explicit LUMP selection versus latest revisions
 description: Namespace assignments and explicit artifact choices outrank automatic latest-revision selection.
 ---
 
-For NEW Development Image builds, latest compilation of every included LUMP
-overrides an older saved revision selection. See
+For Development Image builds and private demos, use the exact precompiled LUMP
+binary selected in each Namespace. A newer compilation is not adopted implicitly;
+formal compilation remains a separate explicit workflow. See
 [Development Image preparation](development-image-preparation.md).
-The inspection/navigation rules below do not override that build requirement.
 
 Related: [Catalog grouping and compilation provenance](attention-compilation-provenance.md)
 records the approved expandable source/revision grouping and date/time requirements.

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { notifyIde, acceptLoadRequest, loadRequestReady } from "./embedding";
 import type { LoadRequest } from "./embedding";
 import type { CSSProperties } from "react";
-import {request, sendAllowed, prepareExact, installExact, receiptState, requireLatestBuild} from "./image-api";
+import {request, sendAllowed, prepareExact, installExact, receiptState, requireSelectedBuild} from "./image-api";
 import {connectionStatus, reconnectHelp} from "./connection-status";
 import {useBridgeConnection} from "./use-bridge-connection";
 import {stopBeforeSend} from "./stop-before-send";
@@ -294,7 +294,7 @@ export default function DevelopmentImage({onSwitch}: {onSwitch?: (selectionKey: 
         body: JSON.stringify({id: input.id, selection: namespace}),
       });
       if (image.namespace_revision_id !== input.id) throw Error("Prepared Namespace identity changed.");
-      if (!image.composition || !image.preparation_only) requireLatestBuild(image);
+       if (!image.composition || !image.preparation_only) requireSelectedBuild(image);
       showBuilt(image);
       setSendStatus(image.preparation_only ? image.transfer_blocker || "Pair prepared; nothing sent." :
         "Application image prepared. Use Load to review transfer into the existing FPGA; no bitstream was built and nothing was sent.");
@@ -309,7 +309,7 @@ export default function DevelopmentImage({onSwitch}: {onSwitch?: (selectionKey: 
       let image = builtImage || input.image;
       if (preparedOnly && !image) throw Error("Prepare this application image first. Load does not build an image.");
       if (!image && input.id.startsWith("design:")) {
-        setSendStatus("Compiling the latest source of every LUMP and rebuilding bindings. Nothing has been sent.");
+        setSendStatus("Using the selected saved LUMPs and rebuilding private bindings. Nothing has been sent.");
         image = await request<PreparedImage>("/api/development-image/prepare", {
           method: "POST", headers: {"Content-Type": "application/json"},
           body: JSON.stringify({id: input.id}),
@@ -319,7 +319,7 @@ export default function DevelopmentImage({onSwitch}: {onSwitch?: (selectionKey: 
       }
       if (!image) throw Error(input.hardwareError || "No image is available for this selection.");
       if (image.namespace_revision_id !== input.id) throw Error("The prepared image belongs to another Namespace. Prepare this selection again.");
-      requireLatestBuild(image);
+      requireSelectedBuild(image);
       if (image.memory_map) showBuilt(image);
       setSendStatus("Image prepared. Checking the connected FPGA; nothing has been sent.");
       const board = await request<BoardStatus>("/hardware/wukong/status");
@@ -337,7 +337,7 @@ export default function DevelopmentImage({onSwitch}: {onSwitch?: (selectionKey: 
     const frozen = confirmation;
     try {
       if (!token.trim()) throw Error("IDE hardware authorization is required. Enter the existing IDE access token; nothing was sent.");
-      setSendStatus("Rechecking latest compilations against the confirmed image. Nothing has been sent.");
+      setSendStatus("Rechecking the exact saved LUMPs against the confirmed image. Nothing has been sent.");
       const prepared = await prepareExact(frozen.image, token.trim());
       setSendStatus("Stopping the selected board and waiting for its acknowledgement…");
       await stopBeforeSend(frozen.target, token.trim());
@@ -653,13 +653,14 @@ export default function DevelopmentImage({onSwitch}: {onSwitch?: (selectionKey: 
             <dt>Image SHA-256</dt><dd>{confirmation.image.artifact_sha256}</dd>
             <dt>Required bitstream</dt><dd>{confirmation.image.required_bitstream_sha256}</dd></dl>
           {confirmation.image.build_inputs && <details>
-            <summary>Latest build inputs ({confirmation.image.build_inputs.length})</summary>
-            <p>Every compiled LUMP uses its latest saved source and the current compiler.
-              Namespace and Thread bodies are regenerated for this build.</p>
+             <summary>Build inputs ({confirmation.image.build_inputs.length})</summary>
+             <p>Each LUMP uses the exact precompiled binary selected in this Namespace.
+               Private capability binding may create localized copies. Namespace and Thread bodies are regenerated for this build.</p>
             <ul>{confirmation.image.build_inputs.map(item => <li key={item.slot}>
               <strong>NS[{item.slot}] {item.name}</strong> — {item.origin === "current-definition"
                 ? "generated from current definition"
-                : `latest source revision ${item.revision}; freshly compiled`}
+                 : `selected saved binary${item.revision == null ? "" : ` · revision ${item.revision}`}; not recompiled`}
+               {item.sourceArtifact && <div style={{overflowWrap: "anywhere"}}>{item.sourceArtifact}</div>}
               {item.binaryHash && <div style={{overflowWrap: "anywhere"}}>SHA-256: {item.binaryHash}</div>}
             </li>)}</ul>
           </details>}

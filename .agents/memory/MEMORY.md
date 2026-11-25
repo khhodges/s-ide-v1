@@ -93,7 +93,7 @@
 - [Starter handoff must be acyclic](starter-handoff-acyclic.md) — startup SelfTest hands off once; Starter must continue onward, never call SelfTest back
 - [Pending compile ownership](pending-compile-ownership.md) — delayed simulator loads consume the exact immutable compile snapshot that initiated them, never mutable registry selection
 - [Editor source authority](editor-source-authority.md) — preserve owned drafts; authority refresh is advisory and replacement requires explicit preview and acceptance
-- [LUMP selection and catalog](latest-saved-lump-selection.md) — explicit choices outrank latest defaults; links to catalog grouping and compilation-time safety rules.
+- [LUMP selection and catalog](latest-saved-lump-selection.md) — build from exact selected binaries; keep newer revisions behind explicit compilation/adoption.
 - [Actionable error reports](actionable-error-reporting.md) — visible errors must state what failed, the real reason, whether data changed, and a concrete next action
 - [Bootstrap history and publication](bootstrap-history-index.md) — migration gates, immutable archives, repair discovery, destination authority and resident approval.
 - [Malformed LUMP inspection UI](lump-malformed-inspection-ui.md) — raw malformed bytes stay inspectable while audit, load, and runtime validation remain authoritative
