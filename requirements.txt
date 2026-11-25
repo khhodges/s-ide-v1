@@ -23,4 +23,5 @@ fpdf
 pyserial
 amaranth==0.5.9
 openpyxl
-replit-object-storage
+replit-object-storage==1.0.2
+cffi

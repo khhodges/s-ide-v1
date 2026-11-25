@@ -28604,10 +28604,11 @@ def _change_confirmation_paths():
     root = Path(__file__).resolve().parent.parent
     paths = [BOOT_CONFIG_PATH, NS_STATE_PATH, LUMPS_MANIFEST_PATH,
              BOOT_IMAGE_PATH, BOOT_IMAGE_PROVENANCE_PATH]
-    if request.path == "/api/namespace/design-v1":
+    if request.path in {"/api/namespace/design-v1", "/api/namespace/promotion/import"}:
         paths.append(Path(NS_STATE_PATH).parent / "design-drafts" / "ascending-v1.json")
         paths.append(Path(NS_STATE_PATH).parent / "design-drafts" / "phase1.json")
         paths.extend((Path(NS_STATE_PATH).parent / "design-drafts" / "copies").glob("*/design.json"))
+        paths.extend((Path(NS_STATE_PATH).parent / "design-drafts" / "copies").glob("*/metadata.json"))
     for pattern in ("*.lump", "*.json", "*.bin"):
         # Lease heartbeats are coordination state, not reviewed artifacts.
         # Exclude only the registry; manifests and other JSON stay protected.
@@ -29096,6 +29097,11 @@ if not _OFFLINE_PREPARATION:
                                      for name in (
                                          _LUMP_TRANSITION_JOURNAL,
                                          _NavanaAdmissionService.JOURNAL_NAME)))
+
+
+if not _OFFLINE_PREPARATION:
+    from server.library_promotion_routes import install as _install_library_promotion
+    _install_library_promotion(app, sys.modules[__name__])
 
 
 if __name__ == "__main__":

@@ -382,6 +382,7 @@ def protected_request(path, method):
         "/api/namespace/review-upgrades",
         "/api/namespace/image-refresh/prepare",
         "/api/namespace/ascending/review",
+        "/api/namespace/promotion/preview",
     }
     if path in exempt or path.startswith("/api/lumps/lease"):
         return False

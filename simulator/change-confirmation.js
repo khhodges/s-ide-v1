@@ -236,6 +236,7 @@
         if (url.origin !== window.location.origin) return false;
         var path = url.pathname;
         if (['/api/namespace/image-refresh/prepare', '/api/namespace/review-upgrades',
+            '/api/namespace/promotion/preview',
             '/api/lumps/save-plan', '/api/lumps/finalize',
             '/api/lumps/save-diagnostics', '/api/lumps/approval-intent',
             '/api/lumps/deploy-authorize'].includes(path) ||

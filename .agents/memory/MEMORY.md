@@ -146,6 +146,7 @@
 - [Hardware progress watch](hardware-progress-watch.md) — programmable GT + offset monitoring of the stash counter across free-run and fault recovery.
 - [FreeHandler template review](freehandler-template-review.md) — review C-list and Thread templates on prepared inventory; Namespace remains an IDE function.
 - [Development Image preparation](development-image-preparation.md) — demos and builds use exact selected saved binaries; no implicit recompilation or newer-revision substitution.
+- [Official IDE promotion](official-ide-promotion.md) — lab.cloomc.org is the working IDE; explicitly promote exact saved designs/dependencies, never live-sync development edits.
 - [Namespace DNA containment](namespace-dna-containment.md) — NS[1] encloses all slots; Metadata Slot[0] and Slot[1] form its text header.
 - [Hardware control trust](hardware-control-trust-index.md) — earlier button-free profile uses server-held per-board keys; final-form whole-image approval is IDE-only.
 - [Open bridge bring-up](open-bridge-bringup.md) — owner approved temporary bridge-only security removal for unknown PCs/boards; restore explicitly after physical two-board testing.

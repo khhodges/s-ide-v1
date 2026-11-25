@@ -27,6 +27,12 @@
         return copiesRequest;
     }
     const designQuery = () => state.designId ? '&design=' + encodeURIComponent(state.designId) : '';
+    async function refreshLibrary() {
+        if(state.dirty || state.saving) throw Error('Save the current draft before refreshing the library.');
+        copiesLoaded=false;
+        await loadCopies();
+        syncNamespacePicker();
+    }
     state.profile = 'ascending';
     const profileKey = 'church_namespace_design_profile';
     try {
@@ -414,7 +420,8 @@
             ${note ? `<span class="nr-state-note">${esc(note)}</span>` : ''}
             </div><div class="nr-file-actions" role="group" aria-label="Saved design actions">
             <button type="button" id="reloadNamespaceSaved" onclick="NamespaceDesignV1.reloadSaved()" ${state.loading || state.saving?'disabled':''}>${icon('reload')}Reload saved design</button>
-            <button type="button" id="duplicateNamespace" onclick="NamespaceDesignV1.duplicateNamespace()" ${state.loading || state.saving?'disabled':''}>${icon('copy')}Duplicate Namespace</button></div>`;
+            <button type="button" id="duplicateNamespace" onclick="NamespaceDesignV1.duplicateNamespace()" ${state.loading || state.saving?'disabled':''}>${icon('copy')}Duplicate Namespace</button>
+            <button type="button" id="namespaceLibraryPromotion" onclick="LibraryPromotion.open(NamespaceDesignV1.state.designId)" ${state.loading || state.saving || state.dirty?'disabled':''}>Promote saved designs</button></div>`;
     }
     function refreshHeader() {
         const host = document.getElementById('namespaceHeaderStatus');
@@ -1104,7 +1111,7 @@
             render();
         }
     }
-    root.NamespaceDesignV1={state,render,refreshHeader,load,reloadSaved,save,edit,inspect,source,assigned,authoring,thread,threadSize,setThread,clear,setProfile,snapshot,renderRows,policy,boot,addFromOriginal,identity,capacity,advanceSavedRevision,newSelfTestRevision,bindingPreview,preview,selectCopy,duplicateNamespace,designQuery,prepareLoad,openObjectEditor,setMmio,showInformation,peerReference,setPeerReference};
+    root.NamespaceDesignV1={state,render,refreshHeader,load,reloadSaved,save,edit,inspect,source,assigned,authoring,thread,threadSize,setThread,clear,setProfile,snapshot,renderRows,policy,boot,addFromOriginal,identity,capacity,advanceSavedRevision,newSelfTestRevision,bindingPreview,preview,selectCopy,duplicateNamespace,designQuery,prepareLoad,openObjectEditor,setMmio,showInformation,peerReference,setPeerReference,refreshLibrary};
     if(typeof document!=='undefined') {
         root.NamespaceDesignV1.selectShared=selectShared;
         root.NamespaceDesignV1.selectionKey=selectionKey;
