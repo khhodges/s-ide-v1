@@ -1,6 +1,6 @@
 ---
 name: Development Image preparation authority
-description: Development builds must use the latest compilation of every included LUMP; historical replay and physical transfer remain separate.
+description: Builds and demos use exact selected saved binaries; explicit compilation, historical replay and physical transfer remain separate.
 ---
 
 ## Governing development-build rule (2026-11-05)

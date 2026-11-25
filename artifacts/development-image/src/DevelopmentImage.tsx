@@ -605,7 +605,7 @@ export default function DevelopmentImage({onSwitch}: {onSwitch?: (selectionKey: 
             {input?.capacitySource === "reference" && <p>Total capacity was not recorded. The glass uses a labelled 16,384-word reference scale.</p>}
             {input?.imageSha256 && <p>Retained binary: {input.imageSha256} · {input.imageBytes} bytes</p>}
             {input?.hardwareError && <p>{input.layoutSource === "saved-design-layout"
-              ? "Send compiles the latest source of every included LUMP, regenerates Threads and Namespace data, and rebuilds bindings. Older saved selections are not reused."
+              ? "Preparation uses the exact selected saved LUMP binaries, regenerates Thread and Namespace data, and rebuilds private bindings. It does not recompile source or adopt newer revisions."
               : `Not ready to send: ${input.hardwareError}`}</p>}
             <p><a href="/simulator/#namespace" target="_top" onClick={event => { event.preventDefault(); notifyIde({type: "development-image:navigate", view: "namespace"}); }}>Open Namespace editor</a></p>
             {input?.warnings.map((warning, index) => <p key={index}>{warning}</p>)}

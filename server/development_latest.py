@@ -31,7 +31,6 @@ def selected_build(backend, document, directory):
     source_dir = Path(directory)
     resolved = copy.deepcopy(document)
     source_approvals_path = source_dir / "approvals.json"
-    approval_bytes = source_approvals_path.read_bytes()
     approvals = read_approvals(str(source_approvals_path), missing_ok=False)
     evidence, selected_bytes, selected_approvals = [], {}, {}
 
@@ -61,7 +60,7 @@ def selected_build(backend, document, directory):
                 sha = hashlib.sha256(raw).hexdigest()
                 if not isinstance(expected, str) or sha != expected.lower():
                     raise ValueError("Selected saved LUMP hash does not match the Namespace selection")
-                inspected = backend._inspect_lump_binary(raw)
+                backend._inspect_lump_binary(raw)
                 identity = parse_canonical_filename(filename)
                 if (identity is None or identity[0] != name
                         or compute_number(name, raw) != identity[2]):

@@ -225,6 +225,10 @@ export default function PrivateBuildReview({initialId}: {initialId: string}) {
     {state.phase === "empty" && <div className="pbr-empty"><strong>No retained private builds.</strong><p>The server has no review records. Reviews are produced by the backend build process; this view cannot create one.</p></div>}
 
     {review && st && <>
+      {review.compilations.some(c => c.origin === "latest-source-current-compiler") && <p className="kiss-api-error" role="note">
+        Historical recompiled-source review — not a build from the selected saved binaries.
+        Current builds use exact saved LUMP selections; this retained record has not been rebuilt.
+      </p>}
       <section className={"pbr-verdict " + (st.genesisCompatible && st.v2BuildStatus === "validated" ? "is-ok" : "is-bad")} aria-label="Status">
         <div className="pbr-verdict-main">
           <span className="pbr-kicker">{st.phase}</span>
