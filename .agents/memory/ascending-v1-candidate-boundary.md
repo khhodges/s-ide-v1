@@ -85,3 +85,17 @@ earlier design work, and view selection is not authorization to install an image
 
 **How to apply:** Reuse the original table controls with profile-specific draft
 storage, capacity and table-only limits; preserve unsaved edits across view changes.
+
+The user approved a separate Genesis V2 trial profile as a design direction on
+2026-11-25. This is not approval to implement the conversion, add service
+contexts or grants, generate or prepare an image, publish, install, start, alter
+RTL, or flash hardware. Keep the original saved designs and canonical binaries
+unchanged, with any proposed runtime remapping explicitly visible.
+
+**Why:** The user chose a separate trial profile rather than silently converting
+the approved saved layout. Compatibility and missing service bindings remain
+subjects for review, not permission to invent dependencies.
+
+**How to apply:** Propose one bounded next step for review at a time. Distinguish
+the SYSTEM Thread context from the executable SYSTEM role, and seek explicit
+approval before moving from read-only review into implementation or activation.
