@@ -9,6 +9,22 @@ description: Primary routing, relay hosting, packaging, and serving-process veri
 - [Release candidate completeness](release-candidate-completeness.md): validate packaged runtime assets, not only builds.
 - [Development relay](wukong-dev-production-relay.md): distinguish the local preview from the physical board's production bridge.
 
+## Failed-publish runtime evidence
+
+During an in-flight publish, deployment metadata and build history can still
+describe the previous successful version. Scope startup logs to the attempted
+revision once it becomes available; do not attribute nearby background jobs
+from unfiltered logs to the new server.
+
+**Why:** An unsuccessful Promote attempt exposed the old successful build until
+the attempt terminated. Revision filtering then excluded scheduler output that
+had appeared to demonstrate application startup.
+
+**How to apply:** Gunicorn's master-level “Listening” message proves only that
+the listening socket exists, not that a worker imported the application or can
+answer HTTP. Verify the exact production entry point and readiness response
+before recommending another publish.
+
 ## Preview verification across services
 
 Verify API access through the actual preview origin, not only the local backend.
