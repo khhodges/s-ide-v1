@@ -143,3 +143,28 @@ not approval to resume the full bitstream or image-delivery work.
 this correction only. Preserve the saved designs and existing service
 authority boundaries. Image generation, synthesis, publishing, installation
 and flashing still require separate approval.
+
+The user approved the revised identity-aware relay binding design on
+2026-11-25, as design only. Each binding must distinguish the full GT in its
+Namespace context, generation and grant permissions from ordinary placement
+and the values or object to which it resolves. Names and addresses are not
+substitutes for issued identities.
+
+**Why:** The user requires each GT's unique identity to define MMIO values and
+M-bit access controls. Slot independence must not discard identity authority,
+and a saved design must not be presented as an installed trial Namespace.
+
+**How to apply:** Keep M-control writes private to Boot switching/regulator
+code and the Application relay; a write replaces all 16 M bits, not an invented
+SWITCH-only subset. Boot read grants retain admitted execution-context checks;
+no Application read or receiver-port grant was proposed. Boot loader/SR alone
+hold receiver access. Each side's request/reply alias is a distinct local GT
+with directional W/R rights over an eight-word buffer. SR alone holds five
+separate four-word descriptor RW grants, distinct from the target executable
+GTs; neither SR nor the loader receives arbitrary table-wide publication
+authority. Reciprocal peers and explicit requester Thread S grants remain
+identity-bound. New full GT values remain unissued until separately approved
+localization and provisioning. Alias representation, payload reservations,
+SR private configuration, service binaries and startup continuations still
+require review. This approval authorizes no implementation, saved-design
+edits, compilation, image preparation, publication or hardware commands.
