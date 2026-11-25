@@ -170,3 +170,21 @@ configuration. SR checks frozen transfer identity, complete framing and verified
 RAM, localizes under inspection and publishes through the selected four-word
 descriptor view with seal last. Successful SR return completes inspection;
 receiver custody remains held until Boot's separate Release succeeds.
+
+### Later Amoeba target selection
+
+On 2026-11-25 the user requested the latest compiled `ide.Amoeba` as the loop
+target, superseding the earlier decision to leave the Genesis target unselected.
+This conflicts with the approved target-selector table, which names Alice,
+Mallory, their drivers and ActorManager only. The desired Amoeba method and its
+target-selector binding remain unresolved.
+
+**Why:** The user explicitly changed the target choice to the latest compiled
+Amoeba artifact, but that artifact exposes multiple methods with different
+control-flow and state requirements.
+
+**How to apply:** Treat the current latest saved binary as the requested
+reference, but do not silently add a selector, assign a method ordinal, replace
+the approved target list, or equate a source file with that exact binary. Review
+the exact compiled API and select the method before changing the trial caller.
+This does not authorize compilation, publication, GT issuance or hardware work.
