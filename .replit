@@ -1008,6 +1008,9 @@ packages = ["cargo", "fontconfig", "freetype", "ghostscript", "gitFull", "glib",
 [userenv.shared]
 BUILD_SIGNING_KEY = "2026411604PMkjhh0590"
 
+[userenv.production]
+OFFICIAL_LIBRARY_BUCKET_ID = "replit-objstore-adfaced3-a23c-49f1-8180-d29390eb5215"
+
 [postMerge]
 path = "scripts/post-merge.sh"
 timeoutMs = 300000

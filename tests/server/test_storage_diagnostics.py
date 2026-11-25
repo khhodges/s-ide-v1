@@ -149,8 +149,9 @@ def test_snapshot_calls_are_unchanged(caplog, method, stage, args, result):
 
 def test_client_init_failure_is_identified(monkeypatch, caplog):
     import replit.object_storage
+    monkeypatch.setenv("OFFICIAL_LIBRARY_BUCKET_ID", "test-official-bucket")
     failure = RuntimeError("private configuration")
-    def fail():
+    def fail(**kwargs):
         raise failure
     monkeypatch.setattr(replit.object_storage, "Client", fail)
     with pytest.raises(RuntimeError) as caught:
@@ -158,6 +159,35 @@ def test_client_init_failure_is_identified(monkeypatch, caplog):
     assert caught.value is failure
     assert records(caplog)[-1]["stage"] == "client-init"
     assert "private configuration" not in caplog.text
+
+
+def test_explicit_bucket_bypasses_default_lookup(monkeypatch, caplog):
+    from replit.object_storage import Client
+    monkeypatch.setenv("OFFICIAL_LIBRARY_BUCKET_ID", " test-official-bucket ")
+    def forbidden():
+        pytest.fail("Explicit bucket must never use automatic bucket discovery")
+    monkeypatch.setattr(Client, "_Client__get_default_bucket_id", staticmethod(forbidden))
+    client = AppStorageClient()
+    # Creating the blob handle performs no remote reads or writes.
+    blob = client.blob("test-only-head.json")
+    assert blob.bucket.name == "test-official-bucket"
+    assert "test-official-bucket" not in caplog.text
+    assert records(caplog)[-1]["outcome"] == "completed"
+
+
+@pytest.mark.parametrize("value", [None, "", "   "])
+def test_missing_bucket_fails_before_sdk_initialization(monkeypatch, caplog, value):
+    import replit.object_storage
+    if value is None:
+        monkeypatch.delenv("OFFICIAL_LIBRARY_BUCKET_ID", raising=False)
+    else:
+        monkeypatch.setenv("OFFICIAL_LIBRARY_BUCKET_ID", value)
+    def forbidden(**kwargs):
+        pytest.fail("Unconfigured library must not construct the SDK client")
+    monkeypatch.setattr(replit.object_storage, "Client", forbidden)
+    with pytest.raises(RuntimeError, match="Set OFFICIAL_LIBRARY_BUCKET_ID"):
+        AppStorageClient()
+    assert records(caplog)[-1]["outcome"] == "failed"
 
 
 def test_official_admission_failure_stays_closed_and_redacts_logs(tmp_path, caplog):

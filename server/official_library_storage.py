@@ -25,8 +25,14 @@ class AppStorageClient:
     """
     def __init__(self):
         with storage_step("client-init"):
+            bucket_id = os.environ.get("OFFICIAL_LIBRARY_BUCKET_ID", "").strip()
+            if not bucket_id:
+                raise RuntimeError(
+                    "Set OFFICIAL_LIBRARY_BUCKET_ID to the existing official "
+                    "App Storage bucket ID before using the saved library")
             from replit.object_storage import Client
-            self.client = Client()
+            # Never rediscover the bucket or silently select a different one.
+            self.client = Client(bucket_id=bucket_id)
             self.blob = getattr(self.client, "_Client__object", None)
             if not callable(self.blob):
                 raise RuntimeError("App Storage conditional-write adapter is unavailable")

@@ -61,6 +61,17 @@ reads. Raw SDK exception messages can also contain sensitive URLs.
 never log exception messages, source lines, local values, object names or data.
 Diagnostics do not authorize storage writes, fallback storage or retry policies.
 
+Use an explicitly configured existing bucket for the official saved library;
+do not fall back to automatic default-bucket discovery.
+
+**Why:** The owner approved explicit bucket selection after production
+diagnostics located connection failures in the SDK's default-bucket lookup.
+Bucket selection must not silently redirect official saved work.
+
+**How to apply:** Keep the bucket ID in production configuration, not project
+memory. Missing configuration must fail before storage access. Changing bucket
+selection never authorizes creating a replacement bucket or migrating data.
+
 ## Preview verification across services
 
 Verify API access through the actual preview origin, not only the local backend.
