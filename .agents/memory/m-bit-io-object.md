@@ -36,6 +36,16 @@ and mapped device values in binding reviews. Trace the existing identity
 validation path before claiming an RTL correction preserves this contract;
 unit tests with supplied capability views alone do not prove that.
 
+Keep executable-recipient rights exact in identity tests. Do not widen an
+admission record merely to reconcile a fixture's assumed X/RX execution view.
+
+**Why:** Different entry and continuation paths can expose different protected
+execution views; an assumption about one path is not authority for another.
+
+**How to apply:** Check the exact protected execution view at the operation
+under test and retain negative cases for identity, extent and Namespace
+mismatches. Fix fixture assumptions rather than weakening the matcher.
+
 ## Authoritative issuance rule
 
 SecurityRegulator reporting is optional, non-blocking observation, never
