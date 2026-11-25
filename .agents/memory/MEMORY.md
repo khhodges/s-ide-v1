@@ -13,6 +13,7 @@
 - [NULL capability loading](null-capability-loading.md) — loading NULL must discard destination authority; distinguish NULL as loaded data from NULL used to authorize access.
 - [Thread home restoration](thread-home-restoration-authority.md) — zeroed caches do not neutralize unresolved authority; unadmitted Outforms must fault rather than acquire address-zero access.
 - [Nonzero-version probes](nonzero-version-layout-probes.md) — zero versions hide descriptor-layout mismatches; test version comparisons and limits independently.
+- [RTL observation boundaries](rtl-observation-boundaries.md) — diagnostic retirement is not proof of success; distinguish clocked effects from observation and fault reporting.
 - [CHANGE operand authority](change-programmer-access.md) — indexed CR6 lookup is now explicitly approved for the simulator; still one Thread GT, no scratch LOAD, no FPGA approval.
 - [IDE product goal](ide-product-goal.md) — approved UI details define behavior; security stays internal; simplify affected code rather than adding competing state or approval gates.
 - [IDE interaction rules](ide-interaction-index.md) — header layout, touch refresh, dialog keyboard ownership, visible binding progress and resize evidence.

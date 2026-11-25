@@ -253,3 +253,15 @@ requester's preserved request state. Do not generalize this scheme to arbitrary
 Namespace creation or qualify a colliding configuration. No implementation,
 test execution, GT issuance, saved-design changes or hardware work was
 authorized by this design choice.
+
+Subsequent explicit approval permits test-only local fixtures and offline
+requester validation execution, including the proposed closed-fixture condition.
+
+**Why:** The user authorized checking existing LOAD/EXACT behavior and the
+restricted configuration condition without implementing the production relay.
+
+**How to apply:** Keep these fixtures disposable and in memory; do not inject
+architectural registers or mistake the test-only condition for installed image
+admission logic. No RTL/production-source edits, saved-design changes, candidate
+generation, synthesis, provisioning, publishing or hardware commands are
+authorized by this test approval.
