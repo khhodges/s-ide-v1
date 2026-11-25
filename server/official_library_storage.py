@@ -9,6 +9,7 @@ import threading
 import fcntl
 
 from server.library_promotion import canonical, sha
+from server.storage_diagnostics import storage_step
 
 PREFIX = "church-machine/official-library/v1/"
 LIMIT = 128 * 1024 * 1024
@@ -23,35 +24,46 @@ class AppStorageClient:
     than silently publish an unconditional, last-writer-wins head.
     """
     def __init__(self):
-        from replit.object_storage import Client
-        self.client = Client()
-        self.blob = getattr(self.client, "_Client__object", None)
-        if not callable(self.blob):
-            raise RuntimeError("App Storage conditional-write adapter is unavailable")
+        with storage_step("client-init"):
+            from replit.object_storage import Client
+            self.client = Client()
+            self.blob = getattr(self.client, "_Client__object", None)
+            if not callable(self.blob):
+                raise RuntimeError("App Storage conditional-write adapter is unavailable")
 
     def exists(self, name):
-        return self.client.exists(name)
+        with storage_step("snapshot-exists"):
+            return self.client.exists(name)
 
     def download_as_bytes(self, name):
-        return self.client.download_as_bytes(name)
+        with storage_step("snapshot-read"):
+            return self.client.download_as_bytes(name)
 
     def upload_from_bytes(self, name, data):
-        return self.client.upload_from_bytes(name, data)
+        with storage_step("snapshot-write"):
+            return self.client.upload_from_bytes(name, data)
 
     def load_head(self):
         from google.api_core.exceptions import NotFound
-        blob = self.blob(PREFIX + "head.json")
+        with storage_step("bucket-resolution"):
+            blob = self.blob(PREFIX + "head.json")
         try:
-            blob.reload(timeout=20)
+            with storage_step("head-metadata", missing=(NotFound,)):
+                blob.reload(timeout=20)
         except NotFound:
             return None, 0
         generation = int(blob.generation)
-        return blob.download_as_bytes(if_generation_match=generation, timeout=20), generation
+        with storage_step("head-read"):
+            raw = blob.download_as_bytes(if_generation_match=generation, timeout=20)
+        return raw, generation
 
     def compare_head(self, generation, raw):
-        self.blob(PREFIX + "head.json").upload_from_string(
-            raw, content_type="application/json", if_generation_match=generation,
-            timeout=20)
+        with storage_step("bucket-resolution"):
+            blob = self.blob(PREFIX + "head.json")
+        with storage_step("head-write"):
+            blob.upload_from_string(
+                raw, content_type="application/json", if_generation_match=generation,
+                timeout=20)
 
 
 def managed(name):

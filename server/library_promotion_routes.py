@@ -1,7 +1,6 @@
 """Explicit export/review/import UI API plus official-only durable request boundary."""
 import base64
 import json
-import logging
 from pathlib import Path
 import threading
 
@@ -12,6 +11,7 @@ from server import library_promotion as promotion
 from server.official_library_storage import (
     AppStorageClient, DurableLibrary, capture, local_coordinator, write_files,
 )
+from server.storage_diagnostics import storage_failure
 
 
 def install(app, backend):
@@ -64,8 +64,8 @@ def install(app, backend):
             g.official_library_client = client
             if request.method not in ("GET", "HEAD", "OPTIONS"):
                 g.official_library_before = capture(library.root)
-        except Exception:
-            logging.exception("Official library admission failed")
+        except Exception as exc:
+            storage_failure("admission", exc)
             return jsonify(ok=False, error=(
                 "Official saved-library storage is unavailable or busy. No request was applied. "
                 "Retry shortly; if this persists, check App Storage access and server logs."),
@@ -95,9 +95,9 @@ def install(app, backend):
                 library.flush(g.official_library_client, records)
             response.headers["X-Official-Library-Durability"] = "confirmed"
             return response
-        except Exception:
+        except Exception as exc:
             library.pending = True
-            logging.exception("Official library durable save failed")
+            storage_failure("durable-save", exc)
             failure = jsonify(ok=False, error=(
                 "The official library changed locally, but durable saving could not be confirmed. "
                 "Do not repeat the edit or publish. Retry a library read to finish saving, "

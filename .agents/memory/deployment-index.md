@@ -48,6 +48,19 @@ configuration loss was not established.
 test, then require runtime markers from the new attempt. A past configuration
 update or a successful old build is not evidence that diagnostics ran.
 
+## Storage failure diagnostics
+
+Keep official-library storage failures in single-line, operation-specific
+records with exception types and bounded frame locations only.
+
+**Why:** Production telemetry retained only the beginning of multiline storage
+tracebacks, hiding whether failures occurred during bucket discovery or index
+reads. Raw SDK exception messages can also contain sensitive URLs.
+
+**How to apply:** Preserve fail-closed behavior and existing storage operations;
+never log exception messages, source lines, local values, object names or data.
+Diagnostics do not authorize storage writes, fallback storage or retry policies.
+
 ## Preview verification across services
 
 Verify API access through the actual preview origin, not only the local backend.
