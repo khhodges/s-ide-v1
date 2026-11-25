@@ -61,6 +61,20 @@ remapped imports, binary adoption and allocation remain unapproved. Completion
 and yielding between requester tests were not selected; do not invent a
 scheduler, new Thread grant or automatic activation.
 
+The user clarified that a standalone CLOOMC target with matched special
+CALL/RETURN may execute indefinitely, with no external side-effect guard needed
+to prevent endless execution. This permits an authored endless target loop; it
+does not define a repeated loader-request policy, session rollover, or multi-
+requester scheduling.
+
+**Why:** The target's valid execution lifetime is independent of loader
+request-ID sequencing and of whether another requester is scheduled.
+
+**How to apply:** Do not impose a target return, success HALT or scheduler solely
+to prevent infinite execution. Keep the trial's target contract explicit; if it
+returns, follow its authored continuation, and if it loops, treat that as valid
+target execution. Do not infer repeated load requests or requester switching.
+
 Requester CALLs Relay.Request in its own Thread. Relay SWITCHes to Boot,
 saving that Thread's actual continuation. Boot entry Thread 2 runs loader/SR,
 publishes, completes inspection and acknowledges custody release, then commits

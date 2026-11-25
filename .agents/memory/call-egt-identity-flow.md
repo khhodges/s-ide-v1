@@ -47,6 +47,18 @@ permission bits in LOAD, CALL and RETURN work. Never fix ordinary non-CR6
 L-only header access by rewriting CR6's GT or granting mixed R/L rights.
 RETURN frames retain caller E authority, not a fabricated L-only identity.
 
+The user clarified on 2026-11-25 that a standalone CLOOMC program may execute
+indefinitely through its matched special CALL/RETURN behavior; no external
+side-effect guard is required to make endless execution valid. A returning CALL
+followed by a loop-back is distinct from unbounded nested CALL recursion.
+
+**Why:** Do not mistake a valid repeating program for a scheduling or
+termination defect, or add a forced HALT merely to prevent endless execution.
+
+**How to apply:** Keep each standalone target's CALL/RETURN contract matched.
+Treat request/session sequencing as a separate protocol concern; its limits do
+not prohibit an already-entered target from running indefinitely.
+
 Verify the E token and CR6.M together at actual CALL completion and subsequent
 LOAD, rather than accepting a successful LOAD as sufficient evidence.
 
