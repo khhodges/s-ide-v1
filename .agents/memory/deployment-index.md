@@ -37,6 +37,17 @@ allowed the application to initialize and answer readiness requests.
 schedule and cancel timed worker stack dumps around import and the first
 readiness request. Stack traces must omit local variable values.
 
+Confirm diagnostics are selected by the current deployment command before
+attributing new failures to an instrumented build.
+
+**Why:** A later Promote attempt had no diagnostic markers, and the current
+deployment command no longer selected the diagnostic module. The cause of that
+configuration loss was not established.
+
+**How to apply:** Check the actual launch configuration and its isolated startup
+test, then require runtime markers from the new attempt. A past configuration
+update or a successful old build is not evidence that diagnostics ran.
+
 ## Preview verification across services
 
 Verify API access through the actual preview origin, not only the local backend.
