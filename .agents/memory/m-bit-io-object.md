@@ -22,6 +22,20 @@ not an architectural requirement.
 assigning roles by ordinary slot number. Report existing fixed-slot checks
 for review; do not silently relocate designs or change RTL.
 
+## GT identity defines device authority
+
+The user clarified: "Each GT is also a unique ID that defines MMIO values
+and M bit access controls."
+
+**Why:** Removing an ordinary-slot restriction must not reduce device
+authorization to an address and permission mask or discard the GT's identity.
+Slot-independent placement and identity-bound authority are both required.
+
+**How to apply:** Show the GT identity binding as well as holder, permissions
+and mapped device values in binding reviews. Trace the existing identity
+validation path before claiming an RTL correction preserves this contract;
+unit tests with supplied capability views alone do not prove that.
+
 ## Authoritative issuance rule
 
 SecurityRegulator reporting is optional, non-blocking observation, never
