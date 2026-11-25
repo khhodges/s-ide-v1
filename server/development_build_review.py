@@ -78,6 +78,17 @@ def read_review(root, identifier):
             or value.get("artifact", {}).get("sizeBytes") != len(raw_image)
             or value.get("imageWords") != _words(raw_image)):
         raise ValueError("Retained review identity differs from its exact image.")
+    # A display name is mutable metadata, never part of the frozen evidence or
+    # binary identity. Keep the original label available when exporting.
+    display_path = folder / "display.json"
+    if display_path.exists() or display_path.is_symlink():
+        display = _json(display_path)
+        name = display.get("name")
+        if (not isinstance(name, str) or not name.strip() or len(name) > 120
+                or any(ord(c) < 32 for c in name)):
+            raise ValueError("Invalid retained review display name.")
+        value["originalLabel"] = value["label"]
+        value["label"] = name.strip()
     return value
 
 

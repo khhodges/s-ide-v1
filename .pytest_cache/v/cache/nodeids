@@ -934,6 +934,7 @@
   "tests/server/test_bridge_reconnect.py::test_only_bounded_paired_bridge_candidates[board-test-wrong-report-token]",
   "tests/server/test_bridge_reconnect.py::test_recovery_does_not_extend_itself_and_survives_store_reopen",
   "tests/server/test_bridge_reconnect.py::test_restore_same_credential_only_after_explicit_owner_approval",
+  "tests/server/test_development_build_review.py::test_display_name_preserves_frozen_review_and_image",
   "tests/server/test_development_build_review.py::test_export_rejects_canonical_byte_substitution",
   "tests/server/test_development_build_review.py::test_export_rejects_mismatched_retained_image",
   "tests/server/test_development_build_review.py::test_file_links_are_rejected",

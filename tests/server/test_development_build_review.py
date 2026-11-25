@@ -121,6 +121,22 @@ def test_projection_preserves_units_nulls_templates_and_byte_forms(review):
     assert next(c for c in record["checks"] if c["name"] == "Regression tests")["state"] == "baseline-failure"
 
 
+def test_display_name_preserves_frozen_review_and_image(tmp_path, review):
+    record, image = review
+    identifier = publish_review(tmp_path, record, image)
+    folder = tmp_path / identifier
+    before = {name: (folder / name).read_bytes()
+              for name in ("review.json", "image.bin", "manifest.json")}
+    (folder / "display.json").write_text(json.dumps(dict(name="FirstDualNamespaceTG")))
+    named = read_review(tmp_path, identifier)
+    assert named["label"] == "FirstDualNamespaceTG"
+    assert named["originalLabel"] == record["label"]
+    assert catalog(tmp_path)[0]["label"] == "FirstDualNamespaceTG"
+    assert named["id"] == identifier
+    assert named["status"] == record["status"]
+    assert all((folder / name).read_bytes() == raw for name, raw in before.items())
+
+
 def test_export_rejects_mismatched_retained_image(evidence):
     path = evidence / "peer-composition.NOT-GENESIS.bin"
     path.write_bytes(b"\x01" + path.read_bytes()[1:])
