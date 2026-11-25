@@ -1,4 +1,4 @@
-modules = ["haskell-ghc9.10", "python-3.11", "nodejs-20", "postgresql-16", "python-3.12"]
+modules = ["haskell-ghc9.8", "python-3.11", "nodejs-20", "haskell-ghc9.4", "postgresql-16", "python3"]
 [agent]
 expertMode = true
 integrations = ["resend:1.0.0"]
@@ -219,6 +219,14 @@ args = "compact-lump-api-contract-tests"
 task = "workflow.run"
 args = "method-dispatch-gate-tests"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "mint-authority-removal-tests"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "save-realignment-handoff-tests"
+
 [[workflows.workflow]]
 name = "Church Machine IDE"
 author = "agent"
@@ -392,7 +400,7 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "node simulator/test_wukong_hw_fault.js"
+args = "bash scripts/run-all-tests.sh wukong-hw-fault-tests"
 
 [workflows.workflow.metadata]
 outputType = "console"
@@ -677,12 +685,12 @@ outputType = "console"
 name = "three-instruction-boot-tests"
 author = "agent"
 
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "node tests/simulator/sim_boot_three_instruction.js"
-
 [workflows.workflow.metadata]
 outputType = "console"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "bash scripts/run-all-tests.sh three-instruction-boot-tests"
 
 [[workflows.workflow]]
 name = "ns-slot-policy-restore-tests"
@@ -996,20 +1004,17 @@ outputType = "console"
 
 [deployment]
 deploymentTarget = "vm"
-run = ["gunicorn", "--config", "server/gunicorn_startup_diagnostics.py", "--capture-output", "--bind", "0.0.0.0:23636", "--workers", "1", "--threads", "8", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-", "server.app:app"]
+run = ["gunicorn", "--bind", "0.0.0.0:23636", "--workers", "1", "--threads", "8", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-", "server.app:app"]
 build = ["bash", "-lc", "pip install -r requirements.txt && npm ci && npm --prefix artifacts/church-machine-ide-introduction run build:production && npm --prefix artifacts/development-image run build:production"]
 
 [nix]
 channel = "stable-25_05"
-packages = ["cargo", "fontconfig", "freetype", "ghostscript", "gitFull", "glib", "harfbuzz", "icestorm", "lcms2", "libiconv", "libimagequant", "libjpeg", "libtiff", "libwebp", "libxcrypt", "nextpnr", "openjpeg", "openssl", "pango", "pkg-config", "rustc", "symbiyosys", "tcl", "tk", "yices", "yosys", "zlib"]
+packages = ["cargo", "fontconfig", "freetype", "ghostscript", "gitFull", "glib", "harfbuzz", "icestorm", "lcms2", "libiconv", "libimagequant", "libjpeg", "libtiff", "libwebp", "libxcrypt", "nextpnr", "openjpeg", "openssl", "pango", "pkg-config", "rustc", "symbiyosys", "tcl", "tk", "yices", "yosys", "zlib", "iverilog"]
 
 [userenv]
 
 [userenv.shared]
 BUILD_SIGNING_KEY = "2026411604PMkjhh0590"
-
-[userenv.production]
-OFFICIAL_LIBRARY_BUCKET_ID = "replit-objstore-adfaced3-a23c-49f1-8180-d29390eb5215"
 
 [postMerge]
 path = "scripts/post-merge.sh"
@@ -1078,9 +1083,6 @@ externalPort = 3002
 [[ports]]
 localPort = 23638
 externalPort = 3000
-
-[objectStorage]
-defaultBucketID = "replit-objstore-adfaced3-a23c-49f1-8180-d29390eb5215"
 
 [[workflows.workflow]]
 name = "wukong-command-delivery-tests"
@@ -1211,6 +1213,28 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 -m pytest scripts/test_method_dispatch_release.py scripts/test_wukong_build_provenance.py -q"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[workflows.workflow]]
+name = "mint-authority-removal-tests"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "node simulator/test_mint_phase1_api_draft.js && node simulator/test_mint_data_native_path.js && node simulator/test_mint_authority_removal.js"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[workflows.workflow]]
+name = "save-realignment-handoff-tests"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "bash scripts/run-save-realignment-tests.sh -q"
 
 [workflows.workflow.metadata]
 isValidation = true
