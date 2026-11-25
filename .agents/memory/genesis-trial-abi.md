@@ -18,6 +18,20 @@ Do not equate this design with executable qualification.
 
 ## Execution
 
+**Startup qualification boundary:** The approved slot-2 flow describes service
+dispatch, not a certified Genesis V2 initial-bootstrap mapping. Distinguish the
+saved ascending entry convention, V2 initial admission, and SWITCH destination;
+do not assume all three name the same Thread. Additional starter/service
+contexts or physical remappings require separate approval.
+
+**Why:** The consolidated review initially conflated saved-layout entry
+numbering with the V2 bootstrap path. ABI approval explicitly left startup
+selection unbound; it cannot certify that assumption or authorize a workaround.
+
+**How to apply:** Show initial activation and later resume destinations
+separately in the startup map. Do not silently add a duplicate Thread, revise
+the ISA/RTL, or treat ascending fixture tests as V2 startup qualification.
+
 Requester CALLs Relay.Request in its own Thread. Relay SWITCHes to Boot,
 saving that Thread's actual continuation. Boot entry Thread 2 runs loader/SR,
 publishes, completes inspection and acknowledges custody release, then commits
