@@ -32,6 +32,35 @@ selection unbound; it cannot certify that assumption or authorize a workaround.
 separately in the startup map. Do not silently add a duplicate Thread, revise
 the ISA/RTL, or treat ascending fixture tests as V2 startup qualification.
 
+### Approved starter/service refinement
+
+The user approved separate V2 starter/service contexts on 2026-11-25, as startup
+architecture only:
+
+| Context | Initial role | Resume role |
+|---|---|---|
+| Boot Thread 1 | Starter validates Boot's initial state and SWITCHes to Application once | Remains suspended; no normal callback |
+| Boot Thread 2 | Fresh loader receive-service continuation | After reply SWITCH, continues the next service iteration |
+| Application Thread 1 | Separate valid V2 bootstrap continuation | Not activated in this Boot-rooted trial |
+| Application Thread 2 | Dispatcher validates initial operation state and CHANGEs to the selected initial requester | Validates reply against RelayWork, then CHANGEs to its requester |
+| Application requester Threads | Explicit trial caller continuations | Resume inside their original relay CALL after outbound SWITCH |
+
+**Why:** Initial V2 admission and later SWITCH dispatch select different Thread
+roles. Boot must yield before waiting for Application's first request, without
+introducing a reciprocal CALL cycle or changing RTL.
+
+**How to apply:** Map the saved Boot entry role to trial starter 1 and saved
+SYSTEM role to trial service 2 explicitly, without modifying the originals or
+reusing GTs silently. Application gains a separate context relative to its saved
+three-Thread design; retaining a 256-word body would cost another 1,024 bytes,
+but geometry and budget were not selected. Never alias two Thread contexts to
+the same body. Declare all contexts before freezing/admitting the trial, and
+recheck closed-trial requester uniqueness against the final map; this is not
+permission for runtime Thread creation. Exact E-GTs, NIAs, generations,
+remapped imports, binary adoption and allocation remain unapproved. Completion
+and yielding between requester tests were not selected; do not invent a
+scheduler, new Thread grant or automatic activation.
+
 Requester CALLs Relay.Request in its own Thread. Relay SWITCHes to Boot,
 saving that Thread's actual continuation. Boot entry Thread 2 runs loader/SR,
 publishes, completes inspection and acknowledges custody release, then commits
