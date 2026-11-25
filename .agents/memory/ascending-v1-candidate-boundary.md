@@ -112,6 +112,23 @@ duplicating privileged services in the application.
 
 **How to apply:** Review the mailbox, cross-Namespace transfer/return,
 reservation, publication and requester-resumption bindings before implementing.
-Do not assume registers survive a Namespace transfer or claim the proposed
-path is executable evidence. Preserve the selected tuple-store Amoeba; any
-Genesis loader must be separately identified and explicitly adopted.
+Rely on automatic transactional state preservation; a reciprocal SWITCH
+restores the matching SYSTEM continuation. The mailbox communicates between
+contexts, not as a substitute for preservation, and RETURN alone does not
+switch back. Do not claim the proposed path is executable evidence. Preserve
+the selected tuple-store Amoeba; any Genesis loader must be separately
+identified and explicitly adopted.
+
+The user approved trial-only M-control binding requirements on 2026-11-25:
+Boot's saved MControl at slot 14 maps to runtime slot 13, and Application
+receives an explicit runtime slot-13 MControl binding whose write capability
+is private to trusted relay/switching code, not Alice or Mallory.
+
+**Why:** This was approved with the explicit warning that M-control write
+authority controls all sixteen M bits; it is not a hardware-enforced
+SWITCH-only grant.
+
+**How to apply:** Treat these as reviewed trial design requirements, not
+permission to provision grants, edit saved designs, implement software,
+compile, prepare images, publish or operate hardware. Keep the originals
+unchanged and review the remaining relay bindings separately.
