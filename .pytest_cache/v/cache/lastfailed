@@ -6,5 +6,6 @@
   "hardware/test_genesis_sd.py::test_abort_during_active_phases_cannot_publish_success[read-global_reset]": true,
   "hardware/test_genesis_sd.py::test_abort_during_active_phases_cannot_publish_success[write-remove]": true,
   "hardware/test_genesis_sd.py::test_abort_during_active_phases_cannot_publish_success[write-reset]": true,
-  "hardware/test_genesis_sd.py::test_abort_during_active_phases_cannot_publish_success[write-global_reset]": true
+  "hardware/test_genesis_sd.py::test_abort_during_active_phases_cannot_publish_success[write-global_reset]": true,
+  "scripts/test_method_dispatch_release.py::test_release_registration": true
 }
