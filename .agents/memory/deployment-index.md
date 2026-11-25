@@ -25,6 +25,18 @@ the listening socket exists, not that a worker imported the application or can
 answer HTTP. Verify the exact production entry point and readiness response
 before recommending another publish.
 
+Arm diagnostic watchdogs only in the worker after fork, never in Gunicorn's
+master before worker creation.
+
+**Why:** In the isolated production-launch test, a pre-fork
+`faulthandler.dump_traceback_later` watchdog left the child waiting when it
+attempted to replace the inherited watchdog. Moving the timer after fork
+allowed the application to initialize and answer readiness requests.
+
+**How to apply:** Keep master diagnostics to synchronous stage messages;
+schedule and cancel timed worker stack dumps around import and the first
+readiness request. Stack traces must omit local variable values.
+
 ## Preview verification across services
 
 Verify API access through the actual preview origin, not only the local backend.
