@@ -210,3 +210,24 @@ are correlation, not credentials. Use DR1 status and no silent retry or
 substitution. Exact mailbox fields, registers, return masks, local target
 resolution, startup and reservation/configuration bindings were not approved
 by this direction. No implementation or hardware authority was granted.
+
+The user selected explicit pre-call loading for the separate trial on
+2026-11-25. Transparent loading/resumption of an unchanged caller's Outform
+CALL is not this trial's acceptance target.
+
+**Why:** This is the narrower demonstration the user chose after being told
+that direct Outform CALL faults and that the relay proposal does not supply
+an authenticated fault-to-loader/resumption bridge.
+
+**How to apply:** Design Relay.Request to run in the requester Thread through
+an ordinary CALL. Its outbound SWITCH saves that Thread's continuation.
+Boot entry Thread 2 runs the loader/SR service; Application entry Thread 2
+dispatches the reply by CHANGE to the requester, which resumes inside its
+original relay call. Resolve and return the Application-local target there
+before the caller's explicitly authored target CALL. No cross-Thread CR/DR
+copying, forged frames or replay of a faulted CALL. The proposed CR1 result
+requires RETURNAL #2, not the earlier status-only request mask. This selection
+approves loading behavior only, not the entire numeric ABI or new startup
+bindings. Requester validation and exact trial caller adoption remain separate
+reviews. Preserve original saved callers and Amoeba. No implementation,
+compilation, image generation, provisioning or hardware work was authorized.
