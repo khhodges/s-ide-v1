@@ -888,7 +888,10 @@
         if(original && original.kind!=='lump') return;
         const free=Array.from({length:slotCount()-3},(_,i)=>i+3).find(s=>!state.document.rows.some(r=>r.slot===s));
         const overlay=dialog(original?'Edit Namespace member':'Add LUMP to Namespace',
-            `<label>Saved LUMP (optional)<select id="nsDraftLump" style="width:100%"><option value="">Unfinished / name only</option></select></label>
+            `<label>Saved LUMP (optional)<select id="nsDraftLump" hidden><option value="">Unfinished / name only</option></select></label>
+            <details id="nsDraftLumpMenu"><summary id="nsDraftLumpLabel" style="cursor:pointer;border:1px solid #777;padding:6px">Unfinished / name only</summary>
+            <div id="nsDraftLumpChoices" style="max-height:240px;overflow:auto;display:flex;flex-direction:column;gap:4px;padding:6px 0"></div></details>
+            <p id="nsDraftLumpStatus" role="status">Loading saved LUMPs…</p>
             <p><label>Pet name <input id="nsDraftName" maxlength="128" value="${esc(original?original.name:'')}" style="width:100%"></label></p>
             <p><label>Slot <input id="nsDraftSlot" type="number" min="3" max="${slotCount()-1}" value="${original?original.slot:preferred||free||''}"></label></p>
             <p><label>Policy <select id="nsDraftPolicy"><option>Lazy</option><option>Resident</option></select></label></p>
@@ -908,6 +911,39 @@
             picker.value='retained';
         }
         let records=[];
+        const menu=overlay.querySelector('#nsDraftLumpMenu');
+        const pickerLabel=overlay.querySelector('#nsDraftLumpLabel');
+        const choices=overlay.querySelector('#nsDraftLumpChoices');
+        const pickerStatus=overlay.querySelector('#nsDraftLumpStatus');
+        const syncChoices=()=>{
+            pickerLabel.textContent=picker.selectedOptions[0].textContent;
+            choices.replaceChildren();
+            Array.from(picker.options).forEach(option=>{
+                const button=document.createElement('button');
+                button.type='button';
+                button.className='btn';
+                button.textContent=option.textContent;
+                button.style.cssText='text-align:left;white-space:normal;overflow-wrap:anywhere';
+                button.setAttribute('aria-pressed',String(option.value===picker.value));
+                button.onclick=()=>{
+                    picker.value=option.value;
+                    picker.onchange();
+                    syncChoices();
+                    menu.open=false;
+                    pickerLabel.focus();
+                };
+                choices.appendChild(button);
+            });
+        };
+        menu.onkeydown=event=>{
+            if(event.key==='Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                menu.open=false;
+                pickerLabel.focus();
+            }
+        };
+        syncChoices();
         picker.onchange=()=>{
             if(picker.value==='retained') { selected=original.selection; return; }
             const record=records[Number(picker.value)];
@@ -953,7 +989,13 @@
                 option.value=String(i); option.textContent=(r.abstraction || r.name || r.filename)+' — '+r.filename;
                 picker.appendChild(option);
             });
-        } catch(e) { overlay.querySelector('#nsDraftError').textContent=e.message; }
+            syncChoices();
+            pickerStatus.textContent=records.length ? 'Choose a saved LUMP. Nothing changes until Apply changes.' :
+                'No saved LUMPs were returned. No binary has been selected.';
+        } catch(e) {
+            pickerStatus.textContent='Saved LUMPs could not be loaded. Close and reopen this dialog to retry.';
+            overlay.querySelector('#nsDraftError').textContent=e.message;
+        }
     }
     function showBindingFailure(message) {
         state.error=message;
