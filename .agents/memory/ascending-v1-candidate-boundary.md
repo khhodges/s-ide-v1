@@ -188,3 +188,25 @@ no body, and give SR RW over four words each. Resolve addresses from the exact
 target layout and frozen inputs, using explicit word offsets and counts.
 Bounds do not replace SR's publication policy. No implementation, allocation,
 GT issuance or image generation was authorized by approving this design.
+
+The user approved the service contract direction on 2026-11-25, limited to
+responsibilities and ordering: Application relay Request; Boot loader Receive;
+SR InstallLumpM; Boot loader Release; Application relay Resume. These are
+descriptive roles, not adopted method numbers or a completed register ABI.
+
+**Why:** Selected saved services and local installation candidates are not
+interchangeable. Preserve the tuple-store Amoeba; a new loader and revised SR
+need explicit adoption rather than silently repurposing saved abstractions.
+
+**How to apply:** Boot derives the expected artifact and digest from trusted
+configuration and requires an owned fresh reservation, never an Application
+supplied address as an allocation grant. SR checks exact transfer evidence and
+completed framing/verification, inspects and localizes, and publishes through
+the bounded descriptor view with seal last. Boot must acknowledge inspection
+completion and custody release before replying and reciprocally switching.
+The relay resumes the matching continuation, not a replacement CALL, using
+Application-local authority rather than a Boot-local GT. Transfer identifiers
+are correlation, not credentials. Use DR1 status and no silent retry or
+substitution. Exact mailbox fields, registers, return masks, local target
+resolution, startup and reservation/configuration bindings were not approved
+by this direction. No implementation or hardware authority was granted.
