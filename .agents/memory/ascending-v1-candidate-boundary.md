@@ -132,3 +132,14 @@ code, but do not force saved MControl slot 14 to slot 13. Classify checks that
 require an ordinary slot number as implementation mismatches to review, not
 authority to change the saved layout. No implementation or hardware change
 is authorized by this clarification.
+
+The user subsequently explicitly approved the bounded slot-independent
+M-control implementation correction and focused offline tests.
+
+**Why:** This is a narrow exception to the preceding read-only review scope,
+not approval to resume the full bitstream or image-delivery work.
+
+**How to apply:** Local source/RTL edits and offline tests are authorized for
+this correction only. Preserve the saved designs and existing service
+authority boundaries. Image generation, synthesis, publishing, installation
+and flashing still require separate approval.

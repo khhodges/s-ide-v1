@@ -23,7 +23,7 @@ def run_access(kind, *, limit, index=0, magnitude=0, base=0x1000,
     async def bench(ctx):
         ctx.set(dut.cr_rd_data.as_value(), cap)
         ctx.set(dut.cr_src, 2)
-        ctx.set(dut.imm, (0x4000 | magnitude) if immediate else
+        ctx.set(dut.imm, (magnitude << 4) if immediate else
                 ((magnitude << 4) | 11))
         if kind == "read":
             ctx.set(dut.dr_dst, 4)

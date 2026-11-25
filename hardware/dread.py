@@ -69,8 +69,9 @@ class ChurchDRead(Elaboratable):
         addr_reg    = Signal(32)
         drx_val_reg = Signal(32)   # latched DR[DRx] value for indexed mode
         namespace_authorized_reg = Signal()
+        cap_reg = Signal(CAP_REG_LAYOUT)
 
-        cr_view = View(CAP_REG_LAYOUT, self.cr_rd_data)
+        cr_view = View(CAP_REG_LAYOUT, cap_reg)
         cr_gt   = View(GT_LAYOUT,      cr_view.word0_gt)
         cr_w2   = View(WORD2_LAYOUT,   cr_view.word2_w2)
 
@@ -100,7 +101,6 @@ class ChurchDRead(Elaboratable):
             exact_m_cap.eq(
                 (cr_gt.gt_type == GT_TYPE_INFORM) &
                 ~cr_gt.dom & cr_gt.perm[PERM_R] &
-                (cr_gt.slot_id == M_BIT_DEVICE_NS_SLOT) &
                 (cr_w2.limit_offset == 0) &
                 (cr_view.word1_location == M_BIT_PORT)
             ),
@@ -122,6 +122,7 @@ class ChurchDRead(Elaboratable):
                         dr_dst_reg.eq(self.dr_dst),
                         imm_reg.eq(self.imm),
                         drx_val_reg.eq(Mux(self.imm[:4] == 0, 0, self.dr_rd_data)),
+                        cap_reg.eq(self.cr_rd_data),
                         namespace_authorized_reg.eq(self.namespace_authorized),
                     ]
                     m.next = "PERM_CHECK"

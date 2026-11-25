@@ -76,6 +76,8 @@ class ChurchDWrite(Elaboratable):
 
         private_cap = Signal(CAP_REG_LAYOUT)
         private_cap_view = View(CAP_REG_LAYOUT, private_cap)
+        # Private boot-only view, never loaded from a Namespace slot. Its
+        # legacy token number does not select or authorize the M-bit device.
         m.d.comb += [
             private_cap_view.word0_gt.eq(
                 make_gt(GT_TYPE_INFORM, PERM_MASK_R | PERM_MASK_W,
@@ -111,7 +113,6 @@ class ChurchDWrite(Elaboratable):
             exact_m_cap.eq(
                 (cr_gt.gt_type == GT_TYPE_INFORM) &
                 ~cr_gt.dom & cr_gt.perm[PERM_W] &
-                (cr_gt.slot_id == M_BIT_DEVICE_NS_SLOT) &
                 (cr_w2.limit_offset == 0) &
                 (cr_view.word1_location == M_BIT_PORT)
             ),
@@ -152,8 +153,8 @@ class ChurchDWrite(Elaboratable):
                 with m.If(exact_m_cap & (eff_off == 0)):
                     m.next = "M_BIT_WRITE"
                 with m.Elif(accesses_m_port):
-                    # Raw address knowledge, an ordinary capability, or a
-                    # non-zero offset is never authority for the M device.
+                    # A computed alias or over-broad capability is not
+                    # authority for the dedicated one-word M device.
                     m.d.comb += [self.fault.eq(1), self.fault_type.eq(FaultType.PERM_S)]
                     m.next = "IDLE"
                 with m.Elif(gt_null):
