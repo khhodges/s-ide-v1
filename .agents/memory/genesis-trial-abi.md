@@ -171,13 +171,26 @@ RAM, localizes under inspection and publishes through the selected four-word
 descriptor view with seal last. Successful SR return completes inspection;
 receiver custody remains held until Boot's separate Release succeeds.
 
+### Iterative development goal
+
+The user stated on 2026-11-25 that the objective is a working program-development
+loop that improves with each code change: load the current image, test what
+works, and report concrete results rather than waiting for a perfect build.
+
+**Why:** The user prefers short feedback cycles over speculative completeness.
+
+**How to apply:** Test the exact current artifact in the simulator first, report
+the boundary between what loaded, what executed and what remains unbound, and
+make the next smallest useful change. Keep physical loading distinct and require
+explicit authorization for board operations.
+
 ### Later Amoeba target selection
 
 On 2026-11-25 the user requested the latest compiled `ide.Amoeba` as the loop
 target, superseding the earlier decision to leave the Genesis target unselected.
 This conflicts with the approved target-selector table, which names Alice,
 Mallory, their drivers and ActorManager only. The user then selected its `Start`
-dispatcher method.
+dispatcher method (selector 2 in the latest compiled API).
 
 **Why:** The user explicitly changed the target choice to the latest compiled
 Amoeba artifact. `Start` has non-returning dispatcher control flow, unlike a
