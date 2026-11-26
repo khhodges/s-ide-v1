@@ -73,3 +73,15 @@ the user's IDE because they claimed foreign leaves without trusted definitions.
 the actual compiler endpoint's ownership gate. Do not weaken leaf ownership
 policy to admit test names. Report compilation, destination binding, tuple
 initialization and native execution as distinct checks.
+
+The owner requires the tuple-store API to be programmable in the IDE using
+symbolic names, rather than requiring external helper scripts or numeric heap
+offsets.
+
+**Why:** The Turn review exposed that a named profile outside the IDE still
+leaves the actual program using raw heap access.
+
+**How to apply:** Treat IDE-authored symbolic tuples as the product requirement.
+The particular declaration syntax, lowering and initialization workflow remain
+proposals until approved; do not mistake this requirement for ISA changes or
+permission to replace saved designs.
