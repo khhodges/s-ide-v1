@@ -79,3 +79,14 @@ without a separate controller capability in the threads service.
 
 **How to apply:** Use the worker's own C-list for the return GT; do not reintroduce
 the previous service-level controller binding/check as an assumed requirement.
+
+The owner approved `Turn` as a named data tuple owned by the threads instance,
+retaining its numeric index between calls rather than using a separate TurnState
+object.
+
+**Why:** Selection state belongs in the tuple model instead of an additional
+provisioning object.
+
+**How to apply:** Use explicitly allocated instance tuple storage, never an
+unreserved caller-memory scratch word. Exact tuple access and layout remain to
+be specified before implementation.
