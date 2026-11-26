@@ -25,7 +25,8 @@ test('independent candidate embeds the exact sole public API and ordinary CHANGE
     const code = candidate.result.methods[0].code;
     assert.deepEqual(code.filter(w=>(w>>>27)===4),[0x27008000]);
     assert.deepEqual(candidate.result.capabilities.map(c=>c.rights),
-        [['E'],[],[],[]]);
+        [['E'],[],[]]);
+    assert.deepEqual(candidate.result.capabilities.slice(1).map(c=>c.name),['Thread.2','Thread.3']);
     assert(!/ide\.(Controller|TurnState|TurnList)/.test(candidate.source));
     const embedded = Guard.validate(candidate.words).contract;
     assert.equal(embedded.owner,'ide.threads');
@@ -160,10 +161,25 @@ test('build-time tuple and C-list geometry rejects invalid profiles', () => {
         assert.throws(()=>profile({threadNames:[],turnOffset}),/Turn tuple offset/);
     for (const threadNames of [null,['bad name'],['ide.A','ide.A'],Array.from({length:32},(_,i)=>`ide.W${i}`)])
         assert.throws(()=>profile({threadNames}));
-    const generated=compile(profile({threadNames:['ide.Worker0.Thread','ide.Worker1.Thread','ide.Worker2.Thread']}).source);
+    const generated=compile(profile({threadNames:['Thread.2','Thread.3']}).source);
     assert.deepEqual(generated.result.methods[0].code,candidate.result.methods[0].code);
 });
 
+test('default source passes the IDE trusted leaf-ownership check, unlike invented Worker names', () => {
+    const fs=require('node:fs');
+    const Tokens=require('./capability_tokens');
+    const config=JSON.parse(fs.readFileSync(__dirname+'/../server/ide-hierarchy.json','utf8'));
+    for (const cap of candidate.result.capabilities) {
+        const verdict=Tokens.checkLeafOwnership(cap,config);
+        assert.equal(verdict.error,null,JSON.stringify({cap,verdict}));
+    }
+    assert.match(Tokens.checkLeafOwnership({name:'ide.Worker0.Thread',rights:[]},config).error,
+        /Foreign leaf/,'do not weaken policy to admit invented fixture names');
+    const f=fixture([{controller:50,workers:[51,52]}]);
+    assert.deepEqual(f.instances[0].service.compiled.result.methods[0].code,
+        candidate.result.methods[0].code,'execute the same default two-worker instructions');
+    turns(f,5);
+});
 test('empty profile returns success without reading or writing Turn', () => {
     const f=fixture([{controller:50,workers:[],turn:0xffffffff}]);
     f.sim.cr[5]={word0:0,word1:0,word2:0,word3:0,m:0};

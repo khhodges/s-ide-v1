@@ -38,7 +38,11 @@ worker-row bindings, and `tuples.Turn = {offset, words: 1, initial}`.
 The instance builder must reserve that offset in the owning Thread's data-tuple
 heap, check it against the real heap layout and all other tuple allocations,
 and initialize it once before execution. The default standalone source uses
-offset 0 and three worker rows. That default is not authority to overwrite an
+offset 0 and the configured worker names `Thread.2` and `Thread.3`, with
+`Boot.Thread` running Amoeba. Turn must be initialized to 1 before execution.
+These exact aliases are checked against the IDE's trusted hierarchy; invented
+`ide.WorkerN.Thread` names are not valid substitutes.
+That default is not authority to overwrite an
 existing caller's heap. Multiple instances on one Thread need disjoint reserved
 offsets and their corresponding compiled profiles; different Threads have
 independent tuple heaps. No global cursor or extra Thread-context store exists.
@@ -102,8 +106,8 @@ native instructions, not a host scheduler. Evidence includes:
 - Portable symbolic CALL binding to the actual candidate API and equivalent
   freshly compiled CALL execution.
 
-The default three-worker profile measures 17 code words including method table
-and compiler epilogue, 4 C-list words, 64 code-only allocation words, and 512
+The default two-worker profile measures 17 code words including method table
+and compiler epilogue, 3 C-list words, 64 code-only allocation words, and 512
 words with embedded API/source. Turn uses one reserved word in an existing tuple
 heap. There are no separate state or list LUMPs.
 

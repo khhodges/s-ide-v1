@@ -84,12 +84,12 @@ function fixture(plans = [{controller:50, workers:[51,52,53]}]) {
     for (const plan of plans) {
         const order = plan.order || plan.workers.map((_,i)=>i);
         const config = profile({
-            threadNames:order.map((_,i)=>`ide.Worker${i}.Thread`),
+            threadNames:order.map((_,i)=>`Thread.${i+2}`),
             turnOffset:plan.turnOffset ?? 0,
         });
         const service = program(compile(config.source));
         const secondConfig = plan.secondOrder === undefined ? null : profile({
-            threadNames:plan.secondOrder.map((_,i)=>`ide.Worker${i}.Thread`),
+            threadNames:plan.secondOrder.map((_,i)=>`Thread.${i+2}`),
             turnOffset:plan.secondTurnOffset,
         });
         const secondService = secondConfig ? program(compile(secondConfig.source)) : null;

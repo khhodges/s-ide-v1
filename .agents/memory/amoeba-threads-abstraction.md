@@ -62,3 +62,14 @@ binding, save or adoption.
 **How to apply:** Keep native source/test changes distinct from saved-artifact
 replacement, live Namespace bindings, prepared-image adoption, ISA/RTL changes
 and hardware operations. Those require their own authorization and evidence.
+
+IDE usability must be checked with the real trusted leaf hierarchy, not only
+privately provisioned execution fixtures.
+
+**Why:** Invented worker capability names passed native fixtures but failed in
+the user's IDE because they claimed foreign leaves without trusted definitions.
+
+**How to apply:** Use configured Thread PetNames for IDE-facing source and test
+the actual compiler endpoint's ownership gate. Do not weaken leaf ownership
+policy to admit test names. Report compilation, destination binding, tuple
+initialization and native execution as distinct checks.

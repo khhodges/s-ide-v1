@@ -8,7 +8,7 @@ function profile({threadNames, turnOffset = 0}) {
     if (!Array.isArray(threadNames) || threadNames.length > 31)
         throw new Error('threads requires a build-fixed list of at most 31 Thread names (32 C-list rows including SELF)');
     if (threadNames.some(n => typeof n !== 'string' ||
-        !/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+$/.test(n) || n === 'SELF') ||
+        !/^[A-Za-z_]\w*(?:\.[A-Za-z_0-9]\w*)+$/.test(n) || n === 'SELF') ||
         new Set(threadNames).size !== threadNames.length)
         throw new Error('Thread tuple names must be distinct qualified capability names');
     // DREAD/DWRITE immediate offset geometry; never silently truncate a binding.
@@ -30,10 +30,10 @@ publish_turn:
     CHANGE CR1
 ` : '    ; No workers: no tuple access and no CHANGE.\n';
     const source = template
-        .replace('SELF E, ide.Worker0.Thread, ide.Worker1.Thread, ide.Worker2.Thread',
-            ['SELF E', ...threadNames].join(', '))
+        .replace(/capabilities \{\s*[^}]*\}/,
+            `capabilities {\n    ${['SELF E', ...threadNames].join(', ')}\n}`)
         .replace(/    ; @turn-selection:[\s\S]*?(?=completed:)/, selection)
-        .replace('; Default profile: three workers, Turn at offset zero. No live provisioning.',
+        .replace(/; Default profile:[^\n]*\n; Boot.Thread[^\n]*/,
             `; Build profile: ${count} workers; Turn tuple offset ${turnOffset}. No live provisioning.`);
     return Object.freeze({
         source,
