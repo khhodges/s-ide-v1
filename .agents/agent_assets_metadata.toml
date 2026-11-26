@@ -2852,3 +2852,17 @@ mtime_ms = 1795646551297
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/62482dcc-9200-4f17-b1f3-57d7d3107cfb/eb0bda9f-ac7f-4822-9f02-0878709a2f74"
 storage_version_token = "1795646601480357"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "0_R39DBkFHuw_n4ohNSFg"
+uri = "file://docs/controller-turn-layout-draft.md"
+type = "text"
+title = "Controller Turn layout — review draft"
+description = "Proposed one-word Boot.Thread Turn reservation; preserves actor counters and does not alter saved configuration or hardware."
+logical_id = "c019a54e-4840-4881-9f83-866ee5123ce4"
+content_hash = "sha256:89e9cdf693a9db153b3bb8a8ad0e5fa7f24d4bcb45734e789f09199e66990614"
+size = 5439
+mtime_ms = 1795700586840
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/c019a54e-4840-4881-9f83-866ee5123ce4/a4d7198d-c78b-4619-8208-edf8cea43521"
+storage_version_token = "1795700607489400"
+content_type = "text/markdown"
