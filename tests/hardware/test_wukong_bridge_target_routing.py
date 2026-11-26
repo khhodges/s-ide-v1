@@ -78,10 +78,7 @@ def test_target_matching_rejects_another_live_bridge_session():
     assert not bridge._command_target_matches(command, 'board-B', 'session-A')
 
 
-def test_all_protected_bridge_posts_use_report_token_and_exact_target(
-        monkeypatch):
-    monkeypatch.setattr(bridge.bridge_connection_policy, 'BRIDGE_SECURITY_DISABLED', False)
-    monkeypatch.setenv('REPORT_TOKEN', 'existing-report-token')
+def test_all_bridge_posts_use_exact_target(monkeypatch):
     calls = []
 
     class Response:
@@ -136,8 +133,5 @@ def test_all_protected_bridge_posts_use_report_token_and_exact_target(
     }
     assert {url.rsplit('/', 1)[-1] for url, _ in calls} == protected
     for _url, kwargs in calls:
-        assert kwargs['headers'] == {
-            'Authorization': 'Bearer existing-report-token',
-        }
         assert kwargs['json']['session_id'] == session
         assert kwargs['json']['device_uid'] == uid

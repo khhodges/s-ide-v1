@@ -160,9 +160,6 @@ register_suite "wukong-release-bundle" \
 register_suite "method-dispatch-rtl" \
     'python3 scripts/check_method_dispatch_release.py'
 
-register_suite "method-dispatch-gate-tests" \
-    'python3 -m pytest scripts/test_method_dispatch_release.py scripts/test_wukong_build_provenance.py -q'
-
 register_suite "method-dispatch-rtl-release" \
     'python3 -m pytest scripts/test_method_dispatch_release.py -q && python3 scripts/check_method_dispatch_release.py'
 
@@ -195,6 +192,9 @@ register_suite "mandatory-call-admission-tests" \
 
 register_suite "native-memory-queue-tests" \
     'node simulator/test_security_monitor_create_data.js && node simulator/test_queue_transfer_aliases.js && node simulator/test_queue_transfer_primitives.js && node simulator/test_native_memory_queues.js'
+
+register_suite "threads-run-next-tests" \
+    'npm run test:threads-run-next && node simulator/test_amoeba_dispatch_candidate.js && node simulator/test_forward_named_calls.js && node simulator/test_change_canonical_encoding.js && python3 -m pytest -p no:cacheprovider tests/server/test_symbolic_binding.py -q'
 
 register_suite "taxi-model-tests" \
     'node simulator/test_taxi_instance_foundation.js && node simulator/test_taxi_heap_boundary_evidence.js && node simulator/test_taxi_model.js && node simulator/test_taxi_state_audit.js && node simulator/test_taxi_demo_ui.js'

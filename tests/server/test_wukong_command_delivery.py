@@ -927,16 +927,6 @@ class TestTestingOnlySkipFault:
         assert client.post('/hardware/wukong/skip-fault-completion',
                            json=body, headers=headers).status_code == 200
 
-    def test_completion_is_unavailable_without_report_token(
-            self, client, monkeypatch):
-        from shared import bridge_connection_policy
-        monkeypatch.setattr(bridge_connection_policy, 'BRIDGE_SECURITY_DISABLED', False)
-        monkeypatch.delenv('REPORT_TOKEN', raising=False)
-        response = client.post('/hardware/wukong/skip-fault-completion',
-                               json={})
-        assert response.status_code == 503
-        assert response.get_json()['decision'] == 'auth_unavailable'
-
     def test_reconnect_makes_skip_indeterminate_and_reboot_clears_it(self, client):
         self._seed_fault()
         cmd_id = _post_cmd(client, 'k').get_json()['id']

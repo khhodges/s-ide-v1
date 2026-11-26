@@ -16,3 +16,17 @@ The owner requires the recast to remain the existing `ide.Amoeba` abstraction as
 **How to apply:** Preserve `ide.Amoeba` as the canonical name and preserve older immutable history through the normal revision-save path. Do not invent a parallel dispatcher abstraction. Distinguish advancing the saved abstraction from adopting that revision into an already prepared image or activating hardware.
 
 **How to apply:** Use a composable Amoeba loop rather than making Amoeba the worker registry or binding it to three specific workers. Keep worker configuration behind `threads`, and use existing `SWITCH` for Namespace handoff rather than proposing new machine mechanisms. Exact Thread-manager ABI and instance-store binding still need implementation decisions. The later-version instruction supersedes the earlier candidate-only framing for the saved abstraction; it does not authorize image activation, ISA changes, installation, or hardware operations.
+
+For the initial isolated cooperative-ring profile, use a single local controller
+with compile-time instance-name binding and separately reserved private list and
+cursor objects. Treat it as a provisioned profile, not delivery of general
+Amoeba named-instance initialization or Retrieve/Save.
+
+**Why:** Native scheduling can be qualified without reserving an unowned caller
+heap area or claiming an operational initializer that has not been implemented.
+The authorized evidence uses disposable initialized Threads; it does not
+authorize replacing saved Amoeba or adopting a Namespace image.
+
+**How to apply:** Preserve this distinction when integrating the service:
+explicit initialization and adoption need their own review. Do not turn fixture
+provisioning into a production fallback or grant workers the private state.

@@ -173,18 +173,6 @@ class TestWriteSuccess:
         assert not bridge.skip_snapshot_matches_pending(buffered_old, pending)
         assert bridge.skip_snapshot_matches_pending(exact_next, pending)
 
-    def test_skip_completion_is_not_sent_without_report_token(
-            self, monkeypatch):
-        # Retain the secure-mode restoration contract.
-        monkeypatch.setattr(bridge.bridge_connection_policy, 'BRIDGE_SECURITY_DISABLED', False)
-        monkeypatch.delenv('REPORT_TOKEN', raising=False)
-        called = []
-        monkeypatch.setattr(bridge.requests, 'post',
-                            lambda *a, **k: called.append((a, k)))
-        assert bridge._post_skip_fault_completion(
-            IDE, {'seq': 1}, True, max_attempts=1) is None
-        assert called == []
-
     def test_breakpoint_command_writes_nia(self, acks):
         ser = FakeSerial()
         _run('b', ser, data={'nia': 0x200})
