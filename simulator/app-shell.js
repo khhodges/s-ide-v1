@@ -846,8 +846,21 @@ function showOpenFileDialog() {
     _openFileTrigger = document.activeElement;
     dlg.style.display = 'flex';
     if (!dlg.open) dlg.showModal();
-    if (!_openFileTrap) _openFileTrap = _makeModalFocusTrap('openFileDialog', closeOpenFileDialog);
-    document.addEventListener('keydown', _openFileTrap, true);
+    if (!_openFileTrap) {
+        var focusTrap = _makeModalFocusTrap('openFileDialog', closeOpenFileDialog);
+        _openFileTrap = function(event) {
+            var catalog = document.getElementById('openFileDialog');
+            if (!catalog || !catalog.open || !catalog.contains(event.target)) return;
+            if (event.type === 'keydown') focusTrap(event);
+            // Native editing and button activation must still happen, but
+            // background editor/picker shortcuts must not consume modal keys.
+            // Filtering uses input events, not keyboard propagation.
+            event.stopImmediatePropagation();
+        };
+    }
+    ['keydown', 'keypress', 'keyup'].forEach(function(type) {
+        window.addEventListener(type, _openFileTrap, true);
+    });
     var search = document.getElementById('openFileSearch');
     if (search) { search.value = ''; search.focus(); }
     _renderOpenFileList('');
@@ -942,7 +955,9 @@ function closeOpenFileDialog() {
     var dlg = document.getElementById('openFileDialog');
     if (dlg && dlg.open) dlg.close();
     if (dlg) dlg.style.display = 'none';
-    if (_openFileTrap) document.removeEventListener('keydown', _openFileTrap, true);
+    if (_openFileTrap) ['keydown', 'keypress', 'keyup'].forEach(function(type) {
+        window.removeEventListener(type, _openFileTrap, true);
+    });
     if (_openFileTrigger && _openFileTrigger.isConnected) _openFileTrigger.focus();
     _openFileTrigger = null;
 }

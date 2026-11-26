@@ -37,3 +37,15 @@ independently by attempting to focus a background editor.
 **How to apply:** Verify typing, outside focus requests, Escape, explicit Close,
 reopening and focus restoration. Describe containment improvements separately
 from a confirmed diagnosis when the original session cannot be reproduced.
+
+Native modal focus containment alone does not isolate keyboard events from
+background document handlers: they can still cancel the browser's text-entry
+default action.
+
+**Why:** A real-browser catalog test with a competing document capture handler
+reproduces blocked typing even though the search field retains focus.
+
+**How to apply:** Give the active catalog temporary keyboard ownership without
+preventing native editing; release it on close. Test real typing and rendered
+filter results with a competing handler. Preserve existing save locks and nested
+dialog ownership, and do not claim this proves the original session's cause.
