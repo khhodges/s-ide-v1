@@ -52,7 +52,7 @@
         if (!Number.isInteger(header.cw) || header.cw < 1 || header.cw > 8191 ||
             !Number.isInteger(header.cc) || header.cc < 1 || header.cc > 255)
             fail('invalid code/C-list extent');
-        keys(api, ['name','passkey','methods','imports','symbolic_binding','contracts'], ['name','methods'], 'root');
+        keys(api, ['name','passkey','methods','imports','symbolic_binding','contracts','tuple_contract'], ['name','methods'], 'root');
         const typed = own(api, 'passkey');
         if (typed && api.passkey !== 0 && api.passkey !== 1) fail('passkey must be 0 or 1');
         if (typeof api.name !== 'string' || !NAME.test(api.name)) fail('invalid abstraction name');
@@ -152,7 +152,68 @@
             }
         }
         if (own(api, 'symbolic_binding')) symbolic(api.symbolic_binding, header, api.name);
+        if (own(api, 'tuple_contract')) tuples(api.tuple_contract);
         return api;
+    }
+    function tuples(t) {
+        keys(t, ['schema','declarations','accesses','status','destination'],
+            ['schema','declarations','accesses','status'], 'tuple contract');
+        if (t.schema !== 'church.named-tuples/v1' ||
+                !['bound','unresolved'].includes(t.status) ||
+                !Array.isArray(t.declarations) || !t.declarations.length ||
+                t.declarations.length > 64 || !Array.isArray(t.accesses))
+            fail('invalid tuple contract');
+        const names = new Map();
+        for (const d of t.declarations) {
+            keys(d, ['name','type','initial','words'], ['name','type','initial','words'], 'tuple declaration');
+            if (typeof d.name !== 'string' || !/^[A-Za-z_]\w{0,31}$/.test(d.name) ||
+                    names.has(d.name.toLowerCase()) || !['U32','I32'].includes(d.type) ||
+                    d.words !== 1 || !Number.isInteger(d.initial) ||
+                    d.initial < (d.type === 'U32' ? 0 : -2147483648) ||
+                    d.initial > (d.type === 'U32' ? 4294967295 : 2147483647))
+                fail('invalid or duplicate tuple declaration');
+            names.set(d.name.toLowerCase(), d);
+        }
+        for (const a of t.accesses) {
+            keys(a, ['name','method','operation','register','source_line'],
+                ['name','method','operation','register','source_line'], 'tuple access');
+            if (names.get(String(a.name).toLowerCase())?.name !== a.name ||
+                    typeof a.method !== 'string' || !/^[A-Za-z_]\w*$/.test(a.method) ||
+                    !['DREAD','DWRITE'].includes(a.operation) ||
+                    !/^DR(?:[0-9]|1[0-5])$/.test(a.register) ||
+                    !Number.isInteger(a.source_line) || a.source_line < 1)
+                fail('invalid tuple access');
+        }
+        if ((t.status === 'bound') !== own(t, 'destination'))
+            fail('tuple binding status differs from destination');
+        if (!t.destination) return;
+        const dest = t.destination;
+        keys(dest, ['thread','instance','heapWords','reservations'],
+            ['thread','instance','heapWords','reservations'], 'tuple destination');
+        if (typeof dest.thread !== 'string' || !dest.thread ||
+                typeof dest.instance !== 'string' || !dest.instance ||
+                !Number.isInteger(dest.heapWords) || dest.heapWords < 1 ||
+                !Array.isArray(dest.reservations))
+            fail('invalid tuple destination');
+        const reservations = new Map(), spans = [];
+        for (const r of dest.reservations) {
+            keys(r, ['name','type','offset','words','initial'],
+                ['name','type','offset','words','initial'], 'tuple reservation');
+            if (typeof r.name !== 'string' || !r.name || reservations.has(r.name) ||
+                    !Number.isInteger(r.offset) || r.offset < 0 ||
+                    !Number.isInteger(r.words) || r.words < 1 ||
+                    r.offset + r.words > dest.heapWords ||
+                    spans.some(s => r.offset < s.end && r.offset + r.words > s.start))
+                fail('invalid or overlapping tuple reservation');
+            reservations.set(r.name, r);
+            spans.push({start:r.offset, end:r.offset + r.words});
+        }
+        for (const d of t.declarations) {
+            const r = reservations.get(d.name);
+            if (!r || r.type !== d.type || r.initial !== d.initial ||
+                    r.words !== 1 || r.offset > 1023)
+                fail('tuple reservation differs from declaration');
+        }
     }
     function typedType(spec, result) {
         if (spec === 1 || (result && spec === 0)) return;
@@ -257,6 +318,7 @@
             name:api.name, passkey:api.passkey, methods:sort(api.methods),
             ...(api.imports ? {imports:sort(api.imports)} : {}),
             ...(api.contracts ? {contracts:sort(api.contracts)} : {}),
+            ...(api.tuple_contract ? {tuple_contract:sort(api.tuple_contract)} : {}),
             ...(api.symbolic_binding ? {symbolic_binding:sort(api.symbolic_binding)} : {})
         } : sort(api));
         if (new TextEncoder().encode(text).length > 65535) fail('JSON exceeds frame length');

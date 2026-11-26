@@ -1,14 +1,17 @@
-; Native tuple profile. threads_run_next_profile.js binds the worker rows and
-; reserves the named Turn tuple in the owner's CR5 data-tuple area at build time.
-; Default profile: Thread.2 and Thread.3; Turn at offset zero, initialized to 1.
+; Turn is declared by name; compilation does not reserve or initialize memory.
+; Explicit destination preparation supplies the owning Thread/instance layout.
+; Default profile: Thread.2 and Thread.3; initial Turn selects C-list row 1.
 ; Boot.Thread runs Amoeba. No live provisioning.
 abstraction ide.threads {
 capabilities {
     SELF E, Thread.2, Thread.3
 }
+tuples {
+    Turn: U32 = 1;
+}
 method runNext() {
     ; @turn-selection: build-fixed rows; no runtime list object or header read.
-    DREAD DR3, CR5, #0
+    DREAD DR3, Turn
     MCMP DR3, #1
     BRANCHLO bad_turn
     MCMP DR3, #2
@@ -19,7 +22,7 @@ method runNext() {
     BRANCHLS publish_turn
     IADD DR4, DR0, #1
 publish_turn:
-    DWRITE DR4, CR5, #0
+    DWRITE DR4, Turn
     CHANGE CR1
 completed:
     IADD DR1, DR0, #0

@@ -15,6 +15,7 @@
             throw new Error('Cannot compile compact API without method and capability declarations');
         const out = {name:api.name, methods:{}};
         if (api.contracts) out.contracts = clone(api.contracts);
+        if (api.tuple_contract) out.tuple_contract = clone(api.tuple_contract);
         if (api.symbolic_binding) out.symbolic_binding = clone(api.symbolic_binding);
         for (const method of api.methods) {
             if (method.outputs && method.outputs.length)
@@ -128,12 +129,14 @@
                         result === 1 ? 'DR2' : 'CR1')})};
             });
             return {name:api.name, passkey:api.passkey,
+                ...(api.tuple_contract ? {tuple_contract:clone(api.tuple_contract)} : {}),
                 ...(api.contracts ? {contracts:clone(api.contracts)} : {}),
                 returnConvention:{register:'DR1', description:'status; zero means success'},
                 capabilities, methods,
                 ...(api.symbolic_binding ? {symbolic_binding:clone(api.symbolic_binding)} : {})};
         }
         return {name:api.name, capabilities,
+            ...(api.tuple_contract ? {tuple_contract:clone(api.tuple_contract)} : {}),
             ...(api.contracts ? {contracts:clone(api.contracts)} : {}),
             ...(api.symbolic_binding ? {symbolic_binding:clone(api.symbolic_binding)} : {}),
             methods:Object.entries(api.methods).map(([name, method]) => ({

@@ -161,7 +161,8 @@ test('build-time tuple and C-list geometry rejects invalid profiles', () => {
         assert.throws(()=>profile({threadNames:[],turnOffset}),/Turn tuple offset/);
     for (const threadNames of [null,['bad name'],['ide.A','ide.A'],Array.from({length:32},(_,i)=>`ide.W${i}`)])
         assert.throws(()=>profile({threadNames}));
-    const generated=compile(profile({threadNames:['Thread.2','Thread.3']}).source);
+    const p=profile({threadNames:['Thread.2','Thread.3']});
+    const generated=compile(p.source, {tupleLayout:p.tupleLayout});
     assert.deepEqual(generated.result.methods[0].code,candidate.result.methods[0].code);
 });
 

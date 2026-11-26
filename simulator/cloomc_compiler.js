@@ -839,6 +839,7 @@ class CLOOMCCompiler {
         // The programmer supplies the abstraction identity. Never wrap unnamed
         // source in a generated RunAbstraction/MyAbstraction declaration.
         const parsed = this._parseAbstraction(source, errors);
+        this._lowerTupleAccesses(parsed, options || {}, errors);
         const typed = parsed.methods.some(m => m.abiSignature);
         let compactAbi;
         if (typed || parsed.passkeyRequired) {
@@ -924,7 +925,76 @@ class CLOOMCCompiler {
         }
 
         return { methods, errors, manifest, abstractionName: parsed.name, capabilities: parsed.capabilities || [], language: 'javascript',
+            ...(parsed.tupleContract ? {tupleContract: parsed.tupleContract,
+                warnings: parsed.tupleWarnings || []} : {}),
             ...(compactAbi && errors.length === 0 ? {compactAbi} : {}) };
+    }
+
+    // Names describe portable requirements, never an implicit reservation at
+    // CR5[0]. Only an explicit destination layout may supply concrete offsets.
+    _lowerTupleAccesses(parsed, options, errors) {
+        const declarations = parsed.tuples || [];
+        const symbols = new Map(declarations.map(t => [t.name, t]));
+        const layout = options.tupleLayout;
+        let reservations = null;
+        if (layout) {
+            if (typeof layout.thread !== 'string' || !layout.thread ||
+                    typeof layout.instance !== 'string' || !layout.instance ||
+                    !Number.isInteger(layout.heapWords) || layout.heapWords < 1 ||
+                    !Array.isArray(layout.reservations)) {
+                errors.push({line:0, message:'Tuple binding requires an explicit Thread, instance, heapWords and reservations.'});
+            } else {
+                reservations = new Map();
+                const spans = [];
+                for (const r of layout.reservations) {
+                    if (!r || typeof r.name !== 'string' || reservations.has(r.name) ||
+                            !Number.isInteger(r.offset) || r.offset < 0 ||
+                            !Number.isInteger(r.words) || r.words < 1 ||
+                            r.offset + r.words > layout.heapWords ||
+                            spans.some(s => r.offset < s.end && r.offset + r.words > s.start)) {
+                        errors.push({line:0, message:'Invalid, duplicate, overlapping or out-of-heap tuple reservation.'});
+                        continue;
+                    }
+                    reservations.set(r.name, r);
+                    spans.push({start:r.offset, end:r.offset + r.words});
+                }
+                for (const d of declarations) {
+                    const r = reservations.get(d.name);
+                    if (!r || r.type !== d.type || r.words !== 1 ||
+                            r.initial !== d.initial || r.offset > 1023)
+                        errors.push({line:d.line, message:`Tuple ${d.name} needs a matching ${d.type} reservation and initial value at a native offset in 0..1023.`});
+                }
+            }
+        }
+        const accesses = [];
+        for (const method of parsed.methods) {
+            for (const stmt of method.body || []) {
+                const match = stmt.text.replace(/(?:\/\/|;).*$/, '').trim().match(
+                    /^(DREAD|DWRITE)\s+(DR(?:[0-9]|1[0-5]))\s*,\s*([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)$/i);
+                if (!match) continue; // Existing three-operand native forms are unchanged.
+                const name = match[3], declaration = symbols.get(name);
+                if (!declaration) {
+                    errors.push({line:stmt.lineNum + 1, message:`Unknown tuple ${name}. Declare it in tuples { ... } before accessing it.`});
+                    continue;
+                }
+                const binding = reservations && reservations.get(name);
+                accesses.push({name, method:method.name, operation:match[1].toUpperCase(),
+                    register:match[2].toUpperCase(), source_line:stmt.lineNum + 1});
+                stmt.text = binding
+                    ? `${match[1]} ${match[2]}, CR5, #${binding.offset}`
+                    : `HARDFAULT "Tuple ${name} is unbound: select and prepare its Thread instance"`;
+            }
+        }
+        if (!declarations.length && !accesses.length) return;
+        parsed.tupleContract = {schema:'church.named-tuples/v1',
+            declarations:declarations.map(({name,type,initial}) => ({name,type,initial,words:1})),
+            accesses, status:reservations ? 'bound' : 'unresolved',
+            ...(reservations ? {destination:{thread:layout.thread, instance:layout.instance,
+                heapWords:layout.heapWords, reservations:layout.reservations.map(r => ({...r}))}} : {})};
+        parsed.tupleWarnings = !reservations && accesses.length ? [{
+            line:accesses[0].source_line, code:'TUPLE_BINDING_DEFERRED',
+            message:'Named tuple accesses remain unresolved and HardFault until explicitly bound to a prepared Thread instance. No heap offset or initial memory was assumed.'
+        }] : [];
     }
 
     _detectLambda(source) {
@@ -2101,6 +2171,49 @@ class CLOOMCCompiler {
         let _commentBlockStart = -1; // start of consecutive // comment block preceding a method
         while (i < lines.length) {
             const line = lines[i].trim();
+            if (/^tuples\b/i.test(line)) {
+                result.tuples ||= [];
+                if (result._hasTuples)
+                    errors.push({line:i + 1, message:'Declare exactly one tuples block at abstraction scope.'});
+                result._hasTuples = true;
+                if (!/^tuples\s*\{/.test(line)) {
+                    errors.push({line:i + 1, message:'Expected tuples { Name: U32 = initial; }.'});
+                    i++;
+                    continue;
+                }
+                const start = i;
+                let body = line.slice(line.indexOf('{') + 1);
+                while (!body.includes('}') && ++i < lines.length) body += '\n' + lines[i];
+                const close = body.indexOf('}');
+                if (close < 0 || body.slice(close + 1).trim())
+                    errors.push({line:start + 1, message:'Tuple declarations need a closing } with no trailing statements.'});
+                const text = close < 0 ? body : body.slice(0, close);
+                const names = new Set(result.tuples.map(t => t.name.toLowerCase()));
+                let consumed = 0;
+                for (const fragment of text.split(';')) {
+                    const declarationLine = start + 1 + (text.slice(0, consumed).match(/\n/g) || []).length;
+                    consumed += fragment.length + 1;
+                    if (!fragment.trim()) continue;
+                    const m = fragment.trim().match(/^([A-Za-z_]\w{0,31})\s*:\s*(U32|I32)\s*=\s*(-?(?:0x[0-9a-f]+|\d+))$/i);
+                    if (!m || !text.slice(0, consumed).endsWith(';')) {
+                        errors.push({line:declarationLine, message:'Expected scalar tuple Name: U32 = integer; or Name: I32 = integer;'});
+                        continue;
+                    }
+                    const type = m[2].toUpperCase(), initial = Number(m[3]);
+                    if (names.has(m[1].toLowerCase()) || !Number.isInteger(initial) ||
+                            initial < (type === 'U32' ? 0 : -2147483648) ||
+                            initial > (type === 'U32' ? 4294967295 : 2147483647)) {
+                        errors.push({line:declarationLine, message:`Duplicate tuple or out-of-range ${type} initial value: ${m[1]}.`});
+                        continue;
+                    }
+                    names.add(m[1].toLowerCase());
+                    result.tuples.push({name:m[1], type, initial, line:declarationLine});
+                }
+                if (result.tuples.length > 64)
+                    errors.push({line:start + 1, message:'At most 64 scalar tuples may be declared.'});
+                i++;
+                continue;
+            }
             if (/^call_adapter\b/i.test(line)) {
                 const match = line.match(/^call_adapter\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\.CREATE\s*=\s*mint_create_words_v1\s*;$/);
                 result.callAdapters ||= [];

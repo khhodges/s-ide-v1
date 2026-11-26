@@ -17,7 +17,7 @@ function compile(text, options = {}) {
     const words = Builder.embedSelfDefinition(lump.words, api, text, 2, 'cloomc');
     return {result, lump, api, words, source:text};
 }
-const candidate = compile(source);
+const candidate = compile(source, {tupleLayout:profile({threadNames:['Thread.2','Thread.3']}).tupleLayout});
 const callerSource = `abstraction ide.TurnCaller {
 capabilities { SELF E, ide.threads E }
 method Start() {
@@ -87,12 +87,12 @@ function fixture(plans = [{controller:50, workers:[51,52,53]}]) {
             threadNames:order.map((_,i)=>`Thread.${i+2}`),
             turnOffset:plan.turnOffset ?? 0,
         });
-        const service = program(compile(config.source));
+        const service = program(compile(config.source, {tupleLayout:config.tupleLayout}));
         const secondConfig = plan.secondOrder === undefined ? null : profile({
             threadNames:plan.secondOrder.map((_,i)=>`Thread.${i+2}`),
             turnOffset:plan.secondTurnOffset,
         });
-        const secondService = secondConfig ? program(compile(secondConfig.source)) : null;
+        const secondService = secondConfig ? program(compile(secondConfig.source, {tupleLayout:secondConfig.tupleLayout})) : null;
         let controllerSource = plan.peer === undefined ? callerSource : callerSource
             .replace('ide.threads E }','ide.threads E, ide.Peer.Thread }')
             .replace('    BRANCH loop','    LOAD CR2, CR6, #2\n    CHANGE CR2\n    BRANCH loop');

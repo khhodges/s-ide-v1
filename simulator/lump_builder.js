@@ -235,6 +235,7 @@ function buildApiDefinition(result, words) {
         });
         const symbolic = buildSymbolicBinding(result);
         const api = {...result.compactAbi,
+            ...(result.tupleContract ? {tuple_contract:result.tupleContract} : {}),
             ...(result.functionalContracts ? {contracts:result.functionalContracts} : {}),
             ...(imports.imports ? {imports:imports.imports} : {}),
             ...(symbolic ? {symbolic_binding:symbolic} : {})};
@@ -252,6 +253,7 @@ function buildApiDefinition(result, words) {
     const methods = result.methods || [];
     const api = {
         name: result.abstractionName || '',
+        ...(result.tupleContract ? {tuple_contract:result.tupleContract} : {}),
         ...(result.functionalContracts ? {contracts:result.functionalContracts} : {}),
         language: result.language || 'assembly',
         returnConvention: { register: 'DR1', description: 'return value' },

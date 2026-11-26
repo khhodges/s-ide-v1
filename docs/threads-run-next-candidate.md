@@ -29,16 +29,33 @@ distinct tuple names; distinct names need not identify distinct Threads.
 Its value is the actual C-list row, not a zero-based worker ordinal:
 initially 1 for a nonempty list and 0 for an empty list.
 
-The approved tuple environment uses CR5 for ordinary data. This compiler has no
-generic named-data-tuple declaration syntax; `threads_run_next_profile.js`
-performs the bounded build-time name resolution. Given the worker capability
-names and an explicitly reserved `turnOffset`, it returns native source,
-worker-row bindings, and `tuples.Turn = {offset, words: 1, initial}`.
+The approved tuple environment uses CR5 for ordinary data. The compiler accepts
+scalar declarations and named access:
+
+```cloomc
+tuples {
+    Turn: U32 = 1;
+}
+// Inside runNext:
+DREAD DR3, Turn
+DWRITE DR4, Turn
+```
+
+The compiler also accepts I32 scalars and preserves numeric native forms.
+The integrity-covered embedded API retains the declarations and named access
+sites in `tuple_contract`. Without an explicit destination layout, compilation
+emits a deferred-binding warning and fault words at accesses, **not CR5[0]**.
+It never initializes memory as a side effect of compilation.
+`threads_run_next_profile.js` now supplies symbolic source and an explicit
+disposable fixture layout; it no longer rewrites accesses to numeric offsets.
+The compiler's `tupleLayout` option is a low-level destination-generation input,
+not proof that a live instance has been reserved, reviewed or initialized.
+The broader IDE preparation/save/reopen workflow remains separate work.
 
 The instance builder must reserve that offset in the owning Thread's data-tuple
 heap, check it against the real heap layout and all other tuple allocations,
 and initialize it once before execution. The default standalone source uses
-offset 0 and the configured worker names `Thread.2` and `Thread.3`, with
+the configured worker names `Thread.2` and `Thread.3`, with
 `Boot.Thread` running Amoeba. Turn must be initialized to 1 before execution.
 These exact aliases are checked against the IDE's trusted hierarchy; invented
 `ide.WorkerN.Thread` names are not valid substitutes.
@@ -107,7 +124,7 @@ native instructions, not a host scheduler. Evidence includes:
   freshly compiled CALL execution.
 
 The default two-worker profile measures 17 code words including method table
-and compiler epilogue, 3 C-list words, 64 code-only allocation words, and 512
+and compiler epilogue, 3 C-list words, 64 code-only allocation words, and 1024
 words with embedded API/source. Turn uses one reserved word in an existing tuple
 heap. There are no separate state or list LUMPs.
 

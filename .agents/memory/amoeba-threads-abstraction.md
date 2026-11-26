@@ -82,6 +82,9 @@ offsets.
 leaves the actual program using raw heap access.
 
 **How to apply:** Treat IDE-authored symbolic tuples as the product requirement.
-The particular declaration syntax, lowering and initialization workflow remain
-proposals until approved; do not mistake this requirement for ISA changes or
-permission to replace saved designs.
+On 2026-11-26 the owner explicitly directed “Fix the compiler then the source”
+after reviewing `tuples { Turn: U32 = 1; }` and named DREAD/DWRITE access.
+That authorizes the compiler/source conversion, not guessed destination
+reservations, implicit initialization, ISA changes or replacement of saved designs.
+Keep the broader reviewed Thread-instance preparation workflow distinct from
+successful compilation of portable source.
