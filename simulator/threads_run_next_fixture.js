@@ -91,6 +91,7 @@ function fixture(plans = [{controller:50, workers:[51,52,53]}]) {
         const secondConfig = plan.secondOrder === undefined ? null : profile({
             threadNames:plan.secondOrder.map((_,i)=>`Thread.${i+2}`),
             turnOffset:plan.secondTurnOffset,
+            turnName:'OtherTurn',
         });
         const secondService = secondConfig ? program(compile(secondConfig.source, {tupleLayout:secondConfig.tupleLayout})) : null;
         let controllerSource = plan.peer === undefined ? callerSource : callerSource
@@ -100,7 +101,17 @@ function fixture(plans = [{controller:50, workers:[51,52,53]}]) {
         if (secondService) controllerSource = controllerSource
             .replace('ide.threads E }','ide.threads E, ide.OtherThreads E }')
             .replace('    IADD DR10','    CALL CR6[ide.OtherThreads], #0\n    IADD DR10');
-        const caller = program(compile(controllerSource, {callApiAuthorities:{
+        if (plan.nativeRoot) {
+            assert(!secondConfig && plan.peer === undefined,
+                'native local root uses one Thread-scoped Turn; instances need distinct names');
+            controllerSource = plan.rootSource ||
+                fs.readFileSync(__dirname + '/cloomc/amoeba_thread_root.cloomc', 'utf8');
+            if (plan.workers.length === 0)
+                controllerSource = controllerSource.replace('U32 = 1', 'U32 = 0');
+        }
+        const caller = program(compile(controllerSource, {
+            ...(plan.nativeRoot ? {tupleLayout:plan.rootTupleLayout || config.tupleLayout} : {}),
+            callApiAuthorities:{
             'ide.threads':{embedded:true,api:service.compiled.api},
         }}));
         const helper = program(compile(helperSource));
@@ -159,7 +170,10 @@ function fixture(plans = [{controller:50, workers:[51,52,53]}]) {
         sim.memory[t.base+layout.heapStart+2] = t.slot * 100 + 1;
     }
     for (const i of instances) {
-        sim.memory[i.turnAddress] = i.plan.turn ?? i.config.tuples.Turn.initial;
+        // Legacy fixtures explicitly seed their prerequisites. The native root
+        // path deliberately leaves the fresh heap zero: Amoeba must do setup.
+        if (!i.plan.nativeRoot)
+            sim.memory[i.turnAddress] = i.plan.turn ?? i.config.tuples.Turn.initial;
         if (i.secondConfig)
             sim.memory[i.secondTurnAddress] = i.secondConfig.tuples.Turn.initial;
     }

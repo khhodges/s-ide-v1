@@ -105,6 +105,7 @@ def _make_cache_key(payload: dict) -> str:
         'call_api_authorities': payload.get('_resolved_call_api_authorities'),
         'ide_hierarchy': payload.get('_ide_hierarchy'),
         'clist_slots': payload.get('clist_slots'),
+        'thread_tuple_layout': payload.get('_resolved_thread_tuple_layout'),
         'compiler_sha256': payload.get('_compiler_sha256'),
     }
     canonical = json.dumps(key_obj, sort_keys=True, ensure_ascii=False)

@@ -8,7 +8,10 @@ const Builder = require('./lump_builder');
 
 const source = fs.readFileSync(path.join(__dirname,
     'cloomc/amoeba_dispatch_candidate.cloomc'), 'utf8');
-const result = new Compiler().compile(source, []);
+const result = new Compiler().compile(source, [], {tupleLayout:{
+    thread:'Boot.Thread', instance:'thread.self', heapWords:32,
+    reservations:[{name:'Turn', type:'U32', offset:0, words:1, initial:1}]
+}});
 assert.deepEqual(result.errors, []);
 const packed = Builder.buildLump(result);
 const api = Builder.buildApiDefinition(result, packed.words);
@@ -19,6 +22,8 @@ assert.equal(api.methods.length, 1);
 assert.equal(api.methods[0].name, 'Start');
 const code = packed.words.slice(1, packed.cw + 1).map(w => w >>> 0);
 assert.deepEqual(result.methods[0].code.map(w => w >>> 0), [
+    0xaf104001, // Root setup: DR2 = 1.
+    0x8f128000, // Root setup: write Turn through the bound CR5 heap.
     0x17040021, // CALL through CR6 row 1, declared method selector 0.
     0xb778c000, // MCMP DR1, #0.
     0xb8800003, // Nonzero status branches to HARDFAULT, never to SWITCH.
@@ -38,6 +43,6 @@ assert.deepEqual(dependencies.map(d => [d.name, d.rights, d.relocation_row]), [
     ['ide.nextNamespace', [], 2],
 ]);
 console.log('PASS Amoeba dispatcher compiles with three capabilities, one Start method,');
-console.log('     and native Namespace SWITCH; no fixed worker or instance bindings.');
+console.log('     native root tuple setup and Namespace SWITCH; no worker identities.');
 console.log('NOTE threads.runNext implementation/binding and reciprocal image execution');
 console.log('     remain separate requirements; no saved LUMPs or image were modified.');

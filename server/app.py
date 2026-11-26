@@ -22448,6 +22448,22 @@ def _compile_development_source(body):
     if not body:
         return jsonify({'error': 'Request body must be application/json'}), 400
 
+    # Clients select a Thread, never attest its layout. Re-read the approved
+    # design and current generation for each request, including cache hits.
+    body.pop("_resolved_thread_tuple_layout", None)
+    if body.get("thread_tuple_target") is not None:
+        from server.thread_tuple_binding import resolve_layout
+        try:
+            with _namespace_commit_guard():
+                _tuple_cfg, _tuple_error = _read_saved_boot_config()
+                if _tuple_error:
+                    raise ValueError(_tuple_error)
+                _tuple_rows, _ = _read_authoritative_namespace_rows()
+                body["_resolved_thread_tuple_layout"] = resolve_layout(
+                    body["thread_tuple_target"], _tuple_cfg, _tuple_rows)
+        except (ValueError, TypeError, KeyError, OSError) as exc:
+            return jsonify(ok=False, error=str(exc), unchanged_data=True), 200
+
     source   = body.get('source',   '')
     language = body.get('language', '')
 
@@ -22499,6 +22515,8 @@ def _compile_development_source(body):
     if isinstance(result, dict):
         result = dict(result)
         result["call_api_authorities"] = _call_api_authorities
+        if body.get("_resolved_thread_tuple_layout") is not None:
+            result["thread_tuple_layout"] = body["_resolved_thread_tuple_layout"]
     # A successful local compile carries its admission evidence with the
     # artifact.  Upload callers never receive this record and therefore remain
     # on the untrusted admission path.  The record is bound to the exact

@@ -33,7 +33,8 @@ def compiler_fingerprint():
 
 def freeze_context(payload):
     keys = ("language", "namespace_hint", "isa_profile", "portable_binding",
-            "portableBinding", "clist_slots", "_resolved_call_api_authorities", "_ide_hierarchy")
+            "portableBinding", "clist_slots", "_resolved_call_api_authorities", "_ide_hierarchy",
+            "_resolved_thread_tuple_layout")
     return {"compiler_sha256": compiler_fingerprint(),
             "inputs": copy.deepcopy({key: payload[key] for key in keys if key in payload})}
 

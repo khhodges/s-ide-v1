@@ -1991,6 +1991,17 @@
     };
 
     window.lumpEditorRender = function () { render(); };
+    // This exports selection only, not draft values or an initialization
+    // request. The compiler server independently resolves the approved layout.
+    window.lumpEditorTupleCompileTarget = function () {
+        var binding = _regBinding(), ns = _regNsRow();
+        if (!binding || !ns) return null;
+        return {
+            slot:Number(binding.row.slot), sequence:Number(binding.row.seq || 0),
+            namespaceSequence:Number(ns.seq || 0), name:binding.row.name,
+            namespaceName:ns.name
+        };
+    };
     window.lumpEditorTupleApprove = async function () {
         var owner = _threadDesignKey;
         try {

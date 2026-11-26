@@ -840,7 +840,7 @@ function _activeCompileClistSlots() {
     return nameToSlot;
 }
 
-function _compileWithActiveClist(source, capabilities, slotSnapshot, callApiAuthorities) {
+function _compileWithActiveClist(source, capabilities, slotSnapshot, callApiAuthorities, tupleLayout) {
     const clistSlots = arguments.length >= 3
         ? slotSnapshot : _activeCompileClistSlots();
     const options = {};
@@ -848,6 +848,7 @@ function _compileWithActiveClist(source, capabilities, slotSnapshot, callApiAuth
     if (callApiAuthorities && typeof callApiAuthorities === 'object') {
         options.callApiAuthorities = callApiAuthorities;
     }
+    if (tupleLayout) options.tupleLayout = tupleLayout;
     return cloomcCompiler.compile(source, capabilities,
         Object.keys(options).length ? options : undefined);
 }
@@ -1890,6 +1891,8 @@ async function compileAndBuild(options) {
     // result (including opaque evidence) comes from the server.
     if (typeof fetch === 'function') {
         let _serverCompile;
+        const _tupleCompileTarget = result.tupleContract && window.lumpEditorTupleCompileTarget
+            ? window.lumpEditorTupleCompileTarget() : null;
         try {
             if (window.CompileProgress) window.CompileProgress.stage('Waiting for the server compiler and reference checks…');
             const _compileResponse = await fetch('/api/compile', {
@@ -1899,6 +1902,10 @@ async function compileAndBuild(options) {
                     source,
                     language: result.language || 'cloomc',
                     clist_slots: _compileClistSlots,
+                    // Only named Thread tuples need a destination selection.
+                    // Do not attach the designer to unrelated numeric programs.
+                    ...(result.tupleContract
+                        ? {thread_tuple_target:_tupleCompileTarget} : {}),
                     // Names express the programmer's selected C-list binding;
                     // portable descriptors additionally freeze token/hash.
                     // The server re-resolves these against repository bytes and
@@ -1909,6 +1916,11 @@ async function compileAndBuild(options) {
                 }),
             });
             _serverCompile = await _readCompileJsonResponse(_compileResponse);
+            if (result.tupleContract && window.lumpEditorTupleCompileTarget &&
+                    JSON.stringify(_tupleCompileTarget) !==
+                    JSON.stringify(window.lumpEditorTupleCompileTarget())) {
+                throw new Error('The selected Thread changed during compilation. Compile again for the new selection; no candidate was applied.');
+            }
             if (_compileResponse.ok && _serverCompile &&
                     _serverCompile.ok === false &&
                     Array.isArray(_serverCompile.errors) &&
@@ -1962,7 +1974,8 @@ async function compileAndBuild(options) {
             // snapshot used by the server request. The snapshot belongs to this
             // source compile only; it is never installed in a shared registry.
             result = _compileWithActiveClist(
-                source, [], _compileClistSlots, _serverCompile.call_api_authorities);
+                source, [], _compileClistSlots, _serverCompile.call_api_authorities,
+                _serverCompile.thread_tuple_layout);
             if (result.errors.length > 0) {
                 const errText = result.errors.map(e =>
                     `Line ${e.line || '?'}: ${e.message}`).join('\n');

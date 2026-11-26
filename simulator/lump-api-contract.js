@@ -175,7 +175,7 @@
             names.set(d.name.toLowerCase(), d);
         }
         for (const a of t.accesses) {
-            keys(a, ['name','method','operation','register','source_line'],
+            keys(a, ['name','method','operation','register','source_line','scope','initialization'],
                 ['name','method','operation','register','source_line'], 'tuple access');
             if (names.get(String(a.name).toLowerCase())?.name !== a.name ||
                     typeof a.method !== 'string' || !/^[A-Za-z_]\w*$/.test(a.method) ||
@@ -183,18 +183,34 @@
                     !/^DR(?:[0-9]|1[0-5])$/.test(a.register) ||
                     !Number.isInteger(a.source_line) || a.source_line < 1)
                 fail('invalid tuple access');
+            if (own(a, 'scope') && a.scope !== 'thread.self')
+                fail('invalid tuple access scope');
+            if (own(a, 'initialization') && (a.initialization !== true ||
+                    a.scope !== 'thread.self' || a.operation !== 'DWRITE'))
+                fail('invalid tuple initialization access');
         }
         if ((t.status === 'bound') !== own(t, 'destination'))
             fail('tuple binding status differs from destination');
         if (!t.destination) return;
         const dest = t.destination;
-        keys(dest, ['thread','instance','heapWords','reservations'],
+        keys(dest, ['thread','instance','heapWords','reservations','target'],
             ['thread','instance','heapWords','reservations'], 'tuple destination');
         if (typeof dest.thread !== 'string' || !dest.thread ||
                 typeof dest.instance !== 'string' || !dest.instance ||
                 !Number.isInteger(dest.heapWords) || dest.heapWords < 1 ||
                 !Array.isArray(dest.reservations))
             fail('invalid tuple destination');
+        if (own(dest, 'target')) {
+            const target = dest.target;
+            keys(target, ['slot','sequence','namespaceSequence','name','namespaceName'],
+                ['slot','sequence','namespaceSequence','name','namespaceName'], 'tuple target');
+            if (!Number.isInteger(target.slot) || target.slot < 1 || target.slot > 1023 ||
+                    !Number.isInteger(target.sequence) || target.sequence < 0 || target.sequence > 511 ||
+                    !Number.isInteger(target.namespaceSequence) || target.namespaceSequence < 0 ||
+                    target.namespaceSequence > 511 || target.name !== dest.thread ||
+                    typeof target.namespaceName !== 'string' || !target.namespaceName)
+                fail('invalid tuple target identity');
+        }
         const reservations = new Map(), spans = [];
         for (const r of dest.reservations) {
             keys(r, ['name','type','offset','words','initial'],

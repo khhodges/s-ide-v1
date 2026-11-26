@@ -962,24 +962,61 @@ class CLOOMCCompiler {
                     const r = reservations.get(d.name);
                     if (!r || r.type !== d.type || r.words !== 1 ||
                             r.initial !== d.initial || r.offset > 1023)
-                        errors.push({line:d.line, message:`Tuple ${d.name} needs a matching ${d.type} reservation and initial value at a native offset in 0..1023.`});
+                        errors.push({line:d.line, message:`Tuple ${d.name} needs a matching ${d.type} reservation and initial value at a native offset in 0..1023. Select the correct Thread or save its matching tuple design, then compile again; no runtime tuple was initialized.`});
                 }
             }
         }
         const accesses = [];
         for (const method of parsed.methods) {
+            // An explicit root startup statement expands into ordinary native
+            // instructions. It executes on the machine, not during compilation.
+            const setup = (method.body || []).filter(s =>
+                /^initialize\s+thread\.self\s*;?$/i.test(s.text.trim()));
+            if (setup.length) {
+                const first = (method.body || []).find(s => {
+                    const text = s.text.trim();
+                    return text && !/^(?:;|\/\/)/.test(text);
+                });
+                if (parsed.name !== 'ide.Amoeba' || !method.isMain ||
+                        setup.length !== 1 || first !== setup[0] || !declarations.length) {
+                    errors.push({line:setup[0].lineNum + 1,
+                        message:'initialize thread.self must appear once, first in the root ide.Amoeba main method, with declared scalar tuples.'});
+                } else {
+                    method.body = method.body.flatMap(stmt => {
+                        if (stmt !== setup[0]) return [stmt];
+                        const instructions = [];
+                        for (const d of declarations) {
+                            const value = d.initial >>> 0;
+                            const bytes = [24,16,8,0].map(shift => (value >>> shift) & 255);
+                            while (bytes.length > 1 && bytes[0] === 0) bytes.shift();
+                            instructions.push({...stmt, text:`IADD DR2, DR0, #${bytes.shift()}`});
+                            for (const byte of bytes) {
+                                instructions.push({...stmt, text:'SHL DR2, DR2, #8'});
+                                if (byte) instructions.push({...stmt, text:`IADD DR2, DR2, #${byte}`});
+                            }
+                            instructions.push({...stmt, text:`DWRITE DR2, thread.self.${d.name}`,
+                                tupleInitialization:true});
+                        }
+                        return instructions;
+                    });
+                }
+            }
             for (const stmt of method.body || []) {
                 const match = stmt.text.replace(/(?:\/\/|;).*$/, '').trim().match(
                     /^(DREAD|DWRITE)\s+(DR(?:[0-9]|1[0-5]))\s*,\s*([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)$/i);
                 if (!match) continue; // Existing three-operand native forms are unchanged.
-                const name = match[3], declaration = symbols.get(name);
+                const threadScoped = match[3].startsWith('thread.self.');
+                const name = threadScoped ? match[3].slice('thread.self.'.length) : match[3];
+                const declaration = symbols.get(name);
                 if (!declaration) {
                     errors.push({line:stmt.lineNum + 1, message:`Unknown tuple ${name}. Declare it in tuples { ... } before accessing it.`});
                     continue;
                 }
                 const binding = reservations && reservations.get(name);
                 accesses.push({name, method:method.name, operation:match[1].toUpperCase(),
-                    register:match[2].toUpperCase(), source_line:stmt.lineNum + 1});
+                    register:match[2].toUpperCase(), source_line:stmt.lineNum + 1,
+                    ...(threadScoped ? {scope:'thread.self'} : {}),
+                    ...(stmt.tupleInitialization ? {initialization:true} : {})});
                 stmt.text = binding
                     ? `${match[1]} ${match[2]}, CR5, #${binding.offset}`
                     : `HARDFAULT "Tuple ${name} is unbound: select and prepare its Thread instance"`;
@@ -990,7 +1027,8 @@ class CLOOMCCompiler {
             declarations:declarations.map(({name,type,initial}) => ({name,type,initial,words:1})),
             accesses, status:reservations ? 'bound' : 'unresolved',
             ...(reservations ? {destination:{thread:layout.thread, instance:layout.instance,
-                heapWords:layout.heapWords, reservations:layout.reservations.map(r => ({...r}))}} : {})};
+                heapWords:layout.heapWords, reservations:layout.reservations.map(r => ({...r})),
+                ...(layout.target ? {target:{...layout.target}} : {})}} : {})};
         parsed.tupleWarnings = !reservations && accesses.length ? [{
             line:accesses[0].source_line, code:'TUPLE_BINDING_DEFERRED',
             message:'Named tuple accesses remain unresolved and HardFault until explicitly bound to a prepared Thread instance. No heap offset or initial memory was assumed.'

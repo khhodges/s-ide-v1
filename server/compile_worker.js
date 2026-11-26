@@ -145,16 +145,15 @@ if (isMainThread) {
             typeof payload._resolved_call_api_authorities === 'object' &&
             !Array.isArray(payload._resolved_call_api_authorities)
         ? payload._resolved_call_api_authorities : null;
+    const tupleLayout = payload._resolved_thread_tuple_layout || undefined;
 
     // ── Language → compiler method mapping ───────────────────────────────────
     function dispatch(compiler, lang, src) {
         switch (lang) {
             case 'assembly':   return compiler.compileAssembly(
-                src, [], (clistSlots === null && callApiAuthorities === null)
-                    ? undefined : { clistSlots, callApiAuthorities });
+                src, [], { clistSlots, callApiAuthorities, tupleLayout });
             case 'javascript': return compiler.compile(
-                src, [], (clistSlots === null && callApiAuthorities === null)
-                    ? undefined : { clistSlots, callApiAuthorities });
+                src, [], { clistSlots, callApiAuthorities, tupleLayout });
             case 'haskell':    return compiler.compileHaskell(src);
             case 'lambda':     return compiler.compileLambda(src);
             case 'symbolic':   return compiler.compileSymbolic(src);
@@ -162,8 +161,7 @@ if (isMainThread) {
             case 'english':
             case 'auto':
             default:           return compiler.compile(
-                src, [], (clistSlots === null && callApiAuthorities === null)
-                    ? undefined : { clistSlots, callApiAuthorities });
+                src, [], { clistSlots, callApiAuthorities, tupleLayout });
         }
     }
 

@@ -8,10 +8,20 @@
 ;
 ; This new interface intentionally does not expose the old Retrieve/Save API.
 ; Start is its sole method (selector 0); old selector-2 callers need rebinding.
+; Start is the fresh Thread root, not a callable/repeated setup routine.
+; Mint/explicit preparation must prime a fresh Thread before entering Start.
+; A suspended root resumes its continuation; it must not be restarted on Run.
 abstraction ide.Amoeba {
     capabilities { SELF E, ide.threads E, ide.nextNamespace }
 
+    tuples {
+        Turn: U32 = 1;
+    }
+
     main method Start() {
+        ; Setup executes once on fresh root entry, before any application work.
+        ; This is ordinary native software, never compiler-side memory seeding.
+        initialize thread.self;
     next_turn:
         CALL CR6[ide.threads], #0
         MCMP DR1, #0

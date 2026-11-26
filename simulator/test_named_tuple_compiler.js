@@ -29,8 +29,8 @@ test('portable declarations compile without inventing an offset or initializing 
 test('explicit nonzero binding emits exactly the old native instructions', () => {
     const result = good(compile(source, {tupleLayout:layout}));
     const numeric = source.replace(/tuples\s*\{[^}]*\}/, '')
-        .replace('DREAD DR3, Turn', 'DREAD DR3, CR5, #7')
-        .replace('DWRITE DR4, Turn', 'DWRITE DR4, CR5, #7');
+        .replace('DREAD DR3, thread.self.Turn', 'DREAD DR3, CR5, #7')
+        .replace('DWRITE DR4, thread.self.Turn', 'DWRITE DR4, CR5, #7');
     assert.deepEqual(result.methods[0].code, good(compile(numeric)).methods[0].code);
     assert.equal(result.tupleContract.status, 'bound');
     assert.equal(layout.reservations[0].offset, 7);
@@ -51,7 +51,7 @@ test('tuple compiler context does not leak into a later portable compile', () =>
     assert.equal(good(compiler.compile(source, [])).tupleContract.status, 'unresolved');
 });
 test('unknown, duplicate and unsupported declarations fail explicitly', () => {
-    bad(source.replace('DR3, Turn','DR3, Missing'), {}, /Unknown tuple Missing/);
+    bad(source.replace('DR3, thread.self.Turn','DR3, thread.self.Missing'), {}, /Unknown tuple Missing/);
     bad(source.replace('Turn: U32 = 1;', 'Turn: U32 = 1; turn: U32 = 0;'), {}, /Duplicate tuple/);
     bad(source.replace('U32 = 1', 'GT = 1'), {}, /Expected scalar tuple/);
     bad(source.replace('Turn: U32 = 1;', 'Turn: U32 = 1'), {}, /Expected scalar tuple/);

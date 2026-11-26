@@ -37,11 +37,18 @@ tuples {
     Turn: U32 = 1;
 }
 // Inside runNext:
-DREAD DR3, Turn
-DWRITE DR4, Turn
+DREAD DR3, thread.self.Turn
+DWRITE DR4, thread.self.Turn
 ```
 
-The compiler also accepts I32 scalars and preserves numeric native forms.
+`thread.self` denotes the originating Thread's tuple environment, not the
+executing abstraction's SELF. The name is Thread-scoped; independent turns on
+one Thread need distinct declared tuple names. Different Threads can use Turn
+independently. There is no runtime string registry or additional access-control
+boundary: normal CR5 checks still govern reads and writes.
+
+The compiler also accepts I32 scalars and preserves legacy unqualified and
+numeric native forms.
 The integrity-covered embedded API retains the declarations and named access
 sites in `tuple_contract`. Without an explicit destination layout, compilation
 emits a deferred-binding warning and fault words at accesses, **not CR5[0]**.
@@ -50,7 +57,52 @@ It never initializes memory as a side effect of compilation.
 disposable fixture layout; it no longer rewrites accesses to numeric offsets.
 The compiler's `tupleLayout` option is a low-level destination-generation input,
 not proof that a live instance has been reserved, reviewed or initialized.
-The broader IDE preparation/save/reopen workflow remains separate work.
+The IDE now sends the Thread designer's exact selected Thread/Namespace
+generation to the compiler server. The server resolves only its saved approved
+tuple layout, not browser-provided offsets. It returns that immutable layout
+for the browser's final compilation, and pins it in compiler caches and compact
+source rebuilds. A missing, conflicting or stale approved layout is an explicit
+error; compilation does not approve a draft or initialize a heap. With no
+selected Thread, the portable artifact stays unresolved. Changing the selected
+Thread during compilation rejects the pending result instead of applying it
+to the new selection.
+
+Names and initial values must agree exactly. In particular, the historical
+`TurnState.turns = 0` actor tuple is not an alias for `Turn: U32 = 1`.
+Updating a saved design, building a fresh Thread and adopting the new saved
+software remain explicit operations, not compilation side effects.
+
+## Root Amoeba setup
+
+The local root profile is `simulator/cloomc/amoeba_thread_root.cloomc`, declaring
+the same `ide.Amoeba` identity as a candidate later revision, not a new
+abstraction. It uses:
+
+```cloomc
+main method Start() {
+    initialize thread.self;
+    // scheduling loop follows; it never branches back over setup
+}
+```
+
+This explicit **source-language statement**, not an ISA instruction, expands
+into ordinary native constant construction and DWRITE for each declared
+scalar's initial value. It is allowed only once, first in Amoeba's main root
+method. It does not execute during compilation or preparation. A fresh,
+explicitly primed Thread runs setup on its first entry; a suspended Thread
+resumes its existing continuation and must not be re-entered at Start to
+“repair” a tuple. Ordinary calls and Run/Step continuation never reset Turn.
+
+The local root repeatedly calls `threads.runNext` and HardFaults on a nonzero
+service status. It contains no root RETURN or automatic fault recovery.
+The optional `amoeba_dispatch_candidate.cloomc` profile performs the same setup
+before its existing turn/Namespace-SWITCH loop. Its reciprocal Namespace
+execution remains separately qualified. These are alternative source profiles
+for the same identity; no saved revision was replaced.
+
+The old bounded FIFO Retrieve/Save implementation is unchanged. This delivery
+does not invent a new generic request ABI or hide Amoeba CALLs inside DREAD:
+named scalar accesses stay native, using the environment set up by root Amoeba.
 
 The instance builder must reserve that offset in the owning Thread's data-tuple
 heap, check it against the real heap layout and all other tuple allocations,
@@ -128,7 +180,12 @@ and compiler epilogue, 3 C-list words, 64 code-only allocation words, and 1024
 words with embedded API/source. Turn uses one reserved word in an existing tuple
 heap. There are no separate state or list LUMPs.
 
-Tests provision local bindings, initialized frames and reserved tuples before
-execution. They do not implement live Mint/Amoeba allocation or save/adoption.
+The legacy scheduling fixtures provision local bindings, initialized frames and
+reserved tuples before execution. The additional native-root fixture leaves
+Turn zero in a fresh Thread and executes the actual local Amoeba source to
+initialize it; it verifies repeated native handoffs without reinitialization.
+Protected Thread priming remains an explicit fixture prerequisite, not evidence
+of operational Mint CREATE. No live allocation, saved-design replacement,
+image adoption or physical FPGA acceptance is claimed.
 No saved LUMP, Namespace design, prepared image, ISA/RTL, or physical hardware is
 changed. Hardware qualification and operational integration remain separate.

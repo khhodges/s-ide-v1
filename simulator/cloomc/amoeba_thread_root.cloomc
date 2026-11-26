@@ -1,0 +1,25 @@
+; Local Thread root profile, a candidate later revision of ide.Amoeba.
+; Explicit preparation primes a FRESH Thread at Start with its approved heap.
+; Existing Threads resume saved continuations; Run never re-enters Start.
+; No root RETURN, host scheduler, implicit CHANGE, or runtime name registry.
+abstraction ide.Amoeba {
+    capabilities { SELF E, ide.threads E }
+
+    tuples {
+        Turn: U32 = 1;
+    }
+
+    main method Start() {
+        ; Root setup, executed once on fresh entry, in native software.
+        initialize thread.self;
+
+    next_turn:
+        CALL CR6[ide.threads], #0
+        MCMP DR1, #0
+        BRANCHNE worker_failure
+        BRANCH next_turn
+
+    worker_failure:
+        HARDFAULT "threads.runNext returned failure"
+    }
+}

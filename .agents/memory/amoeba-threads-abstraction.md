@@ -105,3 +105,16 @@ environment while retaining normal CR5 authority checks. Multiple independent
 instances on one Thread require explicit instance qualification; its precise
 syntax remains undecided. This design agreement does not by itself certify
 runtime provisioning or authorize saved-design replacement or hardware changes.
+
+Thread tuple initialization belongs to fresh native Amoeba root execution,
+not host writes during compile or ordinary request handling. Existing Threads
+resume their saved continuation; do not restart the root to resolve a tuple.
+
+**Why:** The owner assigned setup to each Thread's root Amoeba, while repeated
+calls must retain Turn. Host-seeded fixtures alone previously obscured the
+missing operational setup.
+
+**How to apply:** Keep protected fresh-Thread priming, native tuple initialization
+and later reads/writes distinct. Compile against the selected approved layout,
+without approving drafts, aliasing unlike tuple names or changing runtime
+values. Preserve existing actor tuples when adding a controller's Turn.
