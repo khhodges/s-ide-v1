@@ -30,3 +30,16 @@ authorize replacing saved Amoeba or adopting a Namespace image.
 **How to apply:** Preserve this distinction when integrating the service:
 explicit initialization and adoption need their own review. Do not turn fixture
 provisioning into a production fallback or grant workers the private state.
+
+## Simplification requested during capability review
+
+The owner rejected the controller/state/separate-list design as too complex:
+“instead CR6 shhould be a lst of threads using thread tuples.”
+
+**Why:** The separate provisioning objects expose more scheduling machinery than
+the owner wants for this abstraction.
+
+**How to apply:** Review a CR6 C-list-based Thread-tuple design with the owner
+before further implementation. This supersedes treating the provisioned
+four-capability profile as the desired final design. Tuple contents, cursor
+placement and yield behavior still require agreement; do not infer them.
