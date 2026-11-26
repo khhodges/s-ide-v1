@@ -2866,3 +2866,17 @@ mtime_ms = 1795700586840
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/c019a54e-4840-4881-9f83-866ee5123ce4/a4d7198d-c78b-4619-8208-edf8cea43521"
 storage_version_token = "1795700607489400"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "idwbLQ7jFZ85WLLFwJj6H"
+uri = "file://docs/tuple-type-system-specification.md"
+type = "text"
+title = "Tuple type system specification"
+description = "Review draft covering first-stage storage, initialization and field access, plus every future type family from your examples."
+logical_id = "6e35e34a-7dce-4216-8269-6fc657cb06d9"
+content_hash = "sha256:e58389e980b53de6e6ac04705e253f55adb167e174016382c0387fccec4c442a"
+size = 19687
+mtime_ms = 1795706069475
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/6e35e34a-7dce-4216-8269-6fc657cb06d9/b7171c18-9f14-4948-b58e-4f0791db055e"
+storage_version_token = "1795706090011725"
+content_type = "text/markdown"
