@@ -462,6 +462,7 @@
         }
     }
     root.DesignSimulation={prepare,command,stop,invalidate,bindingChanged,markup,render,run,reset,traceContext,traceIdentity,threadDisplay,
+        isBusy:()=>Boolean(busy || running || pendingPreparation),
         step:()=>{if(!running) execute(1);}};
 
     // Inspection only: declared membership survives missing/revoked admission.

@@ -21,9 +21,11 @@ def validate_design(design):
         raise ValueError("Tuple design requires at most 64 tuples")
     names, spans, result = set(), [], []
 
-    def name(value, used):
+    def name(value, used, qualified=False):
         if (not isinstance(value, str) or
-                re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,31}", value) is None or
+                len(value) > 160 or
+                re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,31}(?:\.[A-Za-z_][A-Za-z0-9_]{0,31})*" if qualified
+                             else r"[A-Za-z_][A-Za-z0-9_]{0,31}", value) is None or
                 value.lower() in used):
             raise ValueError("Tuple and field names must be valid and unique")
         used.add(value.lower())
@@ -32,7 +34,7 @@ def validate_design(design):
     for t in tuples:
         if not isinstance(t, dict):
             raise ValueError("Invalid tuple")
-        label = name(t.get("name"), names)
+        label = name(t.get("name"), names, qualified=True)
         offset, policy, fields = t.get("offset"), t.get("policy"), t.get("fields")
         if type(offset) is not int or offset < 0 or policy not in ("initialize", "preserve"):
             raise ValueError("Invalid tuple offset or policy")

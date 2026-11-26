@@ -25,6 +25,8 @@ def validate_design(value):
         if t["policy"] != "initialize":
             raise ValueError("A fresh build cannot preserve a runtime heap. Select Initialize for each tuple.")
     design["initialization"] = normalized
+    from server.named_tuples import validate_instances
+    design["tupleInstances"] = validate_instances({**design, "tupleInstances": value.get("tupleInstances", [])})
     return design
 
 

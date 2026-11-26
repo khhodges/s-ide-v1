@@ -830,6 +830,23 @@ class CLOOMCCompiler {
     }
 
     compileJS(source, capabilities, options) {
+        // Retain the separately reviewed native root-Amoeba startup dialect.
+        // A source uses one tuple contract, never two competing schemas.
+        const dialectSource = source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|^\s*;[^\n]*/gm, '');
+        const rootThreadTuples = /^\s*D(?:READ|WRITE)\w*\s+DR\d+\s*,\s*thread\.self\./mi.test(dialectSource) ||
+            /^\s*initialize\s+thread\.self\b/m.test(dialectSource);
+        const tuples = rootThreadTuples ? null : (typeof module !== 'undefined' && module.exports
+            ? require('./named-tuples') : globalThis.NamedTuples);
+        let tupleSource;
+        try {
+            if (!rootThreadTuples && !tuples && /\btuples\s*\{|^\s*D(?:READ|WRITE)\w*\s+DR\d+\s*,\s*(?!CR\d+\b)[A-Za-z_]/m.test(source))
+                throw new Error('Named tuple compiler unavailable; reload the IDE.');
+            tupleSource = tuples ? tuples.parse(source) : {source, requirements:[], accesses:[]};
+            source = tupleSource.source;
+        } catch (error) {
+            return {methods:[], errors:[{line:1, message:error.message}], manifest:[],
+                capabilities:[], language:'javascript', source_parse_failed:true};
+        }
         this._syncRegisteredMethodConventions();
         // Shared browser conventions are encoding aids, never selected-revision
         // authority. Re-apply this request's exact embedded API last so it wins
@@ -839,7 +856,7 @@ class CLOOMCCompiler {
         // The programmer supplies the abstraction identity. Never wrap unnamed
         // source in a generated RunAbstraction/MyAbstraction declaration.
         const parsed = this._parseAbstraction(source, errors);
-        this._lowerTupleAccesses(parsed, options || {}, errors);
+        if (rootThreadTuples) this._lowerTupleAccesses(parsed, options || {}, errors);
         const typed = parsed.methods.some(m => m.abiSignature);
         let compactAbi;
         if (typed || parsed.passkeyRequired) {
@@ -924,10 +941,11 @@ class CLOOMCCompiler {
             }
         }
 
-        return { methods, errors, manifest, abstractionName: parsed.name, capabilities: parsed.capabilities || [], language: 'javascript',
+        const compiled = { methods, errors, manifest, abstractionName: parsed.name, capabilities: parsed.capabilities || [], language: 'javascript',
             ...(parsed.tupleContract ? {tupleContract: parsed.tupleContract,
                 warnings: parsed.tupleWarnings || []} : {}),
             ...(compactAbi && errors.length === 0 ? {compactAbi} : {}) };
+        return tuples ? tuples.attach(compiled, tupleSource) : compiled;
     }
 
     // Names describe portable requirements, never an implicit reservation at
@@ -6450,6 +6468,24 @@ CLOOMCCompiler.getNativeFaultDiagnostics = words => {
 };
 CLOOMCCompiler.getNativeFaultImage = words =>
     NATIVE_FAULT_IMAGES.get(Array.from(words, w => w >>> 0).join(',')) || null;
+CLOOMCCompiler.rememberTupleDerivative = (canonical, localized, sites) => {
+    // Diagnostic provenance only, never permission to execute or admit bytes.
+    const cw = (canonical[0] >>> 10) & 8191;
+    const allowed = new Map(sites.map(s => [s.word_offset,s]));
+    for (let i = 1; i <= cw; i++) {
+        if (canonical[i] === localized[i]) continue;
+        const s = allowed.get(i), w = localized[i] >>> 0;
+        if (!s || canonical[i] !== 0xf7000000 ||
+                (w >>> 27) !== (s.operation === 'DREAD' ? 16 : 17) ||
+                ((w >>> 23) & 15) !== s.condition || ((w >>> 19) & 15) !== s.register ||
+                ((w >>> 15) & 15) !== 5 || (w & 0x400f) !== 0)
+            return false;
+    }
+    const previous = CLOOMCCompiler.getNativeFaultImage(canonical.slice(1,1+cw));
+    if (!previous) return false;
+    rememberNativeFaultImage(localized.slice(1,1+cw),previous.sites);
+    return true;
+};
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = CLOOMCCompiler;
 }

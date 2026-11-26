@@ -1,3 +1,12 @@
+# IDE-authored symbolic Turn
+
+The default source now declares `Turn: U32 = 1` and accesses `Turn` by name.
+Use [Program tuples by abstraction name](program-tuples-by-name.md) for the
+explicit saved-artifact reservation, approval and simulator preparation flow.
+The profile generator below is retained for variable-count native tests, not
+as the programmer-facing tuple API. Historical offset-zero fixture evidence
+is not proof of IDE binding or runtime initialization.
+
 # Native `ide.threads.runNext`: C-list and Turn tuples
 
 ## Reviewed contract

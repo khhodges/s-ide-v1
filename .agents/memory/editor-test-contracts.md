@@ -42,6 +42,24 @@ comments instead of the authored instruction.
 placement using the compiled layout. Distinguish stale test fixtures from
 regressions by checking their failures against the unchanged baseline.
 
+Compile/save acceptance must traverse the same owned-candidate actions and modal decisions as the programmer.
+
+**Why:** Background catalog navigation and compilation finish independently. Compiler endpoint success plus formatting whatever is currently selected can accidentally test another artifact.
+
+**How to apply:** Use the public IDE commands, close completed modal consoles normally, and verify exact persisted source and schema after reopening. Do not assign selection or success state to manufacture acceptance.
+
+Prove which execution context and phase an observation belongs to before
+classifying a fault as a machine or saved-image defect.
+
+**Why:** A default alternative profile can prepare a different Namespace during
+the first Step. Ordinary instruction stepping before boot can instead execute a
+Namespace header and produce a false opcode fault. Both are harness mistakes,
+not evidence of an ISA or saved-image defect.
+
+**How to apply:** Establish the selected Namespace and reset/boot phase through
+the existing controls. A successful loader or ordinary instruction step alone
+does not establish that the intended program was entered.
+
 Repository loading and detail-navigation ownership must be independent.
 
 **Why:** Cancelling an in-flight list response when the user opens a detail

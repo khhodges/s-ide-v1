@@ -25,6 +25,9 @@ if [[ -d "$ROOT/server/build-snapshots" ]]; then
     cp -a "$ROOT/server/build-snapshots/." "$RUN_DIR/build-snapshots/"
 fi
 cp -a "$ROOT/server/church_machine.db" "$RUN_DIR/church_machine.db"
+if [[ -n "${CHURCH_E2E_SETUP_SCRIPT:-}" ]]; then
+    python3 "$CHURCH_E2E_SETUP_SCRIPT" "$RUN_DIR"
+fi
 
 E2E_PORT="${E2E_PORT:-$(python3 -c \
     "import socket; s=socket.socket(); s.bind(('',0)); p=s.getsockname()[1]; s.close(); print(p)")}"
@@ -41,4 +44,4 @@ CHURCH_TEST_DB_PATH="$RUN_DIR/church_machine.db" \
 CHURCH_TEST_IDE_HIERARCHY_PATH="$RUN_DIR/ide-hierarchy.json" \
 CHURCH_TEST_ISOLATED_MODE=1 \
 E2E_PORT="$E2E_PORT" \
-    npx playwright test tests/e2e/task3430_lump_save_roundtrip.spec.js
+    npx playwright test "${@:-tests/e2e/task3430_lump_save_roundtrip.spec.js}"

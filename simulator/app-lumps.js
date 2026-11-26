@@ -9867,6 +9867,9 @@ function _formatLumpApiDefinition(absName, caps, compilation) {
     }).filter(Boolean);
     return {
         name: absName || '',
+        ...((retained && retained.symbolic_binding) ? {symbolic_binding:clone(retained.symbolic_binding)} :
+            (compilation.tupleRequirements && window.NamedTuples)
+                ? {symbolic_binding:window.NamedTuples.contract(compilation)} : {}),
         language: (retained && retained.language) || compilation.language || 'assembly',
         returnConvention: retained && retained.returnConvention
             ? clone(retained.returnConvention) : { register: 'DR1', description: 'return value' },

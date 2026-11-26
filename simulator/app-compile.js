@@ -2403,6 +2403,7 @@ async function compileAndBuild(options) {
     const _portableOwner = (typeof PortableLumpBinding !== 'undefined')
         ? PortableLumpBinding.deriveOwner({
             petname: _savePetname, abstraction: absName, issue_number: _saveIssueNumber,
+            ...(result.tupleRequirements ? {dot_name:absName} : {}),
         })
         : `${_savePetname ? _savePetname + '.' : ''}${absName}#${_saveIssueNumber}`;
     let _portableBinding = null;
@@ -3010,7 +3011,8 @@ function loadCLOOMCIntoSim() {
 
     // Symbolic-binding artifacts are never resolved at runtime: unresolved
     // rows fault (NULL_CAP / INVALID_OP) instead of lazily relinking.
-    const _hasSymbolicCalls = methods.some(m => m.symbolicCalls && m.symbolicCalls.length);
+    const _hasSymbolicCalls = methods.some(m => (m.symbolicCalls && m.symbolicCalls.length) ||
+        (m.tupleAccesses && m.tupleAccesses.length));
     lastAssembledNamedSlots = (!_hasSymbolicCalls && result.namedSlots && result.namedSlots.length > 0)
         ? result.namedSlots.slice() : null;
     lastMethodTableSize     = methodTableSize;

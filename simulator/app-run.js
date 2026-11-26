@@ -309,6 +309,12 @@ function assembleAndLoad(options) {
             return { ok: false, kind: 'cloomc', error: errText, errors: result.errors };
         }
         const methods = result.methods || [];
+        if (result.tupleRequirements) {
+            // The legacy code-only candidate cannot carry tuple requirements.
+            // Use the normal attested, framed candidate route instead.
+            return compileAndBuild({source, languageIdentity:'javascript',
+                candidateOnly:true, skipSavePlan:true});
+        }
         const methodTableSize = methods.length;
         const words = [];
         const labels = {};

@@ -1,7 +1,7 @@
-; Turn belongs to the originating Thread; its root Amoeba initializes it.
-; The selected Thread tuple design supplies the concrete heap reservation.
-; Default profile: Thread.2 and Thread.3; initial Turn selects C-list row 1.
-; Boot.Thread runs Amoeba. No live provisioning.
+; Source owns Turn's schema. Select a named Thread in the designer, reserve
+; ide.threads.Turn from this exact saved program, then explicitly prepare it.
+; Default workers are the actual configured Thread.2 and Thread.3 capabilities.
+; No offset is guessed and compiling/saving does not initialize runtime memory.
 abstraction ide.threads {
 capabilities {
     SELF E, Thread.2, Thread.3
@@ -11,7 +11,7 @@ tuples {
 }
 method runNext() {
     ; @turn-selection: build-fixed rows; no runtime list object or header read.
-    DREAD DR3, thread.self.Turn
+    DREAD DR3, Turn
     MCMP DR3, #1
     BRANCHLO bad_turn
     MCMP DR3, #2
@@ -22,7 +22,7 @@ method runNext() {
     BRANCHLS publish_turn
     IADD DR4, DR0, #1
 publish_turn:
-    DWRITE DR4, thread.self.Turn
+    DWRITE DR4, Turn
     CHANGE CR1
 completed:
     IADD DR1, DR0, #0

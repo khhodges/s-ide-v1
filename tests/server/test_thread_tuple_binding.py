@@ -66,8 +66,11 @@ def test_server_compiler_uses_resolved_layout_and_preserves_qualified_scope():
     root = pathlib.Path(__file__).resolve().parents[2]
     for path in ("simulator/cloomc/threads_run_next.cloomc",
                  "simulator/cloomc/amoeba_thread_root.cloomc"):
+        source = (root / path).read_text().replace(
+            "DREAD DR3, Turn", "DREAD DR3, thread.self.Turn").replace(
+            "DWRITE DR4, Turn", "DWRITE DR4, thread.self.Turn")
         result = _run_compile_uncached({
-            "source": (root / path).read_text(), "language": "assembly",
+            "source": source, "language": "assembly",
             "_resolved_thread_tuple_layout": resolve_layout(target, config, rows),
         })
         assert result["ok"], result

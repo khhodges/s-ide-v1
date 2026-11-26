@@ -17,7 +17,8 @@ function compile(text, options = {}) {
     const words = Builder.embedSelfDefinition(lump.words, api, text, 2, 'cloomc');
     return {result, lump, api, words, source:text};
 }
-const candidate = compile(source, {tupleLayout:profile({threadNames:['Thread.2','Thread.3']}).tupleLayout});
+const defaultProfile = profile({threadNames:['Thread.2','Thread.3']});
+const candidate = compile(defaultProfile.source, {tupleLayout:defaultProfile.tupleLayout});
 const callerSource = `abstraction ide.TurnCaller {
 capabilities { SELF E, ide.threads E }
 method Start() {
@@ -67,6 +68,17 @@ function fixture(plans = [{controller:50, workers:[51,52,53]}]) {
     function program(compiled) {
         const p = object(compiled.words, {typ:'code'});
         Object.assign(p, {compiled, entryPC:compiled.words[1] - 1});
+        return p;
+    }
+    function localTuples(p, offset) {
+        // Independent native fixture only. Product acceptance uses the real
+        // saved-artifact reservation and reviewed preparation routes.
+        for (const site of p.compiled.api.symbolic_binding?.tuples?.accesses || []) {
+            p.words[site.word_offset] = (((site.operation === 'DREAD' ? 16 : 17) << 27) |
+                (site.condition << 23) | (site.register << 19) | (5 << 15) | (offset << 4)) >>> 0;
+        }
+        Compiler.rememberTupleDerivative(p.compiled.words,p.words,
+            p.compiled.api.symbolic_binding?.tuples?.accesses || []);
         return p;
     }
     function bind(p, caps) {
@@ -137,7 +149,7 @@ function fixture(plans = [{controller:50, workers:[51,52,53]}]) {
             sim.writeNSEntry(o.slot,o.base,o.words.length-1,0,0,1,0,0,0);
             sim.memory.set(o.words,o.base);
             if (o.typ === 'code') sim.registerNativeFaultDiagnostics(
-                o.compiled.words.slice(1,1+o.compiled.lump.cw), o.base+1, true);
+                o.words.slice(1,1+o.compiled.lump.cw), o.base+1, true);
         }
     });
     const layout = Thread.layout(512,64);

@@ -4899,6 +4899,8 @@ def approve_thread_initial_design():
                 raise ValueError(error)
             rows, _ = _read_authoritative_namespace_rows()
             validate_bindings(design, rows)
+            from server.named_tuples import verify_artifacts
+            verify_artifacts(design, _tuple_artifact_words)
             generated = {1, *_boot_image_gen.generated_thread_slots(
                 _boot_image_gen.configured_thread_count(cfg["step1"]))}
             if design["target"]["slot"] not in generated:
@@ -4919,6 +4921,176 @@ def approve_thread_initial_design():
         return jsonify(ok=False, error=str(exc), dataChanged=False), 400
     except OSError:
         return jsonify(ok=False, error="Could not save Thread design. Retry; no build was requested."), 500
+
+
+def _tuple_artifact_words(filename, *, require_tuples=True):
+    """Only exact saved bytes, never source recompilation or a client schema."""
+    if not isinstance(filename, str) or os.path.basename(filename) != filename:
+        raise ValueError("Select an exact saved LUMP filename")
+    path = os.path.join(LUMPS_DIR, filename)
+    if os.path.islink(path):
+        raise ValueError("Tuple executable must be an ordinary saved artifact")
+    with open(path, "rb") as handle:
+        raw = handle.read()
+    if len(raw) < 256 or len(raw) % 4:
+        raise ValueError("Invalid saved LUMP geometry")
+    words = list(struct.unpack(f">{len(raw) // 4}I", raw))
+    inspected = _inspect_lump_binary(raw)
+    if (inspected["header"] >> 8) & 3:
+        raise ValueError("Tuple program must be an ordinary executable LUMP")
+    from server.symbolic_binding import embedded_api
+    raw_api = embedded_api(words, expand=False)
+    if require_tuples and (not isinstance(raw_api.get("symbolic_binding"), dict)
+                           or not raw_api["symbolic_binding"].get("tuples")):
+        raise ValueError("Saved artifact has no source-defined tuple requirements")
+    digest = hashlib.sha256(raw).hexdigest()
+    with open(os.path.join(LUMPS_DIR, "manifest.json"), encoding="utf-8") as handle:
+        matches = [r for r in json.load(handle) if r.get("filename") == filename
+                   and not r.get("archived")]
+    if len(matches) != 1:
+        raise ValueError("Select one exact active saved artifact")
+    record = matches[0]
+    token = str(record.get("token", "")).removeprefix("0x")
+    error = _check_lump_canonical_integrity(LUMPS_DIR, token, raw)
+    if isinstance(error, str):
+        raise ValueError(error)
+    trusted = (record.get("provenance") == "trusted-compiler" and
+               _verify_compiler_attestation(record.get("compiler_record"), digest,
+                                            words, (words[0] >> 10) & 8191, words[0] & 255))
+    if not trusted and _matching_lump_approval(LUMPS_DIR, digest) is None:
+        raise ValueError("Saved tuple program is not admitted; use the trusted IDE compile/save route")
+    from server.symbolic_binding import embedded
+    if require_tuples and not embedded(words):
+        raise ValueError("Saved artifact has no integrity-covered symbolic contract")
+    if not require_tuples and raw_api.get("symbolic_binding"):
+        embedded(words)
+    return words, digest
+
+
+@app.route("/api/tuples/reservation-plan", methods=["POST"])
+def tuple_reservation_plan():
+    """Read-only proposal for the designer; does not approve or initialize."""
+    from server.thread_initial_design import validate_design, validate_bindings
+    from server.named_tuples import reserve, verify_artifacts
+    try:
+        body = request.get_json(silent=True) or {}
+        design = validate_design(body.get("design"))
+        with _namespace_commit_guard():
+            rows, _ = _read_authoritative_namespace_rows()
+            validate_bindings(design, rows)
+            verify_artifacts(design, _tuple_artifact_words)
+            words, digest = _tuple_artifact_words(body.get("filename"))
+            if body.get("binary_hash") != digest:
+                raise ValueError("Selected artifact changed; refresh and select the exact saved revision")
+            proposed = reserve(design, body.get("name"), body["filename"], words, digest)
+        return jsonify(ok=True, design=proposed, dataChanged=False,
+                       note="Draft reservation proposal only; approval and simulator preparation are separate")
+    except (ValueError, TypeError, KeyError, OSError) as exc:
+        return jsonify(ok=False, error=str(exc), dataChanged=False), 400
+
+
+@app.route("/api/tuples/artifacts", methods=["GET"])
+def tuple_artifact_list():
+    """List exact saved tuple candidates, not invented capability names."""
+    artifacts = []
+    try:
+        with open(os.path.join(LUMPS_DIR, "manifest.json"), encoding="utf-8") as handle:
+            records = json.load(handle)
+        seen = set()
+        from server.symbolic_binding import embedded
+        for record in records:
+            filename = record.get("filename")
+            if record.get("archived") or not filename or filename in seen:
+                continue
+            seen.add(filename)
+            try:
+                words, digest = _tuple_artifact_words(filename)
+                contract = embedded(words)
+                if contract.get("tuples"):
+                    artifacts.append({"owner": contract["owner"], "filename": filename,
+                                      "binary_hash": digest})
+            except (ValueError, TypeError, KeyError, OSError):
+                continue  # Other catalog artifacts need not be tuple programs.
+        return jsonify(ok=True, artifacts=artifacts)
+    except (ValueError, TypeError, OSError) as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+
+
+@app.route("/api/tuples/prepare-plan", methods=["POST"])
+def tuple_prepare_plan():
+    """Verify approved destination inputs; return private words, never install."""
+    from server.thread_initial_design import validate_design, validate_designs, validate_bindings
+    from server.named_tuples import localize, verify_artifacts
+    from server.symbolic_binding import embedded, bind
+    try:
+        body = request.get_json(silent=True) or {}
+        with _namespace_commit_guard():
+            cfg, error = _read_saved_boot_config()
+            if error:
+                raise ValueError(error)
+            rows, _ = _read_authoritative_namespace_rows()
+            matches = [d for d in validate_designs(cfg.get("threadInitialDesigns", []))
+                       if d["target"] == body.get("target")]
+            if len(matches) != 1:
+                raise ValueError("No unique approved Thread layout; save the reviewed Thread design first")
+            design = matches[0]
+            if validate_design(body.get("design")) != design:
+                raise ValueError("Thread draft differs from the approved layout; review and save it before simulator preparation")
+            validate_bindings(design, rows)
+            verify_artifacts(design, _tuple_artifact_words)
+            instances = [i for i in design["tupleInstances"] if i["name"] == body.get("instance")]
+            if len(instances) != 1:
+                raise ValueError("Select one approved abstraction-qualified instance")
+            instance = instances[0]
+            words, _ = _tuple_artifact_words(instance["filename"])
+            localized, plan = localize(words, design, instance["name"])
+            slot = body.get("codeSlot")
+            if type(slot) is not int or not 1 <= slot <= 1023 or slot == design["target"]["slot"]:
+                raise ValueError("Choose an explicit separate simulator executable slot")
+            # A disposable code copy may use an empty slot, but never replace a
+            # configured different object. SELF still identifies the executable.
+            owner_row = next((r for r in rows if r["slot"] == slot), None)
+            if owner_row and owner_row.get("name") and owner_row.get("filename") != instance["filename"]:
+                raise ValueError("Simulator executable slot belongs to another configured object")
+            destinations = []
+            contract = embedded(words)
+            called_names = {contract["dependencies"][call["row"]]["name"]
+                            for call in contract["calls"]}
+            from server.ide_leaf_policy import configuration
+            hierarchy = configuration()
+            aliases = hierarchy.get("aliases", {}) if isinstance(hierarchy, dict) else {}
+            if not isinstance(aliases, dict) or any(
+                    not isinstance(k, str) or not isinstance(v, str) for k, v in aliases.items()):
+                raise ValueError("Trusted capability aliases are invalid; correct the IDE hierarchy before binding")
+            for row in rows:
+                if not row.get("name") or row.get("archived"):
+                    continue
+                name = aliases.get(row["name"], row["name"])
+                methods = []
+                if name in called_names:
+                    from server.symbolic_binding import embedded_api
+                    target_words, _ = _tuple_artifact_words(row.get("filename"), require_tuples=False)
+                    target_api = embedded_api(target_words)
+                    if target_api.get("abstraction") not in (name, row["name"]):
+                        raise ValueError(f"Selected executable identity does not match {name}; review its exact Namespace assignment")
+                    methods = target_api.get("methods", [])
+                destinations.append({"name": name, "slot": row["slot"],
+                    "methods": methods,
+                    "seq": int(row.get("seq", 0)), "rights": ["R", "W", "X", "L", "S", "E"],
+                    "type": "Thread" if row.get("type") == "Thread" or row.get("header_typ") == 2
+                    or row["name"] == "Boot.Thread" or re.fullmatch(r"Thread\.\d+", row["name"]) else row.get("type")})
+            owner = {"name": embedded(words)["owner"], "slot": slot,
+                     "seq": int((owner_row or {}).get("seq", 0)), "rights": ["E"]}
+            bound, report = bind(words, embedded(words), owner, destinations)
+            if any(r["status"] != "bound" for r in report["rows"] + report["calls"]):
+                raise ValueError("Capability binding is unresolved; configure the actual named targets before preparation")
+            for site in embedded(words)["tuples"]["accesses"]:
+                bound[site["word_offset"]] = localized[site["word_offset"]]
+            plan.update(codeSlot=slot, codeSequence=owner["seq"], words=bound,
+                        canonicalWords=words, filename=instance["filename"])
+        return jsonify(ok=True, plan=plan, dataChanged=False, imageChanged=False, hardwareChanged=False)
+    except (ValueError, TypeError, KeyError, OSError) as exc:
+        return jsonify(ok=False, error=str(exc), dataChanged=False), 400
 
 
 @app.route("/api/boot-config", methods=["POST"])
@@ -14913,6 +15085,13 @@ def save_lump():
     from lump_integrity import to_dot_name as _to_dot_name, compute_number as _compute_number
     _dot_name_save = _to_dot_name(
         f"{_petname}.{abs_name}" if _petname else abs_name)
+    if (_portable_binding is not None
+            and _portable_binding.get("schema") == "church.symbolic-lump-binding/v1"
+            and _portable_binding.get("tuples")):
+        # Tuple reservations use the compiler's declared abstraction dot-name.
+        # A browser petname prefix is not a second namespace around that name.
+        # Renaming still fails the exact embedded-owner check below.
+        _dot_name_save = _to_dot_name(abs_name)
     if metadata.get("save_as_copy") is True and any(
             isinstance(row, dict) and
             _to_dot_name(str(row.get("dot_name") or row.get("abstraction") or "")) == _dot_name_save

@@ -672,6 +672,8 @@ def localize_portable_lump_body(lump_words, portable_binding, candidates):
     validate_unresolved_clist(contract, lump_words)
     output = list(lump_words[:size])
     if contract.get("schema") == "church.symbolic-lump-binding/v1":
+        if contract.get("tuples"):
+            raise ValueError("Source-defined tuples require an approved local-instance layout and explicit simulator preparation; an unresolved tuple program cannot enter a boot image.")
         # Image construction is not a Bind action. Keep unresolved references
         # as fault sites and materialize only the artifact's own destination.
         matches = [value for key, value in candidates.items()

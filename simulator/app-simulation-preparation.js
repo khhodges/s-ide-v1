@@ -307,6 +307,7 @@
         }
     }
     window.SimulationPreparation = {
+        isBusy: () => busy,
         checkExecutionFreshness,
         activateSavedImage,
         prepare: () => perform('prepare'),

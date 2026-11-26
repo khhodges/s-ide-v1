@@ -1,6 +1,7 @@
 'use strict';
 // Build-time tuple/name resolution only. No scheduler, runtime memory access,
-// saved-artifact publication or implicit tuple allocation.
+// saved-artifact publication or implicit tuple allocation. Test-only variable
+// worker counts; ordinary IDE source no longer needs this generator.
 const fs = require('node:fs');
 const template = fs.readFileSync(__dirname + '/cloomc/threads_run_next.cloomc', 'utf8');
 

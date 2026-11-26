@@ -198,6 +198,7 @@
     function rememberThreadDesign() {
         _threadDesigns[_threadDesignKey] = JSON.parse(JSON.stringify({
             thread: state.thread, tuples: state.tuples,
+            tupleInstances: state.tupleInstances || [],
             tuplesUnreadable: state.tuplesUnreadable,
             regDraft: state.regDraft
         }));
@@ -206,6 +207,7 @@
     function restoreThreadDesign(key) {
         var d = _threadDesigns[key];
         state.thread = JSON.parse(JSON.stringify(d.thread));
+        state.tupleInstances = JSON.parse(JSON.stringify(d.tupleInstances || []));
         state.tuples = [];
         delete state.tuplesUnreadable;
         if (d.tuplesUnreadable !== undefined) state.tuplesUnreadable = d.tuplesUnreadable;
@@ -1149,7 +1151,7 @@
                 '<legend class="le-tu-legend">' + esc(t.name) + ' <span class="le-tu-mono">heap +' + esc(t.offset) + ' \u2026 +' + esc(t.offset + w - 1) + ' \u00b7 ' + w + ' w \u00b7 ' + esc(t.template) + '</span></legend>' +
                 '<div class="le-tu-head">' +
                     '<label class="le-tu-lbl" for="' + id + '-name">Name</label>' +
-                    '<input type="text" class="le-tu-input" id="' + id + '-name" maxlength="32" value="' + esc(t.name) + '" onchange="lumpEditorTupleSet(' + i + ',\'name\',this.value)">' +
+                    '<input type="text" class="le-tu-input" id="' + id + '-name" maxlength="160" value="' + esc(t.name) + '" onchange="lumpEditorTupleSet(' + i + ',\'name\',this.value)">' +
                     '<label class="le-tu-lbl" for="' + id + '-off">Heap offset</label>' +
                     '<input type="number" class="le-number" id="' + id + '-off" min="0" max="' + Math.max(0, heapWords - 1) + '" value="' + esc(t.offset) + '" onchange="lumpEditorTupleSet(' + i + ',\'offset\',this.value)">' +
                     '<label class="le-tu-lbl" for="' + id + '-pol">Start-up intent</label>' +
@@ -1197,7 +1199,18 @@
                 '<label class="le-tu-lbl" for="le-tu-json">Definitions JSON (validated against the current Heap before anything is replaced)</label>' +
                 '<textarea id="le-tu-json" class="le-tu-json" rows="6" spellcheck="false"></textarea>' +
             '</details>' +
-            '</section>';
+            '</section>' + (window.TupleInstanceUI ? window.TupleInstanceUI.render(state.tupleInstances || [], {
+                snapshot: _regPayload,
+                render: render,
+                apply: function (proposal) {
+                    var before = JSON.parse(JSON.stringify({tuples:state.tuples, tupleInstances:state.tupleInstances || []}));
+                    state.tuples = window.ThreadTupleDesign.normalize(proposal.tuples);
+                    state.tupleInstances = proposal.tupleInstances;
+                    if (saveState()) return true;
+                    state.tuples = before.tuples; state.tupleInstances = before.tupleInstances;
+                    return false;
+                }
+            }) : '');
     }
 
     function _tupleApply(res, okText) {
@@ -2169,6 +2182,7 @@
             target: { slot: Number(binding.row.slot), sequence: Number(binding.row.seq || 0),
                 namespaceSequence: Number(ns.seq || 0), name: binding.row.name, namespaceName: ns.name },
             tuples: TT.normalize(state.tuples),
+            tupleInstances: state.tupleInstances || [],
             initialization: RD.initialization(state.regDraft)
         }));
     }
@@ -2235,6 +2249,7 @@
             state.thread.lumpPow2 = exp;
             state.thread.stackFrames = Math.round(Number(found.stackWords) / 2);
             state.tuples = tuples;
+            state.tupleInstances = JSON.parse(JSON.stringify(found.tupleInstances || []));
             delete state.tuplesUnreadable;
             state.regDraft = window.ThreadRegisterDesign.draftFromInitialization(found.initialization);
             _regSave('Approved design loaded into this draft. Nothing was built.');

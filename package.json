@@ -8,6 +8,7 @@
     "test": "tests"
   },
   "scripts": {
+    "test:named-tuples": "node simulator/test_named_tuples.js && node simulator/test_tuple_preparation.js && python3 -m pytest -p no:cacheprovider tests/server/test_named_tuples.py tests/server/test_symbolic_binding.py tests/server/test_named_tuple_test_context.py -q",
     "test:threads-run-next": "node simulator/test_named_tuple_compiler.js && node simulator/test_threads_run_next.js && node simulator/test_amoeba_thread_tuples.js && python3 -m pytest -p no:cacheprovider tests/server/test_thread_tuple_binding.py -q",
     "build:amobea": "node scripts/build-amobea.mjs",
     "test:mint-readable-calls": "node simulator/test_mint_readable_calls.js && node simulator/test_mint_call_instruction_equivalence.js",

@@ -1,4 +1,5 @@
 'use strict';
+// Source tuples v1: portable fault sites and explicitly bound scalar requirements.
 // ISA data-access cutover v2: bit14 subtract, magnitude10, DR index4.
 // Worker-content stamp invalidates cached legacy DREAD/DWRITE compilations.
 // Canonical object names permit numeric dotted components, e.g. ide.Thread.2.

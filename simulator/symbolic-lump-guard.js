@@ -72,6 +72,11 @@
             }
         });
         const seen = new Set();
+        if (contract.tuples) {
+            const tuples = typeof module !== 'undefined' && module.exports
+                ? require('./named-tuples') : root.NamedTuples;
+            tuples.validate(contract.tuples, cw, binary, seen);
+        }
         for (const call of contract.calls) {
             if (!call || !Number.isInteger(call.word_offset) || call.word_offset < 1 ||
                     call.word_offset > cw || seen.has(call.word_offset) ||

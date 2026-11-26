@@ -9303,6 +9303,118 @@
         "signature": "3ea2f3ff5100137ae531b72986828b5240f1968ed1dee4edafb639ece086d512"
       },
       "identity_hash": "49c7b7d3882059965470414a55690c16227f8ffac938ef23d79ced6a104b4c5c"
+    },
+    "bc3305bd0e36624cd2f824af1d40a452bc93b6a63233c19c25ab971c63b069e2": {
+      "binary_hash": "bc3305bd0e36624cd2f824af1d40a452bc93b6a63233c19c25ab971c63b069e2",
+      "dot_name": "ide.threads",
+      "issue_n": 1,
+      "abstraction": "ide.threads",
+      "filename": "ide.threads.1.44294e17.lump",
+      "compiled_at": 1795704258.9093611,
+      "portable_binding": {
+        "calls": [],
+        "dependencies": [
+          {
+            "name": "SELF",
+            "rights": [
+              "E"
+            ],
+            "relocation_row": 0,
+            "symbolic_self": true
+          },
+          {
+            "name": "ide.Thread2",
+            "rights": [],
+            "relocation_row": 1,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.Thread3",
+            "rights": [],
+            "relocation_row": 2,
+            "symbolic_self": false
+          }
+        ],
+        "owner": "ide.threads",
+        "schema": "church.symbolic-lump-binding/v1",
+        "tuples": {
+          "accesses": [
+            {
+              "name": "Turn",
+              "operation": "DREAD",
+              "register": 3,
+              "condition": 14,
+              "source_line": 14,
+              "word_offset": 2
+            },
+            {
+              "name": "Turn",
+              "operation": "DWRITE",
+              "register": 4,
+              "condition": 14,
+              "source_line": 25,
+              "word_offset": 12
+            }
+          ],
+          "requirements": [
+            {
+              "name": "Turn",
+              "scalar": true,
+              "fields": [
+                {
+                  "name": "value",
+                  "type": "uint32",
+                  "size": 1,
+                  "initial": 1
+                }
+              ]
+            }
+          ],
+          "version": 1
+        }
+      },
+      "trust_origin": "trusted-home-ide",
+      "compiler_identity": "Trusted Home IDE compiler",
+      "compiler_version": "server-compile-v1",
+      "compiler_record": {
+        "binary_hash": "bc3305bd0e36624cd2f824af1d40a452bc93b6a63233c19c25ab971c63b069e2",
+        "source_hash": "2c6e9c8a20aab384ebc1b07da906eb0be68320171f34361c7574c49ee4d599cc",
+        "language": "javascript",
+        "compiler_identity": "Trusted Home IDE compiler",
+        "compiler_version": "server-compile-v1",
+        "compact_compile_context": {
+          "compiler_sha256": "cc8ce5ec6fd8fb5a73f404337b800c57e13d6c30649f6981fc073b33c527cbbc",
+          "inputs": {
+            "language": "auto",
+            "_resolved_call_api_authorities": {},
+            "_ide_hierarchy": {
+              "node": "ide",
+              "aliases": {
+                "Thread.2": "ide.Thread2",
+                "Thread.3": "ide.Thread3",
+                "ide.Thread.2": "ide.Thread2",
+                "ide.Thread.3": "ide.Thread3",
+                "Boot.Thread": "ide.BootThread"
+              },
+              "definitions": {}
+            }
+          },
+          "source_language": "javascript"
+        },
+        "hardfault_sites": [
+          {
+            "offset": 16,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "threads.runNext: invalid Turn tuple",
+            "method": "runNext",
+            "sourceLine": 31
+          }
+        ],
+        "signing_scheme": "church-compiler-hmac-sha256/v2",
+        "signing_key_id": "compiler-signing-secret/v1",
+        "signature": "0e8f8a3e1b2d14918f338c83a9d3be590b16662f3d3dc0b7a7c0e993972f59b4"
+      },
+      "identity_hash": "49c7b7d3882059965470414a55690c16227f8ffac938ef23d79ced6a104b4c5c"
     }
   }
 }

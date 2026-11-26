@@ -69,6 +69,10 @@ def validate(contract, cc=None, words=None):
             offset = call["word_offset"]
             if offset > cw or words[offset] != ((30 << 27) | (call["condition"] << 23)):
                 raise ValueError("Symbolic CALL site is not an exact unresolved fault word")
+    if "tuples" in out:
+        from server.named_tuples import symbols
+        symbols(out["tuples"], (words[0] >> 10) & 8191 if words else 8191,
+                words, {c["word_offset"] for c in calls})
     return out
 
 
@@ -160,4 +164,7 @@ def bind(words, contract, owner, targets):
                       if full == authorized else
                       "No unique authorized destination/method; HardFault only if referenced during execution.")})
     return result, {"rows": rows, "calls": calls,
-                    "status": "bound" if all(r["status"] == "bound" for r in rows + calls) else "unresolved"}
+                    **({"tuples": {"status": "unresolved",
+                        "reason": "Select and explicitly prepare a verified Thread/local-instance reservation"}}
+                       if contract.get("tuples") else {}),
+                    "status": "bound" if not contract.get("tuples") and all(r["status"] == "bound" for r in rows + calls) else "unresolved"}

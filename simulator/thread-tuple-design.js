@@ -18,6 +18,7 @@
     var MAX_UTF8 = 1024;
     var MAX_WORDS = 4096;
     var NAME_RE = /^[A-Za-z_][A-Za-z0-9_]{0,31}$/;
+    var TUPLE_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]{0,31}(?:\.[A-Za-z_][A-Za-z0-9_]{0,31})*$/;
     var TYPES = {
         uint32: 'Unsigned 32-bit word',
         int32: 'Signed 32-bit word',
@@ -95,7 +96,7 @@
         tuples.forEach(function (t, i) {
             var tl = 'Tuple ' + (t && typeof t.name === 'string' && t.name ? t.name : '#' + (i + 1));
             if (!t || typeof t !== 'object') { e.push(tl + ': invalid.'); return; }
-            if (typeof t.name !== 'string' || !NAME_RE.test(t.name))
+            if (typeof t.name !== 'string' || t.name.length > 160 || !TUPLE_NAME_RE.test(t.name))
                 e.push(tl + ': name must start with a letter or _ and use letters, digits or _ (max 32).');
             else if (names[t.name.toLowerCase()]) e.push(tl + ': duplicate tuple name.');
             else names[t.name.toLowerCase()] = true;

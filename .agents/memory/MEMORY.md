@@ -167,6 +167,7 @@
 - [Common API return status](api-return-status.md) — every API RETURN uses DR1=0 success or nonzero fault code; HardFault remains separate.
 - [Amoeba tuple store review](amoeba-tuple-store-review.md) — one Thread per context; Read/Write pairs CR5 data with C-list GT rows before generic Q and Flag.
 - [Amoeba threads abstraction](amoeba-threads-abstraction.md) — hide any number of workers behind threads.runNext; Amoeba can loop over other work, including another Namespace.
+- [Symbolic tuple instances](symbolic-tuple-instance-contract.md) — approved source schema and explicit per-instance Thread reservations; private localized copies, initialize once.
 - [Taxi isolation qualification](taxi-boundary-qualification.md) — approved CR5 simulator correction only; denial probes must re-encode and assert exact faults; simulator evidence is not physical qualification.
 - [LUMP footprint composition](lump-footprint-composition.md) — embedded API/source frames, not code words, dominate LUMP size; each instance repeats them; weigh the API-only build form.
 - [Synthesized startup evidence](synthesized-init-mapping-evidence.md) — source origin, direct INIT and bounded irrelevance proofs stay distinct; absent names alone prove nothing.

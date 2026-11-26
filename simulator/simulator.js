@@ -1363,6 +1363,7 @@ class ChurchSimulator {
     }
 
     reset(reason = null) {
+        this._tuplePreparationEpoch = (this._tuplePreparationEpoch || 0) + 1;
         NATIVE_FAULT_BINDINGS.delete(this);
         this.simulationConfiguration = null;
         // Reset alone has no configuration. A subsequent successful loader
@@ -11303,6 +11304,15 @@ class ChurchSimulator {
         const _maxNsSlot = Math.floor(this.NS_TABLE_RESERVE / this.NS_ENTRY_WORDS) - 1;
         if (abstrSlot < 0 || abstrSlot > _maxNsSlot) {
             this.output += `[loadLumpBinary] ERROR: nsSlot ${abstrSlot} is out of range (0–${_maxNsSlot}).\n`;
+            return false;
+        }
+
+        const tupleGuard = typeof SymbolicLumpGuard !== 'undefined' ? SymbolicLumpGuard
+            : (typeof module !== 'undefined' && module.exports ? require('./symbolic-lump-guard') : null);
+        const tupleContract = tupleGuard && tupleGuard.embedded(words);
+        if (tupleContract && tupleContract.tuples) {
+            this.lastLumpLoadError = 'Source-defined tuples are unresolved. Use Builder → Thread Lump → Review simulator preparation for an approved local instance.';
+            this.output += '[loadLumpBinary] ERROR: ' + this.lastLumpLoadError + '\n';
             return false;
         }
 

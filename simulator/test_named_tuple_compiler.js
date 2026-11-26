@@ -5,7 +5,10 @@ const Builder = require('./lump_builder');
 const Codec = require('./lump-api-codec');
 const Contract = require('./lump-api-contract');
 const fs = require('node:fs');
-const source = fs.readFileSync(__dirname + '/cloomc/threads_run_next.cloomc', 'utf8');
+// Exercise the separately reviewed root-Amoeba dialect. The ordinary IDE
+// example now uses the source-owned portable/local-instance contract.
+const source = fs.readFileSync(__dirname + '/cloomc/threads_run_next.cloomc', 'utf8')
+    .replace(/(DREAD DR3|DWRITE DR4), Turn\b/g, '$1, thread.self.Turn');
 const layout = {thread:'Thread.1', instance:'threads', heapWords:32,
     reservations:[{name:'Turn',type:'U32',offset:7,words:1,initial:1}]};
 const compile = (text = source, options = {}) => new Compiler().compile(text, [], options);

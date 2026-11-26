@@ -324,8 +324,15 @@ function buildSymbolicBinding(result) {
     const caps = result.capabilities || [];
     let offset = methods.length;
     const calls = [];
+    const tupleAccesses = [];
     for (const m of methods) {
         if (m.aliasOf) continue;
+        for (const site of m.tupleAccesses || []) {
+            const {addr, ...metadata} = site;
+            if ((m.code || [])[addr] !== 0xf7000000)
+                throw new Error('Named tuple access lost its unresolved fault word.');
+            tupleAccesses.push({...metadata, word_offset:1 + offset + addr});
+        }
         for (const c of m.symbolicCalls || []) {
             const word = (m.code || [])[c.addr];
             if ((word >>> 0) !== (((0x1E << 27) | ((c.condition & 15) << 23)) >>> 0))
@@ -348,7 +355,7 @@ function buildSymbolicBinding(result) {
         /^[A-Za-z_][\w-]*(?:\.[\w-]+)+$/.test(String(cap.canonical_leaf || cap.name)) &&
         !cap.N && !cap.identity_string && !cap.T && !cap.token &&
         !cap.binary_hash && !cap.identity_hash);
-    if (!calls.length && !nameOnly) return null;
+    if (!calls.length && !nameOnly && !result.tupleRequirements) return null;
     return {
         schema: SYMBOLIC_SCHEMA,
         owner: result.abstractionName || '',
@@ -359,6 +366,8 @@ function buildSymbolicBinding(result) {
                 relocation_row: row, symbolic_self: self };
         }),
         calls,
+        ...(result.tupleRequirements ? {tuples:{version:1,
+            requirements:result.tupleRequirements, accesses:tupleAccesses}} : {}),
     };
 }
 

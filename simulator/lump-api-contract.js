@@ -296,7 +296,7 @@
     }
     // Symbolic CALL relocations are integrity-covered declarations only.
     function symbolic(b, header, owner) {
-        keys(b, ['schema','owner','dependencies','calls'], ['schema','owner','dependencies','calls'], 'symbolic_binding');
+        keys(b, ['schema','owner','dependencies','calls','tuples'], ['schema','owner','dependencies','calls'], 'symbolic_binding');
         if (b.schema !== 'church.symbolic-lump-binding/v1') fail('symbolic_binding: unsupported schema');
         if (b.owner !== owner) fail('symbolic_binding: owner differs from abstraction name');
         if (!Array.isArray(b.dependencies) || b.dependencies.length !== header.cc)
@@ -313,6 +313,11 @@
         });
         if (!Array.isArray(b.calls)) fail('symbolic_binding: calls must be an array');
         const offsets = new Set();
+        if (b.tuples) {
+            const tuples = typeof module !== 'undefined' && module.exports
+                ? require('./named-tuples') : root.NamedTuples;
+            tuples.validate(b.tuples, header.cw, null, offsets);
+        }
         for (const c of b.calls) {
             keys(c, ['word_offset','full_name','row','source_line','condition'], ['word_offset','full_name','row','source_line','condition'], 'symbolic call');
             if (!Number.isInteger(c.word_offset) || c.word_offset < 1 || c.word_offset > header.cw || offsets.has(c.word_offset))
