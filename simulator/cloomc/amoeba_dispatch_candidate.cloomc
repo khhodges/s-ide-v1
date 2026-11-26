@@ -1,0 +1,26 @@
+; Review candidate only: not a replacement for saved Amoeba v4.
+; threads.runNext is method selector 0 of the separately bound threads service.
+; It returns after one local scheduling turn, including when no work is ready.
+; Worker identities, entry programs, stores and worker count are private to it.
+; nextNamespace is a Namespace reference, not an executable E capability.
+; A later reciprocal SWITCH restores this SYSTEM continuation after SWITCH.
+; Existing ISA/RTL are unchanged. No host scheduler or automatic return is used.
+;
+; This new interface intentionally does not expose the old Retrieve/Save API.
+; Start is its sole method (selector 0); old selector-2 callers need rebinding.
+abstraction ide.Amoeba {
+    capabilities { SELF E, ide.threads E, ide.nextNamespace }
+
+    main method Start() {
+    next_turn:
+        CALL CR6[ide.threads], #0
+        MCMP DR1, #0
+        BRANCHNE worker_failure
+        SWITCH CR15, CR6, #2
+        BRANCH next_turn
+
+    worker_failure:
+        ; Retain the service's nonzero DR1 status for diagnosis.
+        HARDFAULT "threads.runNext returned failure"
+    }
+}

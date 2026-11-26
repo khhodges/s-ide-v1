@@ -7,4 +7,6 @@ During the 2026-11-26 interface review, the owner specified that Amoeba only nee
 
 **Why:** The saved fixed ThreadA/B/C dependencies expose worker implementation details and constrain Amoeba to a particular application configuration.
 
-**How to apply:** Review a composable Amoeba loop rather than making Amoeba the worker registry or binding it to three specific workers. Keep worker configuration behind `threads`. The precise return/yield contract, instance-store binding, and cross-Namespace invocation remain to be reviewed. These statements authorize a design direction, not saved-artifact replacement, ISA changes, installation, or hardware operations.
+The owner subsequently specified that giving another Namespace its turn is a programming task using existing `SWITCH`, and requested a recast of Amoeba around this design.
+
+**How to apply:** Use a composable Amoeba loop rather than making Amoeba the worker registry or binding it to three specific workers. Keep worker configuration behind `threads`, and use existing `SWITCH` for Namespace handoff rather than proposing new machine mechanisms. Exact Thread-manager ABI and instance-store binding still need implementation decisions. The code-recast request does not authorize saved-artifact replacement, image activation, ISA changes, installation, or hardware operations.
