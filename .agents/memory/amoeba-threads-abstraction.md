@@ -52,7 +52,7 @@ explicitly confirmed.
 separate TurnState/TurnList framing.
 
 **How to apply:** Keep numeric selection distinct from the selected capability.
-Do not assume how Turn advances, wraps, or represents an empty list until reviewed.
+Use the advancement decision below; do not assume the empty-list convention.
 
 The owner approved advancing `Turn` to the next Thread entry, wrapping after the
 last, before executing CHANGE to the selected Thread.
@@ -60,5 +60,13 @@ last, before executing CHANGE to the selected Thread.
 **Why:** The next selection is recorded before the scheduling continuation is suspended.
 
 **How to apply:** Select using the current index, publish its wrapped successor,
-then CHANGE. The empty-list convention and worker return path remain separate
-review decisions.
+then CHANGE. The empty-list convention remains a separate review decision.
+
+The owner confirmed that workers explicitly CHANGE back to the Thread running
+Amoeba. The suspended runNext then resumes and RETURNs to Amoeba.
+
+**Why:** Cooperative Thread handoff must be explicit; worker RETURN does not
+switch Threads.
+
+**How to apply:** Retain that return behavior in the simplified design. The
+location and provisioning of each worker's return GT still need agreement.
