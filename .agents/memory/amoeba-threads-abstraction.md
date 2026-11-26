@@ -101,3 +101,11 @@ capability or runtime list-header read.
 **How to apply:** Keep runtime list mutation outside this initial design.
 Do not confuse build-time configuration of an instance with authorization to
 replace saved artifacts or adopt an image.
+
+The owner approved immediate successful return (`DR1 = 0`) for an empty worker
+list, without CHANGE.
+
+**Why:** Amoeba must be able to continue its other work when no workers are configured.
+
+**How to apply:** Keep this no-work case distinct from malformed state or invalid
+Thread authority; neither is permission to skip a runtime fault.
