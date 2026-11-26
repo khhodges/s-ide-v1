@@ -69,4 +69,13 @@ Amoeba. The suspended runNext then resumes and RETURNs to Amoeba.
 switch Threads.
 
 **How to apply:** Retain that return behavior in the simplified design. The
-location and provisioning of each worker's return GT still need agreement.
+provisioning of each worker's return GT still needs agreement.
+
+The owner approved storing each worker's return Thread GT in that worker's own
+C-list.
+
+**Why:** The worker can explicitly load its return authority and CHANGE back
+without a separate controller capability in the threads service.
+
+**How to apply:** Use the worker's own C-list for the return GT; do not reintroduce
+the previous service-level controller binding/check as an assumed requirement.
