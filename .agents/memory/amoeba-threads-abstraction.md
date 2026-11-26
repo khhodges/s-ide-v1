@@ -88,3 +88,20 @@ That authorizes the compiler/source conversion, not guessed destination
 reservations, implicit initialization, ISA changes or replacement of saved designs.
 Keep the broader reviewed Thread-instance preparation workflow distinct from
 successful compilation of portable source.
+
+## Approved Thread-self tuple notation
+
+The owner agreed on 2026-11-26 to `thread.self.Turn` in named DREAD/DWRITE
+operands. `thread.self` selects the originating Thread's tuple environment,
+not the currently executing abstraction's SELF. Its root Amoeba owns setup and
+initializes new tuple state once; ordinary accesses do not reset it.
+
+**Why:** The owner proposed this notation after reviewing Amoeba-owned setup
+and explicitly accepted the distinction between Thread identity and executable
+SELF, including the consequence that this denotes one Turn per Thread.
+
+**How to apply:** Resolve the symbolic reference against that Thread's tuple
+environment while retaining normal CR5 authority checks. Multiple independent
+instances on one Thread require explicit instance qualification; its precise
+syntax remains undecided. This design agreement does not by itself certify
+runtime provisioning or authorize saved-design replacement or hardware changes.
