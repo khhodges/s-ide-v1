@@ -43,3 +43,13 @@ the owner wants for this abstraction.
 before further implementation. This supersedes treating the provisioned
 four-capability profile as the desired final design. Tuple contents, cursor
 placement and yield behavior still require agreement; do not infer them.
+
+The owner clarified that `Turn` is a tuple returning a number: an index into
+CR6's C-list, whose selected entry holds the Thread GT. The CR6 reference was
+explicitly confirmed.
+
+**Why:** This is the owner's simpler selection model, replacing the proposed
+separate TurnState/TurnList framing.
+
+**How to apply:** Keep numeric selection distinct from the selected capability.
+Do not assume how Turn advances, wraps, or represents an empty list until reviewed.
