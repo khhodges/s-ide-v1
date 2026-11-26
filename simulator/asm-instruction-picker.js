@@ -655,16 +655,35 @@
         }
     }
 
-    function hidePicker() {
+    function hidePicker(restoreFocus) {
         if (pickerEl) pickerEl.style.display = 'none';
         selectedIndex = -1;
         // Return focus to the editor
-        if (activeEditorEl) activeEditorEl.focus();
+        if (restoreFocus !== false && activeEditorEl) activeEditorEl.focus();
     }
 
     function isPickerVisible() {
         return !!(pickerEl && pickerEl.style.display !== 'none');
     }
+
+    // Dismiss independently of editor attachment and current focus. Capture at
+    // window so background overlay handlers cannot consume Escape first.
+    window.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape' || !isPickerVisible()) return;
+        if (document.querySelector('dialog[open]')) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        hidePicker();
+    }, true);
+
+    function dismissOnOutsidePointer(e) {
+        if (!isPickerVisible() || pickerEl.contains(e.target)) return;
+        // Let the clicked control receive focus normally, including the editor.
+        hidePicker(false);
+    }
+    window.addEventListener('pointerdown', dismissOnOutsidePointer, true);
+    window.addEventListener('mousedown', dismissOnOutsidePointer, true);
+    window.addEventListener('click', dismissOnOutsidePointer, true);
 
     function caretIsInCapabilitiesBlock(textarea) {
         var beforeCaret = textarea.value.substring(0, textarea.selectionStart);
@@ -825,14 +844,6 @@
             // automatically on every blank line steals focus into its filter.
         });
 
-        // Dismiss on outside click (use document capture so we catch everything)
-        document.addEventListener('mousedown', function (e) {
-            if (!isPickerVisible()) return;
-            var picker = getOrCreatePicker();
-            if (!picker.contains(e.target) && e.target !== textarea) {
-                hidePicker();
-            }
-        }, true);
     }
 
     // ── Auto-attach on DOMContentLoaded ─────────────────────────────────────

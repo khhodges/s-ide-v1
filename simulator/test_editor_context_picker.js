@@ -76,8 +76,8 @@ check('instruction double click opens Instructions', window.AsmInstructionPicker
 const commentPos = editor.value.indexOf('; capabilities') + '; capabilities'.length;
 editor.setSelectionRange(commentPos, commentPos);
 editor.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-check('semicolon comment single click leaves Instructions open',
-    window.AsmInstructionPicker.isVisible());
+check('editor single click dismisses Instructions',
+    !window.AsmInstructionPicker.isVisible());
 editor.dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true }));
 check('semicolon comment double click closes Instructions', !window.AsmInstructionPicker.isVisible());
 check('semicolon comment click opens no C-List', clistShows === 1);
@@ -105,6 +105,46 @@ editor.dispatchEvent(new window.KeyboardEvent('keydown', {
 }));
 check('keyboard shortcut still opens Instructions',
     window.AsmInstructionPicker.isVisible());
+
+const outside = window.document.createElement('button');
+outside.textContent = 'Outside control';
+window.document.body.appendChild(outside);
+outside.focus();
+let backgroundEscapes = 0;
+window.document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+        backgroundEscapes++;
+        e.stopImmediatePropagation();
+    }
+}, true);
+outside.dispatchEvent(new window.KeyboardEvent('keydown', {
+    key: 'Escape', bubbles: true, cancelable: true,
+}));
+check('Escape dismisses when focus has left picker and editor',
+    !window.AsmInstructionPicker.isVisible());
+check('Escape restores editor focus', window.document.activeElement === editor);
+check('picker Escape does not dismiss a background overlay', backgroundEscapes === 0);
+
+for (const type of ['pointerdown', 'mousedown', 'click']) {
+    window.AsmInstructionPicker.show(editor);
+    window.document.querySelector('.asm-picker-header').dispatchEvent(
+        new window.MouseEvent(type, { bubbles: true }));
+    check(type + ' inside leaves picker open', window.AsmInstructionPicker.isVisible());
+    outside.focus();
+    outside.dispatchEvent(new window.MouseEvent(type, { bubbles: true }));
+    check(type + ' outside dismisses picker', !window.AsmInstructionPicker.isVisible());
+    check(type + ' outside preserves target focus', window.document.activeElement === outside);
+}
+
+window.AsmInstructionPicker.show(editor);
+editor.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true }));
+check('clicking the originating editor dismisses picker', !window.AsmInstructionPicker.isVisible());
+window.AsmInstructionPicker.show(editor);
+const original = editor.value;
+window.document.querySelector('.asm-picker-item').dispatchEvent(
+    new window.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+check('instruction selection still inserts and dismisses',
+    !window.AsmInstructionPicker.isVisible() && editor.value !== original);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);
