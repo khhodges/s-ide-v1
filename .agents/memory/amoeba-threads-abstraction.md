@@ -53,3 +53,12 @@ separate TurnState/TurnList framing.
 
 **How to apply:** Keep numeric selection distinct from the selected capability.
 Do not assume how Turn advances, wraps, or represents an empty list until reviewed.
+
+The owner approved advancing `Turn` to the next Thread entry, wrapping after the
+last, before executing CHANGE to the selected Thread.
+
+**Why:** The next selection is recorded before the scheduling continuation is suspended.
+
+**How to apply:** Select using the current index, publish its wrapped successor,
+then CHANGE. The empty-list convention and worker return path remain separate
+review decisions.
