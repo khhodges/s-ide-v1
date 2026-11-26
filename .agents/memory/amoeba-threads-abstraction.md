@@ -90,3 +90,14 @@ provisioning object.
 **How to apply:** Use explicitly allocated instance tuple storage, never an
 unreserved caller-memory scratch word. Exact tuple access and layout remain to
 be specified before implementation.
+
+The owner approved a worker list fixed when the instance is built: consecutive
+Thread GT rows with build-known first/last worker indices, excluding SELF and
+other capabilities.
+
+**Why:** Build-known bounds permit wrapping without a separate TurnListData
+capability or runtime list-header read.
+
+**How to apply:** Keep runtime list mutation outside this initial design.
+Do not confuse build-time configuration of an instance with authorization to
+replace saved artifacts or adopt an image.
