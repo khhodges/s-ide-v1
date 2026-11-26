@@ -9212,6 +9212,97 @@
         "signature": "b4b11e3dc62fd80b7ebcfd56c5c3d59dc3f30e603f38b37c2ec2f97f644aade7"
       },
       "identity_hash": "07c7e3dfeb54dcdeb56978496c4b81ba6ccc256f8fb698642f2bbe4378d4371f"
+    },
+    "766964d5a5cefa6ef7291e42adc9ef55aed157a704e4e179a6a87fb354b54133": {
+      "binary_hash": "766964d5a5cefa6ef7291e42adc9ef55aed157a704e4e179a6a87fb354b54133",
+      "dot_name": "ide.threads",
+      "issue_n": 1,
+      "abstraction": "ide.threads",
+      "filename": "ide.threads.1.210e6fb3.lump",
+      "compiled_at": 1795698060.262629,
+      "portable_binding": {
+        "calls": [],
+        "dependencies": [
+          {
+            "name": "SELF",
+            "rights": [
+              "E"
+            ],
+            "relocation_row": 0,
+            "symbolic_self": true
+          },
+          {
+            "name": "ide.Thread2",
+            "rights": [],
+            "relocation_row": 1,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.Thread3",
+            "rights": [],
+            "relocation_row": 2,
+            "symbolic_self": false
+          }
+        ],
+        "owner": "ide.threads",
+        "schema": "church.symbolic-lump-binding/v1"
+      },
+      "trust_origin": "trusted-home-ide",
+      "compiler_identity": "Trusted Home IDE compiler",
+      "compiler_version": "server-compile-v1",
+      "compiler_record": {
+        "binary_hash": "766964d5a5cefa6ef7291e42adc9ef55aed157a704e4e179a6a87fb354b54133",
+        "source_hash": "0b8058d6eb64f1ee88c66cc93be39f950092d04235289311fed652f343cf5924",
+        "language": "javascript",
+        "compiler_identity": "Trusted Home IDE compiler",
+        "compiler_version": "server-compile-v1",
+        "compact_compile_context": {
+          "compiler_sha256": "c84095750259c5d6ed8f0d6363e5ce0209c4af682587e9c42c8090ad02b1d0c0",
+          "inputs": {
+            "language": "auto",
+            "_resolved_call_api_authorities": {},
+            "_ide_hierarchy": {
+              "node": "ide",
+              "aliases": {
+                "Thread.2": "ide.Thread2",
+                "Thread.3": "ide.Thread3",
+                "ide.Thread.2": "ide.Thread2",
+                "ide.Thread.3": "ide.Thread3",
+                "Boot.Thread": "ide.BootThread"
+              },
+              "definitions": {}
+            }
+          },
+          "source_language": "javascript"
+        },
+        "hardfault_sites": [
+          {
+            "offset": 2,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "Tuple Turn is unbound: select and prepare its Thread instance",
+            "method": "runNext",
+            "sourceLine": 14
+          },
+          {
+            "offset": 12,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "Tuple Turn is unbound: select and prepare its Thread instance",
+            "method": "runNext",
+            "sourceLine": 25
+          },
+          {
+            "offset": 16,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "threads.runNext: invalid Turn tuple",
+            "method": "runNext",
+            "sourceLine": 31
+          }
+        ],
+        "signing_scheme": "church-compiler-hmac-sha256/v2",
+        "signing_key_id": "compiler-signing-secret/v1",
+        "signature": "3ea2f3ff5100137ae531b72986828b5240f1968ed1dee4edafb639ece086d512"
+      },
+      "identity_hash": "49c7b7d3882059965470414a55690c16227f8ffac938ef23d79ced6a104b4c5c"
     }
   }
 }
