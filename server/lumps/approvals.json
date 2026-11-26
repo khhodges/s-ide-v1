@@ -9125,6 +9125,93 @@
         "signature": "f3f559e7b2ec98c3a10314151abadf6f7efff6c52678eefaf73c443a92f82021"
       },
       "identity_hash": "07c7e3dfeb54dcdeb56978496c4b81ba6ccc256f8fb698642f2bbe4378d4371f"
+    },
+    "93d1882bd32bc194c875e06c9b0805d89d5437f40bfce547a9ff42e9c43bd5bc": {
+      "binary_hash": "93d1882bd32bc194c875e06c9b0805d89d5437f40bfce547a9ff42e9c43bd5bc",
+      "dot_name": "ide.Amoeba",
+      "issue_n": 1,
+      "abstraction": "ide.Amoeba",
+      "filename": "ide.Amoeba.1.8c30d67d.lump",
+      "compiled_at": 1795690731.5369327,
+      "portable_binding": {
+        "calls": [
+          {
+            "word_offset": 2,
+            "full_name": "ide.threads.runNext",
+            "row": 1,
+            "source_line": 16,
+            "condition": 14
+          }
+        ],
+        "dependencies": [
+          {
+            "name": "SELF",
+            "rights": [
+              "E"
+            ],
+            "relocation_row": 0,
+            "symbolic_self": true
+          },
+          {
+            "name": "ide.threads",
+            "rights": [
+              "E"
+            ],
+            "relocation_row": 1,
+            "symbolic_self": false
+          },
+          {
+            "name": "ide.Namespaces",
+            "rights": [],
+            "relocation_row": 2,
+            "symbolic_self": false
+          }
+        ],
+        "owner": "ide.Amoeba",
+        "schema": "church.symbolic-lump-binding/v1"
+      },
+      "trust_origin": "trusted-home-ide",
+      "compiler_identity": "Trusted Home IDE compiler",
+      "compiler_version": "server-compile-v1",
+      "compiler_record": {
+        "binary_hash": "93d1882bd32bc194c875e06c9b0805d89d5437f40bfce547a9ff42e9c43bd5bc",
+        "source_hash": "28ebdd160667406bddeb7ec30d32d37a2e03026d7f773fe3ffa42270a37275d8",
+        "language": "javascript",
+        "compiler_identity": "Trusted Home IDE compiler",
+        "compiler_version": "server-compile-v1",
+        "compact_compile_context": {
+          "compiler_sha256": "f7df26df654fd6f31324b216d0889c4860abac8239cc396d31b9ba4ffc27ec78",
+          "inputs": {
+            "language": "auto",
+            "_resolved_call_api_authorities": {},
+            "_ide_hierarchy": {
+              "node": "ide",
+              "aliases": {
+                "Thread.2": "ide.Thread2",
+                "Thread.3": "ide.Thread3",
+                "ide.Thread.2": "ide.Thread2",
+                "ide.Thread.3": "ide.Thread3",
+                "Boot.Thread": "ide.BootThread"
+              },
+              "definitions": {}
+            }
+          },
+          "source_language": "javascript"
+        },
+        "hardfault_sites": [
+          {
+            "offset": 7,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "threads.runNext returned failure",
+            "method": "Start",
+            "sourceLine": 24
+          }
+        ],
+        "signing_scheme": "church-compiler-hmac-sha256/v2",
+        "signing_key_id": "compiler-signing-secret/v1",
+        "signature": "b4b11e3dc62fd80b7ebcfd56c5c3d59dc3f30e603f38b37c2ec2f97f644aade7"
+      },
+      "identity_hash": "07c7e3dfeb54dcdeb56978496c4b81ba6ccc256f8fb698642f2bbe4378d4371f"
     }
   }
 }
