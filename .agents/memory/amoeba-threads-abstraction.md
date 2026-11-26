@@ -1,111 +1,64 @@
 ---
 name: Amoeba threads abstraction
-description: Owner's review direction for hiding worker configuration behind threads.runNext.
+description: Owner-approved tuple-based Thread turns, explicit yielding, and Amoeba identity boundaries.
 ---
 
-During the 2026-11-26 interface review, the owner specified that Amoeba only needs to connect to one abstraction called `threads`, abstracting workers of any number, through a method such as `runNext`. The owner also clarified that Amoeba can loop over other things, including another Namespace.
+## Amoeba composition and identity
 
-**Why:** The saved fixed ThreadA/B/C dependencies expose worker implementation details and constrain Amoeba to a particular application configuration.
+The owner specified that Amoeba connects to one abstraction named `threads`,
+hiding any worker count behind `runNext`. Amoeba can loop over other work,
+including giving another Namespace its turn using existing SWITCH.
 
-The owner subsequently specified that giving another Namespace its turn is a programming task using existing `SWITCH`, and requested a recast of Amoeba around this design.
+Any Amoeba recast must remain `ide.Amoeba` as a later saved revision, not a
+parallel abstraction with a different name.
 
-The owner requires the recast to remain the existing `ide.Amoeba` abstraction as a later saved version, replacing its current version rather than introducing a differently named abstraction.
+**Why:** Fixed ThreadA/B/C dependencies expose application configuration. The
+owner explicitly corrected the separate-name proposal: “not create a new name,
+just a later version.”
 
-**Why:** The owner explicitly corrected the separate-candidate framing: “not create a new name, just a later version.”
+**How to apply:** Keep worker configuration behind threads and preserve immutable
+Amoeba history when an authorized save occurs. A saved revision is not approval
+to adopt it into a prepared image, activate hardware or change ISA/RTL.
 
-**How to apply:** Preserve `ide.Amoeba` as the canonical name and preserve older immutable history through the normal revision-save path. Do not invent a parallel dispatcher abstraction. Distinguish advancing the saved abstraction from adopting that revision into an already prepared image or activating hardware.
+## Simplified Thread-tuple design
 
-**How to apply:** Use a composable Amoeba loop rather than making Amoeba the worker registry or binding it to three specific workers. Keep worker configuration behind `threads`, and use existing `SWITCH` for Namespace handoff rather than proposing new machine mechanisms. Exact Thread-manager ABI and instance-store binding still need implementation decisions. The later-version instruction supersedes the earlier candidate-only framing for the saved abstraction; it does not authorize image activation, ISA changes, installation, or hardware operations.
+During the capability-by-capability review on 2026-11-26, the owner rejected the
+four-binding controller/state/separate-list design as too complex. Their
+replacement direction was: “instead CR6 shhould be a lst of threads using thread
+tuples.” They explicitly confirmed CR6 means its C-list.
 
-For the initial isolated cooperative-ring profile, use a single local controller
-with compile-time instance-name binding and separately reserved private list and
-cursor objects. Treat it as a provisioned profile, not delivery of general
-Amoeba named-instance initialization or Retrieve/Save.
+The owner approved these rules:
 
-**Why:** Native scheduling can be qualified without reserving an unowned caller
-heap area or claiming an operational initializer that has not been implemented.
-The authorized evidence uses disposable initialized Threads; it does not
-authorize replacing saved Amoeba or adopting a Namespace image.
+- Worker GTs occupy consecutive build-fixed rows of the service's own C-list;
+  SELF and other capabilities are outside the worker range.
+- `Turn` is an instance-owned named data tuple returning a numeric C-list index,
+  not a GT and not a separate TurnState object.
+- Select using the current Turn, publish its wrapped successor, then CHANGE.
+- Each worker explicitly CHANGEs back to the Thread running Amoeba, using a
+  return Thread GT in the worker's own C-list. The suspended runNext resumes and
+  RETURNs to Amoeba; worker RETURN does not switch Threads.
+- An empty worker list immediately returns success, DR1 = 0, without CHANGE.
+- The service does not need the former controller capability or identity check.
 
-**How to apply:** Preserve this distinction when integrating the service:
-explicit initialization and adoption need their own review. Do not turn fixture
-provisioning into a production fallback or grant workers the private state.
+**Why:** The owner wants ordinary tuple-based selection without separate
+controller, cursor-object, list-object and header-read provisioning machinery.
+Recording the successor before CHANGE preserves the next selection while the
+service is suspended.
 
-## Simplification requested during capability review
+**How to apply:** Treat this as superseding the earlier four-capability profile.
+Reserve actual instance tuple storage explicitly; never borrow an unowned caller
+scratch word. Distinct instances on one Thread need distinct tuple allocations.
+Keep malformed state and invalid authority as faults, not successful empty work.
+Do not add runtime list mutation, implicit preemption or automatic worker return.
 
-The owner rejected the controller/state/separate-list design as too complex:
-“instead CR6 shhould be a lst of threads using thread tuples.”
+## Evidence and adoption boundary
 
-**Why:** The separate provisioning objects expose more scheduling machinery than
-the owner wants for this abstraction.
+Disposable initialized Thread fixtures qualify native scheduling, not an
+operational Mint/Amoeba initializer or general Retrieve/Save service.
 
-**How to apply:** Review a CR6 C-list-based Thread-tuple design with the owner
-before further implementation. This supersedes treating the provisioned
-four-capability profile as the desired final design. Tuple contents, cursor
-placement and yield behavior still require agreement; do not infer them.
+**Why:** Initializing test memory is not delivery of production allocation,
+binding, save or adoption.
 
-The owner clarified that `Turn` is a tuple returning a number: an index into
-CR6's C-list, whose selected entry holds the Thread GT. The CR6 reference was
-explicitly confirmed.
-
-**Why:** This is the owner's simpler selection model, replacing the proposed
-separate TurnState/TurnList framing.
-
-**How to apply:** Keep numeric selection distinct from the selected capability.
-Use the advancement decision below; do not assume the empty-list convention.
-
-The owner approved advancing `Turn` to the next Thread entry, wrapping after the
-last, before executing CHANGE to the selected Thread.
-
-**Why:** The next selection is recorded before the scheduling continuation is suspended.
-
-**How to apply:** Select using the current index, publish its wrapped successor,
-then CHANGE. The empty-list convention remains a separate review decision.
-
-The owner confirmed that workers explicitly CHANGE back to the Thread running
-Amoeba. The suspended runNext then resumes and RETURNs to Amoeba.
-
-**Why:** Cooperative Thread handoff must be explicit; worker RETURN does not
-switch Threads.
-
-**How to apply:** Retain that return behavior in the simplified design. The
-provisioning of each worker's return GT still needs agreement.
-
-The owner approved storing each worker's return Thread GT in that worker's own
-C-list.
-
-**Why:** The worker can explicitly load its return authority and CHANGE back
-without a separate controller capability in the threads service.
-
-**How to apply:** Use the worker's own C-list for the return GT; do not reintroduce
-the previous service-level controller binding/check as an assumed requirement.
-
-The owner approved `Turn` as a named data tuple owned by the threads instance,
-retaining its numeric index between calls rather than using a separate TurnState
-object.
-
-**Why:** Selection state belongs in the tuple model instead of an additional
-provisioning object.
-
-**How to apply:** Use explicitly allocated instance tuple storage, never an
-unreserved caller-memory scratch word. Exact tuple access and layout remain to
-be specified before implementation.
-
-The owner approved a worker list fixed when the instance is built: consecutive
-Thread GT rows with build-known first/last worker indices, excluding SELF and
-other capabilities.
-
-**Why:** Build-known bounds permit wrapping without a separate TurnListData
-capability or runtime list-header read.
-
-**How to apply:** Keep runtime list mutation outside this initial design.
-Do not confuse build-time configuration of an instance with authorization to
-replace saved artifacts or adopt an image.
-
-The owner approved immediate successful return (`DR1 = 0`) for an empty worker
-list, without CHANGE.
-
-**Why:** Amoeba must be able to continue its other work when no workers are configured.
-
-**How to apply:** Keep this no-work case distinct from malformed state or invalid
-Thread authority; neither is permission to skip a runtime fault.
+**How to apply:** Keep native source/test changes distinct from saved-artifact
+replacement, live Namespace bindings, prepared-image adoption, ISA/RTL changes
+and hardware operations. Those require their own authorization and evidence.

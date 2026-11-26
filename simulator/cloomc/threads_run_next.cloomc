@@ -1,51 +1,29 @@
-; Isolated native candidate. Private provisioning ABI:
-; docs/threads-run-next-candidate.md. No heap reservation or host scheduler.
+; Native tuple profile. threads_run_next_profile.js binds the worker rows and
+; reserves the named Turn tuple in the owner's CR5 data-tuple area at build time.
+; Default profile: three workers, Turn at offset zero. No live provisioning.
 abstraction ide.threads {
 capabilities {
-    SELF E, ide.Controller.Thread, ide.TurnState RW, ide.TurnList L, ide.TurnListData R
+    SELF E, ide.Worker0.Thread, ide.Worker1.Thread, ide.Worker2.Thread
 }
 method runNext() {
-    LOAD CR7, CR6, #1
-    TPERM CR7, EXACT, CR12
-    BRANCHNE bad_state
-    LOAD CR7, CR6, #2
-    LOAD CR8, CR6, #3
-    LOAD CR9, CR6, #4
-    DREAD DR2, CR9, #0
-    SHR DR3, DR2, #27
-    MCMP DR3, #31
-    BRANCHNE bad_state
-    SHL DR3, DR2, #22
-    SHR DR3, DR3, #30
-    MCMP DR3, #0
-    BRANCHNE bad_state
-    SHL DR2, DR2, #24
-    SHR DR2, DR2, #24
-    MCMP DR2, #0
-    BRANCHEQ bad_state
-    ISUB DR2, DR2, #1
-    DREAD DR3, CR7, #1
-    MCMP DR2, #0
-    BRANCHNE nonempty
-    MCMP DR3, #0
-    BRANCHNE bad_state
-    BRANCH completed
-nonempty:
-    MCMP DR3, DR2
-    BRANCHHS bad_state
+    ; @turn-selection: build-fixed rows; no runtime list object or header read.
+    DREAD DR3, CR5, #0
+    MCMP DR3, #1
+    BRANCHLO bad_turn
+    MCMP DR3, #3
+    BRANCHHI bad_turn
+    LOAD CR1, CR6, DR3
     IADD DR4, DR3, #1
-    LOAD CR1, CR8, DR4
-    IADD DR5, DR3, #1
-    MCMP DR5, DR2
-    BRANCHLO publish_cursor
-    IADD DR5, DR0, #0
-publish_cursor:
-    DWRITE DR5, CR7, #1
+    MCMP DR4, #3
+    BRANCHLS publish_turn
+    IADD DR4, DR0, #1
+publish_turn:
+    DWRITE DR4, CR5, #0
     CHANGE CR1
 completed:
     IADD DR1, DR0, #0
     RETURNAL #0
-bad_state:
-    HARDFAULT "threads.runNext: invalid controller or private state"
+bad_turn:
+    HARDFAULT "threads.runNext: invalid Turn tuple"
 }
 }

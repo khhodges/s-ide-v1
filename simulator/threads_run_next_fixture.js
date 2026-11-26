@@ -6,6 +6,7 @@ const Compiler = require('./cloomc_compiler');
 const Builder = require('./lump_builder');
 const Simulator = require('./simulator');
 const Thread = require('./thread_design');
+const {profile} = require('./threads_run_next_profile');
 
 const source = fs.readFileSync(__dirname + '/cloomc/threads_run_next.cloomc', 'utf8');
 function compile(text, options = {}) {
@@ -46,7 +47,8 @@ method Run() {
 }
 }`;
 
-// Each plan gets a controller, private code bindings, state and immutable list.
+// Each plan reserves Turn in its controller's data-tuple heap and puts worker
+// GTs directly in the service C-list. No separate state/list/controller binding.
 // Slots are explicit test input, not runtime dispatch constants.
 function fixture(plans = [{controller:50, workers:[51,52,53]}]) {
     const sim = new Simulator();
@@ -80,12 +82,26 @@ function fixture(plans = [{controller:50, workers:[51,52,53]}]) {
         return t;
     }
     for (const plan of plans) {
-        const service = program(candidate);
-        const controllerSource = plan.peer === undefined ? callerSource : callerSource
+        const order = plan.order || plan.workers.map((_,i)=>i);
+        const config = profile({
+            threadNames:order.map((_,i)=>`ide.Worker${i}.Thread`),
+            turnOffset:plan.turnOffset ?? 0,
+        });
+        const service = program(compile(config.source));
+        const secondConfig = plan.secondOrder === undefined ? null : profile({
+            threadNames:plan.secondOrder.map((_,i)=>`ide.Worker${i}.Thread`),
+            turnOffset:plan.secondTurnOffset,
+        });
+        const secondService = secondConfig ? program(compile(secondConfig.source)) : null;
+        let controllerSource = plan.peer === undefined ? callerSource : callerSource
             .replace('ide.threads E }','ide.threads E, ide.Peer.Thread }')
             .replace('    BRANCH loop','    LOAD CR2, CR6, #2\n    CHANGE CR2\n    BRANCH loop');
+        assert(!(secondService && plan.peer !== undefined), 'fixture profiles are separate');
+        if (secondService) controllerSource = controllerSource
+            .replace('ide.threads E }','ide.threads E, ide.OtherThreads E }')
+            .replace('    IADD DR10','    CALL CR6[ide.OtherThreads], #0\n    IADD DR10');
         const caller = program(compile(controllerSource, {callApiAuthorities:{
-            'ide.threads':{embedded:true,api:candidate.api},
+            'ide.threads':{embedded:true,api:service.compiled.api},
         }}));
         const helper = program(compile(helperSource));
         bind(helper, []);
@@ -96,25 +112,13 @@ function fixture(plans = [{controller:50, workers:[51,52,53]}]) {
                 gt(plan.modes?.[i] === 'intrude' ? service.slot : helper.slot,'E')]);
             return thread(slot, code);
         });
-        const stateWords = Array(64).fill(0);
-        stateWords[0] = sim.packLumpHeader(0,0,1,0);
-        stateWords[1] = plan.cursor || 0;
-        const state = object(stateWords);
-        bind(state, []);
-        const participantSlots = (plan.order || workers.map((_,i)=>i))
+        const participantSlots = order
             .map(i => workers[i].slot);
-        const cc = participantSlots.length + 1;
-        assert(cc <= 255);
-        let size = 64;
-        while (size < cc + 1) size *= 2;
-        const listWords = Array(size).fill(0);
-        listWords[0] = sim.packLumpHeader(Math.log2(size)-6,0,cc,0);
-        const list = object(listWords);
-        bind(list, participantSlots.map(slot => gt(slot)));
-        bind(service, [gt(controller.slot),gt(state.slot,'RW'),
-            gt(list.slot,'L'),gt(list.slot,'R')]);
-        bind(caller, [gt(service.slot,'E'), ...(plan.peer === undefined ? [] : [gt(plan.peer)])]);
-        instances.push({service,caller,helper,controller,workers,state,list});
+        bind(service, participantSlots.map(slot => gt(slot)));
+        if (secondService) bind(secondService,plan.secondOrder.map(i=>gt(workers[i].slot)));
+        bind(caller, [gt(service.slot,'E'), ...(plan.peer === undefined ? [] : [gt(plan.peer)]),
+            ...(secondService ? [gt(secondService.slot,'E')] : [])]);
+        instances.push({service,caller,helper,controller,workers,config,plan,secondService,secondConfig});
     }
     assert(new Set(objects.map(o => o.slot)).size === objects.length, 'unique fixture slots');
     sim.withNamespaceWrite('disposable threads.runNext provisioning', () => {
@@ -126,6 +130,20 @@ function fixture(plans = [{controller:50, workers:[51,52,53]}]) {
         }
     });
     const layout = Thread.layout(512,64);
+    // Explicit tuple allocation precedes execution. Markers reserve offsets 1/2;
+    // each profile owns its named slot, not arbitrary caller scratch storage.
+    for (const i of instances) {
+        const tuple = i.config.tuples.Turn;
+        assert(tuple.offset < layout.heapEnd-layout.heapStart+1, 'Turn fits reserved heap');
+        assert(![1,2].includes(tuple.offset), 'Turn must not alias private markers');
+        i.turnAddress = i.controller.base + layout.heapStart + tuple.offset;
+        if (i.secondConfig) {
+            const other = i.secondConfig.tuples.Turn;
+            assert(other.offset < layout.heapWords, 'second Turn fits reserved heap');
+            assert(![1,2,tuple.offset].includes(other.offset), 'Turn tuple reservations must be disjoint');
+            i.secondTurnAddress = i.controller.base + layout.heapStart + other.offset;
+        }
+    }
     for (const t of objects.filter(o => o.typ === 'thread')) {
         const p = t.entry, entryGT = gt(p.slot,'E');
         sim.memory[t.base] = sim.packLumpHeader(3,64,12,2);
@@ -138,6 +156,12 @@ function fixture(plans = [{controller:50, workers:[51,52,53]}]) {
         sim.memory[t.base+17] = sim._packProtectedIndicator(frame-2,1,{},0);
         // Private data marker outside the worker's one-word scratch area.
         sim.memory[t.base+layout.heapStart+1] = t.slot * 100;
+        sim.memory[t.base+layout.heapStart+2] = t.slot * 100 + 1;
+    }
+    for (const i of instances) {
+        sim.memory[i.turnAddress] = i.plan.turn ?? i.config.tuples.Turn.initial;
+        if (i.secondConfig)
+            sim.memory[i.secondTurnAddress] = i.secondConfig.tuples.Turn.initial;
     }
     // Start the first controller once. All later transfers must execute CHANGE.
     const first = instances[0].controller, p = first.entry;
@@ -148,6 +172,8 @@ function fixture(plans = [{controller:50, workers:[51,52,53]}]) {
     sim.cr = Array.from({length:16}, () => ({word0:0,word1:0,word2:0,word3:0,m:0}));
     const e = sim.readNSEntry(first.slot);
     sim.cr[12] = {word0:gt(first.slot),word1:e.word0_location,word2:e.word1_limit,word3:0,m:0};
+    sim.cr[5] = {word0:gt(first.slot,'RW'),word1:first.base+layout.heapStart,
+        word2:layout.heapWords-1,word3:0,m:0};
     sim._installLumpHeaderContext(sim.parseGT(gt(p.slot,'E')),p.slot,
         sim.readNSEntry(p.slot),sim.parseLumpHeader(p.words[0]));
     sim._currentThreadSlot = first.slot;

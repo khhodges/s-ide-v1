@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const {spawnSync} = require('node:child_process');
 const {candidate,compile,fixture} = require('./threads_run_next_fixture');
 const Guard = require('./symbolic-lump-guard');
+const {profile} = require('./threads_run_next_profile');
 let checks = 0;
 function test(name, fn) { fn(); checks++; console.log('PASS',name); }
 function healthy(f) { assert.deepEqual(f.sim.faultLog,[]); }
@@ -13,12 +14,8 @@ function turns(f, n, controller = f.instances[0].controller.slot) {
     healthy(f);
 }
 function listRow(f, i = 0, row = 1) {
-    const l = f.instances[i].list;
+    const l = f.instances[i].service;
     return l.base + l.words.length - (l.words[0]&255) + row;
-}
-function serviceRow(f, row, i = 0) {
-    const p = f.instances[i].service;
-    return p.base + p.words.length - candidate.lump.cc + row;
 }
 
 test('independent candidate embeds the exact sole public API and ordinary CHANGE', () => {
@@ -28,7 +25,8 @@ test('independent candidate embeds the exact sole public API and ordinary CHANGE
     const code = candidate.result.methods[0].code;
     assert.deepEqual(code.filter(w=>(w>>>27)===4),[0x27008000]);
     assert.deepEqual(candidate.result.capabilities.map(c=>c.rights),
-        [['E'],[],['R','W'],['L'],['R']]);
+        [['E'],[],[],[]]);
+    assert(!/ide\.(Controller|TurnState|TurnList)/.test(candidate.source));
     const embedded = Guard.validate(candidate.words).contract;
     assert.equal(embedded.owner,'ide.threads');
 });
@@ -39,13 +37,15 @@ for (const count of [0,1,2,3,7]) test(`${count} participants: idle/singleton/var
     const rounds = Math.max(6,count*3+1);
     turns(f,rounds);
     assert.equal(s.dr[1],0);
-    assert.equal(s.memory[f.instances[0].state.base+1],count ? rounds%count : 0);
+    assert.equal(s.memory[f.instances[0].turnAddress],count ? rounds%count+1 : 0);
     assert.deepEqual(f.handoffs.filter(e=>e.from===50).map(e=>e.to),
         Array.from({length:count ? rounds : 0},(_,i)=>slots[i%count]));
     for (const hop of f.handoffs) assert.equal(hop.word,
         hop.from===50 ? 0x27008000 : 0x27010000, 'canonical direct CHANGE only');
     for (const t of [f.instances[0].controller,...f.instances[0].workers])
         assert.equal(s.memory[t.base+f.layout.heapStart+1],t.slot*100,'private data marker');
+    for (const t of [f.instances[0].controller,...f.instances[0].workers])
+        assert.equal(s.memory[t.base+f.layout.heapStart+2],t.slot*100+1,'adjacent tuple marker');
     for (const t of f.instances[0].workers) {
         assert.equal(s.memory[t.base+f.layout.heapStart],7);
         const expected = Math.floor(rounds/count) + (slots.indexOf(t.slot)<rounds%count?1:0);
@@ -63,25 +63,25 @@ test('two local instances retain independent lists/cursors with native controlle
         Array.from({length:12},(_,i)=>[41,42][i%2]));
     assert.deepEqual(f.handoffs.filter(e=>e.from===60 && e.to!==40).map(e=>e.to),
         Array.from({length:11},(_,i)=>[61,62,63][i%3]));
-    assert.equal(f.sim.memory[f.instances[0].state.base+1],0);
-    assert.equal(f.sim.memory[f.instances[1].state.base+1],2);
-    assert.notEqual(f.instances[0].state.base,f.instances[1].state.base);
+    assert.equal(f.sim.memory[f.instances[0].turnAddress],1);
+    assert.equal(f.sim.memory[f.instances[1].turnAddress],3);
+    assert.notEqual(f.instances[0].turnAddress,f.instances[1].turnAddress);
     for (const instance of f.instances) {
-        const cc = candidate.lump.cc, p = instance.service;
-        assert.equal(f.sim.memory[p.base+p.words.length-cc+1],f.gt(instance.controller.slot));
+        const p = instance.service, cc = p.words[0]&255;
+        assert.equal(cc,instance.workers.length+1);
+        assert.equal(f.sim.memory[p.base+p.words.length-cc+1],f.gt(instance.workers[0].slot));
     }
     healthy(f);
 });
 
-test('full 255-row C-list uses native variable indexing at the supported geometry limit', () => {
-    // Repeated local GTs test the maximum list geometry without claiming 254
+test('full 32-row executable C-list uses native variable indexing at the compiler limit', () => {
+    // Repeated local GTs test the maximum list geometry without claiming 31
     // distinct Threads fit beside the fixture's code/Namespace objects.
-    const f=fixture([{controller:50,workers:[51],order:Array(254).fill(0)}]);
-    assert.equal(f.instances[0].list.words.length,256);
-    assert.equal(f.instances[0].list.words[0]&255,255);
-    turns(f,255);
-    assert.equal(f.sim.memory[f.instances[0].state.base+1],1);
-    assert.equal(f.handoffs.length,510);
+    const f=fixture([{controller:50,workers:[51],order:Array(31).fill(0)}]);
+    assert.equal(f.instances[0].service.words[0]&255,32);
+    turns(f,32);
+    assert.equal(f.sim.memory[f.instances[0].turnAddress],2);
+    assert.equal(f.handoffs.length,64);
 });
 
 test('worker nested RETURN stays on worker; suspended service and caller frames survive', () => {
@@ -134,16 +134,43 @@ test('worker RETURN through its root faults rather than yielding to controller',
     assert.equal(f.sim.memory[f.instances[0].controller.base+11],0);
 });
 
-test('a worker granted service E still cannot invoke another Thread instance', () => {
-    const f=fixture([{controller:50,workers:[51],modes:['intrude']}]),s=f.sim;
-    const state=f.instances[0].state;
-    f.run(null,500);
-    assert.equal(s._currentThreadSlot,51);
-    assert.equal(s.faultLog.length,1);
-    assert.equal(s.faultLog[0].type,'INVALID_OP');
-    assert.match(s.faultLog[0].rawDiagnosticReason,/authored HARDFAULT EXPLICIT_FAULT: threads.runNext: invalid controller/);
-    assert.deepEqual(f.handoffs.map(h=>[h.from,h.to]),[[50,51]]);
-    assert.equal(s.memory[state.base+1],0,'only outer singleton dispatch published its cursor');
+test('Turn tuple supports a nonzero explicitly reserved instance offset', () => {
+    const f=fixture([{controller:50,workers:[51,52],turnOffset:4}]);
+    turns(f,5);
+    assert.equal(f.sim.memory[f.instances[0].turnAddress],2);
+    assert.equal(f.sim.memory[f.instances[0].controller.base+f.layout.heapStart],0);
+});
+
+test('two instances on one Thread use disjoint Turn tuples and their own C-lists', () => {
+    const f=fixture([{controller:50,workers:[51,52,53],
+        secondOrder:[2,0],secondTurnOffset:4}]), i=f.instances[0];
+    turns(f,5);
+    assert.equal(f.sim.memory[i.turnAddress],3);
+    assert.equal(f.sim.memory[i.secondTurnAddress],2);
+    assert.deepEqual(f.handoffs.filter(h=>h.from===50).map(h=>h.to),
+        Array.from({length:5},(_,n)=>[[51,52,53][n%3],[53,51][n%2]]).flat());
+    assert.equal(f.sim.memory[i.controller.base+f.layout.heapStart+1],5000);
+    assert.equal(f.sim.memory[i.controller.base+f.layout.heapStart+2],5001);
+    assert.throws(()=>fixture([{controller:50,workers:[51],secondOrder:[0],secondTurnOffset:0}]),
+        /reservations must be disjoint/);
+});
+
+test('build-time tuple and C-list geometry rejects invalid profiles', () => {
+    for (const turnOffset of [-1,1024,1.5,NaN])
+        assert.throws(()=>profile({threadNames:[],turnOffset}),/Turn tuple offset/);
+    for (const threadNames of [null,['bad name'],['ide.A','ide.A'],Array.from({length:32},(_,i)=>`ide.W${i}`)])
+        assert.throws(()=>profile({threadNames}));
+    const generated=compile(profile({threadNames:['ide.Worker0.Thread','ide.Worker1.Thread','ide.Worker2.Thread']}).source);
+    assert.deepEqual(generated.result.methods[0].code,candidate.result.methods[0].code);
+});
+
+test('empty profile returns success without reading or writing Turn', () => {
+    const f=fixture([{controller:50,workers:[],turn:0xffffffff}]);
+    f.sim.cr[5]={word0:0,word1:0,word2:0,word3:0,m:0};
+    turns(f,3);
+    assert.equal(f.sim.memory[f.instances[0].turnAddress],0xffffffff);
+    assert.deepEqual(f.handoffs,[]);
+    assert(!f.instances[0].service.compiled.result.methods[0].code.some(w=>w>>>27===4));
 });
 
 // Capture actual native fault evidence, then assert exact codes, not broad regexes.
@@ -166,37 +193,27 @@ fault('NULL participant faults natively',f=>f.sim.memory[listRow(f)]=0,
     'NULL_CAP',/LOAD/);
 fault('stale participant faults natively',f=>f.sim.memory[listRow(f)]=f.gt(51,'',1),
     'VERSION',/CHANGE Thread GT: gt_seq mismatch/);
-fault('wrong-type participant faults natively',f=>f.sim.memory[listRow(f)]=f.gt(f.instances[0].state.slot),
+fault('wrong-type participant faults natively',f=>f.sim.memory[listRow(f)]=f.gt(f.instances[0].helper.slot),
     'BOUNDS',/not a valid Thread descriptor/);
 fault('permission-bearing participant faults natively',f=>f.sim.memory[listRow(f)]=f.gt(51,'E'),
     'PERM',/no permissions/);
-fault('wrong controller cannot access state',f=>f.sim.memory[serviceRow(f,1)]=f.gt(51),
-    'INVALID_OP',/authored HARDFAULT EXPLICIT_FAULT: threads.runNext: invalid controller or private state/);
-fault('stale controller cannot access state',f=>f.sim.memory[serviceRow(f,1)]=f.gt(50,'',1),
-    'INVALID_OP',/authored HARDFAULT EXPLICIT_FAULT: threads.runNext: invalid controller or private state/);
-for (const cursor of [1,0xffffffff]) fault(`malformed cursor ${cursor} faults`,
-    f=>f.sim.memory[f.instances[0].state.base+1]=cursor,
-    'INVALID_OP',/authored HARDFAULT EXPLICIT_FAULT: threads.runNext: invalid controller or private state/);
-fault('empty list requires zero cursor',f=>f.sim.memory[f.instances[0].state.base+1]=1,
-    'INVALID_OP',/authored HARDFAULT EXPLICIT_FAULT: threads.runNext: invalid controller or private state/,[{controller:50,workers:[]}]);
-fault('configuration with no SELF row faults',f=>{
-    const l=f.instances[0].list; f.sim.memory[l.base]&=~255;
-},'INVALID_OP',/authored HARDFAULT EXPLICIT_FAULT: threads.runNext: invalid controller or private state/);
-fault('configuration with wrong object type faults',f=>{
-    const l=f.instances[0].list; f.sim.memory[l.base]|=256;
-},'INVALID_OP',/authored HARDFAULT EXPLICIT_FAULT: threads.runNext: invalid controller or private state/);
-fault('configuration with invalid header tag faults',f=>{
-    const l=f.instances[0].list; f.sim.memory[l.base]&=0x07ffffff;
-},'INVALID_OP',/authored HARDFAULT EXPLICIT_FAULT: threads.runNext: invalid controller or private state/);
-fault('stale private state authority faults without retry',f=>
-    f.sim.memory[serviceRow(f,2)]=f.gt(f.instances[0].state.slot,'RW',1),
-    'VERSION',/DREAD: CR7: gt_seq mismatch/);
-fault('configuration without capability-load authority faults',f=>
-    f.sim.memory[serviceRow(f,3)]=f.gt(f.instances[0].list.slot,'R'),
-    'PERMISSION',/LOAD CR8 lump-hdr: CR8 L-read @\d+: lacks L permission/);
-fault('missing state write permission is not idle',f=>
-    f.sim.memory[serviceRow(f,2)]=f.gt(f.instances[0].state.slot,'R'),
-    'PERMISSION',/DWRITE: CR7: lacks W permission/);
+for (const turn of [0,2,0xffffffff]) fault(`malformed Turn ${turn} faults`,
+    f=>f.sim.memory[f.instances[0].turnAddress]=turn,
+    'INVALID_OP',/authored HARDFAULT EXPLICIT_FAULT: threads.runNext: invalid Turn tuple/);
+fault('missing Turn data authority faults rather than reporting idle',f=>
+    f.sim.cr[5].word0=0,'NULL_CAP',/DREAD: CR5 is NULL/);
+fault('stale Turn data authority faults without retry',f=>
+    f.sim.cr[5].word0=f.gt(50,'RW',1),'VERSION',/DREAD: CR5: gt_seq mismatch/);
+fault('Turn without read authority faults',f=>
+    f.sim.cr[5].word0=f.gt(50,'W'),'PERMISSION',/DREAD: CR5: lacks R permission/);
+fault('Turn without write authority faults',f=>
+    f.sim.cr[5].word0=f.gt(50,'R'),'PERMISSION',/DWRITE: CR5: lacks W permission/);
+test('out-of-heap tuple reservations fail before execution', () => {
+    assert.throws(()=>fixture([{controller:50,workers:[51],turnOffset:500}]),
+        /Turn fits reserved heap/);
+    assert.throws(()=>fixture([{controller:50,workers:[51],turnOffset:1}]),
+        /must not alias private markers/);
+});
 fault('invalid incoming protected continuation faults',f=>
     f.sim.memory[f.instances[0].workers[0].base+17]=0,
     'BOUNDS',/invalid CHURCH frame/);
@@ -207,7 +224,7 @@ test('fault after cursor publication is terminal and does not undo or retry the 
     f.run(null,1000);
     assert.equal(s.faultLog.length,1);
     assert.equal(s.faultLog[0].type,'VERSION');
-    assert.equal(s.memory[f.instances[0].state.base+1],1);
+    assert.equal(s.memory[f.instances[0].turnAddress],2);
     assert.equal(s._currentThreadSlot,50);
     assert.equal(s.dr[10],0);
     assert.deepEqual(f.handoffs,[]);
@@ -242,7 +259,7 @@ target=dict(name=api["name"],slot=payload["target"],seq=0,rights=["E"],methods=a
 local,report=bind(w,embedded(w),dict(name="ide.ForwardCaller",slot=payload["owner"],seq=0,rights=["E"]),[target])
 assert report["status"]=="bound",report
 json.dump(dict(words=local,report=report),sys.stdout)
-`],{input:JSON.stringify({caller:portable.words,candidate:candidate.words,
+`],{input:JSON.stringify({caller:portable.words,candidate:i.service.compiled.words,
         target:i.service.slot,owner:i.caller.slot}),
         encoding:'utf8',cwd:require('node:path').join(__dirname,'..')});
     assert.equal(response.status,0,response.stderr);
