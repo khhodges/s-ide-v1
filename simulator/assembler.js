@@ -520,8 +520,8 @@ class ChurchAssembler {
     // Returns { slot, key } so callers can retain the canonical spelling used
     // by the source maps.  The old _resolveNSName API below still returns only
     // the numeric value for existing register/immediate callers.
-    // Legacy symbolic placeholder helpers remain for inspecting saved artifacts.
-    // New compilations must reject unresolved CALLs rather than emit these words.
+    // Portable symbolic sites retain the exact method name for destination
+    // binding. Their conditional fault words never guess an executable CALL.
     static get SYMBOLIC_CALL_PLACEHOLDER() { return 0xF7000000; }
     _declaredRowFor(name) {
         for (const map of [this._capBlockSlots, this._localClistSlots]) {
@@ -565,7 +565,8 @@ class ChurchAssembler {
             methodName = token.slice(split + 1);
         }
         if (methodName !== undefined) {
-            const found = this._methodEntryFor(this._methodConventionsFor(objectName), methodName);
+            const conventions = this._methodConventionsFor(objectName);
+            const found = this._methodEntryFor(conventions, methodName);
             const entry = found && found.entry;
             const index = typeof entry === 'object' && entry ? entry.index : entry;
             if (found && Number.isInteger(index) && index >= 0 && index <= 126 &&
@@ -574,6 +575,18 @@ class ChurchAssembler {
                 // one-based method selector. Never default to direct entry.
                 return ((2 << 27) | ((cond & 15) << 23) | (8 << 15) |
                     ((index + 1) << 5) | row) >>> 0;
+            }
+            if (!conventions) {
+                this._symbolicCalls.push({
+                    word_offset: addr, full_name: fullName, row,
+                    source_line: lineNum, condition: cond,
+                });
+                this.warnings.push({
+                    line: lineNum, code: 'CALL_BINDING_DEFERRED',
+                    ...this._tokenCols(this._currentLineText, token),
+                    message: `CALL ${fullName} is unresolved until binding. No method selector was guessed; using this reference before resolution HardFaults.`,
+                });
+                return ChurchAssembler.symbolicCallPlaceholder(cond);
             }
         }
         this.errors.push({ line: lineNum, ...this._tokenCols(this._currentLineText, token),
@@ -2146,11 +2159,9 @@ class ChurchAssembler {
                                     message: `"${methodToken}" is not a known method of ${resolved.key}. Known methods: ${known}.`
                                 });
                             } else {
-                                this.errors.push({
-                                    line: lineNum,
-                                    ...this._tokenCols(this._currentLineText, methodToken),
-                                    message: `No method conventions for "${resolved.key}"; cannot resolve method "${methodToken}".`
-                                });
+                                const deferred = this._symbolicCallSite(
+                                    ['CALL', resolved.key, methodToken], lineNum, addr, cond);
+                                if (deferred !== null) return deferred;
                             }
                         }
                     }

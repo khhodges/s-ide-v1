@@ -1,28 +1,30 @@
 ---
 name: Compile CALL API authority
-description: Unencodable CALLs are compile errors; never substitute WORD placeholders or guess a selector.
+description: Explicit future named methods defer to binding; never guess selectors or grant authority.
 ---
 
-An unresolved CALL that cannot be encoded as a real CALL is a compile error.
-Do not emit a successful candidate containing a WORD placeholder and do not
-present symbolic metadata as an encoded instruction.
+An explicit named method such as `CALL ide.threads.runNext` may compile before
+its target API exists. Preserve an integrity-covered symbolic relocation and
+report it as unresolved until binding, never as an already encoded CALL.
 
-**Why:** On 2026-10-28 the user explicitly corrected the earlier deferred-binding
-policy: “Then the case must be flaged as a compile error ! That is the correct
-compiler action.” This supersedes the previous allowance for unresolved CALL
-placeholders in newly compiled artifacts.
+**Why:** On 2026-11-26 the owner explicitly requested compiler support for future
+method dependencies, stating that binding should catch resolution errors. This
+supersedes the 2026-10-28 rule rejecting all newly compiled unresolved CALLs.
 
-**How to apply:** Report the source line and unresolved target, return no
-successful candidate, and never guess selector zero or a method name. Preserve
-existing saved artifacts and their inspection/binding support; this rule does
-not authorize rewriting historical binaries or changing runtime permissions.
+**How to apply:** Unknown method APIs produce a deferred-binding warning.
+Retain the full method name, row, condition and source line, using the existing
+conditional fault representation until explicit binding creates a local
+derivative. Known invalid/private methods and malformed or methodless calls
+remain errors. Never guess a selector, silently omit the call, rewrite
+historical portable bytes, or grant authority. Only an actual unresolved
+execution-time reference faults; unrelated execution stays permitted.
 
 Named-method syntax such as `CALL ide.CapabilityTest, Run` remains valid.
 Attempt method resolution before declaring a CALL unencodable.
 
 **Why:** The user corrected the blanket rejection of named CALLs: specifying
-an explicit method must be able to resolve to a real numeric CALL. The new
-compile-error policy concerns unresolved operands, not the use of PetNames in source.
+an explicit method must resolve to a real numeric CALL when its API is available.
+The future-dependency policy above applies when that API is unavailable.
 
 **How to apply:** Resolve the declared row and method from the selected target's
 API; absent browser API knowledge must not prevent the server authority lookup.
@@ -84,7 +86,7 @@ Its presence alone must not block loading or starting execution.
 gate. Unused unresolved references are valid.
 
 **How to apply:** Preserve historical unresolved references during binding
-and load; new unencodable CALLs fail compilation under the rule above. Fault on actual execution-time reference, never guess a
+and load; new explicit future-method references follow the deferred-binding rule above. Fault on actual execution-time reference, never guess a
 target or silently rebind from Run, Step or Walk.
 
 Missing/nonresident named LUMPs must not impose an all-resident precondition

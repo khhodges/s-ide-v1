@@ -32,11 +32,11 @@ function artifact(src) {
     return { r, api, words: embedSelfDefinition(L.words, api, src, 2, r.language) };
 }
 
-// 1. New unresolved CALLs fail; historical artifacts remain inspectable.
-for (const src of [NATIVE, ASM]) {
-    const r = new CLOOMCCompiler().compile(src, []);
-    assert(r.errors.some(e => /Cannot encode CALL.*unresolved/.test(e.message)));
-}
+// 1. Explicit future methods compile; bare historical calls stay invalid.
+const forward = new CLOOMCCompiler().compile(NATIVE, []);
+assert.deepStrictEqual(forward.errors, []);
+assert(forward.warnings.some(w => w.code === 'CALL_BINDING_DEFERRED'));
+assert(new CLOOMCCompiler().compile(ASM, []).errors.length);
 function savedArtifact(words) {
     const api = lumpDecodeContentFrameApi(words);
     return { words, api, capabilities: codec.expand(api, words).capabilities };
@@ -87,15 +87,15 @@ assert(!native.words.slice(1, 1 + ((native.words[0] >>> 10) & 8191))
     assert.throws(() => contract.validate(extra, hdr), /unknown field/);
 }
 
-// 3. Server worker rejects the same source rather than issuing new placeholders.
+// 3. Server worker preserves the same explicit symbolic references.
 {
     const out = spawnSync(process.execPath, [path.join(__dirname, '..', 'server', 'compile_worker.js')],
         { input: JSON.stringify({ source: NATIVE, language: 'javascript' }), encoding: 'utf8', timeout: 30000 });
     const res = JSON.parse(out.stdout);
     assert.strictEqual(out.status, 0, out.stderr);
-    assert.strictEqual(res.ok, false);
-    assert.match(res.error, /Cannot encode CALL.*unresolved/);
-    assert(!res.words, 'failed compilation cannot issue candidate bytes');
+    assert.strictEqual(res.ok, true, out.stdout);
+    assert(res.words, 'portable candidate bytes are returned');
+    assert(res.warnings.some(w => /unresolved until binding/.test(w.message)));
 }
 
 // 4. Runtime: unused unresolved site does not fault; executed one HardFaults
@@ -162,18 +162,20 @@ function run(words, steps) {
     }
 }
 
-// 4c. Named calls without method evidence fail; numeric CR calls stay valid.
+// 4c. Named calls defer without guessing; numeric CR calls stay valid.
 {
     const src = 'abstraction ide.Probe {\ncapabilities {\n SELF E,\n ide.Target E\n}\nmethod Run() {\n' +
         'CALL ide.Target, Run\nLOAD CR3, ide.Target\nCALL ide.Target.Run\nCALLNE ide.Target, Stop\nCALL CR3, 2\nRETURN\n}\n}';
     const r = new CLOOMCCompiler().compile(src, []);
-    assert(r.errors.some(e => /Cannot encode CALL.*unresolved/.test(e.message)));
+    assert.deepStrictEqual(r.errors, []);
+    assert.strictEqual(r.methods[0].symbolicCalls.length, 3);
     const numeric = new ChurchAssembler().assemble('CALL CR3, 2');
     assert.deepStrictEqual(numeric.errors, []);
     assert.strictEqual(numeric.words[0] >>> 27, 2, 'numeric CR CALL keeps real CALL encoding');
     const nat = new CLOOMCCompiler().compile('abstraction ide.Probe {\n capabilities {\n  SELF E\n  ide.Target E\n }\n' +
         ' method Run() {\n  CALL ide.Target, Run\n }\n}', []);
-    assert(nat.errors.some(e => /Cannot encode CALL.*unresolved/.test(e.message)));
+    assert.deepStrictEqual(nat.errors, []);
+    assert.strictEqual(nat.methods[0].symbolicCalls.length, 1);
 }
 
 // 4d. Browser save guard: canonical zero/SELF accepted from exact bytes;

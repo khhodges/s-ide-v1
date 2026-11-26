@@ -467,7 +467,7 @@ class CLOOMCCompiler {
                     String(token || petName).length,
                 petname: petName,
                 code: 'CALL_API_UNAVAILABLE',
-                message: `Cannot verify CALL target "${petName}": the exact selected LUMP API is unavailable.`
+                message: `Cannot verify CALL target "${petName}": the exact selected LUMP API is unavailable. Named method references remain unresolved until binding; no method selector is guessed.`
             });
         };
         const inspect = (line, petName, methodToken, sourceToken) => {
@@ -632,6 +632,21 @@ class CLOOMCCompiler {
                 !/not a known method|Unknown method|No method conventions/i.test(
                     String(error && error.message || error))
             ).concat(callApiDiagnostics.errors);
+        }
+        // Native statement assemblers retain relocation sites, but their local
+        // diagnostics are not the frontend's result. Surface deferred calls
+        // consistently through every public compile entry point.
+        for (const method of result.methods || []) {
+            for (const call of method.symbolicCalls || []) {
+                result.warnings ||= [];
+                if (!result.warnings.some(w => w.code === 'CALL_BINDING_DEFERRED' &&
+                        w.line === call.source_line)) {
+                    result.warnings.push({
+                        line: call.source_line, code: 'CALL_BINDING_DEFERRED',
+                        message: `CALL ${call.full_name} is unresolved until binding. No method selector was guessed; using this reference before resolution HardFaults.`,
+                    });
+                }
+            }
         }
         // The PetName frontend allocates its rows directly (already offset by
         // one), unlike the other generated frontends which finalize via _buildROM.

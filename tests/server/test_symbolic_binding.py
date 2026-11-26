@@ -99,16 +99,19 @@ def historical_words():
     return json.loads(proc.stdout)
 
 
-def test_real_compiler_rejects_unresolved_calls():
+def test_real_compiler_retains_unresolved_method_for_binding():
     source = ("abstraction ide.Caller {\ncapabilities { SELF E, ide.Target E }\n"
               "method Run() {\nCALL ide.Target.Run\nRETURN\n}\n}\n")
     proc = subprocess.run(["node", "server/compile_worker.js"], input=json.dumps({
         "source": source, "language": "javascript", "tier": 2}),
         text=True, capture_output=True, check=True, timeout=30)
     result = json.loads(proc.stdout)
-    assert not result["ok"], result
-    assert "Cannot encode CALL" in result["error"]
-    assert "words" not in result
+    assert result["ok"], result
+    contract = embedded(result["words"])
+    assert contract["calls"][0]["full_name"] == "ide.Target.Run"
+    assert result["words"][contract["calls"][0]["word_offset"]] == FAULT
+    assert any("unresolved until binding" in w["message"]
+               for w in result.get("warnings", []))
 
 
 def test_historical_integrity_covered_symbolic_contract():

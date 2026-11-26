@@ -319,6 +319,7 @@ function buildApiDefinition(result, words) {
 const SYMBOLIC_SCHEMA = 'church.symbolic-lump-binding/v1';
 function buildSymbolicBinding(result) {
     const methods = result.methods || [];
+    const caps = result.capabilities || [];
     let offset = methods.length;
     const calls = [];
     for (const m of methods) {
@@ -327,13 +328,18 @@ function buildSymbolicBinding(result) {
             const word = (m.code || [])[c.addr];
             if ((word >>> 0) !== (((0x1E << 27) | ((c.condition & 15) << 23)) >>> 0))
                 throw new Error(`symbolic CALL ${c.full_name} does not address its placeholder word`);
-            calls.push({ word_offset: 1 + offset + c.addr, full_name: c.full_name, row: c.row,
+            const cap = caps[c.row];
+            const prefix = cap && String(cap.name) + '.';
+            if (!prefix || !c.full_name.toLowerCase().startsWith(prefix.toLowerCase()))
+                throw new Error(`symbolic CALL ${c.full_name} differs from its declared capability`);
+            const fullName = String(cap.canonical_leaf || cap.name) + '.' +
+                c.full_name.slice(prefix.length);
+            calls.push({ word_offset: 1 + offset + c.addr, full_name: fullName, row: c.row,
                 source_line: Number.isInteger(c.source_line) ? c.source_line : null,
                 condition: c.condition & 15 });
         }
         offset += (m.code || []).length;
     }
-    const caps = result.capabilities || [];
     // LOAD-only programs still need authenticated name relocations. A named
     // CALL is not a prerequisite for a destination-independent C-list.
     const nameOnly = caps.length > 1 && caps.slice(1).every(cap =>
