@@ -1277,9 +1277,9 @@ isValidation = true
 name = "artix7-sd-tests"
 author = "agent"
 
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python3 -m pytest -p no:cacheprovider hardware/test_sd_spi.py hardware/test_genesis_sd.py hardware/test_genesis_sd_native.py -q"
-
 [workflows.workflow.metadata]
 isValidation = true
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 -m pytest -p no:cacheprovider hardware/test_sd_spi.py hardware/test_genesis_sd.py hardware/test_genesis_sd_native.py hardware/test_sd_pin_review.py -q"
