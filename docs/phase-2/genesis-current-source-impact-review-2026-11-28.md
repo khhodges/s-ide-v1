@@ -18,7 +18,8 @@ These are mechanism changes, not new ISA encodings or a new data type feature.
 The reviewed changes preserve other device-view checks. Existing tests address
 the central behaviors. The subsequently approved five-file local regression run
 passed all 175 tests in 112.71 seconds; this does not close the coverage gaps
-identified below.
+identified below. A later approved test-only extension closed the two focused
+unit-test gaps: the expanded six-file run passed all 215 tests in 131.92 seconds.
 
 The retained experimental BIT predates these changes and cannot qualify them.
 This review did not discover evidence sufficient to declare the current source
@@ -104,7 +105,8 @@ fixtures found in the current test source.
 
 | Test source | Relevant coverage | Boundary |
 | --- | --- | --- |
-| `tests/hardware/test_m_control_slot_independence.py` | M-device reads/writes over multiple slots and generations; later capability/input mutation; wrong rights/types/extent; wrapped/nonzero offsets; neighboring aliases; read authorization capture; NULL; private initialization | Unit inputs are injected capability views. The common denial helper asserts one fault and no effects, but not the exact fault code. |
+| `tests/hardware/test_m_control_slot_independence.py` | M-device reads/writes over multiple slots and generations; later capability/input mutation; wrong rights/types/extent; wrapped/nonzero offsets; neighboring aliases; read authorization capture; NULL; private initialization | Unit inputs are injected capability views. The approved test-only extension now asserts exact fault codes and no effects. |
+| `tests/hardware/test_dread_acceptance_capture.py` | 40 ordinary-RAM acceptance cases with later hostile/repairing capability, instruction operand and authorization changes; exact faults, addresses, returned data and destinations | New approved unit fixture with a one-cycle RAM response; not descriptor admission, production-top or physical timing evidence. |
 | `tests/hardware/test_m_control_gt_identity_path.py` | Reset, real native LOAD, then M read/write; non-13 slots; stale version, bad seal, wrong mapping/rights, ordinary RAM object, wrong executable identity/extent, wrong Namespace generation | Full-core behavioral simulation with disposable fixture configuration, not a Genesis BIT or physical board. Exact expected faults are asserted for denial cases. |
 | `tests/hardware/test_dwrite_acceptance_capture.py` | Mutates live capability, payload, index, immediate and private-init data after acceptance; checks exact faults and effects; checks core source-data presentation | DWRITE acceptance coverage, not equivalent DREAD ordinary-memory coverage. One core fixture uses explicit debug setup. |
 | `tests/hardware/test_data_access_full_width.py` | Descriptor extent, wide indices, address overflow, rights rejection and broad-range M alias rejection | Does not change the capability input after acceptance. |
@@ -115,11 +117,11 @@ The ordinary-memory “other object” full-core case is useful evidence that a
 non-device GT does not become M authority. It does not replace a deliberate
 post-acceptance capability-mutation test for an ordinary DREAD.
 
-## 5. Remaining local acceptance gaps
+## 5. Local acceptance gaps and subsequent status
 
-### A. Ordinary DREAD acceptance mutation
+### A. Ordinary DREAD acceptance mutation — focused gap closed
 
-Add a focused regression only with separate test-edit authorization:
+The owner separately authorized a focused regression covering:
 
 - Accept an ordinary RAM capability, then change its live base, rights, extent
   and source index.
@@ -132,12 +134,23 @@ Add a focused regression only with separate test-edit authorization:
 This would test the general effect of the new capture, not only its M-device
 special case.
 
-### B. Exact unit denial reasons
+Implemented in `tests/hardware/test_dread_acceptance_capture.py`: 24 valid
+cases (four accepted operand/destination combinations times six hostile later
+views), plus 16 invalid cases (eight exact rejection cases times two later
+valid RAM/M views). All 40 passed. DR0 indexing and destination suppression
+are included. No RTL edits were required.
+
+### B. Exact unit denial reasons — focused gap closed
 
 Tighten the M-device unit denial matrix to assert each expected fault code
 according to actual branch precedence, rather than merely accepting any fault.
 Do not change machine behavior or normalize distinct fault codes to satisfy
 the tests. Full-core exact-fault assertions should remain independent.
+
+The approved update made the common denial helper require the exact expected
+fault. Existing cases now distinguish `PERM_S` for M aliases/unauthorized
+device views, `BOUNDS` for nonzero/wide offsets, and `NULL_CAP` for a zero
+capability. All passed without changing machine behavior.
 
 ### C. Repeatable release selection
 
@@ -185,6 +198,23 @@ After reporting that result, obtain the next authorization for the focused
 test additions and broader conversion/integration checks. Any observed failure
 is evidence to investigate, not permission to relax guards or change the RTL.
 
+### Subsequent approved test-only extension
+
+The owner approved the two test changes described in sections 5A and 5B. The
+expanded command added `tests/hardware/test_dread_acceptance_capture.py` to the
+five files above, using the same Python environment flags and pytest options.
+
+**Result:** `215 passed in 131.92s (0:02:11)`, exit status 0.
+
+Only the new DREAD test and existing M-control unit test were edited for this
+extension, alongside this report. Unrelated pre-existing cache/generated-UI
+changes were left untouched. RTL, constraints, release configuration, saved
+designs, images and board state were not changed by this work.
+
+The next proposed bounded check is the existing production Genesis runtime
+image simulation, with separate owner approval. Structural conversion,
+vendor implementation and physical acceptance remain separate gates.
+
 ## 7. Release boundary
 
 Even a passing focused run would not close whole-design equivalence, the exact
@@ -192,8 +222,9 @@ hardware image/lazy-load lifecycle, external SD timing and polarity, final
 source freeze, or three repeated physical acceptance runs.
 
 Task #4105 (Final-form FPGA bitstream) remains open. This report records the
-inspection and approved local test result; no test definitions, RTL,
-constraints, saved designs, images or hardware were changed.
+inspection and approved local test results, including the two authorized
+test-definition changes. No RTL, constraints, saved designs, images or hardware
+were changed by this work.
 
 See the [retained-build qualification audit](genesis-read-only-qualification-audit-2026-11-28.md)
 for the old BIT's hashes, provenance checks and implementation results.

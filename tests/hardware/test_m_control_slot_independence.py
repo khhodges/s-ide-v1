@@ -7,7 +7,7 @@ from hardware.dread import ChurchDRead
 from hardware.dwrite import ChurchDWrite
 from hardware.hw_types import (
     GT_TYPE_ABSTRACT, GT_TYPE_INFORM, GT_TYPE_OUTFORM, M_BIT_PORT,
-    PERM_MASK_E, PERM_MASK_R, PERM_MASK_W, make_gt,
+    PERM_MASK_E, PERM_MASK_R, PERM_MASK_W, FaultType, make_gt,
 )
 
 
@@ -87,8 +87,8 @@ def assert_success(result, kind, *, word=0xA55A):
     )
 
 
-def assert_denied(result):
-    assert len(result["faults"]) == 1
+def assert_denied(result, expected_fault):
+    assert result["faults"] == [int(expected_fault)]
     assert result["done"] == 0
     assert result["memory"] == result["registers"] == result["m_writes"] == []
 
@@ -117,13 +117,15 @@ def test_valid_device_view_is_independent_of_ordinary_slot(kind, slot, sequence)
 ])
 def test_invalid_device_view_cannot_be_repaired_after_acceptance(kind, bad):
     result = access(kind, capability(**bad), later_cap=capability())
-    assert_denied(result)
+    # These malformed views still compute the M-port address. The dedicated
+    # device-alias gate precedes ordinary NULL/type/permission checks.
+    assert_denied(result, FaultType.PERM_S)
 
 
 @pytest.mark.parametrize("kind", ["read", "write"])
 def test_opposite_permission_is_not_device_authority(kind):
     rights = PERM_MASK_W if kind == "read" else PERM_MASK_R
-    assert_denied(access(kind, capability(rights=rights)))
+    assert_denied(access(kind, capability(rights=rights)), FaultType.PERM_S)
 
 
 @pytest.mark.parametrize("kind", ["read", "write"])
@@ -131,25 +133,26 @@ def test_opposite_permission_is_not_device_authority(kind):
     (1, 0), (0, 1), (0xFFFFFFFF, 1), (0xFFFFFFFF, 0),
 ])
 def test_nonzero_or_wrapped_offset_has_no_side_effect(kind, index, magnitude):
+    # Nonzero/wide offsets no longer name M; the one-word bound rejects them.
     assert_denied(access(kind, capability(), imm=(magnitude << 4) | 2,
-                         index=index))
+                         index=index), FaultType.BOUNDS)
 
 
 @pytest.mark.parametrize("kind", ["read", "write"])
 def test_neighboring_range_cannot_alias_the_device(kind):
     assert_denied(access(kind, capability(base=M_BIT_PORT - 4, limit=1),
-                         imm=1 << 4))
+                         imm=1 << 4), FaultType.PERM_S)
 
 
 @pytest.mark.parametrize("slot", [3, 13, 14, 63])
 def test_read_requires_authorization_at_acceptance(slot):
     assert_denied(access("read", capability(slot=slot), authorized=False,
-                         later_authorized=True))
+                         later_authorized=True), FaultType.PERM_S)
 
 
 @pytest.mark.parametrize("kind", ["read", "write"])
 def test_null_cannot_gain_authority_from_later_inputs(kind):
-    assert_denied(access(kind, 0, later_cap=capability()))
+    assert_denied(access(kind, 0, later_cap=capability()), FaultType.NULL_CAP)
 
 
 def test_private_initialization_ignores_untrusted_live_capability():
