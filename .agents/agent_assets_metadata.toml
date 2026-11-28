@@ -2894,3 +2894,17 @@ mtime_ms = 1795899434678
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/27cb80b0-d5f2-4203-98ed-0ecc901f02c5/873a6075-ac8d-44e8-96aa-1843ea6ccb5e"
 storage_version_token = "1795899453808447"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "A4qWNRf7eacNRbU5jvp1A"
+uri = "file://docs/phase-2/genesis-current-source-impact-review-2026-11-28.md"
+type = "text"
+title = "Current FPGA source — impact and acceptance review"
+description = "Reviewed DREAD capability capture and slot-independent M-control, mapped existing coverage, and identified focused test gaps. No tests or builds were run."
+logical_id = "407e2fef-24c8-4294-ba63-5d9d2a2fa0cd"
+content_hash = "sha256:28368d1ae185beff490154274d5161a1576163a5e32c5065bc1c16deaf049fbf"
+size = 10231
+mtime_ms = 1795899733523
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/407e2fef-24c8-4294-ba63-5d9d2a2fa0cd/c591b409-ce5f-461c-9493-36716c2c6500"
+storage_version_token = "1795899751546862"
+content_type = "text/markdown"
