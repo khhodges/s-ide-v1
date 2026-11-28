@@ -1,7 +1,8 @@
 # Genesis current-source impact and acceptance review
 
 **Date:** 28 November 2026  
-**Scope:** local source and test inspection only  
+**Scope:** local source/test inspection and subsequently approved focused regressions
+
 **Decision status:** review findings, not approval to edit RTL, generate hardware,
 run vendor tools, or program a board.
 
@@ -15,7 +16,9 @@ The two functional RTL differences from the frozen experimental build are:
 
 These are mechanism changes, not new ISA encodings or a new data type feature.
 The reviewed changes preserve other device-view checks. Existing tests address
-the central behaviors, but their presence is not a fresh passing result.
+the central behaviors. The subsequently approved five-file local regression run
+passed all 175 tests in 112.71 seconds; this does not close the coverage gaps
+identified below.
 
 The retained experimental BIT predates these changes and cannot qualify them.
 This review did not discover evidence sufficient to declare the current source
@@ -96,7 +99,7 @@ instances as part of this FPGA review.
 
 ## 4. Existing acceptance coverage inspected
 
-No tests were executed in this review. The following describes assertions and
+No tests were executed during the initial inspection. The following describes assertions and
 fixtures found in the current test source.
 
 | Test source | Relevant coverage | Boundary |
@@ -156,10 +159,10 @@ runtime/image, build-independence, lazy-load/reuse and full-wrapper regressions.
 Those checks are not performed or claimed here. A new source candidate needs
 new evidence; the old build's positive slack does not transfer to it.
 
-## 6. Recommended next bounded step
+## 6. Approved focused regression result
 
-Run the existing focused regressions first, without changing their assertions
-or the RTL:
+The owner subsequently approved running the existing focused regressions,
+without changing their assertions or the RTL. Executed command:
 
 ```sh
 PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider \
@@ -170,10 +173,13 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider \
   hardware/test_phase1_rtl_operands.py -q
 ```
 
-This is a proposed command, not an executed result. It performs local behavioral
-simulation, not elaboration/export of a release candidate, vendor synthesis,
-installation, or board programming. Source fingerprints and saved input hashes
-should be retained alongside any future result.
+**Result:** `175 passed in 112.71s (0:01:52)`, exit status 0.
+
+This run performed local behavioral simulation, not export of a release
+candidate, vendor synthesis, installation, or board programming. No RTL or test
+edits were made. The working tree was clean immediately after the run. No
+frozen source inventory was captured for this run, so it is a current-workspace
+regression result, not a reproducible release-candidate qualification bundle.
 
 After reporting that result, obtain the next authorization for the focused
 test additions and broader conversion/integration checks. Any observed failure
@@ -185,8 +191,9 @@ Even a passing focused run would not close whole-design equivalence, the exact
 hardware image/lazy-load lifecycle, external SD timing and polarity, final
 source freeze, or three repeated physical acceptance runs.
 
-Task #4105 (Final-form FPGA bitstream) remains open. Only this report was added;
-no tests, RTL, constraints, saved designs, images or hardware were changed.
+Task #4105 (Final-form FPGA bitstream) remains open. This report records the
+inspection and approved local test result; no test definitions, RTL,
+constraints, saved designs, images or hardware were changed.
 
 See the [retained-build qualification audit](genesis-read-only-qualification-audit-2026-11-28.md)
 for the old BIT's hashes, provenance checks and implementation results.
