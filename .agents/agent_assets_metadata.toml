@@ -2880,3 +2880,17 @@ mtime_ms = 1795706069475
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/6e35e34a-7dce-4216-8269-6fc657cb06d9/b7171c18-9f14-4948-b58e-4f0791db055e"
 storage_version_token = "1795706090011725"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "wIhMTSe2kUWir7MmcOA9w"
+uri = "file://docs/phase-2/genesis-read-only-qualification-audit-2026-11-28.md"
+type = "text"
+title = "FPGA qualification audit — retained Genesis build"
+description = "Verified provenance and implementation evidence; identified current-source differences and the remaining final-form qualification gates."
+logical_id = "27cb80b0-d5f2-4203-98ed-0ecc901f02c5"
+content_hash = "sha256:261e150df155cc5fbbe540a3679432901b36bcd7aa05ce1822b1801bcb558e3b"
+size = 12374
+mtime_ms = 1795899434678
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/27cb80b0-d5f2-4203-98ed-0ecc901f02c5/873a6075-ac8d-44e8-96aa-1843ea6ccb5e"
+storage_version_token = "1795899453808447"
+content_type = "text/markdown"
