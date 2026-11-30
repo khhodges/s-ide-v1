@@ -2908,3 +2908,31 @@ mtime_ms = 1795902959050
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/407e2fef-24c8-4294-ba63-5d9d2a2fa0cd/b71d83d8-c535-4af2-b001-8761d9f4b73f"
 storage_version_token = "1795902969738044"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "S9Ru5lc5CpRHtfseUf2bU"
+uri = "file://docs/ide-menu-and-page-reference.md"
+type = "text"
+title = "IDE menu and page reference"
+description = "Annotated descriptions for all 65 main-menu labels, nested page options, and additional standalone or indirectly linked views."
+logical_id = "bd37627b-03e6-4e5c-8bd5-7638c90af1f7"
+content_hash = "sha256:631eff13bf7a9c160a5f1340efb758e70a120f401b467934096b3cc7d1898102"
+size = 18748
+mtime_ms = 1796061507614
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/bd37627b-03e6-4e5c-8bd5-7638c90af1f7/fbad070b-1f0b-4555-8ccf-367fa2884109"
+storage_version_token = "1796061528547937"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "fON9tPCM663X6cAMWqKdS"
+uri = "file://generated-artifacts/ide-menu-reference/ide-menu-illustrated.html"
+type = "html"
+title = "IDE hierarchy with page screenshots"
+description = "Annotated menu hierarchy with 86 captured views shown as small thumbnails. Images are embedded, so this HTML file works offline."
+logical_id = "d7974dd7-fb4b-4e36-8641-e7bd1ca68969"
+content_hash = "sha256:90127592b1a4e07aee6a47207377e5179f11c3b38d8f688020d17261317aed7d"
+size = 6637442
+mtime_ms = 1796061923658
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/d7974dd7-fb4b-4e36-8641-e7bd1ca68969/cdd1c13e-c8a7-4b8f-8534-6a038f8df64d"
+storage_version_token = "1796061950157131"
+content_type = "text/html"
