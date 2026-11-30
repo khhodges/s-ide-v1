@@ -2936,3 +2936,17 @@ mtime_ms = 1796061923658
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/d7974dd7-fb4b-4e36-8641-e7bd1ca68969/cdd1c13e-c8a7-4b8f-8534-6a038f8df64d"
 storage_version_token = "1796061950157131"
 content_type = "text/html"
+
+[[outputs]]
+id = "BPDKZwcpwiFsrAPCDljZT"
+uri = "file://generated-artifacts/ide-menu-reference/Church-Machine-IDE-Illustrated-Menu.pdf"
+type = "pdf"
+title = "Church Machine IDE — Illustrated Menu PDF"
+description = "34-page PDF containing the annotated hierarchy and embedded page screenshots. Opens independently of the IDE."
+logical_id = "87ac7e6c-78f4-4afa-82f9-dc766960c4d0"
+content_hash = "sha256:5678d99485988614915464ca89afa5287ac33f5077d35c9b6fb239de5b8de649"
+size = 8897479
+mtime_ms = 1796063056842
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/87ac7e6c-78f4-4afa-82f9-dc766960c4d0/e1aca8c9-384f-4605-b9c9-6968b4d868ce"
+storage_version_token = "1796063082361997"
+content_type = "application/pdf"
