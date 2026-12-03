@@ -62,6 +62,63 @@ def test_project_thread_design_ownership_compiles(setup):
     assert all(item["ownership"] == "local" for item in decisions)
 
 
+def test_boot_services_namespace_reference_compiles_with_exact_definition(setup):
+    """A peer reference still needs an exact, permissionless trusted definition."""
+    client, _, config_path = setup
+    config = {
+        "node": "ide",
+        "aliases": {"Thread.2": "ide.Thread2", "Thread.3": "ide.Thread3"},
+        "definitions": {},
+    }
+    source = """abstraction ide.ActorManager {
+    capabilities { SELF E, Thread.2, Thread.3, Boot.Services }
+    method Run() {
+    Start:
+        LOAD CR2, Thread.2
+        CHANGE CR2
+        LOAD CR3, Thread.3
+        CHANGE CR3
+        SWITCH CR15, Boot.Services
+    }
+}"""
+
+    def compile_source(text):
+        response = client.post("/api/compile", json={
+            "source": text, "language": "english"})
+        assert response.status_code == 200, response.get_json()
+        return response.get_json()
+
+    config_path.write_text(json.dumps(config))
+    rejected = compile_source(source)
+    assert not rejected["ok"], rejected
+    assert any('Foreign leaf "Boot.Services"' in error["message"]
+               for error in rejected["errors"])
+
+    # Change only trusted configuration: the same source must be revalidated,
+    # not served from a previous compile-cache decision.
+    config["definitions"]["Boot.Services"] = []
+    config_path.write_text(json.dumps(config))
+    compiled = compile_source(source)
+    assert compiled["ok"], compiled
+    peer = next(cap for cap in compiled["capabilities"]
+                if cap["name"] == "Boot.Services")
+    assert peer["canonical_leaf"] == "Boot.Services"
+    assert peer["rights"] == []
+    assert ide_leaf_policy.validate([peer])[0]["ownership"] == "foreign"
+
+    for replacement in ("Boot.Services E", "Boot.OtherServices"):
+        rejected = compile_source(source.replace(
+            "Thread.3, Boot.Services }", f"Thread.3, {replacement} }}"))
+        assert not rejected["ok"], rejected
+        assert any("Foreign leaf" in error["message"]
+                   for error in rejected["errors"])
+
+    # Revoking the definition must also invalidate a cached successful result.
+    config["definitions"] = {}
+    config_path.write_text(json.dumps(config))
+    assert not compile_source(source)["ok"]
+
+
 def test_hierarchy_read_only_route_contract(setup):
     client, root, config_path = setup
     before = {p.name: p.read_bytes() for p in root.iterdir() if p.is_file()}

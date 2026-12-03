@@ -103,6 +103,18 @@ definitions required by current ownership policy.
 context, and request the missing identity decisions. Do not omit ownership
 checks, invent aliases, or patch old executable bytes to obtain a passing build.
 
+The owner approved a narrowly scoped trusted, permissionless `Boot.Services`
+Namespace reference, not ownership of arbitrary names under `Boot`.
+
+**Why:** On 2026-12-03 the owner chose “Fix and test the configuration” after
+the exact named peer reference existed but compiler permission admission failed.
+
+**How to apply:** Keep this exact reference foreign and permissionless. Do not
+infer local ownership from a Namespace's display name or order, broaden the
+approval to neighboring names, or treat a peer-design reference as a runtime
+grant. Applying a tested development configuration to the official IDE remains
+a separate operation from local correction.
+
 The user confirmed local IDE ownership of the generated Boot Namespace's
 `Thread.2`, `Thread.3`, and `Boot.Thread` identities and authorized explicit
 canonical aliases for these references.

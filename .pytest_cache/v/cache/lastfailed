@@ -6,5 +6,16 @@
   "hardware/test_genesis_sd.py::test_abort_during_active_phases_cannot_publish_success[read-global_reset]": true,
   "hardware/test_genesis_sd.py::test_abort_during_active_phases_cannot_publish_success[write-remove]": true,
   "hardware/test_genesis_sd.py::test_abort_during_active_phases_cannot_publish_success[write-reset]": true,
-  "hardware/test_genesis_sd.py::test_abort_during_active_phases_cannot_publish_success[write-global_reset]": true
+  "hardware/test_genesis_sd.py::test_abort_during_active_phases_cannot_publish_success[write-global_reset]": true,
+  "tests/server/test_ide_leaf_ownership.py::test_project_thread_design_ownership_compiles": true,
+  "tests/server/test_ide_leaf_ownership.py::test_boot_services_namespace_reference_compiles_with_exact_definition": true,
+  "tests/server/test_ide_leaf_ownership.py::test_local_uart_permission_revision_and_history": true,
+  "tests/server/test_ide_leaf_ownership.py::test_foreign_and_client_configuration_tampering": true,
+  "tests/server/test_ide_leaf_ownership.py::test_missing_malformed_configuration_and_self": true,
+  "tests/server/test_ide_leaf_ownership.py::test_permissionless_thread_alias_compile_save_and_foreign_guard[Thread.1]": true,
+  "tests/server/test_ide_leaf_ownership.py::test_permissionless_thread_alias_compile_save_and_foreign_guard[Thread#1]": true,
+  "tests/server/test_ide_leaf_ownership.py::test_permissionless_thread_alias_compile_save_and_foreign_guard[Boot.Thread]": true,
+  "tests/server/test_ide_leaf_ownership.py::test_hierarchy_settings_authoring_parity[minimal]": true,
+  "tests/server/test_ide_leaf_ownership.py::test_hierarchy_settings_authoring_parity[optional null tables]": true,
+  "tests/server/test_ide_leaf_ownership.py::test_hierarchy_settings_authoring_parity[legacy aliases and permissionless definition]": true
 }
