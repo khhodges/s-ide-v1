@@ -13,7 +13,8 @@ import struct
 from server.namespace_design_v1 import validate, FORMAT, require_no_unbound_peers
 from server.simulation_preparation import artifact_bindings, _validate_body, _localize_portable
 from server.symbolic_binding import embedded_api
-from server.namespace_ascending_image import generate_image, build_fresh_thread_lump
+from server.namespace_ascending_image import (
+    generate_image, build_fresh_thread_lump, build_dormant_thread_lump)
 
 
 def selected_rows(document):
@@ -166,12 +167,20 @@ def stage(cfg, document, directory, entry_slot, *, saved_bound_bodies=None):
             row.update(type="Thread", allocationWords=item["words"], stackWords=32, limit=item["words"]-1)
             if slot != 2:
                 explicit = item.get("preparedThread")
-                # This is the existing codec's fresh-thread contract, not an
-                # inferred arbitrary continuation or Amobea implementation.
-                ordinal = item["name"].removeprefix("Thread.")
-                if not explicit and not ordinal.isdigit():
-                    raise ValueError(f"NS[{slot}]: unsupported fresh Thread name; keep this design unexecuted.")
-                entry_name = "explicit driver" if explicit else ("CapabilityTest" if int(ordinal) <= 3 else "SelfTest")
+                if not explicit:
+                    # A configured allocation is not a request to start code.
+                    # Never infer an entry from SYSTEM.Thread or Thread.N names.
+                    raw = build_dormant_thread_lump(
+                        allocation_words=item["words"], stack_words=32)
+                    filename = f"private-thread-{slot}.lump"
+                    artifacts[filename] = raw
+                    row.update(filename=filename,
+                        binary_hash=hashlib.sha256(raw).hexdigest(),
+                        freshThreadImage=dict(format="dormant-thread-v1",
+                            destinationSlot=slot, destinationSequence=row["seq"],
+                            sha256=hashlib.sha256(raw).hexdigest()))
+                    prepared.append(row)
+                    continue
                 # Encode authored slot references, including absent/non-code
                 # targets. Never substitute another executable to make them pass.
                 authored = {r["slot"]: r for r in document["rows"]}
@@ -179,13 +188,7 @@ def stage(cfg, document, directory, entry_slot, *, saved_bound_bodies=None):
                     member = authored.get(slot)
                     return dict(slot=slot, seq=member["sequence"] if member else 0,
                                 name=member["name"] if member else f"NS[{slot}] (absent)")
-                targets = ([reference(explicit["entrySlot"])] if explicit else
-                           [r for r in rows if r["name"] in (entry_name, "ide." + entry_name)])
-                if len(targets) != 1:
-                    row.update(unresolved=True, unresolvedReason=f"Missing named Thread entry {entry_name}")
-                    prepared.append(row)
-                    continue
-                target = targets[0]
+                target = reference(explicit["entrySlot"])
                 # Priming an entry does not choose an application/actor. Keep
                 # CR1 NULL unless an actor was explicitly authored.
                 actor = reference(explicit["actorSlot"]) if explicit and "actorSlot" in explicit else None

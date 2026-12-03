@@ -260,6 +260,20 @@ def _decode_gt(word):
     }
 
 
+def build_dormant_thread_lump(*, allocation_words, stack_words):
+    """Allocate an empty Thread, with no entry GT, actor or resume frame."""
+    size = _integer(allocation_words, "Thread allocationWords")
+    stack = _integer(stack_words, "Thread stackWords")
+    layout = boot.thread_layout(size, stack)
+    if not layout["valid"]:
+        raise ValueError("Dormant Thread allocation/stack geometry is invalid")
+    words = [0] * size
+    words[0] = boot.pack_lump_header(
+        size.bit_length() - 7, stack, boot.THREAD_CAP_WORDS, 2)
+    words[boot.THREAD_STO_OFFSET] = layout["stack_end"]
+    return struct.pack(f">{size}I", *words)
+
+
 def build_fresh_thread_lump(*, allocation_words, stack_words, entry_slot,
                             entry_sequence, actor_slot=None, actor_sequence=0, entry_nia=0):
     """Build a zero-initialized Thread with an explicit fresh entry continuation."""
@@ -314,6 +328,12 @@ def _fresh_thread_words(raw, label):
     if not layout["valid"]:
         raise ValueError(f"{label}: fresh Thread image has invalid private layout")
     entry_gt = words[layout["caps_start"]]
+    if entry_gt == 0:
+        expected = build_dormant_thread_lump(
+            allocation_words=size, stack_words=stack_words)
+        if raw != expected:
+            raise ValueError(f"{label}: dormant Thread is not an empty allocation")
+        return words, None, layout
     fields = _decode_gt(entry_gt)
     actor_gt = words[layout["caps_start"] + 1]
     actor = _decode_gt(actor_gt) if actor_gt else None
@@ -441,8 +461,9 @@ def validate_image(image, *, image_format):
             actor_fields = _decode_gt(actor_gt) if actor_gt else None
             thread_rows.append({
                 "slot": slot, "sequence": entry["sequence"],
-                "entrySlot": target_fields["slot"],
-                "entrySequence": target_fields["sequence"],
+                **({"entrySlot": target_fields["slot"],
+                    "entrySequence": target_fields["sequence"]} if target_fields else
+                   {"state": "dormant"}),
                 "allocationWords": size,
                 "stackWords": layout["stack_words"],
                 **({"actorSlot": actor_fields["slot"], "actorSequence": actor_fields["sequence"]}
@@ -560,20 +581,28 @@ def generate_image(state, config, lumps_dir, *, image_format, artifacts=None):
             if not isinstance(binding, dict):
                 raise ValueError(f"NS[{slot}] Thread requires an explicit fresh image binding")
             explicit = binding.get("format") == "prepared-thread-actor-v2"
-            if (binding.get("format") not in ("fresh-thread-continuation-v1", "prepared-thread-actor-v2")
+            dormant = binding.get("format") == "dormant-thread-v1"
+            if (binding.get("format") not in ("fresh-thread-continuation-v1", "prepared-thread-actor-v2", "dormant-thread-v1")
                     or _integer(binding.get("destinationSlot"), "Thread destination slot") != slot
                     or _integer(binding.get("destinationSequence"), "Thread destination sequence") != sequence):
                 raise ValueError(f"NS[{slot}] fresh Thread image does not bind to its exact destination identity")
             # Verify initializer bytes, not predicted runtime GT validity.
-            entry_slot = _integer(binding.get("entrySlot"), "Thread entry slot")
-            entry_sequence = _integer(binding.get("entrySequence"), "Thread entry sequence")
-            expected = build_fresh_thread_lump(
+            geometry = dict(
                 allocation_words=_integer(row.get("allocationWords"), "Thread allocationWords"),
-                stack_words=_integer(row.get("stackWords"), "Thread stackWords"),
-                entry_slot=entry_slot, entry_sequence=entry_sequence,
-                entry_nia=binding.get("entryNia", 0),
-                actor_slot=_integer(binding.get("actorSlot"), "Thread actor slot") if explicit else None,
-                actor_sequence=_integer(binding.get("actorSequence"), "Thread actor sequence") if explicit else 0)
+                stack_words=_integer(row.get("stackWords"), "Thread stackWords"))
+            if dormant:
+                if any(key in binding for key in (
+                        "entrySlot", "entrySequence", "entryNia", "actorSlot", "actorSequence")):
+                    raise ValueError(f"NS[{slot}] dormant Thread must not declare an entry or actor")
+                expected = build_dormant_thread_lump(**geometry)
+            else:
+                expected = build_fresh_thread_lump(
+                    **geometry,
+                    entry_slot=_integer(binding.get("entrySlot"), "Thread entry slot"),
+                    entry_sequence=_integer(binding.get("entrySequence"), "Thread entry sequence"),
+                    entry_nia=binding.get("entryNia", 0),
+                    actor_slot=_integer(binding.get("actorSlot"), "Thread actor slot") if explicit else None,
+                    actor_sequence=_integer(binding.get("actorSequence"), "Thread actor sequence") if explicit else 0)
             actual = struct.pack(f">{len(body)}I", *body)
             if typ != 2 or actual != expected or _sha(actual) != binding.get("sha256"):
                 raise ValueError(f"NS[{slot}] Thread bytes do not match the fresh destination initializer")

@@ -36,6 +36,31 @@ def bind(store):
     return store.save(dict(document=doc, fingerprint=digest(doc), bind=True))
 
 
+def test_dormant_system_thread_does_not_block_pair_or_start_program(pair):
+    store, peer, _client = pair
+    document = json.loads(peer.read_text())
+    document["rows"].append(dict(
+        slot=13, name="SYSTEM.Thread", kind="thread", policy="Resident",
+        sequence=5, words=256))
+    peer.write_text(json.dumps(document))
+    before_peer = peer.read_bytes()
+    before_primary = store.path.read_bytes()
+    result = bind(store)
+    assert result["bindingRequested"]
+    raw, record, _report = composition(store, store.read_document())
+    words = struct.unpack(f"<{len(raw)//4}I", raw)
+    namespace_base = record["context"]["namespaces"][1]["baseWord"]
+    thread_base = words[namespace_base + 13 * 4]
+    assert thread_base >= namespace_base
+    from server.namespace_ascending_image import build_dormant_thread_lump
+    assert words[thread_base:thread_base + 256] == struct.unpack(
+        ">256I", build_dormant_thread_lump(allocation_words=256, stack_words=32))
+    validate_composition(raw, record["context"])
+    assert peer.read_bytes() == before_peer
+    assert store.read_document() == json.loads(before_primary)
+    assert json.loads(peer.read_text())["rows"][-1]["name"] == "SYSTEM.Thread"
+
+
 def test_lazy_driver_and_actor_prepare_without_becoming_resident(pair, setup_design):
     """Saved Thread continuations may reference exact, still-unloaded Lazy LUMPs."""
     store, peer, _client = pair

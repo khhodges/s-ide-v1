@@ -65,6 +65,45 @@ def identifiers(response):
     return {key: response.json[key] for key in ("preparationId", "configurationHash")}
 
 
+@pytest.mark.parametrize("name", ["SYSTEM.Thread", "ide.UnusedThread", "Thread.2"])
+def test_unconfigured_thread_is_allocated_but_dormant(setup_design, name):
+    root, _, document, _, _ = setup_design
+    document["rows"].append(dict(slot=13, name=name, kind="thread",
+        policy="Resident", sequence=3, words=256))
+    before = copy.deepcopy(document)
+    raw, rows, _ = design_simulation.stage(
+        design_simulation.configuration(document), document, root, 6)
+    words = struct.unpack(f"<{len(raw)//4}I", raw)
+    from server.boot_image import thread_layout, THREAD_STO_OFFSET
+    from server.namespace_ascending_image import build_dormant_thread_lump, validate_image
+    layout = thread_layout(256, 32)
+    base = words[13 * 4]
+    assert base > 0
+    body = words[base:base + 256]
+    assert body == struct.unpack(">256I", build_dormant_thread_lump(
+        allocation_words=256, stack_words=32))
+    assert body[THREAD_STO_OFFSET] == layout["stack_end"]
+    assert body[layout["caps_start"]:] == (0,) * layout["caps_words"]
+    assert not any(body[layout["stack_start"]:layout["stack_end"] + 1])
+    row = next(row for row in rows if row["slot"] == 13)
+    assert not row.get("unresolved")
+    assert row["freshThreadImage"]["format"] == "dormant-thread-v1"
+    assert "entrySlot" not in row["freshThreadImage"]
+    report = validate_image(raw, image_format=FORMAT)
+    thread = next(t for t in report["threadRows"] if t["slot"] == 13)
+    assert thread["state"] == "dormant"
+    assert "entrySlot" not in thread and "actorSlot" not in thread
+    assert document == before
+
+    # Dormant is an exact empty-state representation, not permission to admit
+    # hidden authority or a fabricated resume frame.
+    for offset in (layout["caps_start"] + 1, layout["stack_end"], 1):
+        changed = list(words)
+        changed[base + offset] = 1
+        with pytest.raises(ValueError, match="dormant Thread"):
+            validate_image(struct.pack(f"<{len(changed)}I", *changed), image_format=FORMAT)
+
+
 def test_named_thread_entry_without_actor_keeps_null_homes_and_poison_root(setup_design):
     root, _client, document, _path, _save = setup_design
     document["rows"].append(dict(slot=13, name="SYSTEM.Thread", kind="thread",
