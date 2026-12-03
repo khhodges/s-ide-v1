@@ -1028,6 +1028,9 @@ packages = ["cargo", "fontconfig", "freetype", "ghostscript", "gitFull", "glib",
 [userenv.shared]
 BUILD_SIGNING_KEY = "2026411604PMkjhh0590"
 
+[userenv.production]
+OFFICIAL_LIBRARY_BUCKET_ID = "I did not create that secret  perhaps you did"
+
 [postMerge]
 path = "scripts/post-merge.sh"
 timeoutMs = 300000
