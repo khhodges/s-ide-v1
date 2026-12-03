@@ -19,6 +19,26 @@ authorizes compilation, binding, image transfer, execution or FPGA programming.
 Guide the user through deliberate promotion and hardware actions rather than
 performing those actions silently.
 
+## Publication parity requirement
+
+On 2026-12-03 the owner stated: “There should be NO DRIFT between the IDE and a
+new publication.” A new publication must preserve the exact saved IDE snapshot,
+including Namespace assignments, selected LUMP revisions, and saved source.
+Merely confirming that the same binary exists in both libraries is insufficient.
+
+**Why:** The official Amoeba2 row lacked its artifact selection while the
+development row retained it, even though the matching binary existed on both
+sites. Code-only publishing with a separate restored library does not establish
+saved-state parity.
+
+**How to apply:** Treat exact saved-state parity as a publication acceptance
+requirement, not a reason to manually repair one row and declare publishing
+correct. This supersedes the earlier allowance for a new publication to retain
+a differing official design snapshot. It does not authorize continuous live
+sync, silently overwriting official-only changes, compiling newer revisions,
+or including unsaved browser drafts. Review conflicts explicitly before any
+replacement; keep hardware actions separate.
+
 For official test-configuration repairs, propose one bounded step at a time
 for owner review and wait before proceeding to that step. Acceptance of a
 larger repair task does not authorize executing all of its steps.
