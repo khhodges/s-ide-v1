@@ -4,7 +4,7 @@ import logging
 import queue
 import threading
 
-from flask import Response, copy_current_request_context
+from flask import Response, copy_current_request_context, g
 
 
 def stream_binding_save(operation):
@@ -14,7 +14,6 @@ def stream_binding_save(operation):
         # Serialize now: the linker continues mutating its report dictionaries.
         events.put(json.dumps(event) + "\n")
 
-    @copy_current_request_context
     def work():
         try:
             emit(dict(type="result", result=operation(emit)))
@@ -26,7 +25,16 @@ def stream_binding_save(operation):
         finally:
             events.put(None)
 
-    threading.Thread(target=work, daemon=True).start()
+    if getattr(g, "official_library", None) is not None:
+        # The official durability hook buffers this response before releasing
+        # request-owned Namespace/history locks. A worker would wait for those
+        # same locks while the request waits for its events: a deadlock.
+        # Stay on the lock-owning thread; the hook still persists and verifies
+        # the save before any success/progress bytes reach the browser.
+        work()
+    else:
+        threading.Thread(
+            target=copy_current_request_context(work), daemon=True).start()
 
     def chunks():
         yield json.dumps(dict(type="started")) + "\n"
