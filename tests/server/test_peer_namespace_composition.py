@@ -36,6 +36,60 @@ def bind(store):
     return store.save(dict(document=doc, fingerprint=digest(doc), bind=True))
 
 
+def test_lazy_driver_and_actor_prepare_without_becoming_resident(pair, setup_design):
+    """Saved Thread continuations may reference exact, still-unloaded Lazy LUMPs."""
+    store, peer, _client = pair
+    root, _, _, _, save = setup_design
+    document = store.read_document()
+    targets = []
+    for slot, name in ((7, "ide.LazyDriver"), (8, "ide.LazyActor")):
+        saved = save(
+            f"abstraction {name} {{\ncapabilities {{ SELF E }}\n"
+            "method Run {\nRETURN\n}\n}", name=name, language="english")
+        target = dict(slot=slot, name=name, kind="lump", policy="Lazy",
+                      sequence=slot + 1, selection=dict(
+                          filename=saved["filename"], binaryHash=saved["binary_hash"],
+                          token=saved["token"], revision=saved["lump_version"]))
+        document["rows"].append(target)
+        targets.append(target)
+    for slot, name in ((3, "Thread.2"), (4, "Thread.3")):
+        document["rows"].append(dict(
+            slot=slot, name=name, kind="thread", policy="Resident",
+            sequence=0, words=256,
+            preparedThread=dict(entrySlot=7, actorSlot=8, entryNia=0)))
+    store.path.write_text(json.dumps(document))
+    before_peer = peer.read_bytes()
+    binaries = {r["selection"]["filename"]:
+                (root / r["selection"]["filename"]).read_bytes() for r in targets}
+
+    result = bind(store)
+    assert result["bindingRequested"]
+    raw, record, _report = composition(store, store.read_document())
+    words = struct.unpack(f"<{len(raw)//4}I", raw)
+    from server.boot_image import thread_layout, THREAD_STO_OFFSET
+    layout = thread_layout(256, 32)
+    for slot in (3, 4):
+        base = words[slot * 4]
+        assert base, "The Thread itself must have a prepared body"
+        sto = words[base + THREAD_STO_OFFSET] & 0xfff
+        entry_gt = words[base + sto + 1]
+        actor_gt = words[base + layout["caps_start"] + 1]
+        assert entry_gt & 0xffff == 7
+        assert (entry_gt >> 16) & 0x1ff == 8
+        assert actor_gt & 0xffff == 8
+        assert (actor_gt >> 16) & 0x1ff == 9
+        assert (words[base + sto + 2] >> 13) & 0x7fff == 0
+    for row in targets:
+        assert words[row["slot"] * 4] == 0, "Lazy bodies must not be eagerly installed"
+        binding = next(item for item in record["context"]["namespaces"][0]["artifactBindings"]
+                       if item["slot"] == row["slot"])
+        assert binding["binaryHash"] == row["selection"]["binaryHash"]
+        assert binding["filename"] == row["selection"]["filename"]
+    assert store.read_document() == document
+    assert peer.read_bytes() == before_peer
+    assert all((root / name).read_bytes() == raw for name, raw in binaries.items())
+
+
 def test_exact_pair_bind_prepare_and_independent_words(pair):
     store, peer, client = pair
     originals = (store.path.read_bytes(), peer.read_bytes())

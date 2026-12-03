@@ -654,15 +654,28 @@
         row.words=words;
         changed();
     }
+    function threadTargets() {
+        return state.document.rows.filter(r=>r.kind==='lump' &&
+            ['Resident','Lazy'].includes(r.policy) && r.selection?.filename &&
+            r.selection?.binaryHash && r.selection?.token);
+    }
     function thread(slot) {
         const row=state.document.rows.find(r=>r.slot===slot);
         if(!row || row.kind!=='thread' || slot===2 || state.saving) return;
-        const options=selected=>state.document.rows.filter(r=>r.kind==='lump' && r.policy==='Resident' && r.selection)
-            .map(r=>`<option value="${r.slot}" ${r.slot===selected?'selected':''}>${esc(r.name)} · NS[${r.slot}]</option>`).join('');
+        const targets=threadTargets();
+        const options=selected=>{
+            const available=targets.some(r=>r.slot===selected);
+            const placeholder=selected && !available
+                ? `Unavailable saved target · NS[${selected}]`
+                : 'Select an exact saved LUMP';
+            return `<option value="" ${available?'':'selected'} disabled>${esc(placeholder)}</option>`+
+                targets.map(r=>`<option value="${r.slot}" ${r.slot===selected?'selected':''}>${esc(r.name)} · ${r.policy} · NS[${r.slot}]</option>`).join('');
+        };
         dialog(`${row.name} — prepared continuation`,
             `<p>Choose the driver resumed in CR0 and the actor E capability placed in CR1. This changes only the draft; Save design before preparing simulation.</p>
             <label>Driver <select id="preparedThreadDriver">${options(row.preparedThread?.entrySlot)}</select></label>
             <label>Actor <select id="preparedThreadActor">${options(row.preparedThread?.actorSlot)}</select></label>
+            <p>Resident and Lazy targets use their exact saved assignments. Selecting a Lazy target does not make it Resident or load it.</p>
             <label><input type="checkbox" id="preparedThreadFresh" ${Number.isInteger(row.preparedThread?.entryNia)?'checked':''}> Initialize a fresh starting context on boot/reboot</label>
             <label>Starting NIA <input id="preparedThreadNia" type="number" min="0" max="32766" step="1" value="${row.preparedThread?.entryNia ?? 0}"></label>
             <p>Fresh startup discards prior execution. With this unchecked, IDE boot leaves this Thread empty. NIA is relative to the entry LUMP's code, not its header.</p>
@@ -673,7 +686,11 @@
         if(!row || row.kind!=='thread' || slot===2 || state.saving) return;
         const entrySlot=Number(document.getElementById('preparedThreadDriver').value);
         const actorSlot=Number(document.getElementById('preparedThreadActor').value);
-        if(!entrySlot || !actorSlot) return;
+        const targets=threadTargets();
+        if(!targets.some(r=>r.slot===entrySlot) || !targets.some(r=>r.slot===actorSlot)) {
+            root.alert('Choose an exact saved Driver and Actor from this Namespace. No bindings were changed.');
+            return;
+        }
         const fresh=document.getElementById('preparedThreadFresh').checked;
         const entryNia=Number(document.getElementById('preparedThreadNia').value);
         if(fresh && (!Number.isInteger(entryNia) || entryNia<0 || entryNia>=32767)) {
