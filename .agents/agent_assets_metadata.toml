@@ -2950,3 +2950,17 @@ mtime_ms = 1796063056842
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/87ac7e6c-78f4-4afa-82f9-dc766960c4d0/e1aca8c9-384f-4605-b9c9-6968b4d868ce"
 storage_version_token = "1796063082361997"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "Dbp47IqLREPT9h0AaqiHO"
+uri = "file://generated-artifacts/publication-repair-plan.pdf"
+type = "pdf"
+title = "Publication repair plan — PDF"
+description = "Complete three-page plan for Task #4117, Prevent saved IDE drift on publication. Includes acceptance criteria, safeguards, implementation steps and relevant files."
+logical_id = "0c3e0388-162e-4867-a8dd-f026371ef869"
+content_hash = "sha256:3b6caebfe5a0e54f473e2a74c41a5d60cfcabeabeb51f6915c0ca7ed14af0aaa"
+size = 50169
+mtime_ms = 1796311529145
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/0c3e0388-162e-4867-a8dd-f026371ef869/daf8bef8-0890-4b36-b9eb-c581bb41d8e2"
+storage_version_token = "1796311546713061"
+content_type = "application/pdf"
