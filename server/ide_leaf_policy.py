@@ -8,6 +8,8 @@ import tempfile
 
 
 CONFIG_PATH = os.path.join(os.path.dirname(__file__), "ide-hierarchy.json")
+RELEASE_DEFINITIONS_PATH = os.path.join(
+    os.path.dirname(__file__), "ide-release-definitions.json")
 _TOKENS = os.path.join(os.path.dirname(__file__), "..", "simulator", "capability_tokens.js")
 _TEST_CONFIG_KEY = "CHURCH_TEST_IDE_HIERARCHY_PATH"
 
@@ -91,12 +93,63 @@ console.log(JSON.stringify(p.validateHierarchyConfiguration(JSON.parse(s))));});
                 os.unlink(filename)
         return candidate
 
+def with_release_definitions(config):
+    """Add reviewed imports without provisioning an IDE or rewriting its settings.
+
+    This release input is tracked separately from instance-local ownership.
+    Only the matching, already provisioned IDE uses it. Conflicts must be
+    resolved explicitly, never replaced or combined into broader permissions.
+    """
+    if not isinstance(config, dict):
+        return config
+    try:
+        with open(RELEASE_DEFINITIONS_PATH, encoding="utf-8") as handle:
+            release = json.load(handle)
+        if (not isinstance(release, dict) or
+                set(release) != {"node", "definitions"} or
+                not isinstance(release["node"], str) or not release["node"] or
+                not isinstance(release["definitions"], dict) or
+                any(not isinstance(name, str) or not name or rights != []
+                    for name, rights in release["definitions"].items())):
+            raise ValueError("Expected an IDE node and exact permissionless definitions.")
+    except (OSError, ValueError) as exc:
+        raise ValueError(
+            "Approved IDE release definitions are missing or malformed; "
+            "restore ide-release-definitions.json. No settings were changed."
+        ) from exc
+    if config.get("node") != release["node"]:
+        return config
+    definitions = config.get("definitions")
+    aliases = config.get("aliases")
+    if ((definitions is not None and not isinstance(definitions, dict)) or
+            (aliases is not None and not isinstance(aliases, dict))):
+        raise ValueError("Existing IDE aliases or definitions are malformed; "
+                         "correct the instance configuration. No settings were changed.")
+    candidate = copy.deepcopy(config)
+    target = candidate.setdefault("definitions", {})
+    if target is None:
+        target = candidate["definitions"] = {}
+    for name, rights in release["definitions"].items():
+        if name in (aliases or {}) and aliases[name] != name:
+            raise ValueError(f'Approved reference "{name}" conflicts with an existing alias. '
+                             "Review the instance configuration; no settings were changed.")
+        if name in target and target[name] != rights:
+            raise ValueError(f'Approved reference "{name}" conflicts with its existing permissions. '
+                             "Review the instance configuration; no settings were changed.")
+        target[name] = list(rights)
+    return candidate
+
+
 def configuration():
-    """Read the raw endpoint payload; semantic checks belong to the shared JS policy."""
+    """Read instance settings plus exact approved release imports.
+
+    Private test overrides never inherit the deployed IDE's release inputs.
+    Missing provisioning still returns None; no node or alias is inferred.
+    """
     config_path = configuration_path()
     try:
         with open(config_path, encoding="utf-8") as handle:
-            return json.load(handle)
+            config = json.load(handle)
     except FileNotFoundError:
         return None
     except (OSError, ValueError) as exc:
@@ -104,6 +157,9 @@ def configuration():
             f"IDE hierarchy configuration is unreadable. Correct {config_path}; "
             "no leaf ownership was inferred."
         ) from exc
+    if os.environ.get(_TEST_CONFIG_KEY, "").strip():
+        return config
+    return with_release_definitions(config)
 
 
 def validate(capabilities, config=None):

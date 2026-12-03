@@ -115,6 +115,19 @@ approval to neighboring names, or treat a peer-design reference as a runtime
 grant. Applying a tested development configuration to the official IDE remains
 a separate operation from local correction.
 
+Keep approved release imports separate from instance-local IDE ownership.
+Missing instance provisioning must remain an explicit failure, and a release
+must not silently overwrite conflicting aliases or permission definitions.
+
+**Why:** The ignored local configuration alone was not a verifiable delivery
+mechanism for the approved `Boot.Services` correction. The owner authorized
+preparing and testing a publishable update while preserving all other settings,
+saved designs and LUMPs, without authorizing publication.
+
+**How to apply:** Carry the exact reviewed import as a release input, preserve
+unrelated settings and explicit node-save consent, and test the server's
+effective configuration rather than relying on a successful local-file edit.
+
 The user confirmed local IDE ownership of the generated Boot Namespace's
 `Thread.2`, `Thread.3`, and `Boot.Thread` identities and authorized explicit
 canonical aliases for these references.

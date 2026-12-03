@@ -1,0 +1,6 @@
+{
+  "node": "ide",
+  "definitions": {
+    "Boot.Services": []
+  }
+}
