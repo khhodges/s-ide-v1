@@ -8140,5 +8140,185 @@
       "signing_key_id": "compiler-signing-secret/v1",
       "signature": "0e8f8a3e1b2d14918f338c83a9d3be590b16662f3d3dc0b7a7c0e993972f59b4"
     }
+  },
+  {
+    "token": "a164cb1f",
+    "abstraction": "ide.Amoeba",
+    "filename": "ide.Amoeba.1.046d1242.lump",
+    "lump_version": 6,
+    "compiled_at": 1796315368.3890212,
+    "operation_id": "ccaeb3d4-eaa0-4fa4-be1c-0d8e901e5163",
+    "output_variants": {
+      "api": {
+        "sha256": "e1d538d97715606b51cd884ea4ab1562b28bea0344aa237c7cbebc3048604aba",
+        "bytes": 1024,
+        "file_bytes": 309,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/dc426df175d1dc4664955f338cb8d204b77ccdd8b42a72fd9398c693bfe4c26f/api?compressed=1"
+      },
+      "compact": {
+        "sha256": "27939b40c30529bf53f72e07203153b7bc7bb10dc94b318081baeb5db5087b50",
+        "bytes": 1024,
+        "file_bytes": 485,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/dc426df175d1dc4664955f338cb8d204b77ccdd8b42a72fd9398c693bfe4c26f/compact?compressed=1"
+      },
+      "full": {
+        "sha256": "b81d712c323b6ce516c830e9c8a3054340195e50693bbc9f3552332568ce4694",
+        "bytes": 2048,
+        "file_bytes": 885,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/dc426df175d1dc4664955f338cb8d204b77ccdd8b42a72fd9398c693bfe4c26f/full?compressed=1"
+      }
+    },
+    "variant_primary_hash": "e1d538d97715606b51cd884ea4ab1562b28bea0344aa237c7cbebc3048604aba",
+    "variant_bundle_id": "dc426df175d1dc4664955f338cb8d204b77ccdd8b42a72fd9398c693bfe4c26f",
+    "variant_compiler_record": {
+      "binary_hash": "e1d538d97715606b51cd884ea4ab1562b28bea0344aa237c7cbebc3048604aba",
+      "source_hash": "28ebdd160667406bddeb7ec30d32d37a2e03026d7f773fe3ffa42270a37275d8",
+      "language": "javascript",
+      "compiler_identity": "Trusted Home IDE compiler",
+      "compiler_version": "server-compile-v1",
+      "compact_compile_context": {
+        "compiler_sha256": "68a765687b8b9a96aebc194bc0a4bae132f73b0a82e06ff58863b18c2bf0a8b6",
+        "inputs": {
+          "language": "auto",
+          "_resolved_call_api_authorities": {
+            "ide.threads": {
+              "source": "embedded-binary",
+              "embedded": true,
+              "token": "862af132",
+              "selectedToken": "862af132",
+              "revision": "bc3305bd0e36624cd2f824af1d40a452bc93b6a63233c19c25ab971c63b069e2",
+              "selectedRevision": "bc3305bd0e36624cd2f824af1d40a452bc93b6a63233c19c25ab971c63b069e2",
+              "api": {
+                "name": "ide.threads",
+                "capabilities": [
+                  {
+                    "name": "SELF",
+                    "rights": [
+                      "E"
+                    ],
+                    "grants": [
+                      "E"
+                    ]
+                  },
+                  {
+                    "name": "ide.Thread2",
+                    "canonical_leaf": "ide.Thread2",
+                    "rights": [],
+                    "grants": []
+                  },
+                  {
+                    "name": "ide.Thread3",
+                    "canonical_leaf": "ide.Thread3",
+                    "rights": [],
+                    "grants": []
+                  }
+                ],
+                "symbolic_binding": {
+                  "calls": [],
+                  "dependencies": [
+                    {
+                      "name": "SELF",
+                      "relocation_row": 0,
+                      "rights": [
+                        "E"
+                      ],
+                      "symbolic_self": true
+                    },
+                    {
+                      "name": "ide.Thread2",
+                      "relocation_row": 1,
+                      "rights": [],
+                      "symbolic_self": false
+                    },
+                    {
+                      "name": "ide.Thread3",
+                      "relocation_row": 2,
+                      "rights": [],
+                      "symbolic_self": false
+                    }
+                  ],
+                  "owner": "ide.threads",
+                  "schema": "church.symbolic-lump-binding/v1",
+                  "tuples": {
+                    "accesses": [
+                      {
+                        "condition": 14,
+                        "name": "Turn",
+                        "operation": "DREAD",
+                        "register": 3,
+                        "source_line": 14,
+                        "word_offset": 2
+                      },
+                      {
+                        "condition": 14,
+                        "name": "Turn",
+                        "operation": "DWRITE",
+                        "register": 4,
+                        "source_line": 25,
+                        "word_offset": 12
+                      }
+                    ],
+                    "requirements": [
+                      {
+                        "fields": [
+                          {
+                            "initial": 1,
+                            "name": "value",
+                            "size": 1,
+                            "type": "uint32"
+                          }
+                        ],
+                        "name": "Turn",
+                        "scalar": true
+                      }
+                    ],
+                    "version": 1
+                  }
+                },
+                "methods": [
+                  {
+                    "name": "runNext",
+                    "index": 0,
+                    "branchOffset": 2,
+                    "inputs": [],
+                    "returns": {
+                      "name": "result",
+                      "register": "DR1"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "_ide_hierarchy": {
+            "node": "ide",
+            "aliases": {
+              "Thread.2": "ide.Thread2",
+              "Thread.3": "ide.Thread3",
+              "ide.Thread.2": "ide.Thread2",
+              "ide.Thread.3": "ide.Thread3",
+              "Boot.Thread": "ide.BootThread"
+            },
+            "definitions": {}
+          }
+        },
+        "source_language": "javascript"
+      },
+      "hardfault_sites": [
+        {
+          "offset": 7,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "threads.runNext returned failure",
+          "method": "Start",
+          "sourceLine": 24
+        }
+      ],
+      "signing_scheme": "church-compiler-hmac-sha256/v2",
+      "signing_key_id": "compiler-signing-secret/v1",
+      "signature": "bc9f35c2b28090ee71ce151112475e7f6e19bd1f4def8f48263d84e2029e1899"
+    }
   }
 ]
