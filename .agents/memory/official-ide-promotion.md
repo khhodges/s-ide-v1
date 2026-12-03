@@ -50,3 +50,17 @@ review” after receiving the larger repair proposal.
 it involves inspection, software edits or hardware. Report its result before
 proposing the next step; retain separate compilation and physical-operation
 consent.
+
+## Intentional ActorManager removal
+
+Keep ActorManager removed from the official AliceMallory.Application Namespace
+unless the owner explicitly changes that decision.
+
+**Why:** On 2026-12-03, after being told the placement was absent from the saved
+official design but its library LUMPs remained intact, the owner chose “Keep it
+removed.”
+
+**How to apply:** Do not restore it as an accidental-deletion repair or silently
+reintroduce it from an older development snapshot during publication
+reconciliation. Preserve the saved LUMPs and existing slot numbers; this choice
+does not authorize deleting library history or filling empty slots.
