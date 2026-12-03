@@ -18,6 +18,20 @@ preparation and display. Treat successful pair preparation as private evidence,
 not application acceptance or permission to extend the installed UART profile,
 activate a simulator, synthesize, or program hardware.
 
+## Dormant SYSTEM.Thread
+
+`SYSTEM.Thread` in Boot.Services is intentionally never activated. Its presence
+does not require a startup driver or actor.
+
+**Why:** On 2026-12-03 the owner explicitly corrected the review's assumption
+that this dormant Thread needed a starting entry.
+
+**How to apply:** Preserve it as an inactive Thread; do not invent a continuation,
+rename or delete it, or start it to satisfy preparation. Distinguish valid
+allocated Thread storage from authorization or configuration to execute it.
+
+## Preparation handoff
+
 An explicit Prepare handoff must outrank startup preferences in both the IDE
 shell and its embedded preparation view until that selection is acknowledged.
 
