@@ -99,3 +99,19 @@ identical decodes, return a private result to every caller, and revalidate when
 decoder inputs change. Continue reading and authenticating the selected bytes
 through the normal path. Check that both editor and Namespace loading finish
 in a real browser; HTTP success alone is insufficient.
+
+## Metadata startup versus admission
+
+Metadata-only startup reads must not trigger full library or image admission.
+Retain exact selected-body checks where startup actually serves those bytes;
+keep full validation at preparation and configuration-operation boundaries.
+
+**Why:** Pure-decoder caching did not remove the first cold library scan, and
+two independent startup extractors each invoked full saved-config validation
+just to obtain Namespace table geometry. Fixing only one left the cold decode
+cost in place.
+
+**How to apply:** Measure fresh imports against realistic disposable copies,
+count catalog/decoder calls across the whole import, and verify real server
+readiness. Reuse approval data only within one scan, not as a durable trust
+cache; later operations must observe changed bytes and revoked approvals.

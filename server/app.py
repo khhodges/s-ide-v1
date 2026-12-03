@@ -4025,6 +4025,12 @@ def _load_lump_catalog(selected_tokens=None):
     except Exception:
         return []
     selected_tokens = selected_tokens or {}
+    # One validated ledger snapshot per scan, never a process-wide admission
+    # cache. The next scan rereads it, and every row still hashes exact bytes.
+    try:
+        approvals = _read_lump_approvals(os.path.dirname(LUMPS_MANIFEST_PATH))
+    except _LumpApprovalStoreError:
+        return []
     _deployed_by_token = {}
     try:
         with open(NS_STATE_PATH, encoding="utf-8") as _ns_fh:
@@ -4043,8 +4049,7 @@ def _load_lump_catalog(selected_tokens=None):
             binary = _inspect_lump_binary(os.path.join(
                 os.path.dirname(LUMPS_MANIFEST_PATH),
                 entry.get("filename") or f"{entry.get('token', '')}.lump"))
-            approval = _matching_lump_approval(
-                os.path.dirname(LUMPS_MANIFEST_PATH), binary["binary_hash"]) or {}
+            approval = copy.deepcopy(approvals.get(binary["binary_hash"], {}))
         except (OSError, ValueError):
             continue
 
@@ -6117,6 +6122,31 @@ def _load_server_managed_tokens() -> frozenset:
         return frozenset()
 
 SERVER_MANAGED_TOKENS: frozenset = _load_server_managed_tokens()
+
+def _boot_metadata_ns_slots():
+    """Read validated Step 1 geometry for display, not image admission.
+
+    Extracting the table's location must not inspect unrelated library LUMPs.
+    Full saved-config validation remains in _read_saved_boot_config and its
+    build/preparation callers. Keep current/legacy precedence and the existing
+    diagnostic default when geometry is unavailable.
+    """
+    default = _boot_image_gen.DEFAULT_NS_SLOTS_MAX
+    path = (BOOT_CONFIG_PATH if os.path.isfile(BOOT_CONFIG_PATH) else
+            BOOT_CONFIG_LEGACY_PATH)
+    try:
+        with open(path, encoding="utf-8") as source:
+            cfg = json.load(source)
+        if not isinstance(cfg, dict):
+            return default
+        _migrate_legacy_board(cfg)
+        step1 = cfg.get("step1")
+        if not isinstance(step1, dict) or _validate_step1(cfg.get("targetBoard"), step1):
+            return default
+        return step1.get("nsSlotsMax") if step1.get("nsSlotsMax") is not None else default
+    except (OSError, ValueError, TypeError):
+        return default
+
 
 def _read_saved_boot_config(authority_rows=None):
     """Load and revalidate the persisted boot-config.json. Returns the
@@ -12713,12 +12743,14 @@ def _load_boot_abstr_lump():
         # boot-image.bin is little-endian — mirrors validate_boot_image() and simulator.js
         mem = list(_struct.unpack(f'<{n_words}I', raw[:n_words * 4]))
         # NS table lives at the last NS_TABLE_RESERVE words of the image.
-        # Read the boot config to get the correct nsSlotsMax — same pattern as _load_boot_ns_lump().
-        _cfg_ab, _err_ab = _read_saved_boot_config()
-        _step1_ab = (_cfg_ab or {}).get("step1", {})
-        _ns_slots_max_ab = int(_step1_ab.get("nsSlotsMax") or _boot_image_gen.DEFAULT_NS_SLOTS_MAX)
+        # Table geometry is independent of full catalog/Step 2 validation.
+        # The exact selected SelfTest inspection and approval checks below
+        # remain unchanged.
+        _ns_slots_max_ab = _boot_metadata_ns_slots()
         _ns_table_reserve_ab = _boot_image_gen.ns_table_reserve_words(_ns_slots_max_ab)
         ns_table_base = n_words - _ns_table_reserve_ab
+        if ns_table_base < 0:
+            raise ValueError("Configured Namespace table does not fit the boot image")
         NS_ENTRY_WORDS = 4
         boot_ns_base = ns_table_base + locator["slot"] * NS_ENTRY_WORDS
         word0_location = mem[boot_ns_base]   # NS entry word0 = physical word address of lump
@@ -12848,14 +12880,14 @@ def _load_boot_ns_lump():
         mem = list(_struct.unpack(f'<{n_words}I', raw[:n_words * 4]))
         _NS_ENTRY_WORDS = _boot_image_gen.NS_ENTRY_WORDS
 
-        # Read the boot config to get the correct nsSlotsMax (same logic as
-        # namespace_lump_json).  Fall back to MAX_NS_ENTRIES so we always find
-        # the NS table even when the config is unavailable.
-        _cfg_ns, _err_ns = _read_saved_boot_config()
-        _step1_ns = (_cfg_ns or {}).get("step1", {})
-        _ns_slots_max = int(_step1_ns.get("nsSlotsMax") or _boot_image_gen.DEFAULT_NS_SLOTS_MAX)
+        # This is metadata extraction, not a request to admit a boot image.
+        # Reading full saved configuration here used to scan the entire LUMP
+        # catalog (including cold Node decoders) before the worker could serve.
+        _ns_slots_max = _boot_metadata_ns_slots()
         _ns_table_reserve = _boot_image_gen.ns_table_reserve_words(_ns_slots_max)
         ns_table_base = n_words - _ns_table_reserve
+        if ns_table_base < 0:
+            raise ValueError("Configured Namespace table does not fit the boot image")
 
         hdr = mem[0]
         if ((hdr >> 27) & 0x1F) != 0x1F:
