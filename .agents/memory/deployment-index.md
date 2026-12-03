@@ -84,3 +84,18 @@ only those healthy services could not repair the user-visible failure.
 owns the failing path, and start that managed workflow. Use the grouped Run
 workflow when bringing up the entire IDE. Do not rewrite working review data to
 fix a routing failure.
+
+## Repeated canonical API decoding
+
+Reuse only the pure mechanical decoding of exact API and instruction inputs;
+do not cache file authenticity, admission decisions, or mutable binding objects.
+
+**Why:** Repeated catalog inspection launched a new Node decoder for the same
+unchanged contract each time. This made production startup requests take tens
+of seconds, although they eventually returned HTTP 200.
+
+**How to apply:** Keep reuse bounded and process-local, coalesce concurrent
+identical decodes, return a private result to every caller, and revalidate when
+decoder inputs change. Continue reading and authenticating the selected bytes
+through the normal path. Check that both editor and Namespace loading finish
+in a real browser; HTTP success alone is insufficient.
