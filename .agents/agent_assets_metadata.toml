@@ -2964,3 +2964,17 @@ mtime_ms = 1796311529145
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/0c3e0388-162e-4867-a8dd-f026371ef869/daf8bef8-0890-4b36-b9eb-c581bb41d8e2"
 storage_version_token = "1796311546713061"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "1muPg8B0RdPswVwS1g4pf"
+uri = "file://generated-artifacts/first-compact-image-reviewed-2026-12-04/review.html"
+type = "html"
+title = "First image: exact saved-input review"
+description = "Fourteen selected binaries verified. Identifies the missing startup service and reload-format handoff. Inspection only; no executable image or board operation."
+logical_id = "b192bd98-e1de-4111-abc1-7a2ec1729a7c"
+content_hash = "sha256:22629c41fb905b2aa8ac81b3670e46b8b6dd623da4a409445024a4a4b87ea04f"
+size = 5162
+mtime_ms = 1796383093712
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/b192bd98-e1de-4111-abc1-7a2ec1729a7c/047e615d-6356-4cdc-b5d6-640b4207d1da"
+storage_version_token = "1796383176947623"
+content_type = "text/html"
