@@ -3006,3 +3006,17 @@ mtime_ms = 1796407865288
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/72199a09-8801-4a2b-8744-21e3f30e7520/a51e380b-a3e8-4b1f-beda-ec3f3b389288"
 storage_version_token = "1796407875541234"
 content_type = "text/html"
+
+[[outputs]]
+id = "4ZTPhWZAsd6zS0YQ8XUrb"
+uri = "file://generated-artifacts/minimal-lazy-physical-candidate-4f0c39b89029b187/review.html"
+type = "html"
+title = "Fresh-run compact image — ready for review"
+description = "Exact image and packet downloads with fresh-tag native model results. Not installed or started; no board commands or FPGA changes."
+logical_id = "77b1f5d1-221d-4812-9768-2cd04510bd05"
+content_hash = "sha256:b516b89561a9d35dcf60be64a6a0bb6c08ab3c854fe6fe5e00e94cc96c1ab66b"
+size = 188558
+mtime_ms = 1796411920626
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/77b1f5d1-221d-4812-9768-2cd04510bd05/8f8a8af2-0b7e-40c8-9d66-c32625cddd0f"
+storage_version_token = "1796411928481301"
+content_type = "text/html"
