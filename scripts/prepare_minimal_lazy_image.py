@@ -256,6 +256,11 @@ def build(*, system_transform=None, payload_revision="original"):
         target=dict(name="test.Installed", slot=TARGET_SLOT, version=7,
                     byteAddress=TARGET_BASE, session=9, request=4, ticket=1),
         payloadRevision=payload_revision,
+        fixedAssignment=dict(
+            payloadWords=len(payload) // 4, payloadSha256=sha(payload),
+            checks="Native SYSTEM setup and SecurityRegulator fixed-profile checks",
+        ),
+        evidenceBoundary="software-variation candidate; offline model only",
         success=dict(statusRegister="DR15", statusValue=99, payloadResult=expected_result,
                      returnStatus=0),
         authority=dict(mControlHolder="ide.SecurityRegulator",
@@ -278,6 +283,7 @@ def write_bundle(output, *, build_candidate=build):
     if output.exists() or output.is_symlink():
         raise ValueError("Choose a new output directory; existing candidates are immutable")
     raw, payload, report = build_candidate()
+    report = dict(report)  # Do not consume a caller's in-memory source evidence.
     output.mkdir(parents=True, exist_ok=False)
     (output / "image.bin").write_bytes(raw)
     (output / "test.Installed.le.bin").write_bytes(payload)
@@ -325,6 +331,10 @@ def write_review(output, evidence):
         raise ValueError("Verification record belongs to another image")
     (output / "verification.json").write_text(json.dumps(evidence, indent=2) + "\n")
     esc = lambda text: html.escape(str(text))
+    revision = report.get("payloadRevision", "original")
+    title = ("Changed software Lazy Load image"
+             if revision == "changed"
+             else "First compact Lazy Load image")
 
     def download(name, raw):
         uri = "data:application/octet-stream;base64," + base64.b64encode(raw).decode()
@@ -343,20 +353,23 @@ def write_review(output, evidence):
     page = (
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-        "<title>First compact Lazy Load image</title><style>"
+        f"<title>{esc(title)}</title><style>"
         "body{font:16px system-ui;line-height:1.55;background:#11131a;color:#eee;"
         "max-width:1100px;margin:auto;padding:24px}h1,h2{color:#e6c16d}"
         ".notice{border:1px solid #d2b261;padding:16px}a{display:inline-block;"
         "color:#f2d797;background:#28251c;padding:10px;margin:5px;border-radius:5px}"
         "table{border-collapse:collapse;width:100%}th,td{border:1px solid #555;"
         "text-align:left;padding:8px}code{overflow-wrap:anywhere}li{margin:8px 0}"
-        "</style></head><body><h1>First compact Lazy Load image</h1>"
+        f"</style></head><body><h1>{esc(title)}</h1>"
         "<p class='notice'><b>Separate diagnostic candidate. Not installed.</b> "
         "No FPGA changes, saved-design replacements or physical commands were made. "
         "Physical installation and START require separate authorization.</p>"
         f"<p><b>Image:</b> {len(image):,} bytes (128 KiB full reload envelope). "
         f"<b>Live allocations:</b> {report['memory']['liveBytes']:,} bytes. "
         f"<b>Absent target reservation:</b> {len(payload):,} bytes.</p>"
+        f"<p><b>Fixed software revision:</b> {esc(revision)}. "
+        "Software-variation evidence only; not automatic library fetching or "
+        "fault-driven CALL resumption.</p>"
         f"<p>Image SHA-256: <code>{esc(sha(image))}</code></p>"
         f"<p>Payload SHA-256: <code>{esc(sha(payload))}</code></p>"
         "<h2>Downloads</h2>" + "".join(links) +

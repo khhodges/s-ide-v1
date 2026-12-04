@@ -1,0 +1,9 @@
+abstraction test.Installed {
+capabilities { SELF E, test.LazyPeer E }
+method Run() {
+ IADD DR2, DR0, #70
+ IADD DR2, DR2, #8
+ IADD DR1, DR0, #0
+ RETURNAL #0
+}
+}

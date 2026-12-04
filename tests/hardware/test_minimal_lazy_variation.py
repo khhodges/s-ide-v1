@@ -119,6 +119,8 @@ def test_changed_bundle_is_separate_and_review_states_result_78(tmp_path, variat
         write_bundle(out, RUN, payload_revision="changed")
     write_review(out, {"artifactSha256": report["artifactSha256"]})
     assert "returns result 78" in (out / "review.html").read_text()
+    assert "<title>Changed software Lazy Load image</title>" in (
+        out / "review.html").read_text()
     assert json.loads((out / "candidate.json").read_text())["payloadRevision"] == "changed"
 
 

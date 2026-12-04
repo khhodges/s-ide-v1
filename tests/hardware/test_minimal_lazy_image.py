@@ -5,7 +5,9 @@ build. Preloaded mode is a diagnostic precondition; wire mode exercises the
 actual framed install/READY/separate START path as well.
 """
 import hashlib
+import json
 import struct
+from pathlib import Path
 
 import pytest
 from amaranth.sim import Simulator
@@ -22,11 +24,12 @@ from hardware.hw_types import ChurchOpcode
 from hardware.wukong_top import ChurchWukongXC7A100T
 from shared.genesis_framing import Frame, encode
 from shared.genesis_image import frame, image_metadata
+from shared.minimal_lazy_uart import PAYLOAD_SHA256
 
 
-@pytest.fixture(scope="module")
-def candidate():
-    return build()
+@pytest.fixture(scope="module", params=["original", "changed"])
+def candidate(request):
+    return build(payload_revision=request.param)
 
 
 def test_exact_minimal_image_has_disjoint_compact_residents_and_absent_payload(candidate):
@@ -34,6 +37,8 @@ def test_exact_minimal_image_has_disjoint_compact_residents_and_absent_payload(c
     assert len(raw) == 131072 and len(payload) == 256
     assert report["artifactSha256"] == hashlib.sha256(raw).hexdigest()
     assert report["payloadSha256"] == hashlib.sha256(payload).hexdigest()
+    assert report["fixedAssignment"]["payloadWords"] == len(payload) // 4
+    assert report["fixedAssignment"]["payloadSha256"] == report["payloadSha256"]
     metadata = image_metadata(raw, system_slot=7, sr_slot=4)
     assert metadata["metadata_bytes"].hex() == report["metadataHex"]
     assert not any(raw[TARGET_BASE:TARGET_BASE + len(payload)])
@@ -54,15 +59,48 @@ def test_exact_minimal_image_has_disjoint_compact_residents_and_absent_payload(c
     assert report["installationAllowed"] is report["activationAllowed"] is False
 
 
-def test_bundle_never_overwrites_existing_candidate(tmp_path):
+def test_bundle_never_overwrites_existing_candidate(tmp_path, candidate):
     folder = tmp_path / "candidate"
-    report = write_bundle(folder)
+    report = write_bundle(folder, build_candidate=lambda: candidate)
     original = (folder / "image.bin").read_bytes()
     assert hashlib.sha256(original).hexdigest() == report["artifactSha256"]
     assert set(report["sourceHashes"]) == {"system", "sr", "peer", "payload"}
     with pytest.raises(ValueError, match="immutable"):
         write_bundle(folder)
     assert (folder / "image.bin").read_bytes() == original
+    assert set(candidate[2]["sources"]) == {"system", "sr", "peer", "payload"}
+
+
+def test_base_profiles_preserve_original_and_change_only_software():
+    original, first, first_report = build()
+    changed, second, second_report = build(payload_revision="changed")
+    assert hashlib.sha256(original).hexdigest() == (
+        "89caa155d5a8826229761aa5cf8e1d3de819ce23c19f1ce44942dcd0cfd0f8d0")
+    assert hashlib.sha256(first).hexdigest() == PAYLOAD_SHA256
+    assert original != changed and first != second
+    assert first_report["payloadRevision"] == "original"
+    assert second_report["payloadRevision"] == "changed"
+    assert first_report["success"]["payloadResult"] == 77
+    assert second_report["success"]["payloadResult"] == 78
+    for key in ("regions", "authority", "namespaceIdentity", "target"):
+        assert first_report[key] == second_report[key]
+    # The assignment changes in native source, not an FPGA elaboration input.
+    for name in ("system", "sr", "payload"):
+        assert first_report["sources"][name] != second_report["sources"][name]
+    assert first_report["sources"]["peer"] == second_report["sources"]["peer"]
+    with pytest.raises(ValueError, match="Unknown fixed payload revision"):
+        build(payload_revision="latest")
+
+
+def test_retained_changed_bundle_rebuilds_exactly(tmp_path):
+    retained = Path(__file__).resolve().parents[2] / "diagnostics/minimal-lazy-changed"
+    rebuilt = tmp_path / "changed"
+    report = write_bundle(rebuilt, build_candidate=lambda: build(payload_revision="changed"))
+    for name in ("image.bin", "test.Installed.le.bin", "test.Installed.drx1",
+                 "candidate.json", "system.cloomc", "sr.cloomc", "peer.cloomc",
+                 "payload.cloomc"):
+        assert (retained / name).read_bytes() == (rebuilt / name).read_bytes()
+    assert json.loads((retained / "candidate.json").read_text()) == report
 
 
 @pytest.mark.parametrize("admission", ["preloaded", "wire"])

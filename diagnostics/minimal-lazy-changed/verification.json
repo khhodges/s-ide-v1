@@ -1,0 +1,55 @@
+{
+  "format": "church.minimal-lazy-software-variation-evidence/v1",
+  "artifactSha256": "070efe40ff6d59de8e479732a7646c3cc75bff744006d7aecbff9ddbb2ff86e5",
+  "payloadSha256": "f897332f275cb022d4bf0d4b01976709889687eb8cc0b13e67a148bd1feb13ca",
+  "payloadRevision": "changed",
+  "scope": "Software-variation evidence through the unchanged production-top model, not physical qualification",
+  "checks": [
+    {
+      "command": "python3 -m pytest -p no:cacheprovider tests/hardware/test_minimal_lazy_image.py tests/hardware/test_minimal_lazy_variation.py tests/hardware/test_minimal_lazy_uart.py tests/server/test_minimal_lazy_review.py -k 'not native and not wire' -q",
+      "passed": 56,
+      "deselected": 8,
+      "seconds": 9.59
+    },
+    {
+      "command": "python3 -m pytest -p no:cacheprovider tests/server/test_minimal_lazy_review.py tests/hardware/test_minimal_lazy_variation.py -k review -q",
+      "passed": 12,
+      "deselected": 10,
+      "seconds": 4.09,
+      "note": "Focused rerun after review-page labeling changed; overlaps the fast checks above."
+    },
+    {
+      "command": "python3 -m pytest -p no:cacheprovider tests/hardware/test_minimal_lazy_image.py -k native -q -s",
+      "passed": 4,
+      "deselected": 6,
+      "seconds": 363.41,
+      "profiles": [
+        "original",
+        "changed"
+      ],
+      "admissionPaths": [
+        "preloaded diagnostic precondition",
+        "full framed install, verified READY, separate START"
+      ],
+      "observations": [
+        "Initially absent target, native receiver arming with exact selected word count and digest",
+        "Incomplete delivery cannot publish or execute the target",
+        "Native SecurityRegulator descriptor publication under drained inspection custody",
+        "Target instruction retirement only after custody release",
+        "Actual target RETURN followed by expected result 77 or 78, DR1=0 and DR15=99",
+        "No core fault, direct memory error or bridge protocol error"
+      ]
+    }
+  ],
+  "hardwareChanged": false,
+  "physicalOperationsPerformed": false,
+  "installationAllowed": false,
+  "activationAllowed": false,
+  "limitations": [
+    "Both payloads remain 64 words; a changed allocation size was not qualified",
+    "No automatic library fetching or generic loader",
+    "No fault-driven unresolved CALL resumption",
+    "No worker scheduling or cross-Namespace execution",
+    "No bitstream synthesis, rebuild, flashing or physical-board operation"
+  ]
+}

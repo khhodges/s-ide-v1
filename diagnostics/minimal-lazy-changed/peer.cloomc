@@ -1,0 +1,7 @@
+abstraction test.System {
+capabilities { SELF E }
+method Run() {
+idle:
+ BRANCH idle
+}
+}

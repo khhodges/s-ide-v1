@@ -36,6 +36,37 @@ Choose a new directory: existing candidates are immutable. The default
 `--payload-revision original` preserves the original bytes. The non-UART
 builder also accepts `--payload-revision changed`.
 
+### Retained non-UART candidate
+
+The separate base-builder bundle is retained in
+[`diagnostics/minimal-lazy-changed`](../diagnostics/minimal-lazy-changed/README.md),
+including its complete image, payload, DRX1 packet, manifest and source
+companions. Its complete-image SHA-256 is
+`070efe40ff6d59de8e479732a7646c3cc75bff744006d7aecbff9ddbb2ff86e5`;
+the target and packet match the changed UART fixture below. It is not the
+earlier UART image, and has not been physically installed or started.
+
+`tests/hardware/test_minimal_lazy_image.py` now exercises **both** base profiles,
+not just the original, through preloaded and full framed production-top paths.
+It also checks exact reconstruction of the retained changed bundle and the
+original image identity. The builder reports the selected fixed-assignment
+length/digest and labels the software revision on its review page. Writing a
+bundle preserves the caller's in-memory source evidence.
+
+Run this focused base-profile proof with:
+
+```sh
+python3 -m pytest -p no:cacheprovider \
+  tests/hardware/test_minimal_lazy_image.py -q -s
+```
+
+The retained base candidate's local verification passed **56 fast checks**
+and **all four native cases** (both revisions × both admission paths;
+363.41 seconds). A focused review-page rerun passed 12 checks, overlapping
+the fast suite. Exact commands and observations are retained alongside the
+bundle in `verification.json`. No physical operation was performed for this
+verification.
+
 ### Exact deterministic fixture
 
 | Artifact | Bytes | SHA-256 |

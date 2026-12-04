@@ -1,0 +1,139 @@
+{
+  "format": "church.minimal-lazy-diagnostic/v1",
+  "status": "candidate-unverified",
+  "scope": "One active Namespace, one idle peer, one fixed direct-reception Lazy target",
+  "sourceKind": "new disposable software; not selected saved application artifacts",
+  "artifactSha256": "070efe40ff6d59de8e479732a7646c3cc75bff744006d7aecbff9ddbb2ff86e5",
+  "imageBytes": 131072,
+  "payloadSha256": "f897332f275cb022d4bf0d4b01976709889687eb8cc0b13e67a148bd1feb13ca",
+  "payloadBytes": 256,
+  "protocol": "genesis-framed-v1",
+  "namespaceBase": 0,
+  "systemSlot": 7,
+  "srSlot": 4,
+  "metadataHex": "0000070200000000ff00e00001000b020700000004000000",
+  "namespaceIdentity": "00e000ff0000000002070000",
+  "peerNamespaceIdentity": "00e000ff0001000002070000",
+  "target": {
+    "name": "test.Installed",
+    "slot": 5,
+    "version": 7,
+    "byteAddress": 57344,
+    "session": 9,
+    "request": 4,
+    "ticket": 1
+  },
+  "payloadRevision": "changed",
+  "fixedAssignment": {
+    "payloadWords": 64,
+    "payloadSha256": "f897332f275cb022d4bf0d4b01976709889687eb8cc0b13e67a148bd1feb13ca",
+    "checks": "Native SYSTEM setup and SecurityRegulator fixed-profile checks"
+  },
+  "evidenceBoundary": "software-variation candidate; offline model only",
+  "success": {
+    "statusRegister": "DR15",
+    "statusValue": 99,
+    "payloadResult": 78,
+    "returnStatus": 0
+  },
+  "authority": {
+    "mControlHolder": "ide.SecurityRegulator",
+    "systemMControlGT": 0,
+    "libraryAdmission": false
+  },
+  "hardwareChanged": false,
+  "physicalOperationsPerformed": false,
+  "installationAllowed": false,
+  "activationAllowed": false,
+  "exclusions": [
+    "Alice/Mallory",
+    "worker scheduling",
+    "automatic library fetch",
+    "cross-Namespace switching",
+    "fault-driven unresolved CALL resumption"
+  ],
+  "regions": [
+    {
+      "name": "Namespace V2 header",
+      "namespace": "primary",
+      "startWord": 0,
+      "endWord": 16,
+      "bytes": 64
+    },
+    {
+      "name": "Boot.Thread",
+      "namespace": "primary",
+      "startWord": 16,
+      "endWord": 1040,
+      "bytes": 4096
+    },
+    {
+      "name": "test.System",
+      "namespace": "primary",
+      "startWord": 1040,
+      "endWord": 1552,
+      "bytes": 2048
+    },
+    {
+      "name": "ide.SecurityRegulator",
+      "namespace": "primary",
+      "startWord": 1552,
+      "endWord": 3600,
+      "bytes": 8192
+    },
+    {
+      "name": "test.Installed (absent; reserved)",
+      "namespace": "primary",
+      "startWord": 14336,
+      "endWord": 14400,
+      "bytes": 256
+    },
+    {
+      "name": "Namespace table",
+      "namespace": "primary",
+      "startWord": 16128,
+      "endWord": 16384,
+      "bytes": 1024
+    },
+    {
+      "name": "Namespace V2 header",
+      "namespace": "peer",
+      "startWord": 16384,
+      "endWord": 16400,
+      "bytes": 64
+    },
+    {
+      "name": "Boot.Thread",
+      "namespace": "peer",
+      "startWord": 16400,
+      "endWord": 16656,
+      "bytes": 1024
+    },
+    {
+      "name": "test.System (idle)",
+      "namespace": "peer",
+      "startWord": 16656,
+      "endWord": 16720,
+      "bytes": 256
+    },
+    {
+      "name": "Namespace table",
+      "namespace": "peer",
+      "startWord": 32512,
+      "endWord": 32768,
+      "bytes": 1024
+    }
+  ],
+  "memory": {
+    "liveBytes": 17792,
+    "lazyReservedBytes": 256,
+    "unallocatedBytes": 113024
+  },
+  "deliveryPacketSha256": "5cdf7bb4e5f9ef5287050812c53087cbb957cbc736e43efe83de2da86bbcbbf1",
+  "sourceHashes": {
+    "system": "bee15a8e6c142fe1e707147ea3f8062e8fcea332c39d63f91bd6ca29a2ac85cd",
+    "sr": "6433c37858c213da26adeeb90c6af261c9e40d59e7235cd631b7e8e028c54252",
+    "payload": "94cbc82752431532398a35101d1df77de3b0915ada741f3d759e8a4284263c85",
+    "peer": "867dc5db40ff506c113919cd3676a2b18bfc411c2437c7b8653973b38aa530cf"
+  }
+}
