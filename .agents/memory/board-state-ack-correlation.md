@@ -26,3 +26,17 @@ field. Queue/consume records alone then look healthier than actual delivery.
 **How to apply:** Test real dequeued server payloads against the bridge's
 target matcher, including guarded uploads, rather than testing each side only
 with independently invented fixtures. Keep wrong-session rejection strict.
+
+Treat native application completion, transport verification, and the host's
+acceptance of an acknowledgement as three separate evidence boundaries.
+
+**Why:** A physical Lazy diagnostic emitted its exact successful terminal
+records while the host rejected the bridge acknowledgement. The application
+could finish even though host delivery state remained unresolved; a normally
+returning HTTP call concealed the rejection.
+
+**How to apply:** Exercise the real bridge HTTP response path, not only an
+executor plus a direct server test-client POST. Surface non-success status and
+negative acknowledgement bodies with command correlation. Preserve rejected
+evidence without manufacturing host acceptance, clearing state, or resending a
+physical command.

@@ -3034,3 +3034,17 @@ mtime_ms = 1796412341427
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/21e7062a-d2bf-458c-a933-b1c666f36cc8/92c58b0b-6023-4612-83d2-7c328e4e3ddd"
 storage_version_token = "1796412349814832"
 content_type = "text/html"
+
+[[outputs]]
+id = "tn8HmjzDrJs8ZpcyZJCcb"
+uri = "file://generated-artifacts/minimal-lazy-physical-candidate-4f0c39b89029b187/ack-investigation.html"
+type = "html"
+title = "Why the Lazy acknowledgement was rejected"
+description = "Production HTTP 409 evidence, isolated reproduction of the bridge’s silent response handling, and the limits of the diagnosis. No board commands or production changes."
+logical_id = "c690bf5c-76b5-4e46-8541-89901a19c69a"
+content_hash = "sha256:8d1c0fe5e9463b855c3a26fdee97fe130800570c2abc0f3908f9d491d314bf77"
+size = 1944
+mtime_ms = 1796412533359
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/c690bf5c-76b5-4e46-8541-89901a19c69a/e4b27900-93c8-4697-a490-a4c5e1fe5a27"
+storage_version_token = "1796412541864220"
+content_type = "text/html"
