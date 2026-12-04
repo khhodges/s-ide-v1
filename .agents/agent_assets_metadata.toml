@@ -2992,3 +2992,17 @@ mtime_ms = 1796385091010
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/80342fba-cdd4-40ed-ad34-0eb913c52642/3095061b-951f-42b6-806a-3b3782182951"
 storage_version_token = "1796385148358489"
 content_type = "text/html"
+
+[[outputs]]
+id = "Z_xGAo26Lc3ciiiIx5jxS"
+uri = "file://generated-artifacts/minimal-lazy-uart-replacement-2026-12-04/review.html"
+type = "html"
+title = "Replacement UART diagnostic — offline verification"
+description = "Self-contained review and downloads for the new compact image, unchanged target and DRX1 packet, and local verification results. Not deployed or physically tested; no board commands were sent."
+logical_id = "72199a09-8801-4a2b-8744-21e3f30e7520"
+content_hash = "sha256:4555bd428174c39a7625495d17f785674c188b8155fa0fb7d1d5da0b8f5bb8be"
+size = 190607
+mtime_ms = 1796407865288
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/72199a09-8801-4a2b-8744-21e3f30e7520/a51e380b-a3e8-4b1f-beda-ec3f3b389288"
+storage_version_token = "1796407875541234"
+content_type = "text/html"

@@ -146,11 +146,18 @@ idle:
     return dict(system=system, sr=sr, payload=PAYLOAD_SOURCE, peer=idle), payload, caps
 
 
-def build():
+def build(*, system_transform=None):
+    """Build offline; an optional diagnostic transform edits controller source.
+
+    The transform runs before ordinary compilation and allocation. With no
+    transform, the original reviewed image remains byte-for-byte unchanged.
+    """
     root_descriptor = descriptor(0, SLOTS * 4, VERSIONS["root"])
     namespace = ((0x02000000 | VERSIONS["root"] << 16)
                  | root_descriptor[1] << 64)
     authored, payload, target_caps = trial_sources(namespace)
+    if system_transform is not None:
+        authored["system"] = system_transform(authored["system"], namespace)
     code = {name: compile_words(source) for name, source in authored.items()}
     if payload != struct.pack(f"<{len(code['payload'])}I", *code["payload"]):
         raise ValueError("Trial payload compilation is not deterministic")
@@ -259,11 +266,11 @@ def build():
     )
 
 
-def write_bundle(output):
+def write_bundle(output, *, build_candidate=build):
     output = Path(output)
     if output.exists() or output.is_symlink():
         raise ValueError("Choose a new output directory; existing candidates are immutable")
-    raw, payload, report = build()
+    raw, payload, report = build_candidate()
     output.mkdir(parents=True, exist_ok=False)
     (output / "image.bin").write_bytes(raw)
     (output / "test.Installed.le.bin").write_bytes(payload)

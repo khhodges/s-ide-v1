@@ -18,6 +18,7 @@ from hardware.gen_rtlil import install_elaboration_caches
 from hardware.genesis_lazy_testbench import PreloadedNative
 from hardware.guarded_build_profile import GENESIS_NAME, build_inputs
 from hardware.integrity32 import integrity32
+from hardware.hw_types import ChurchOpcode
 from hardware.wukong_top import ChurchWukongXC7A100T
 from shared.genesis_framing import Frame, encode
 from shared.genesis_image import frame, image_metadata
@@ -66,6 +67,11 @@ def test_bundle_never_overwrites_existing_candidate(tmp_path):
 
 @pytest.mark.parametrize("admission", ["preloaded", "wire"])
 def test_minimal_image_native_lazy_install_call_and_return(candidate, admission):
+    run_native_lazy_trial(candidate, admission)
+
+
+def run_native_lazy_trial(candidate, admission, *, uart_records=None):
+    """Shared offline runner; UART mode also waits for complete native records."""
     raw, payload, report = candidate
     metadata = image_metadata(raw, system_slot=7, sr_slot=4)
     if admission == "preloaded":
@@ -85,7 +91,19 @@ def test_minimal_image_native_lazy_install_call_and_return(candidate, admission)
     descriptor_at = (NS_WORDS - 24) * 4
 
     async def bench(ctx):
-        publications, retired_target = [], []
+        publications, retired_target, target_returns = [], [], []
+        if uart_records is not None:
+            from shared.genesis_framing import Decoder, Kind
+            from shared.minimal_lazy_uart import MilestoneParser, StreamContext
+            decoder = Decoder()
+            context = StreamContext("model-board", "model-session",
+                                    hashlib.sha256(raw).hexdigest(), 1)
+            parser = MilestoneParser(
+                report["runTag"], report["namespaceIdentity"], context)
+            output = []
+            tx = top.serial if admission == "preloaded" else top.sim_genesis_tx
+            tx_start = tx.tx_start if admission == "preloaded" else tx.start
+            tx_data = tx.tx_data if admission == "preloaded" else tx.data
 
         def observe():
             assert not ctx.get(core.fault_valid), (
@@ -108,6 +126,30 @@ def test_minimal_image_native_lazy_install_call_and_return(candidate, admission)
                 assert publications and not ctx.get(window.owned)
                 assert not ctx.get(receiver.inspection_held)
                 retired_target.append(ctx.get(core.retire_nia))
+                if ctx.get(core.retire_instr) >> 27 == ChurchOpcode.RETURN:
+                    target_returns.append(ctx.get(core.retire_nia))
+            if uart_records is not None and ctx.get(tx_start):
+                for decoded in decoder.feed(bytes([ctx.get(tx_data)])):
+                    if decoded.kind != Kind.APPLICATION:
+                        continue  # Validated installer replies, not app evidence.
+                    text = decoded.body.decode("ascii")
+                    output.append(text)
+                    stages = parser.feed(text, context=context, sequence=len(output))
+                    for stage in stages:
+                        if stage == "ARMED":
+                            assert ctx.get(window.owned) and not publications
+                            assert not retired_target and not ctx.get(receiver.verified)
+                        elif stage == "RECEIPT":
+                            assert ctx.get(receiver.verified) and ctx.get(window.owned)
+                            assert not publications and not retired_target
+                        elif stage == "RELEASED":
+                            assert len(publications) == 1 and not retired_target
+                            assert not ctx.get(window.owned)
+                            assert not ctx.get(receiver.inspection_held)
+                        elif stage == "DONE":
+                            assert target_returns and ctx.get(core.debug_dr_words[15]) == 99
+                            assert ctx.get(core.debug_dr_words[1]) == 0
+                            assert ctx.get(core.debug_dr_words[2]) == 77
 
         async def tick(count=1):
             for _ in range(count):
@@ -184,7 +226,7 @@ def test_minimal_image_native_lazy_install_call_and_return(candidate, admission)
             await tick(100)
         assert ctx.get(ctl.state) == ctl.RUNNING
         for _ in range(30000):
-            if ctx.get(window.owned):
+            if (parser.armed if uart_records is not None else ctx.get(window.owned)):
                 break
             await tick()
         else:
@@ -200,15 +242,30 @@ def test_minimal_image_native_lazy_install_call_and_return(candidate, admission)
         await tick(800)
         assert not publications and not retired_target
         assert not ctx.get(receiver.verified)
+        if uart_records is not None:
+            assert parser.stages == ("ARMED",), "Partial Lazy frame cannot produce RECEIPT"
         await send(wire[-1:])
         for _ in range(100000):
-            if ctx.get(core.debug_dr_words[15]) == 99:
+            if (ctx.get(core.debug_dr_words[15]) == 99 and
+                    (uart_records is None or parser.done)):
                 assert ctx.get(core.debug_dr_words[1]) == 0
                 assert ctx.get(core.debug_dr_words[2]) == 77
                 assert len(publications) == 1 and retired_target
+                assert target_returns
                 assert not ctx.get(window.owned) and not ctx.get(receiver.inspection_held)
                 assert not ctx.get(runtime.direct.memory_error)
                 assert not ctx.get(bridge.protocol_error)
+                if uart_records is not None:
+                    assert "".join(output) == "".join(uart_records)
+                    parser.finish()
+                    decoder.finish()
+                    # Completion is retained after every DONE byte, not merely
+                    # observed transiently before the logger finishes.
+                    for _ in range(300):
+                        await tick()
+                        assert ctx.get(core.debug_dr_words[15]) == 99
+                        assert ctx.get(core.debug_dr_words[1]) == 0
+                        assert ctx.get(core.debug_dr_words[2]) == 77
                 print("minimal image: native SR published; payload ran and returned successfully", flush=True)
                 return
             await tick()
