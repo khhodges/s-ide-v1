@@ -63,7 +63,56 @@
         io.busy(false);
       }
     }
+    async function install(target, bundle) {
+      if (active) return false;
+      var body;
+      try {
+        if (!bundle || bundle.format !== 'church-genesis-image-bundle/v1' ||
+            !/^[0-9a-f]{64}$/.test(bundle.artifact_sha256 || '') ||
+            typeof bundle.source_image_base64 !== 'string' || !bundle.source_image_base64 ||
+            !Number.isInteger(bundle.namespace_base) || bundle.namespace_base < 0 ||
+            !Number.isInteger(bundle.system_slot) || bundle.system_slot < 0 ||
+            !Number.isInteger(bundle.sr_slot) || bundle.sr_slot < 0)
+          throw new Error('Choose a reviewed Genesis image bundle, not a bitstream or raw image.');
+        body = Object.assign({}, target, {
+          genesis_approved:true, artifact_sha256:bundle.artifact_sha256,
+          source_image_base64:bundle.source_image_base64,
+          namespace_base:bundle.namespace_base,
+          system_slot:bundle.system_slot, sr_slot:bundle.sr_slot
+        });
+        if (bundle.lazy_packet_base64 !== undefined || bundle.lazy_packet_sha256 !== undefined) {
+          if (typeof bundle.lazy_packet_base64 !== 'string' ||
+              !/^[0-9a-f]{64}$/.test(bundle.lazy_packet_sha256 || ''))
+            throw new Error('The bundled Lazy packet is incomplete.');
+          body.lazy_packet_base64 = bundle.lazy_packet_base64;
+          body.lazy_packet_sha256 = bundle.lazy_packet_sha256;
+        }
+      } catch (error) {
+        io.note('INSTALL blocked — ' + error.message + ' No command sent.');
+        return false;
+      }
+      var name = typeof bundle.name === 'string' ? bundle.name.slice(0,120) : 'the selected image';
+      if (!io.confirm('Install ' + name + '? This replaces board RAM and discards current execution. It does not flash the FPGA. Installation stops at READY; START is a separate action. A bundled Lazy packet is retained, not delivered.'))
+        return false;
+      active = true;
+      io.busy(true);
+      try {
+        var command = await io.post('/api/namespace-image/genesis-install',body);
+        io.note('INSTALL — RAM image queued; waiting for matching READY evidence…');
+        await waitFor(command,'ready',body,body.artifact_sha256);
+        io.note('INSTALL confirmed — the selected image is READY. Click START to run its configured boot path. No START or Lazy delivery was sent.');
+        return true;
+      } catch (error) {
+        io.note('INSTALL stopped — ' + error.message +
+          ' No automatic retry, START, legacy reboot, or Lazy delivery was sent.');
+        return false;
+      } finally {
+        active = false;
+        io.busy(false);
+      }
+    }
     return {
+      install: install,
       restart: function (target, capabilities) { return perform(target, capabilities, true); },
       start: function (target, capabilities) { return perform(target, capabilities, false); }
     };

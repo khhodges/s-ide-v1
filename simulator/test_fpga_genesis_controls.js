@@ -38,6 +38,27 @@ function harness(states, extra = {}) {
   return {controller:create(io),posts,notes,locks};
 }
 (async () => {
+  const bundle = {format:'church-genesis-image-bundle/v1',name:'Reviewed fixture',
+    artifact_sha256:caps.image_sha256,source_image_base64:'dGVzdA==',
+    namespace_base:0,system_slot:7,sr_slot:4,
+    target_device_uid:'must-not-be-used',target_session_id:'must-not-be-used'};
+  let install = harness([status(1,'ready',false),status(1,'ready')]);
+  assert(await install.controller.install(target,bundle));
+  assert.deepEqual(install.posts.map(x=>x.url),['/api/namespace-image/genesis-install']);
+  assert.equal(install.posts[0].body.target_device_uid,'board');
+  assert(install.notes.at(-1).includes('No START or Lazy delivery'));
+  for (const bad of [{}, {...bundle,format:'raw'}, {...bundle,sr_slot:undefined},
+    {...bundle,artifact_sha256:'wrong'}, {...bundle,lazy_packet_base64:'x'}]) {
+    install=harness([]);
+    assert.equal(await install.controller.install(target,bad),false);
+    assert.equal(install.posts.length,0);
+  }
+  install=harness([], {confirm:()=>false});
+  assert.equal(await install.controller.install(target,bundle),false);
+  assert.equal(install.posts.length,0);
+  install=harness([status(1,'ready',true,{artifact_sha256:'b'.repeat(64)})]);
+  assert.equal(await install.controller.install(target,bundle),false);
+  assert.equal(install.posts.length,1,'failed install cannot START');
   let h = harness([status(1,'ready',false),status(1,'ready'),status(2,'running')]);
   assert(await h.controller.restart(target,caps));
   assert.deepEqual(h.posts.map(x=>x.url), [

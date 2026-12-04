@@ -179,6 +179,7 @@
   <button id="btnBp" title="Arm a breakpoint at this NIA ('b' + NIA)">Set BP</button>
   <span class="sep"></span>
   <button id="btnUpload" title="Install only the approved Namespace revision selected in Builder">Install Image</button>
+  <input id="genesisImageFile" type="file" accept=".json,application/json" hidden>
   <span class="sep"></span>
   <button id="btnReboot" title="Force the board to retransmit its boot sentinel ('f') — confirms which bitstream is running">↺ Reboot</button>
   <span class="sep"></span>
@@ -293,7 +294,7 @@
   </section>
 </div>
 
-<script src="/simulator/fpga-genesis-controls.js?v=20261204"></script>
+<script src="/simulator/fpga-genesis-controls.js?v=20261204b"></script>
 <script>
 (function () {
   'use strict';
@@ -693,7 +694,7 @@
       return;
     }
     if (hardwareControls.mode === 'genesis') {
-      ['btnStep', 'btnStop', 'btnBp', 'btnUpload'].forEach(function (id) {
+      ['btnStep', 'btnStop', 'btnBp'].forEach(function (id) {
         var el = document.getElementById(id);
         if (el) { el.disabled = true; el.title = hardwareControls.reason; }
       });
@@ -701,6 +702,11 @@
         hardwareControls.state === 'running' ? 'RUNNING' : 'START unavailable';
       btn.disabled = ctlBusy || hardwareControls.state !== 'ready';
       btn.title = 'Genesis START requires a matching READY image; pause and single-step are unavailable.';
+      var installButton = document.getElementById('btnUpload');
+      if (installButton) {
+        installButton.disabled = ctlBusy;
+        installButton.title = 'Choose the exact reviewed Genesis image bundle. Reloads RAM only, then waits at READY for a separate START.';
+      }
       var reboot = document.getElementById('btnReboot');
       if (reboot) {
         reboot.textContent = 'Restart image';
@@ -1089,6 +1095,10 @@
         return fetch('/hardware/wukong/status', {cache: 'no-store'}).then(function (r) {
           if (!r.ok) throw new Error('Cannot read board status (HTTP ' + r.status + ').');
           return r.json();
+        }).then(function (s) {
+          observeControlTarget(s);
+          updateRunButton();
+          return s;
         });
       },
       post: function (url, body) {
@@ -1153,6 +1163,13 @@
   };
   document.getElementById('btnUpload').onclick = async function () {
     if (ctlBusy) return;
+    if (hardwareControls.mode === 'unknown') { note(hardwareControls.reason); return; }
+    if (hardwareControls.mode === 'genesis') {
+      var picker = document.getElementById('genesisImageFile');
+      picker.value = '';
+      picker.click();
+      return;
+    }
     var revision = selectedNamespaceRevision;
     if (!/^[0-9a-f]{64}$/.test(revision)) {
       note('Install Image blocked: select an approved Namespace revision in Builder → Build Approval first. No command sent.');
@@ -1178,6 +1195,20 @@
               target_session_id: target.session_id}, 'INSTALL ' + revision.slice(0, 12),
              function (d) { return d.queued && d.namespace_revision_id === revision; },
              'queued — await board acknowledgement and startup evidence; installation not yet confirmed');
+  };
+  document.getElementById('genesisImageFile').onchange = async function () {
+    if (ctlBusy || !this.files || !this.files[0]) return;
+    var target = bindControlRequest({}, 'INSTALL');
+    if (!target) return;
+    try {
+      var file = this.files[0];
+      if (file.size > 1024 * 1024) throw new Error('The image bundle exceeds the 1 MiB limit.');
+      var bundle = JSON.parse(await file.text());
+      if (ctlBusy) { note('INSTALL blocked — another operation started. No command sent.'); return; }
+      await genesisController().install(target, bundle);
+    } catch (error) {
+      note('INSTALL blocked — cannot read image bundle: ' + error.message + ' No command sent.');
+    }
   };
 
   function eventName(e) {

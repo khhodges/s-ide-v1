@@ -27,10 +27,24 @@ must not silently substitute a catalog or filesystem image.
 
 ## Other controls
 
+**Install Image** remains available in confirmed Genesis mode, including after
+a server restart with no retained image. Choose a reviewed
+`church-genesis-image-bundle/v1` JSON file. The bundle contains exact source
+bytes, their digest, explicit Namespace/SYSTEM/SR roles and optionally a retained
+Lazy packet. It contains no board/session authorization. The current verified
+IDE target and a fresh user confirmation are required before an install POST.
+The existing server checks the image and packet before queueing.
+
+Installation replaces RAM only, waits for matching READY evidence, and stops.
+START is a separate button. Selecting a file, cancelling, malformed input or a
+failed acknowledgement never starts execution or delivers a Lazy packet.
+`scripts/export_genesis_image_bundle.py` exports exact retained installation
+inputs after verifying their hashes and stripping board identity and approval.
+
 - **START** is enabled only for a confirmed READY image.
 - The running state is displayed as **RUNNING**, not as a working Pause button.
-- Step, Stop/Halt, breakpoints and the legacy upload control are disabled for
-  Genesis mode. Unsupported direct debugger requests are rejected by the
+- Step, Stop/Halt and breakpoints are disabled for Genesis mode; Install Image
+  instead uses the Genesis file-selection path. Unsupported debugger requests are rejected by the
   server without invalidating the admitted image.
 - A modern bridge without an explicit protocol report or current Genesis
   evidence is marked unconfirmed; debugger controls stay disabled until the

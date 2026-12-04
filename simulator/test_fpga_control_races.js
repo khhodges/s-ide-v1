@@ -112,8 +112,9 @@ function harness() {
     h = harness();
     h.c.hardwareControls = {mode:'genesis',state:'running',restart_available:true,reason:'Genesis controls'};
     h.c.updateRunButton();
-    for (const id of ['btnStep','btnRun','btnStop','btnBp','btnUpload'])
+    for (const id of ['btnStep','btnRun','btnStop','btnBp'])
         assert.equal(h.elements.get(id).disabled,true);
+    assert.equal(h.elements.get('btnUpload').disabled,false);
     assert.equal(h.elements.get('btnReboot').textContent,'Restart image');
     for (const cmd of ['s','r','h','q','b','f','k']) h.c.sendCmd({cmd},'TEST');
     assert.equal(h.requests.length,0,'unsupported Genesis actions must never POST');
