@@ -1,0 +1,824 @@
+From 143d59bd6955f7a24846a4ac3173cd0f6f544bb1 Mon Sep 17 00:00:00 2001
+From: Replit Agent <agent@replit.com>
+Date: Fri, 4 Dec 2026 15:40:10 +0000
+Subject: [PATCH] Implement minimal lazy UART image support and update test
+ documentation
+
+Replit-Commit-Author: Agent
+---
+ .agents/memory/current-image-test-goal.md     |  16 ++
+ .agents/memory/rtl-observation-boundaries.md  |  14 ++
+ docs/minimal-lazy-image-physical-test.md      |  23 +++
+ docs/minimal-lazy-uart-image.md               | 176 ++++++++++++++++++
+ docs/minimal-lazy-uart-proposal.md            |   4 +-
+ scripts/prepare_minimal_lazy_image.py         |   8 +-
+ scripts/prepare_minimal_lazy_uart.py          | 110 +++++++++++
+ server/app.py                                 |   4 +-
+ shared/minimal_lazy_uart.py                   |  71 +++++++
+ tests/hardware/test_minimal_lazy_image.py     |  59 +++++-
+ tests/hardware/test_minimal_lazy_uart.py      | 120 ++++++++++++
+ .../test_genesis_uart_console_fragments.py    |  36 ++++
+ 12 files changed, 631 insertions(+), 10 deletions(-)
+ create mode 100644 docs/minimal-lazy-uart-image.md
+ create mode 100644 scripts/prepare_minimal_lazy_uart.py
+ create mode 100644 shared/minimal_lazy_uart.py
+ create mode 100644 tests/hardware/test_minimal_lazy_uart.py
+ create mode 100644 tests/server/test_genesis_uart_console_fragments.py
+
+diff --git a/.agents/memory/current-image-test-goal.md b/.agents/memory/current-image-test-goal.md
+index 29c1bd61507d85c20abc26d85e5c350823311f3a..410140473d525df2cbef8ec422c0c22180341bd5 100644
+--- a/.agents/memory/current-image-test-goal.md
++++ b/.agents/memory/current-image-test-goal.md
+@@ -33,3 +33,19 @@ the saved Alice/Mallory pair. Keep one initially absent target and observable
+ native progress as the first acceptance scope. Do not present a fixed-target
+ direct-delivery trial as automatic library fetching, fault-driven CALL
+ resumption, worker scheduling or cross-Namespace qualification.
++
++The owner approved preparing and testing a **revised disposable UART diagnostic**
++after the original exact image reached RUNNING without an available native
++arming/completion observation path. This is not physical-reload permission.
++
++**Why:** A Genesis lifecycle reply is not evidence of native receiver arming,
++and elapsed time cannot justify declaring the receiver armed. The selected
++solution was software progress output, not a new debugger or FPGA change.
++
++**How to apply:** Preserve the old candidate and identify the revision as a
++changed test image. Preserve the exact Lazy payload/packet if compatible;
++report native arming before delivery and checked target return/controller
++completion afterward. Review exact revised artifacts before obtaining fresh
++RAM-replacement authorization and separate START approval. Never equate an
++operator arming assertion or transport receipt with independently observed
++execution.
+diff --git a/.agents/memory/rtl-observation-boundaries.md b/.agents/memory/rtl-observation-boundaries.md
+index f6ffa5a52416ba59b83341ccb98bc16432a923ec..0da7595fcfdc95525043f770ef80e81d35885c7f 100644
+--- a/.agents/memory/rtl-observation-boundaries.md
++++ b/.agents/memory/rtl-observation-boundaries.md
+@@ -16,3 +16,17 @@ denials using the expected architectural fault and absence of prohibited memory
+ or register effects, not the mere absence of a diagnostic instruction event.
+ Keep faulting comparisons separate from valid Boolean results. Correct the
+ observer rather than weakening a machine check to make evidence pass.
++
++Native diagnostic completion must survive the entire reporting sequence, not
++merely match a register value momentarily before UART logging begins.
++
++**Why:** Extending the minimal Lazy trial with UART output exposed a completion
++register being overwritten by the logger's comparison lowering. The trial
++could print the expected DONE text while no longer retaining the asserted
++native completion value.
++
++**How to apply:** Inspect emitted instructions for pseudo-instruction scratch
++effects when adding observation code. Verify status, result and completion
++again after the last decoded marker, alongside actual target retirement and
++custody release. Do not weaken that assertion or change the FPGA to accommodate
++diagnostic logging.
+diff --git a/docs/minimal-lazy-image-physical-test.md b/docs/minimal-lazy-image-physical-test.md
+index efc90bd1092518aac1cfa8b3ce2fc55eefd2ec8f..545d1e9a54aadfcfa3d5602383d83676d64fa111 100644
+--- a/docs/minimal-lazy-image-physical-test.md
++++ b/docs/minimal-lazy-image-physical-test.md
+@@ -217,3 +217,26 @@ confirmed board lifecycle state is RUNNING at epoch 2. Continue only with an
+ existing non-mutating physical observation facility that can prove native
+ arming and completion for these exact bytes, or after a separately approved
+ change of test scope. Do not infer arming from elapsed time or a transport ACK.
++
++## Approved revised software preparation — 2026-12-04
++
++The owner approved preparing and locally testing the UART diagnostic proposal,
++not another RAM replacement or START. The revised candidate and 30 passing
++focused checks are recorded in `minimal-lazy-uart-image.md`.
++
++The new full-image SHA-256 is
++`ceab5a9028c05498bf2cd2ec350ae26f282a1617ebfa3a137c8e413400f5c3a6`.
++The original payload and DRX1 packet are byte-identical. Native software now
++checks the frozen receiver assignment before ARMED, and reports receipt,
++release and checked target return/controller completion through framed UART.
++
++The existing host console handler also needed a one-condition repair to retain
++whitespace-only UART fragments; otherwise a separately arriving newline could
++be discarded. Its isolated regression test passed each character of the real
++records through the actual handler and parser. This host repair has not been
++released by this task.
++
++No physical command was sent during this preparation. The original image is
++still the last image observed RUNNING on board 2 at epoch 2; that is historical
++evidence, not a new lifecycle query. The revised image is **not installed**.
++The complete physical test remains incomplete.
+diff --git a/docs/minimal-lazy-uart-image.md b/docs/minimal-lazy-uart-image.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..9e080cff034483d566c7acc81356d3cb9e61963f
+--- /dev/null
++++ b/docs/minimal-lazy-uart-image.md
+@@ -0,0 +1,176 @@
++# Minimal Lazy trial with software UART evidence
++
++## Scope and authorization
++
++The owner approved software preparation and local tests for this revised
++disposable diagnostic after reviewing `minimal-lazy-uart-proposal.md`.
++This approval does **not** authorize replacing RAM, stopping the currently
++running diagnostic, START, a production release or FPGA programming.
++
++This changes the full image, not the FPGA. The old image and its physical
++READY/RUNNING evidence remain separate; no successful physical Lazy test has
++been claimed. Saved application designs and authority policy are unchanged.
++
++The controller uses the same six C-list rows and existing RW device window;
++no UART capability is added to the target. Only SR retains M-control.
++The existing target payload and fixed DRX1 packet remain unchanged.
++
++## Native software reports
++
++Each newline-terminated record has the form `MLU1 <16-hex-run-tag> <milestone>`.
++The fixed build identifier names this diagnostic protocol, not an FPGA version
++or cryptographic software identity. Use the exact full-image SHA-256 for image
++identity.
++
++1. **ARMED:** emitted after native setup succeeds and the controller reads
++   receiver ownership, absence of terminal error, and frozen Namespace, slot,
++   destination, allocation/length, session/request/ticket, zero received words
++   and expected payload digest matching the reviewed assignment.
++2. **RECEIPT:** emitted after native polling observes verified receipt and no
++   receiver error. The independent correlated Genesis RAM-verification reply
++   is also required; the UART record is not that reply.
++3. **RELEASED:** emitted after the SR publication call and the controller's
++   custody-release call both return success.
++4. **DONE result=77 status=0 completion=99:** emitted after the ordinary target
++   CALL returns, its status and result are checked, and DR15 is set to 99.
++
++These are trusted diagnostic-software reports, not independent authenticated
++hardware measurements. The local native replay independently checks target
++retirement, actual SR publication and custody exclusion.
++
++UART logging uses CR4 and DR8/DR9/DR12 as scratch, leaving result DR2, status
++DR1 and completion DR15 intact. Every TX byte follows a STATUS busy poll with
++a bounded wait; timeout hard-faults without recovery. The controller remains
++in its original terminal loop after the complete DONE record.
++
++Immediate comparisons in the existing assembler can use DR15 as scratch.
++The logger uses register-to-register comparisons instead. Native tests require
++DR15=99 after the complete DONE record, not just before output starts.
++
++## Preparation
++
++From the workspace root:
++
++```sh
++python3 -m scripts.prepare_minimal_lazy_uart \
++  --run-tag 04119a7b2c3d4e5f \
++  --output generated-artifacts/minimal-lazy-uart-reviewed-2026-12-04
++```
++
++The output directory must not already exist. It contains the complete
++little-endian `image.bin`, unchanged `test.Installed.le.bin` and
++`test.Installed.drx1`, exact source companions and a `candidate.json` with
++hashes, metadata, run tag and allocation map. Generated files stay outside
++Git; the retained builder reproduces them. Do not publish them into the saved
++LUMP library. Builder output remains labelled unverified until its separate
++local verification evidence is considered.
++
++The tag is not a secret or authority. It binds a marker to this prepared run;
++the observer must also bind the exact image, selected board, live bridge
++session and real Genesis epoch, and exclude records predating that START.
++Do not reuse an old ARMED record for another epoch.
++
++### Prepared artifact identities
++
++For run tag `04119a7b2c3d4e5f`:
++
++| Artifact | Bytes | SHA-256 |
++| --- | ---: | --- |
++| Revised `image.bin` | 131072 | `ceab5a9028c05498bf2cd2ec350ae26f282a1617ebfa3a137c8e413400f5c3a6` |
++| Unchanged `test.Installed.le.bin` | 256 | `dd65ee553e2a648a1c09a313f28e7e421827b76d76b67f1e772e6c7d3c3c696b` |
++| Unchanged `test.Installed.drx1` | 304 | `56c1758e65e6321bb9dce5a366adbfa08f45ef02d7c8adcc64f3a35743e9389c` |
++
++The original image remains
++`89caa155d5a8826229761aa5cf8e1d3de819ce23c19f1ce44942dcd0cfd0f8d0`.
++The revised image still uses root base 0, SYSTEM slot 7 and SR slot 4.
++Its live allocations total 32128 bytes, its absent target reserves 256 bytes,
++and 98688 bytes remain unallocated in the full 128 KiB envelope.
++
++The regenerated SR, peer and payload source companions were compared directly
++with the retained original candidate and are byte-identical. The controller
++source SHA-256 is
++`5a9aa7e750026d2e2deb4a4126088c21898e151716b0bc9b3b4234f177e5c2db`.
++
++## Observation parser
++
++`shared/minimal_lazy_uart.py` provides a bounded, fail-closed parser for
++application bytes already decoded through the existing Genesis frame decoder.
++It retains split records, requires the exact tag and milestone order, and
++rejects changed transport context, duplicate/unexpected lines, non-ASCII data
++and oversized records. A partial ARMED or DONE line does not count.
++
++The caller must supply actual observed context with every chunk. That context
++is not authenticated by the text parser. Do not infer missing context from
++the text, convert arbitrary console history into current evidence, or send
++DRX1 merely because time has elapsed or RUNNING has been acknowledged.
++
++### Host console prerequisite
++
++The existing console endpoint discarded whitespace-only chunks. This workspace
++includes a narrowly scoped fix to preserve spaces and newline-only chunks while
++still ignoring truly empty input. This is necessary because the bridge may
++receive one application character at a time.
++
++An isolated test executes the actual server handler and passes each character,
++including every space and terminating newline, through the event queue and
++milestone parser. Authentication checks and hardware authority are unchanged.
++The diagnostic's entire UART stream is shorter than the existing 400-character
++request limit. This fix is not yet claimed to be live: it must reach the live
++IDE before relying on its console events for physical acceptance.
++
++## Local verification
++
++```sh
++python3 -m pytest -p no:cacheprovider \
++  tests/hardware/test_minimal_lazy_uart.py \
++  tests/server/test_genesis_uart_console_fragments.py \
++  hardware/test_genesis_uart.py hardware/test_genesis_uart_native.py -q -s
++```
++
++The complete framed test installs real bytes into the unchanged production-top
++model, hashes actual modeled RAM, waits for READY and actual role binding,
++issues separate START and withholds the target until a complete decoded ARMED
++record. It withholds the final Lazy frame byte and requires no publication or
++target execution. After closure it requires native SR publication, custody
++release, actual target retirement and successful return, DR15=99, and the
++complete ordered UART output.
++
++Wire-test UART byte timing is accelerated; the separate TX/STATUS tests
++exercise modeled bit timing and capability denials. Neither is a physical
++serial timing test or proof that this revised candidate ran on board 2.
++
++### Recorded local result — 2026-12-04
++
++**30 focused checks passed** for the final revision:
++
++| Check group | Passed |
++| --- | ---: |
++| Original-image hash guard, revised bundle, bounded milestone parsing and real console-handler fragments | 21 |
++| Native preloaded diagnostic, including ordered UART output and preserved completion | 1 |
++| Complete framed production-top install/READY/START/Lazy sequence | 1 |
++| Existing UART routing, modeled bit timing and native capability denials | 7 |
++
++The final complete framed run finished in 166.12 seconds and reported:
++
++```text
++minimal image: full framed upload reached READY without execution
++minimal image: native controller armed the absent target
++minimal image: native SR published; payload ran and returned successfully
++```
++
++Its assertions additionally required all four decoded UART records, actual
++target retirement after publication and custody release, DR1=0, DR2=77 and
++DR15=99 after the complete DONE record.
++
++Earlier local attempts caught DR15 being clobbered by immediate-comparison
++lowering during logging. Moving capability loading alone did not fix it.
++Register-transition evidence identified the comparison instructions; replacing
++only the logger's comparisons with register-to-register source forms fixed
++the cause. No ISA encoding patch, compiler change, RTL change, weakened
++assertion or skipped native check was used.
++
++The console-preservation repair is still a workspace change, not evidence of
++a production release. This preparation sent no physical commands. Physical
++testing remains incomplete and needs the live host fix, approval of the new
++exact image for RAM replacement, fresh correlated READY and separate START
++authorization.
+diff --git a/docs/minimal-lazy-uart-proposal.md b/docs/minimal-lazy-uart-proposal.md
+index 9bacb208ed3db2ec1a6fcd826557d55864211bf1..258ca120998cf0f99e56f30b818136000024d232 100644
+--- a/docs/minimal-lazy-uart-proposal.md
++++ b/docs/minimal-lazy-uart-proposal.md
+@@ -1,6 +1,8 @@
+ # Proposed UART evidence for the minimal Lazy trial
+ 
+-**Review only. No revised image has been built or installed.**
++**Approved for software preparation and local testing on 2026-12-04.**
++The prepared revision is documented in `minimal-lazy-uart-image.md`.
++This proposal grants no physical RAM replacement or START authorization.
+ 
+ The original exact candidate reached a correlated RUNNING acknowledgement on
+ board 2 at epoch 2. Its receiver arming and completion remain unobserved. The
+diff --git a/scripts/prepare_minimal_lazy_image.py b/scripts/prepare_minimal_lazy_image.py
+index 9d2d0895a98b66dd628b2742efb407c4a4403dbf..16e3232fd315f885209033deb6793d26884aaaa0 100644
+--- a/scripts/prepare_minimal_lazy_image.py
++++ b/scripts/prepare_minimal_lazy_image.py
+@@ -146,11 +146,13 @@ idle:
+     return dict(system=system, sr=sr, payload=PAYLOAD_SOURCE, peer=idle), payload, caps
+ 
+ 
+-def build():
++def build(*, system_transform=None):
+     root_descriptor = descriptor(0, SLOTS * 4, VERSIONS["root"])
+     namespace = ((0x02000000 | VERSIONS["root"] << 16)
+                  | root_descriptor[1] << 64)
+     authored, payload, target_caps = trial_sources(namespace)
++    if system_transform is not None:
++        authored["system"] = system_transform(authored["system"], namespace, payload)
+     code = {name: compile_words(source) for name, source in authored.items()}
+     if payload != struct.pack(f"<{len(code['payload'])}I", *code["payload"]):
+         raise ValueError("Trial payload compilation is not deterministic")
+@@ -259,11 +261,11 @@ def build():
+     )
+ 
+ 
+-def write_bundle(output):
++def write_bundle(output, *, candidate=None):
+     output = Path(output)
+     if output.exists() or output.is_symlink():
+         raise ValueError("Choose a new output directory; existing candidates are immutable")
+-    raw, payload, report = build()
++    raw, payload, report = build() if candidate is None else candidate
+     output.mkdir(parents=True, exist_ok=False)
+     (output / "image.bin").write_bytes(raw)
+     (output / "test.Installed.le.bin").write_bytes(payload)
+diff --git a/scripts/prepare_minimal_lazy_uart.py b/scripts/prepare_minimal_lazy_uart.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..1c0eb63ddfdf43232225efe347d6822b543ff589
+--- /dev/null
++++ b/scripts/prepare_minimal_lazy_uart.py
+@@ -0,0 +1,110 @@
++#!/usr/bin/env python3
++"""Prepare only: new UART diagnostic software, unchanged FPGA and Lazy payload."""
++import argparse
++import hashlib
++import json
++import struct
++
++from scripts.prepare_minimal_lazy_image import (
++    TARGET_BASE, build as base_build, constant, replace_exact, write_bundle,
++)
++from shared.minimal_lazy_uart import BUILD_ID, marker_lines, validate_run_tag
++
++ORIGINAL_IMAGE_SHA256 = "89caa155d5a8826229761aa5cf8e1d3de819ce23c19f1ce44942dcd0cfd0f8d0"
++PAYLOAD_SHA256 = "dd65ee553e2a648a1c09a313f28e7e421827b76d76b67f1e772e6c7d3c3c696b"
++PACKET_SHA256 = "56c1758e65e6321bb9dce5a366adbfa08f45ef02d7c8adcc64f3a35743e9389c"
++
++
++def uart_record(line, ordinal, *, load_capability=True):
++    """Only CR4/DR8/DR9/DR12 scratch; preserve results and DR15 completion."""
++    code = " LOAD CR4, CR6, #4\n" if load_capability else ""
++    for offset, byte in enumerate(line.encode("ascii")):
++        label = f"uart_{ordinal}_{offset}"
++        code += constant("DR12", 65536)
++        code += f"""{label}_wait:
++ DREAD DR9, CR4, #17
++ MCMP DR9, DR0
++ BRANCHEQ {label}_ready
++ ISUB DR12, DR12, #1
++ MCMP DR12, DR0
++ BRANCHNE {label}_wait
++ HARDFAULT "UART busy timeout"
++{label}_ready:
++ IADD DR8, DR0, #{byte}
++ DWRITE DR8, CR4, #16
++"""
++    return code
++
++
++def check_assignment(namespace, payload):
++    """Read frozen native evidence, never infer arming from a setup write."""
++    values = {i + 1: (namespace >> (32 * i)) & 0xffffffff for i in range(4)}
++    values.update({
++        5: 5, 7: TARGET_BASE, 8: len(payload) // 4, 9: len(payload) // 4,
++        10: 0, 11: 9, 12: 0, 13: 4, 14: 1, 15: 0,
++    })
++    values.update({16 + i: value for i, value in enumerate(
++        struct.unpack(">8I", hashlib.sha256(payload).digest()))})
++    code = """ IADD DR8, DR0, #0
++ DWRITE DR8, CR2, #9
++ DREAD DR9, CR2, #8
++ BFEXT DR8, DR9, #0, #1
++ MCMP DR8, #1
++ BRANCHNE system_bad
++ BFEXT DR8, DR9, #4, #1
++ MCMP DR8, #0
++ BRANCHNE system_bad
++"""
++    for index, value in values.items():
++        code += (f" IADD DR8, DR0, #{index}\n DWRITE DR8, CR2, #9\n"
++                 " DREAD DR9, CR2, #7\n" + constant("DR8", value) +
++                 " MCMP DR9, DR8\n BRANCHNE system_bad\n")
++    return code
++
++
++def build(run_tag):
++    validate_run_tag(run_tag)
++    lines = marker_lines(run_tag)
++
++    def transform(system, namespace, payload):
++        if hashlib.sha256(payload).hexdigest() != PAYLOAD_SHA256:
++            raise ValueError("Original Lazy payload changed; review required")
++        # CR2 remains the evidence capability; CR4 uses the already-bound
++        # RW device window. No C-list, role, M-control or target change.
++        system = replace_exact(system, " LOAD CR2, CR6, #3\nwait_receipt:",
++            " LOAD CR2, CR6, #3\n" + check_assignment(namespace, payload) +
++            uart_record(lines[0], 0) + "wait_receipt:")
++        system = replace_exact(system,
++            " BRANCHNE wait_receipt\n LOAD CR11, CR6, #1\n CALL CR11, #10\n",
++            " BRANCHNE wait_receipt\n" + uart_record(lines[1], 1) +
++            " LOAD CR11, CR6, #1\n CALL CR11, #10\n")
++        system = replace_exact(system,
++            " LOAD CR1, CR6, #5\n CALL CR1, #0\n",
++            uart_record(lines[2], 2) + " LOAD CR1, CR6, #5\n CALL CR1, #0\n")
++        return replace_exact(system, " IADD DR15, DR0, #99\nminimal_done:",
++            " LOAD CR4, CR6, #4\n IADD DR15, DR0, #99\n" +
++            uart_record(lines[3], 3, load_capability=False) + "minimal_done:")
++
++    raw, payload, report = base_build(system_transform=transform)
++    from hardware.direct_receive_protocol import frame
++    packet = frame(namespace=int(report["namespaceIdentity"], 16), slot=5,
++                   session=9, request=4, ticket=1, payload=payload)
++    if hashlib.sha256(packet).hexdigest() != PACKET_SHA256:
++        raise ValueError("Original DRX1 assignment changed; review required")
++    report.update(
++        format="church.minimal-lazy-uart-diagnostic/v1",
++        originalImageSha256=ORIGINAL_IMAGE_SHA256,
++        uart=dict(build=BUILD_ID, runTag=run_tag, records=lines,
++                  scratchRegisters=["CR4", "DR8", "DR9", "DR12"],
++                  provenance="native software progress; not authenticated telemetry"),
++        payloadUnchanged=True, deliveryPacketUnchanged=True,
++    )
++    return raw, payload, report
++
++
++if __name__ == "__main__":
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--output", required=True)
++    parser.add_argument("--run-tag", required=True)
++    args = parser.parse_args()
++    print(json.dumps(write_bundle(args.output, candidate=build(args.run_tag)), indent=2))
+diff --git a/server/app.py b/server/app.py
+index bacfeec2139357ae6059239fe68d0e0b2004fd2f..3246c1d83204e84c05d01bbdf2adfb8f97a47504 100644
+--- a/server/app.py
++++ b/server/app.py
+@@ -24532,7 +24532,9 @@ def wukong_console_post():
+     global _wukong_event_seq
+     data = request.get_json(silent=True) or {}
+     text = str(data.get('text', ''))[:400]
+-    if not text.strip():
++    # Genesis application bytes can be split at any boundary. A space or
++    # newline-only chunk is part of a native progress record, not empty data.
++    if not text:
+         return jsonify({'ok': True})
+     entry = {
+         'console': text,
+diff --git a/shared/minimal_lazy_uart.py b/shared/minimal_lazy_uart.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..da1fe101d8423b784bd8801a14057218504e35cd
+--- /dev/null
++++ b/shared/minimal_lazy_uart.py
+@@ -0,0 +1,71 @@
++"""Strict, bounded UART milestone parser; observations are not authority grants."""
++import re
++
++BUILD_ID = "MLU1"
++MAX_LINE = 128
++CONTEXT_KEYS = ("artifact_sha256", "device_uid", "bridge_session", "genesis_epoch")
++
++
++def validate_run_tag(tag):
++    if not isinstance(tag, str) or not re.fullmatch(r"[0-9a-f]{16}", tag):
++        raise ValueError("Run tag must be exactly 16 lowercase hexadecimal characters")
++
++
++def marker_lines(tag):
++    validate_run_tag(tag)
++    return [f"{BUILD_ID} {tag} {event}\n" for event in (
++        "ARMED", "RECEIPT", "RELEASED", "DONE result=77 status=0 completion=99")]
++
++
++class Milestones:
++    """Caller supplies observed transport context on every chunk; fail closed."""
++    def __init__(self, tag, context):
++        self.expected = [line.encode("ascii") for line in marker_lines(tag)]
++        if (set(context) != set(CONTEXT_KEYS) or
++                not isinstance(context["artifact_sha256"], str) or
++                not re.fullmatch(r"[0-9a-f]{64}", context["artifact_sha256"]) or
++                not all(isinstance(context[k], str) and context[k]
++                        for k in ("device_uid", "bridge_session")) or
++                type(context["genesis_epoch"]) is not int or
++                not 1 <= context["genesis_epoch"] <= 0xffffffff):
++            raise ValueError("Exact image, device, bridge session and epoch are required")
++        self.context = dict(context)
++        self.buffer = bytearray()
++        self.records = []
++        self.failed = False
++
++    def feed(self, chunk, *, context):
++        if self.failed:
++            raise ValueError("UART milestone parser already failed")
++        try:
++            if context != self.context:
++                raise ValueError("UART source context changed")
++            if not isinstance(chunk, bytes):
++                raise ValueError("UART data must be immutable bytes")
++            added = []
++            for byte in chunk:
++                if byte != 10 and not 32 <= byte <= 126:
++                    raise ValueError("Non-ASCII UART diagnostic output")
++                self.buffer.append(byte)
++                if len(self.buffer) > MAX_LINE:
++                    raise ValueError("UART diagnostic record exceeds its bound")
++                if byte == 10:
++                    line = bytes(self.buffer)
++                    if len(self.records) >= len(self.expected) or \
++                            line != self.expected[len(self.records)]:
++                        raise ValueError("Unexpected, stale or out-of-order UART milestone")
++                    self.records.append(line.decode("ascii"))
++                    added.append(self.records[-1])
++                    self.buffer.clear()
++            return added
++        except ValueError:
++            self.failed = True
++            raise
++
++    @property
++    def armed(self):
++        return not self.failed and len(self.records) >= 1
++
++    @property
++    def complete(self):
++        return not self.failed and len(self.records) == 4 and not self.buffer
+diff --git a/tests/hardware/test_minimal_lazy_image.py b/tests/hardware/test_minimal_lazy_image.py
+index a1fbbc2fa7cee6e9a91a1a5657d06979a84878f8..f5486a53a0b1abf2d7bba9b44bf54055a62ca8bb 100644
+--- a/tests/hardware/test_minimal_lazy_image.py
++++ b/tests/hardware/test_minimal_lazy_image.py
+@@ -6,6 +6,7 @@ actual framed install/READY/separate START path as well.
+ """
+ import hashlib
+ import struct
++from collections import deque
+ 
+ import pytest
+ from amaranth.sim import Simulator
+@@ -19,8 +20,9 @@ from hardware.genesis_lazy_testbench import PreloadedNative
+ from hardware.guarded_build_profile import GENESIS_NAME, build_inputs
+ from hardware.integrity32 import integrity32
+ from hardware.wukong_top import ChurchWukongXC7A100T
+-from shared.genesis_framing import Frame, encode
++from shared.genesis_framing import Decoder, Frame, Kind, encode
+ from shared.genesis_image import frame, image_metadata
++from shared.minimal_lazy_uart import Milestones
+ 
+ 
+ @pytest.fixture(scope="module")
+@@ -66,6 +68,10 @@ def test_bundle_never_overwrites_existing_candidate(tmp_path):
+ 
+ @pytest.mark.parametrize("admission", ["preloaded", "wire"])
+ def test_minimal_image_native_lazy_install_call_and_return(candidate, admission):
++    run_native_candidate(candidate, admission)
++
++
++def run_native_candidate(candidate, admission):
+     raw, payload, report = candidate
+     metadata = image_metadata(raw, system_slot=7, sr_slot=4)
+     if admission == "preloaded":
+@@ -86,8 +92,46 @@ def test_minimal_image_native_lazy_install_call_and_return(candidate, admission)
+ 
+     async def bench(ctx):
+         publications, retired_target = [], []
++        decoder = Decoder()
++        evidence = None
++        recent = deque(maxlen=12)
++        dr15_changes = deque(maxlen=8)
++        last_dr15 = None
++        if "uart" in report:
++            context = dict(artifact_sha256=report["artifactSha256"],
++                           device_uid="modeled-board", bridge_session="modeled-session",
++                           genesis_epoch=1)
++            evidence = Milestones(report["uart"]["runTag"], context)
+ 
+         def observe():
++            nonlocal last_dr15
++            value = ctx.get(core.debug_dr_words[15])
++            if value != last_dr15:
++                dr15_changes.append((hex(ctx.get(core.retire_nia)),
++                                     hex(ctx.get(core.retire_instr)),
++                                     last_dr15, value))
++                last_dr15 = value
++            if evidence is not None and ctx.get(core.retire_valid):
++                recent.append((hex(ctx.get(core.retire_nia)),
++                               hex(ctx.get(core.retire_instr)),
++                               ctx.get(core.debug_dr_words[15])))
++            tx_start = top.serial.tx_start if admission == "preloaded" else top.sim_genesis_tx.start
++            tx_data = top.serial.tx_data if admission == "preloaded" else top.sim_genesis_tx.data
++            if evidence is not None and ctx.get(tx_start):
++                for record in decoder.feed(bytes([ctx.get(tx_data)])):
++                    if record.kind == Kind.APPLICATION:
++                        added = evidence.feed(record.body, context=context)
++                        if added and len(evidence.records) == 1:
++                            assert ctx.get(window.owned)
++                            assert not publications and not retired_target
++                        if evidence.complete:
++                            assert publications and retired_target
++                            assert not ctx.get(window.owned)
++                            assert not ctx.get(receiver.inspection_held)
++                            assert ctx.get(core.debug_dr_words[15]) == 99, (
++                                f"recent={list(recent)!r}; DR15={list(dr15_changes)!r}")
++                            assert ctx.get(core.debug_dr_words[1]) == 0
++                            assert ctx.get(core.debug_dr_words[2]) == 77
+             assert not ctx.get(core.fault_valid), (
+                 f"native fault {ctx.get(core.fault)} at {ctx.get(core.imem_addr):#x}; "
+                 f"status={ctx.get(core.debug_dr_words[1])}, "
+@@ -183,8 +227,8 @@ def test_minimal_image_native_lazy_install_call_and_return(candidate, admission)
+             await send(encode(Frame.command(3, frame(3, 1))))
+             await tick(100)
+         assert ctx.get(ctl.state) == ctl.RUNNING
+-        for _ in range(30000):
+-            if ctx.get(window.owned):
++        for _ in range(150000 if evidence else 30000):
++            if (evidence.armed if evidence else ctx.get(window.owned)):
+                 break
+             await tick()
+         else:
+@@ -192,6 +236,11 @@ def test_minimal_image_native_lazy_install_call_and_return(candidate, admission)
+         assert ctx.get(window.frozen_base) == TARGET_BASE
+         assert ctx.get(window.frozen_expected_digest) == int.from_bytes(hashlib.sha256(payload).digest(), "big")
+         print("minimal image: native controller armed the absent target", flush=True)
++        if evidence is not None:
++            assert evidence.records == [report["uart"]["records"][0]]
++            await tick(500)
++            assert len(evidence.records) == 1
++            assert not publications and not retired_target
+         packet = direct_frame(
+             namespace=int(metadata["boot_namespace"], 16), slot=5, session=9,
+             request=4, ticket=1, payload=payload)
+@@ -201,8 +250,8 @@ def test_minimal_image_native_lazy_install_call_and_return(candidate, admission)
+         assert not publications and not retired_target
+         assert not ctx.get(receiver.verified)
+         await send(wire[-1:])
+-        for _ in range(100000):
+-            if ctx.get(core.debug_dr_words[15]) == 99:
++        for _ in range(250000 if evidence else 100000):
++            if (evidence.complete if evidence else ctx.get(core.debug_dr_words[15]) == 99):
+                 assert ctx.get(core.debug_dr_words[1]) == 0
+                 assert ctx.get(core.debug_dr_words[2]) == 77
+                 assert len(publications) == 1 and retired_target
+diff --git a/tests/hardware/test_minimal_lazy_uart.py b/tests/hardware/test_minimal_lazy_uart.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..de1edc2f02985af612c7d95d616407f5e3872773
+--- /dev/null
++++ b/tests/hardware/test_minimal_lazy_uart.py
+@@ -0,0 +1,120 @@
++"""Software-only UART preparation and unchanged-production-top replay."""
++import hashlib
++import struct
++
++import pytest
++
++from scripts.prepare_minimal_lazy_image import NS_WORDS, TARGET_BASE, build as base_build, write_bundle
++from scripts.prepare_minimal_lazy_uart import (
++    ORIGINAL_IMAGE_SHA256, PACKET_SHA256, PAYLOAD_SHA256, build,
++)
++from shared.minimal_lazy_uart import MAX_LINE, Milestones, marker_lines
++
++TAG = "04119a7b2c3d4e5f"
++CONTEXT = dict(artifact_sha256="a" * 64, device_uid="board2",
++               bridge_session="session", genesis_epoch=2)
++
++
++def test_original_builder_still_matches_the_physically_started_image():
++    raw, payload, _ = base_build()
++    assert hashlib.sha256(raw).hexdigest() == ORIGINAL_IMAGE_SHA256
++    assert hashlib.sha256(payload).hexdigest() == PAYLOAD_SHA256
++
++
++def test_strict_parser_keeps_split_records_and_context():
++    p = Milestones(TAG, CONTEXT)
++    lines = marker_lines(TAG)
++    assert not p.feed(lines[0][:-1].encode(), context=CONTEXT)
++    assert not p.armed
++    assert p.feed(b"\n", context=CONTEXT) == lines[:1]
++    assert p.armed and not p.complete
++    for byte in "".join(lines[1:]).encode():
++        p.feed(bytes([byte]), context=CONTEXT)
++    assert p.complete and p.records == lines
++
++
++@pytest.mark.parametrize("bad", [
++    b"x" * (MAX_LINE + 1), b"\xff", b"\r\n",
++    marker_lines("0000000000000000")[0].encode(),
++    marker_lines(TAG)[1].encode(), b"ARMED\n",
++    b"prefix " + marker_lines(TAG)[0].encode(),
++])
++def test_parser_fails_closed_on_stale_partial_or_malformed_records(bad):
++    p = Milestones(TAG, CONTEXT)
++    with pytest.raises(ValueError):
++        p.feed(bad, context=CONTEXT)
++    assert p.failed and not p.armed and not p.complete
++    with pytest.raises(ValueError, match="already failed"):
++        p.feed(marker_lines(TAG)[0].encode(), context=CONTEXT)
++
++
++@pytest.mark.parametrize("key,value", [
++    ("bridge_session", "stale"), ("device_uid", "other"),
++    ("artifact_sha256", "b" * 64), ("genesis_epoch", 1),
++])
++def test_parser_rejects_changed_transport_binding(key, value):
++    p = Milestones(TAG, CONTEXT)
++    with pytest.raises(ValueError, match="context"):
++        p.feed(marker_lines(TAG)[0].encode(), context=dict(CONTEXT, **{key: value}))
++    assert not p.armed
++
++
++def test_done_requires_complete_ordered_line_and_rejects_duplicate_arming():
++    p = Milestones(TAG, CONTEXT)
++    lines = marker_lines(TAG)
++    p.feed("".join(lines[:3]).encode(), context=CONTEXT)
++    p.feed(lines[3][:-1].encode(), context=CONTEXT)
++    assert not p.complete
++    p.feed(b"\n", context=CONTEXT)
++    assert p.complete
++    with pytest.raises(ValueError, match="out-of-order"):
++        p.feed(lines[0].encode(), context=CONTEXT)
++    assert not p.complete
++
++
++@pytest.mark.parametrize("context", [
++    {}, dict(CONTEXT, genesis_epoch=True), dict(CONTEXT, genesis_epoch=0),
++    dict(CONTEXT, artifact_sha256="not-an-image"),
++    dict(CONTEXT, bridge_session=""),
++])
++def test_parser_refuses_missing_or_malformed_image_binding(context):
++    with pytest.raises(ValueError, match="required"):
++        Milestones(TAG, context)
++
++
++@pytest.fixture(scope="module")
++def uart_candidate():
++    return build(TAG)
++
++
++def test_new_software_keeps_payload_authority_and_absent_assignment(uart_candidate, tmp_path):
++    raw, payload, report = uart_candidate
++    assert report["originalImageSha256"] == ORIGINAL_IMAGE_SHA256
++    assert report["artifactSha256"] != ORIGINAL_IMAGE_SHA256
++    assert hashlib.sha256(payload).hexdigest() == PAYLOAD_SHA256
++    assert report["uart"]["records"] == marker_lines(TAG)
++    source = report["sources"]["system"]
++    after_completion = source.split(" IADD DR15, DR0, #99\n", 1)[1]
++    # Logging must preserve completion through the last output byte. In
++    # particular, immediate MCMP lowers to an ISUB using DR15 as scratch.
++    assert not any(line.strip().startswith("LOAD ") for line in
++                   after_completion.split("minimal_done:", 1)[0].splitlines())
++    assert "MCMP DR9, #0" not in after_completion.split("minimal_done:", 1)[0]
++    assert "MCMP DR12, #0" not in after_completion.split("minimal_done:", 1)[0]
++    assert not any(raw[TARGET_BASE:TARGET_BASE + len(payload)])
++    words = struct.unpack("<32768I", raw)
++    system_at = words[NS_WORDS - 32]
++    count = 1 << (((words[system_at] >> 23) & 15) + 6)
++    assert words[system_at] & 255 == 6
++    assert words[system_at + count - 4] == 0  # Existing NULL M-control row.
++    assert report["authority"]["systemMControlGT"] == 0
++    folder = tmp_path / "uart"
++    write_bundle(folder, candidate=uart_candidate)
++    assert hashlib.sha256((folder / "test.Installed.drx1").read_bytes()).hexdigest() == PACKET_SHA256
++    assert not report["installationAllowed"] and not report["activationAllowed"]
++
++
++@pytest.mark.parametrize("admission", ["preloaded", "wire"])
++def test_uart_image_full_framed_install_native_markers_and_original_return(uart_candidate, admission):
++    from test_minimal_lazy_image import run_native_candidate
++    run_native_candidate(uart_candidate, admission)
+diff --git a/tests/server/test_genesis_uart_console_fragments.py b/tests/server/test_genesis_uart_console_fragments.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..02b9356c4d1ffbdcd7f9bfe4da73b8dd00e404d1
+--- /dev/null
++++ b/tests/server/test_genesis_uart_console_fragments.py
+@@ -0,0 +1,36 @@
++"""Execute the real console handler in isolation, without live-server imports."""
++import ast
++from pathlib import Path
++from threading import Lock
++
++from flask import Flask, jsonify, request
++
++from shared.minimal_lazy_uart import Milestones, marker_lines
++
++
++def test_console_keeps_every_space_and_newline_for_native_milestones():
++    source = Path("server/app.py").read_text()
++    node = next(n for n in ast.parse(source).body
++                if isinstance(n, ast.FunctionDef) and n.name == "wukong_console_post")
++    node.decorator_list = []
++    scope = dict(
++        request=request, jsonify=jsonify, _wukong_control_auth=lambda: (True, None),
++        _wukong_event_seq=0, _wukong_event_queue=[],
++        _wukong_trace_lock=Lock(), _WUKONG_EVENT_QUEUE_MAXLEN=2000,
++    )
++    exec(compile(ast.Module(body=[node], type_ignores=[]), "<console-handler>", "exec"), scope)
++    app = Flask(__name__)
++    app.add_url_rule("/console", view_func=scope["wukong_console_post"], methods=["POST"])
++    client = app.test_client()
++    context = dict(artifact_sha256="a" * 64, device_uid="board2",
++                   bridge_session="session", genesis_epoch=2)
++    parser = Milestones("04119a7b2c3d4e5f", context)
++    text = "".join(marker_lines("04119a7b2c3d4e5f"))
++    for char in text:
++        assert client.post("/console", json={"text": char, "ts": 1.0}).status_code == 200
++        parser.feed(scope["_wukong_event_queue"][-1]["console"].encode("ascii"), context=context)
++    assert parser.complete
++    assert "".join(event["console"] for event in scope["_wukong_event_queue"]) == text
++    size = len(scope["_wukong_event_queue"])
++    assert client.post("/console", json={"text": "", "ts": 1.0}).status_code == 200
++    assert len(scope["_wukong_event_queue"]) == size

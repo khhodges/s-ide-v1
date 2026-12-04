@@ -33,3 +33,31 @@ the saved Alice/Mallory pair. Keep one initially absent target and observable
 native progress as the first acceptance scope. Do not present a fixed-target
 direct-delivery trial as automatic library fetching, fault-driven CALL
 resumption, worker scheduling or cross-Namespace qualification.
+
+The owner approved preparing and testing a **revised disposable UART diagnostic**
+after the original exact image reached RUNNING without an available native
+arming/completion observation path. This is not physical-reload permission.
+
+**Why:** A Genesis lifecycle reply is not evidence of native receiver arming,
+and elapsed time cannot justify declaring the receiver armed. The selected
+solution was software progress output, not a new debugger or FPGA change.
+
+**How to apply:** Preserve the old candidate and identify the revision as a
+changed test image. Preserve the exact Lazy payload/packet if compatible;
+report native arming before delivery and checked target return/controller
+completion afterward. Review exact revised artifacts before obtaining fresh
+RAM-replacement authorization and separate START approval. Never equate an
+operator arming assertion or transport receipt with independently observed
+execution.
+
+The owner removed the software requirement for SHA confirmations.
+
+**Why:** On 2026-12-04 the owner instructed “remove the software requirement for
+SHA confirmations and proceed with the image LOAD” after reviewing excessive
+software safeguards around this trial.
+
+**How to apply:** Derive artifact identity automatically from the selected
+bytes or retained READY image. Do not ask the operator to copy, compare or
+separately approve digest strings. Preserve transfer-integrity verification,
+actual board/session correlation and the separate LOAD/START boundary; this
+instruction does not authorize disabling FPGA checks.

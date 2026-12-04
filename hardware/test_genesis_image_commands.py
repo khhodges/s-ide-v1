@@ -140,7 +140,9 @@ def test_bridge_missing_role_selection_fails_before_serial_io(missing):
 
 
 @pytest.mark.parametrize("namespace_base", [0, 65536])
-def test_server_install_and_start_need_separate_approval_and_correlated_result(namespace_base):
+@pytest.mark.parametrize("confirm_sha", [True, False])
+def test_server_install_and_start_need_separate_approval_and_correlated_result(
+        namespace_base, confirm_sha):
     selected = dict(device_uid="test-board", bridge_session="test-session")
 
     def target(data):
@@ -170,9 +172,15 @@ def test_server_install_and_start_need_separate_approval_and_correlated_result(n
         lazy_packet_sha256=packet_digest, **selected,
         target_device_uid=selected["device_uid"],
         target_session_id=selected["bridge_session"])
+    if not confirm_sha:
+        del payload["artifact_sha256"]
     assert client.post("/api/namespace-image/genesis-install", json={}).status_code == 400
     assert client.post("/api/namespace-image/genesis-start", json=payload).status_code == 400
+    assert client.post("/api/namespace-image/genesis-install", json=dict(
+        payload, artifact_sha256="0" * 64)).status_code == 400
+    assert backend._wukong_pending_cmd is None
     assert client.post("/api/namespace-image/genesis-install", json=payload).status_code == 200
+    assert backend._wukong_pending_cmd["artifact_sha256"] == data["artifact_sha256"]
     assert backend._wukong_pending_cmd["action"] == "install"
     assert backend._wukong_pending_cmd["namespace_base"] == namespace_base
     assert backend._wukong_pending_cmd["system_slot"] == 6
@@ -196,7 +204,10 @@ def test_server_install_and_start_need_separate_approval_and_correlated_result(n
     changed_roles = dict(payload, system_slot=9, sr_slot=6)
     assert client.post("/api/namespace-image/genesis-start",
                        json=changed_roles).status_code == 400
+    assert client.post("/api/namespace-image/genesis-start", json=dict(
+        payload, artifact_sha256="0" * 64)).status_code == 400
     assert client.post("/api/namespace-image/genesis-start", json=payload).status_code == 200
+    assert backend._wukong_pending_cmd["artifact_sha256"] == data["artifact_sha256"]
     assert backend._wukong_pending_cmd["action"] == "start"
     assert backend._wukong_pending_cmd["genesis_epoch"] == 1
     assert backend._wukong_pending_cmd["namespace_base"] == namespace_base

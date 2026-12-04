@@ -94,6 +94,25 @@ def test_fragment_length_limit_is_unchanged(console_api):
     ]
 
 
+def test_console_preserves_the_exact_fragment_pattern_that_failed_live(console_api):
+    client, scope, _ = console_api
+    chunks = [
+        "LL-HOST-PROBE regression BEGIN (host test, not FPGA output)\n",
+        " ",
+        "\n",
+        "LL-HOST-PROBE regression END (host test, not FPGA output)\n",
+    ]
+    for index, text in enumerate(chunks, start=1):
+        response = client.post("/hardware/wukong/console",
+                               json={"text": text, "ts": float(index)})
+        assert response.status_code == 200
+        assert response.get_json() == {"ok": True}
+    assert scope["_wukong_event_queue"] == [
+        {"console": text, "ts": float(index), "seq": 40 + index}
+        for index, text in enumerate(chunks, start=1)
+    ]
+
+
 def test_denied_request_cannot_queue_even_whitespace(console_api):
     client, scope, _ = console_api
     calls = []

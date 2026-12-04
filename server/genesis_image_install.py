@@ -84,8 +84,10 @@ def register(app, backend):
                     if role in data and data[role] != prepared[role]:
                         raise ValueError("Selected Genesis roles changed; install again before START")
             claimed = data.get("artifact_sha256")
-            if claimed != prepared["artifact_sha256"]:
-                raise ValueError("Select the exact image digest for this Genesis command")
+            # Derive identity automatically; copying a digest is not an
+            # operator confirmation step. Detect conflicting optional input.
+            if "artifact_sha256" in data and claimed != prepared["artifact_sha256"]:
+                raise ValueError("Supplied digest does not match the selected Genesis image")
         except (ValueError, TypeError, KeyError) as exc:
             return jsonify(ok=False, queued=False, error=str(exc)), 400
         with backend._wukong_command_lock:

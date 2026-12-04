@@ -28,3 +28,19 @@ would have missed the error.
 **How to apply:** Check lowered operations for implicit clobbers, prefer a
 register comparison when preserving the compiler's scratch register, and
 observe retained results only after the entire terminal output has completed.
+Verify actual target retirement and custody release separately. Do not weaken
+those assertions or change the FPGA to accommodate diagnostic logging.
+
+Reusing a replacement run is an explicit scope decision, not proof that two
+candidate images are equivalent.
+
+**Why:** The owner accepted a recorded replacement Lazy-run assessment after
+the missing historical receipts and exact replacement build inputs had been
+disclosed. Repeating a physical operation was not required merely to close
+that accepted, narrower assessment.
+
+**How to apply:** When the owner explicitly accepts this basis, preserve the
+actual run identities and missing evidence in the outcome. Keep the original
+exact candidate unverified unless its own evidence exists. Do not silently
+substitute candidates, infer independent register proof from UART text, or
+treat acceptance of a report as permission for another board operation.

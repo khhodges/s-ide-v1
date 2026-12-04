@@ -1,5 +1,19 @@
 # Compact Lazy Load replacement UART diagnostic
 
+## Historical candidate boundary
+
+This guide describes the current MLU2 replacement, not the earlier MLU1
+preparation. The MLU1 image installed in the earlier physical-test task reached
+READY at epoch 3; it must not be confused with later MLU2 epoch-6 records.
+See `minimal-lazy-image-physical-test.md` for the chronological evidence and
+the owner's accepted assessment scope.
+
+SHA values identify artifacts automatically, not an additional operator
+confirmation. Install and START derive image identity internally; callers may
+omit their duplicate `artifact_sha256` field. An explicitly supplied conflicting
+value is rejected. Image/packet correlation and transfer integrity remain in
+force, and LOAD/START approval remains separate.
+
 This is a separate disposable **software-only replacement**, authorized after
 the previously prepared source became unavailable. It is not that earlier
 implementation and must never be identified by the earlier image checksum.
@@ -122,6 +136,11 @@ The console handler ignores only empty text. Space-only, tab-only, and
 newline-only fragments remain byte-for-byte unchanged in its ordered event
 queue. Existing authorization, 400-character per-event limit, shared sequence
 and retention limit are unchanged.
+
+The historical live failure is reproduced by a focused regression that submits
+labelled BEGIN text, one standalone space, one standalone newline and labelled
+END text. All four events must retain exact text, timestamps and sequence order.
+No fragment trimming or artificial newline reconstruction is used.
 
 ## Offline verification
 

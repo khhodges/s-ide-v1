@@ -1,0 +1,75 @@
+{
+  "kind": "read-only-retained-evidence-reconciliation",
+  "acceptance": {
+    "accepted_on": "2026-12-04",
+    "owner_choice": "Use the recorded replacement result",
+    "scope": "Assessment of the retained replacement-run records with disclosed limitations",
+    "original_exact_image_verified": false,
+    "new_physical_operation_for_acceptance": false
+  },
+  "observed_at": "2026-12-04T21:15:56.896540+00:00",
+  "ide_version": "a7e86c14",
+  "device_uid": "058ad4112e1085c",
+  "bridge_session": "e306fff44f984e2092cec890def0c102",
+  "command_id": 6,
+  "epoch": 6,
+  "image_digest": "f40dc723614008c0f4d349dd35452c3aa5fc7d12b03829bdc5a30b0cc40faa29",
+  "packet_digest": "5cdf7bb4e5f9ef5287050812c53087cbb957cbc736e43efe83de2da86bbcbbf1",
+  "queued_ts": 1796417726.8442166,
+  "consumed_ts": 1796417727.174141,
+  "write_ts": 1796417727.9111273,
+  "latest_receipt": {
+    "id": 6,
+    "ok": true,
+    "genesis_action": "lazy",
+    "genesis_state": "running",
+    "genesis_epoch": 6,
+    "genesis_lazy": "ram-verified",
+    "artifact_size": 304,
+    "genesis_image_sha256": "f40dc723614008c0f4d349dd35452c3aa5fc7d12b03829bdc5a30b0cc40faa29",
+    "genesis_packet_sha256": "5cdf7bb4e5f9ef5287050812c53087cbb957cbc736e43efe83de2da86bbcbbf1",
+    "target_device_uid": "058ad4112e1085c",
+    "session_id": "e306fff44f984e2092cec890def0c102"
+  },
+  "runs": [
+    {
+      "run_tag": "35cf1cc80c6f4126",
+      "namespace": "00e000ff0000000002070000",
+      "assignment": "5:9:4:1",
+      "payload_digest": "dd65ee553e2a648a1c09a313f28e7e421827b76d76b67f1e772e6c7d3c3c696b",
+      "stages": ["ARMED", "RECEIPT", "RELEASED", "DONE"],
+      "sequences": [4, 5, 5, 5],
+      "timestamps": [1796414577.0392187, 1796414642.632751, 1796414642.632751, 1796414642.632751],
+      "delivery_receipt_available_in_current_status": false
+    },
+    {
+      "run_tag": "37ad6c9f9ad4c1e8",
+      "namespace": "00e000ff0000000002070000",
+      "assignment": "5:9:4:1",
+      "payload_digest": "f897332f275cb022d4bf0d4b01976709889687eb8cc0b13e67a148bd1feb13ca",
+      "stages": ["ARMED", "RECEIPT", "RELEASED", "DONE"],
+      "sequences": [6, 7, 7, 7],
+      "timestamps": [1796417610.314768, 1796417728.0267863, 1796417728.0267863, 1796417728.0267863],
+      "delivery_receipt_available_in_current_status": true
+    }
+  ],
+  "consistency_results": {
+    "device_and_session_correlate": true,
+    "command_id_correlates": true,
+    "image_correlates_between_command_and_receipt": true,
+    "packet_correlates_between_command_and_receipt": true,
+    "epoch_correlates": true,
+    "ram_verified": true,
+    "native_stage_order": true,
+    "arming_precedes_delivery_queueing": true,
+    "completion_follows_serial_write": true
+  },
+  "limitations": [
+    "This reconciles existing host records; no physical operation was issued during the assessment.",
+    "The latest run uses a replacement MLU2 image and a changed target, not the earlier exact MLU1 candidate.",
+    "Earlier READY/START receipts and the first original-payload delivery receipt are not exposed by current status.",
+    "UART milestones are diagnostic-software reports, not independent authenticated register or retirement measurements.",
+    "The exact replacement image bytes and run-tag-to-image build metadata were not supplied to this workspace for independent reproduction.",
+    "Multiple stages in one console event share its host timestamp; their relative order is established by text order, not separate device timestamps."
+  ]
+}
