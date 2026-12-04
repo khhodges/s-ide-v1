@@ -1,5 +1,10 @@
 # Dual-Namespace software-image preflight
 
+The later [bounded loader-handoff proof](dual-namespace-loader-handoff.md)
+passed offline using one admitted primary receiver and peer-local publication.
+The direct peer-MMIO denial below remains real; it is not a blanket blocker
+for software-mediated loading. Neither result is physical-board qualification.
+
 ## Result
 
 **The full saved application image is not prepared or approved for installation.**

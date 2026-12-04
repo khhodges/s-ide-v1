@@ -33,6 +33,21 @@ the receiver accepts a physical range: require explicit reservation,
 inspection completion, custody release, a protected handoff and peer-local
 publication. Do not silently adopt that design or treat it as physical proof.
 
+The owner approved a bounded **offline, fixed-target handoff**: primary
+SYSTEM receives/releases and writes a restricted mailbox; primary SR
+verifies/localizes; peer SR checks the handoff and publishes only its own
+Namespace entry. It does not approve operational adoption or physical work.
+
+**Why:** The owner chose a software-only loader-handoff proof rather than a
+switching-only demonstration or an FPGA change.
+
+**How to apply:** Keep the ordinary primary SR Namespace grant read-only
+when it does not publish. Preserve primary-SYSTEM mailbox W, peer-SR mailbox
+R, a read-only peer payload alias, release-before-handoff and explicit
+one-shot reservation ownership. Extending this to dynamic/repeated loading,
+the saved application or a physical trial needs its corresponding review;
+prototype approval is not that permission.
+
 Use a valid ordinary fresh continuation when testing Boot-to-SYSTEM CHANGE;
 do not substitute a Boot-only root-return sentinel or inject an already
 running context.

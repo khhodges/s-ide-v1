@@ -3160,3 +3160,17 @@ mtime_ms = 1796419510310
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/a1d5a3e7-1c61-4b76-bf1b-f5d90b474394/4b82a348-2f38-4ec5-8930-2deecfed42e5"
 storage_version_token = "1796419600744624"
 content_type = "text/html"
+
+[[outputs]]
+id = "BYFgq3ZA5Dj-FttTfNCtF"
+uri = "file://generated-artifacts/dual-namespace-loader-handoff-reviewed-2026-12-04/review.html"
+type = "html"
+title = "Dual-Namespace loader handoff — offline proof passed"
+description = "Nine focused checks passed: primary reception and release, peer-local publication and execution with result 78/status 0, return to primary, and three expected rejection cases. No FPGA changes or board commands."
+logical_id = "4cf8e8bd-1475-4a5a-992b-ee23d5b412c0"
+content_hash = "sha256:ad73b680bbeb1df3321116541ca1635cf60918aaf99d28f35be1de4598abbe4d"
+size = 4907
+mtime_ms = 1796421132918
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/4cf8e8bd-1475-4a5a-992b-ee23d5b412c0/accca11b-ce7a-4d6b-85a4-d9fbc6483def"
+storage_version_token = "1796421272292329"
+content_type = "text/html"
