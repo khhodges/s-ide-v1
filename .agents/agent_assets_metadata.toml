@@ -3090,3 +3090,17 @@ mtime_ms = 1796415666017
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/67a3d621-1d54-4806-aa85-94fad4050b0a/9d721097-516d-4284-a07f-cd9c99ef982a"
 storage_version_token = "1796415709352811"
 content_type = "text/html"
+
+[[outputs]]
+id = "FDMlhF5BhxsfAM2kD5wm4"
+uri = "file://generated-artifacts/minimal-lazy-changed-trial-37ad6c9f9ad4c1e8/review.html"
+type = "html"
+title = "Fresh changed-payload trial — ready for RAM reload"
+description = "Exact fresh image passed native target execution, RETURN and all four UART milestones in the local preloaded model. Target result 78. Includes image, packet, source and verification downloads; no board commands sent."
+logical_id = "cb1c9e53-e4ac-4749-a9c9-886256f3d09b"
+content_hash = "sha256:14d188f327575806e8ffd923577443503a6cc80ebcfef5f6f1158e059c7f31a4"
+size = 188375
+mtime_ms = 1796416958551
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/cb1c9e53-e4ac-4749-a9c9-886256f3d09b/8ec5c9fb-d448-4801-823d-aff367427870"
+storage_version_token = "1796416977491469"
+content_type = "text/html"
