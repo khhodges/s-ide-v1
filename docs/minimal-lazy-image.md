@@ -156,8 +156,8 @@ authorized.
 
 ### Project-wide completion checks
 
-The candidate's focused local verification passed, but the task could not be
-marked complete because the configured project-wide checks also reported:
+The first completion attempt was blocked despite passing focused image checks.
+The configured project-wide checks reported:
 
 - `tests/server/test_primary_publish_config.py`: the root deployment build
   omits the development-image production build required by the test (one failed,
@@ -166,11 +166,17 @@ marked complete because the configured project-wide checks also reported:
   `scripts/test_wukong_build_provenance.py`: one check could not execute its
   generated Verilog because `iverilog` is absent (one failed, 29 passed).
 
-The deployment configuration and these test files were verified byte-for-byte
-unchanged from the repository baseline. These findings do not invalidate the
-24 focused image results, but they do block the configured completion gate.
-No publishing configuration, test-tool installation or FPGA changes were made
-to conceal or bypass those failures.
+These issues were verified to predate the image changes. The owner subsequently
+authorized the bounded prerequisite repairs: add the missing development-image
+production build to the existing VM publishing command and install `iverilog`
+as a persistent system test dependency.
+
+After repair, all six publishing-configuration tests and all 30 method-dispatch/
+build-provenance tests passed. The added development-image production build also
+completed successfully. No tests were weakened or skipped. The existing VM
+target and run command were preserved; the publishing build change takes effect
+only on a future publish. No publish, board operation or FPGA change occurred.
+The exact diagnostic image and payload bytes remain unchanged.
 
 ## Physical reload checklist — separate authorization required
 
