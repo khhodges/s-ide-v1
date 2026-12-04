@@ -18,7 +18,7 @@ def delivery_bytes(payload, report):
     return packet, encode(Frame.lazy(1, 1, packet))
 
 
-def probe(raw, payload, report):
+def probe(raw, payload, report, *, admission="preloaded"):
     from amaranth.sim import Simulator
     from hardware.gen_rtlil import install_elaboration_caches
     from hardware.genesis_lazy_testbench import PreloadedNative
@@ -28,12 +28,24 @@ def probe(raw, payload, report):
         raise ValueError("Image changed before native observation")
     if hashlib.sha256(payload).hexdigest() != report["payloadSha256"]:
         raise ValueError("Payload changed before native observation")
-    top = PreloadedNative(raw)
+    if admission not in ("preloaded", "wire"):
+        raise ValueError("Unknown image admission")
+    if admission == "preloaded":
+        top = PreloadedNative(raw)
+    else:
+        from hardware.wukong_top import ChurchWukongXC7A100T
+        from hardware.guarded_build_profile import build_inputs, GENESIS_NAME
+        kwargs, _ = build_inputs(GENESIS_NAME)
+        kwargs.update(sim_mode=True, sim_genesis_bytes=True, clk_freq=1000,
+                      baud=1, clock_mode="direct")
+        top = ChurchWukongXC7A100T(**kwargs)
     install_elaboration_caches()
     sim = Simulator(top)
     sim.add_clock(1e-6)
-    core, md, bridge = top.core, top.metadata, top.bridge
-    receiver = top.direct.ingress.receiver
+    runtime = top.model_runtime
+    admitted, core, bridge = runtime.admission, runtime.core, runtime.bridge
+    md, memory = admitted.metadata, admitted.memory
+    receiver = runtime.direct.ingress.receiver
     window = receiver.window
     meta = image_metadata(raw, system_slot=7, sr_slot=4)
     _, wire = delivery_bytes(payload, report)
@@ -47,7 +59,8 @@ def probe(raw, payload, report):
         mailboxCommits=[], peerPublication=[], primaryTargetChanges=[],
         payloadRetirements=[], payloadWrites=0, nativePeerResult=None,
         receiverRequestsFromPeer=0, configuredReceiverContexts=0,
-        bytesFed=0, initiallyAbsent=False,
+        bytesFed=0, initiallyAbsent=False, admission=admission,
+        uartText="", uartStages=[], readyObserved=False,
     )
     start, end = report["targetBase"], report["targetBase"] + len(payload)
     table = {report["peerEntryByteAddress"] + 4*i:
@@ -58,34 +71,102 @@ def probe(raw, payload, report):
                      for i in range(4)}
 
     async def bench(ctx):
-        ctx.set(md.held, 1)
-        ctx.set(md.image_verified, 1)  # Preloaded-image precondition, not CSI3 evidence.
-        ctx.set(md.image_epoch, 1)
-        ctx.set(md.namespace, int(meta["boot_namespace"], 16))
-        ctx.set(md.thread_gt, meta["boot_thread_gt"])
-        ctx.set(md.system_slot, 7)
-        ctx.set(md.sr_slot, 4)
-        ctx.set(md.start, 1)
-        await ctx.tick()
-        ctx.set(md.start, 0)
-        for _ in range(1000):
-            if ctx.get(md.valid) or ctx.get(md.fault):
-                break
+        from shared.genesis_framing import Decoder, Kind
+        decoder = Decoder()
+        expected_uart = report.get("uartRecords", [])
+        tx = top.serial if admission == "preloaded" else top.sim_genesis_tx
+        tx_start = tx.tx_start if admission == "preloaded" else tx.start
+        tx_data = tx.tx_data if admission == "preloaded" else tx.data
+        if admission == "preloaded":
+            ctx.set(md.held, 1)
+            ctx.set(md.image_verified, 1)  # Explicit preload precondition only.
+            ctx.set(md.image_epoch, 1)
+            ctx.set(md.namespace, int(meta["boot_namespace"], 16))
+            ctx.set(md.thread_gt, meta["boot_thread_gt"])
+            ctx.set(md.system_slot, 7)
+            ctx.set(md.sr_slot, 4)
+            ctx.set(md.start, 1)
             await ctx.tick()
+            ctx.set(md.start, 0)
+            for _ in range(1000):
+                if ctx.get(md.valid) or ctx.get(md.fault):
+                    break
+                await ctx.tick()
+        else:
+            from shared.genesis_image import frame as command
+            ctl, rx = admitted.control, top.sim_genesis_rx
+
+            async def send(data):
+                for byte in data:
+                    ctx.set(rx.data, byte)
+                    ctx.set(rx.valid, 1)
+                    await ctx.tick()
+                ctx.set(rx.valid, 0)
+                await ctx.tick()
+
+            begin = encode(Frame.command(
+                1, command(1, 0, len(raw)) + meta["metadata_bytes"] +
+                hashlib.sha256(raw).digest() + raw))
+            await send(begin[:23])
+            await ctx.tick().repeat(20)
+            ctx.set(bridge.execution_clock_enabled, 0)
+            await send(begin[23:])
+            await ctx.tick().repeat(100)
+            await send(encode(Frame.command(2, command(2, 1))))
+            for _ in range(220000):
+                if ctx.get(ctl.state) not in (ctl.LOADING, ctl.VERIFYING):
+                    break
+                await ctx.tick()
+            if ctx.get(ctl.state) != ctl.READY:
+                result["fault"] = dict(
+                    stage="image admission", state=ctx.get(ctl.state),
+                    wordsReceived=ctx.get(ctl.words_received))
+                return
+            result["readyObserved"] = True
+            for _ in range(1000):
+                if ctx.get(md.valid) or ctx.get(md.fault):
+                    break
+                await ctx.tick()
         if not ctx.get(md.valid) or ctx.get(md.fault):
             result["fault"] = dict(stage="metadata")
             return
-        await ctx.tick().repeat(3)
-        ctx.set(md.held, 0)
-        ctx.set(bridge.held, 0)
-        ctx.set(bridge.start, 1)
-        await ctx.tick()
-        ctx.set(bridge.start, 0)
+        if admission == "preloaded":
+            await ctx.tick().repeat(3)
+            ctx.set(md.held, 0)
+            ctx.set(bridge.held, 0)
+            ctx.set(bridge.start, 1)
+            await ctx.tick()
+            ctx.set(bridge.start, 0)
+        else:
+            await ctx.tick().repeat(100)
+            ctx.set(bridge.execution_clock_enabled, 1)
+            await send(encode(Frame.command(3, command(3, 1))))
         result["initiallyAbsent"] = not any(raw[start:end])
         owned, inspecting, byte_index, cooldown, feeding = False, False, 0, 0, False
         progress = set(report["progressByteAddresses"].values())
-        for cycle in range(120000):
-            result["configuredReceiverContexts"] = int(bool(ctx.get(top.origin.configured)))
+        completed = False
+        for cycle in range(160000):
+            result["configuredReceiverContexts"] = int(bool(ctx.get(runtime.receiver_origin.configured)))
+            if expected_uart and ctx.get(tx_start):
+                for decoded in decoder.feed(bytes([ctx.get(tx_data)])):
+                    if decoded.kind != Kind.APPLICATION:
+                        continue
+                    result["uartText"] += decoded.body.decode("ascii")
+                    target_text = "".join(expected_uart)
+                    if not target_text.startswith(result["uartText"]):
+                        result["invariantFailure"] = "Unexpected native UART output"
+                        return
+                    result["uartStages"] = [
+                        line.strip().split("|")[-1] for line in expected_uart
+                        if line in result["uartText"]]
+                    if result["uartText"].endswith(expected_uart[0]):
+                        if not ctx.get(window.owned) or result["payloadWrites"]:
+                            result["invariantFailure"] = "ARMED did not precede payload ingress"
+                            return
+            if completed and (not expected_uart or result["uartText"] == "".join(expected_uart)):
+                result["passed"] = True
+                result["cycles"] = cycle
+                return
             ns_base = ctx.get(core.debug_cr_words[15][1])
             code_gt = ctx.get(core.debug_cr_words[14][0])
             now_owned, now_inspecting = bool(ctx.get(window.owned)), bool(ctx.get(receiver.inspection_held))
@@ -113,11 +194,11 @@ def probe(raw, payload, report):
                         if 0 <= address <= len(raw)-4 else None))
                 return
 
-            if ctx.get(top.mem.commit):
-                address, value = ctx.get(top.mem.commit_address), ctx.get(top.mem.commit_data)
+            if ctx.get(memory.commit):
+                address, value = ctx.get(memory.commit_address), ctx.get(memory.commit_data)
                 event = dict(cycle=cycle, address=address, value=value,
                              namespaceBase=ns_base, executingGt=f"{code_gt:08x}",
-                             source=ctx.get(top.mem.commit_source), custodyOwned=now_owned)
+                             source=ctx.get(memory.commit_source), custodyOwned=now_owned)
                 if start <= address < end:
                     result["payloadWrites"] += 1
                 if report["mailboxBase"] <= address < report["mailboxBase"] + 4*len(report["handoffRecord"]):
@@ -150,13 +231,13 @@ def probe(raw, payload, report):
                         # The ordinary post-publication LOAD may clear cache bits
                         # without creating a new authoritative publication.
                         result["finalPeerDescriptor"] = actual
-                        result["passed"] = bool(
+                        completed = bool(
                             result["payloadRetirements"] and actual == expected and
                             result["nativePeerResult"] == dict(dr1=0, dr2=78, namespaceBase=65536))
                         result["cycles"] = cycle
-                        if not result["passed"]:
+                        if not completed:
                             result["invariantFailure"] = "Completion lacked exact peer execution/binding evidence"
-                        return
+                            return
                     if result["nativeProgress"] != report["expectedNativeProgress"][:len(result["nativeProgress"])]:
                         result["invariantFailure"] = "Unexpected native progress"
                         return
@@ -170,7 +251,7 @@ def probe(raw, payload, report):
 
             # Offer bytes only after real native setup owns the reservation.
             # This driver never writes RAM, Namespace rows or execution context.
-            if now_owned:
+            if now_owned and (not expected_uart or result["uartStages"]):
                 feeding = True
             if feeding and byte_index < len(wire):
                 if cooldown == 0:

@@ -23,8 +23,8 @@ from shared.genesis_image import image_metadata
 from shared.namespace_header import encode_namespace_header
 
 
-def build(case="valid"):
-    native = native_sources(case)
+def build(case="valid", *, run_tag=None):
+    native = native_sources(case, run_tag=run_tag)
     boot = compile_words(BOOT_SOURCE)
     words = [0] * 32768
     regions, progress = [], {}
@@ -130,6 +130,7 @@ def build(case="valid"):
                        mailboxReader="peer SecurityRegulator", peerBufferRights="R",
                        primaryNamespaceDataRights="R", peerNamespaceDataRights="RW",
                        reservation="fixed, dedicated, never reused in this one-shot fixture"),
+        runTag=run_tag, uartRecords=native["uart_records"],
     )
     return raw, native["payload"], report
 

@@ -14,7 +14,7 @@ MAGIC = 0x484F4631
 CASES = ("valid", "corrupt_payload", "stale_receipt", "peer_mailbox_write")
 
 
-def native_sources(case="valid"):
+def native_sources(case="valid", *, run_tag=None):
     if case not in CASES:
         raise ValueError("Unknown bounded handoff case")
     root = descriptor(0, 256, 7)
@@ -74,6 +74,25 @@ handoff_done:
  BRANCH handoff_done
 """
     primary = replace_exact(primary, old, handoff)
+    uart_records = []
+    if run_tag is not None:
+        import re
+        from scripts.prepare_minimal_lazy_uart import uart_source
+        if not isinstance(run_tag, str) or not re.fullmatch("[0-9a-f]{16}", run_tag):
+            raise ValueError("Run tag must be 16 lowercase hexadecimal characters")
+        stages = ("ARMED", "RELEASED", "PEER78_RETURNED")
+        uart_records = [f"DN1|{run_tag}|{stage}\n" for stage in stages]
+        logs = dict(zip(stages, (
+            uart_source(text, stage) for text, stage in zip(uart_records, stages))))
+        primary = replace_exact(
+            primary, " LOAD CR2, CR6, #3\nwait_receipt:\n",
+            logs["ARMED"] + " LOAD CR2, CR6, #3\nwait_receipt:\n")
+        primary = replace_exact(
+            primary, " LOAD CR2, CR6, #6\n",
+            logs["RELEASED"] + " LOAD CR2, CR6, #6\n")
+        primary = replace_exact(
+            primary, "handoff_done:\n BRANCH handoff_done",
+            logs["PEER78_RETURNED"] + "handoff_done:\n BRANCH handoff_done")
     if primary_methods["InstallFixedProfile"] != 10:
         raise ValueError("Existing fixed installer selector changed")
 
@@ -141,4 +160,5 @@ peer_bad:
                   primary_sr=primary_sr_words, peer_sr=peer_sr_words),
         payload=payload, localized=localized, record=record, namespace=namespace,
         methods=dict(primary=primary_methods, peer=peer_methods),
+        uart_records=uart_records,
     )
