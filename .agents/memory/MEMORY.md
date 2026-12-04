@@ -1,3 +1,4 @@
+- [Current image-only test goal](current-image-test-goal.md) — use the existing full-image-reload FPGA build; compact the software image to test Lazy Load; no FPGA changes.
 - [Release without PassKeys](release-without-passkeys.md) — owner removed PassKeys from this release; supersedes earlier mandatory Mint/SR proof proposals.
 - [Peer Namespace preparation](peer-namespace-preparation-boundary.md) — Prepare consumes the explicitly bound pair, not newer compilation; preparation does not authorize loading.
 - [Next bitstream and instance design](next-bitstream-design-scope.md) — two-Namespace candidate scope; Amoeba named-instance design approved 2026-11-18 for all future releases.
