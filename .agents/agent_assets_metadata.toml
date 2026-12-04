@@ -3048,3 +3048,17 @@ mtime_ms = 1796412533359
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/c690bf5c-76b5-4e46-8541-89901a19c69a/e4b27900-93c8-4697-a490-a4c5e1fe5a27"
 storage_version_token = "1796412541864220"
 content_type = "text/html"
+
+[[outputs]]
+id = "nizRcz6lmo762-Wo7spkt"
+uri = "file://generated-artifacts/minimal-lazy-bridge31-trial-35cf1cc80c6f4126/review.html"
+type = "html"
+title = "Fresh compact image for the version 31 trial"
+description = "New run tag, exact image downloads and successful native model verification. Target and delivery packet are unchanged. Not installed or started."
+logical_id = "917dcfb9-1bd5-4923-ade8-ef085096e9d4"
+content_hash = "sha256:08cb4e17ede47eff0bb98350df9a77b2cb5e9ada0f999893f00157d9d7023869"
+size = 188640
+mtime_ms = 1796414377552
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/917dcfb9-1bd5-4923-ade8-ef085096e9d4/7ef26b73-c507-451a-8ac3-70938b387239"
+storage_version_token = "1796414387122064"
+content_type = "text/html"
