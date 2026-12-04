@@ -3020,3 +3020,17 @@ mtime_ms = 1796411920626
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/77b1f5d1-221d-4812-9768-2cd04510bd05/8f8a8af2-0b7e-40c8-9d66-c32625cddd0f"
 storage_version_token = "1796411928481301"
 content_type = "text/html"
+
+[[outputs]]
+id = "LTxS0PEhHwVhd3SrdwyIC"
+uri = "file://generated-artifacts/minimal-lazy-physical-candidate-4f0c39b89029b187/physical-trial-review.html"
+type = "html"
+title = "Compact Lazy physical trial — results"
+description = "Exact native UART milestones reached DONE on the physical board. Host delivery acknowledgement remains missing, so qualification is incomplete. No FPGA changes or retries."
+logical_id = "21e7062a-d2bf-458c-a933-b1c666f36cc8"
+content_hash = "sha256:76f04735e7918904b0fb47834d0e6be014f07f186f548b125179f00ff16b47b0"
+size = 3582
+mtime_ms = 1796412341427
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/21e7062a-d2bf-458c-a933-b1c666f36cc8/92c58b0b-6023-4612-83d2-7c328e4e3ddd"
+storage_version_token = "1796412349814832"
+content_type = "text/html"
