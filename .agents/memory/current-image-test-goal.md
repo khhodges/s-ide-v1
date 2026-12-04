@@ -20,3 +20,16 @@ hardware work as a prerequisite. If testing exposes an apparent hardware
 limitation, report the exact evidence and stop for the owner's decision rather
 than changing the FPGA. This goal correction is not permission to perform a
 physical reload or start execution without the applicable authorization.
+
+The owner selected **Minimal Lazy test** for the first image rather than the
+full Alice/Mallory startup.
+
+**Why:** The selected application startup depends on an unassigned worker
+service. The owner chose to isolate Lazy Load instead of making worker
+initialization a prerequisite to this first test.
+
+**How to apply:** Prepare a separate disposable diagnostic candidate; preserve
+the saved Alice/Mallory pair. Keep one initially absent target and observable
+native progress as the first acceptance scope. Do not present a fixed-target
+direct-delivery trial as automatic library fetching, fault-driven CALL
+resumption, worker scheduling or cross-Namespace qualification.

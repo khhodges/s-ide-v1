@@ -1,0 +1,218 @@
+"""Exact minimal software image through the unchanged production runtime.
+
+No physical device, serial port, server import, RTL modification or bitstream
+build. Preloaded mode is a diagnostic precondition; wire mode exercises the
+actual framed install/READY/separate START path as well.
+"""
+import hashlib
+import struct
+
+import pytest
+from amaranth.sim import Simulator
+
+from scripts.prepare_minimal_lazy_image import (
+    NS_WORDS, SLOTS, TARGET_BASE, build, write_bundle,
+)
+from hardware.direct_receive_protocol import frame as direct_frame
+from hardware.gen_rtlil import install_elaboration_caches
+from hardware.genesis_lazy_testbench import PreloadedNative
+from hardware.guarded_build_profile import GENESIS_NAME, build_inputs
+from hardware.integrity32 import integrity32
+from hardware.wukong_top import ChurchWukongXC7A100T
+from shared.genesis_framing import Frame, encode
+from shared.genesis_image import frame, image_metadata
+
+
+@pytest.fixture(scope="module")
+def candidate():
+    return build()
+
+
+def test_exact_minimal_image_has_disjoint_compact_residents_and_absent_payload(candidate):
+    raw, payload, report = candidate
+    assert len(raw) == 131072 and len(payload) == 256
+    assert report["artifactSha256"] == hashlib.sha256(raw).hexdigest()
+    assert report["payloadSha256"] == hashlib.sha256(payload).hexdigest()
+    metadata = image_metadata(raw, system_slot=7, sr_slot=4)
+    assert metadata["metadata_bytes"].hex() == report["metadataHex"]
+    assert not any(raw[TARGET_BASE:TARGET_BASE + len(payload)])
+    regions = report["regions"]
+    assert all(a["endWord"] <= b["startWord"] for a, b in zip(regions, regions[1:]))
+    words = struct.unpack("<32768I", raw)
+    for ns_base in (0, NS_WORDS):
+        assert words[ns_base + 1] == 0x4e534832
+        assert words[ns_base + 3] == NS_WORDS - SLOTS * 4
+    # The target is an identity-bearing absent assignment, not a resident body.
+    target = NS_WORDS - 6 * 4
+    assert struct.pack("<4I", *words[target:target + 4]).rstrip(b"\0") == b"test.Installed"
+    system = words[NS_WORDS - 8 * 4]
+    count = 1 << (((words[system] >> 23) & 15) + 6)
+    assert words[system] & 255 == 6
+    assert words[system + count - 6 + 2] == 0, "SYSTEM must not receive M-control authority"
+    assert report["authority"]["mControlHolder"] == "ide.SecurityRegulator"
+    assert report["installationAllowed"] is report["activationAllowed"] is False
+
+
+def test_bundle_never_overwrites_existing_candidate(tmp_path):
+    folder = tmp_path / "candidate"
+    report = write_bundle(folder)
+    original = (folder / "image.bin").read_bytes()
+    assert hashlib.sha256(original).hexdigest() == report["artifactSha256"]
+    assert set(report["sourceHashes"]) == {"system", "sr", "peer", "payload"}
+    with pytest.raises(ValueError, match="immutable"):
+        write_bundle(folder)
+    assert (folder / "image.bin").read_bytes() == original
+
+
+@pytest.mark.parametrize("admission", ["preloaded", "wire"])
+def test_minimal_image_native_lazy_install_call_and_return(candidate, admission):
+    raw, payload, report = candidate
+    metadata = image_metadata(raw, system_slot=7, sr_slot=4)
+    if admission == "preloaded":
+        top = PreloadedNative(raw)
+    else:
+        kwargs, _ = build_inputs(GENESIS_NAME)
+        kwargs.update(sim_mode=True, sim_genesis_bytes=True, clk_freq=1000,
+                      baud=1, clock_mode="direct")
+        top = ChurchWukongXC7A100T(**kwargs)
+    install_elaboration_caches()
+    sim = Simulator(top)
+    sim.add_clock(1e-6)
+    runtime, rx = top.model_runtime, top.sim_genesis_rx
+    admission_top, bridge, core = runtime.admission, runtime.bridge, runtime.core
+    ctl, receiver = admission_top.control, runtime.direct.ingress.receiver
+    window, memory = receiver.window, admission_top.memory
+    descriptor_at = (NS_WORDS - 24) * 4
+
+    async def bench(ctx):
+        publications, retired_target = [], []
+
+        def observe():
+            assert not ctx.get(core.fault_valid), (
+                f"native fault {ctx.get(core.fault)} at {ctx.get(core.imem_addr):#x}; "
+                f"status={ctx.get(core.debug_dr_words[1])}, "
+                f"role={ctx.get(runtime.receiver_origin.service):#x}")
+            if ctx.get(memory.commit) and ctx.get(ctl.state) == ctl.RUNNING:
+                address, value = ctx.get(memory.commit_address), ctx.get(memory.commit_data)
+                if descriptor_at <= address < descriptor_at + 16:
+                    if publications and address in (descriptor_at + 4, descriptor_at + 12):
+                        return  # Existing Inform resolution updates authority/cache.
+                    assert ctx.get(runtime.receiver_origin.is_sr), (
+                        "Only native SR may publish the target descriptor")
+                    if address == descriptor_at + 8 and value:
+                        assert ctx.get(receiver.inspection_held) and ctx.get(window.drained)
+                        assert value == integrity32(TARGET_BASE // 4, (len(payload)//4 - 1) | 7 << 21)
+                        publications.append(value)
+            if (ctx.get(core.retire_valid) and
+                    TARGET_BASE <= ctx.get(core.retire_nia) < TARGET_BASE + len(payload)):
+                assert publications and not ctx.get(window.owned)
+                assert not ctx.get(receiver.inspection_held)
+                retired_target.append(ctx.get(core.retire_nia))
+
+        async def tick(count=1):
+            for _ in range(count):
+                observe()
+                await ctx.tick()
+
+        async def send(data, gap=0):
+            for byte in data:
+                ctx.set(rx.data, byte)
+                ctx.set(rx.valid, 1)
+                await tick()
+                if gap:
+                    ctx.set(rx.valid, 0)
+                    await tick(gap)
+            ctx.set(rx.valid, 0)
+            await tick()
+
+        if admission == "preloaded":
+            md = admission_top.metadata
+            ctx.set(md.held, 1)
+            ctx.set(md.image_verified, 1)  # Explicit diagnostic precondition only.
+            ctx.set(md.image_epoch, 1)
+            ctx.set(md.namespace, int(metadata["boot_namespace"], 16))
+            ctx.set(md.thread_gt, metadata["boot_thread_gt"])
+            ctx.set(md.system_slot, 7)
+            ctx.set(md.sr_slot, 4)
+            ctx.set(md.start, 1)
+            await tick()
+            ctx.set(md.start, 0)
+            for _ in range(500):
+                if ctx.get(md.valid):
+                    break
+                await tick()
+            assert ctx.get(md.valid) and not ctx.get(md.fault)
+            await tick(3)
+            ctx.set(md.held, 0)
+            ctx.set(bridge.held, 0)
+            ctx.set(bridge.start, 1)
+            await tick()
+            ctx.set(bridge.start, 0)
+        else:
+            begin = encode(Frame.command(
+                1, frame(1, 0, len(raw)) + metadata["metadata_bytes"] +
+                hashlib.sha256(raw).digest() + raw))
+            await send(begin[:23])
+            await tick(20)
+            assert ctx.get(bridge.held) and ctx.get(ctl.state) == ctl.LOADING
+            ctx.set(bridge.execution_clock_enabled, 0)
+            await send(begin[23:])
+            await tick(100)
+            assert ctx.get(ctl.words_received) == 32768
+            await send(encode(Frame.command(2, frame(2, 1))))
+            for _ in range(220000):
+                if ctx.get(ctl.state) not in (ctl.LOADING, ctl.VERIFYING):
+                    break
+                await tick()
+            assert ctx.get(ctl.state) == ctl.READY
+            assert ctx.get(bridge.held) and not ctx.get(core.retire_valid)
+            # Byte-level acceleration removes the real UART round-trip delay.
+            # Wait for the actual independent metadata/role binding, not an
+            # arbitrary sleep or a fabricated admission signal.
+            for _ in range(500):
+                if ctx.get(admission_top.metadata.valid):
+                    break
+                await tick()
+            assert ctx.get(admission_top.metadata.valid)
+            assert not ctx.get(admission_top.metadata.fault)
+            assert ctx.get(admission_top.metadata.bound_system) == metadata["runtime_system_view"]
+            assert ctx.get(admission_top.metadata.bound_sr) == metadata["runtime_sr_view"]
+            await tick(100)  # Existing serial reply drain before next command.
+            print("minimal image: full framed upload reached READY without execution", flush=True)
+            ctx.set(bridge.execution_clock_enabled, 1)
+            await send(encode(Frame.command(3, frame(3, 1))))
+            await tick(100)
+        assert ctx.get(ctl.state) == ctl.RUNNING
+        for _ in range(30000):
+            if ctx.get(window.owned):
+                break
+            await tick()
+        else:
+            pytest.fail(f"Native receiver not armed at {ctx.get(core.imem_addr):#x}")
+        assert ctx.get(window.frozen_base) == TARGET_BASE
+        assert ctx.get(window.frozen_expected_digest) == int.from_bytes(hashlib.sha256(payload).digest(), "big")
+        print("minimal image: native controller armed the absent target", flush=True)
+        packet = direct_frame(
+            namespace=int(metadata["boot_namespace"], 16), slot=5, session=9,
+            request=4, ticket=1, payload=payload)
+        wire = encode(Frame.lazy(4, 1, packet))
+        await send(wire[:-1], gap=16)
+        await tick(800)
+        assert not publications and not retired_target
+        assert not ctx.get(receiver.verified)
+        await send(wire[-1:])
+        for _ in range(100000):
+            if ctx.get(core.debug_dr_words[15]) == 99:
+                assert ctx.get(core.debug_dr_words[1]) == 0
+                assert ctx.get(core.debug_dr_words[2]) == 77
+                assert len(publications) == 1 and retired_target
+                assert not ctx.get(window.owned) and not ctx.get(receiver.inspection_held)
+                assert not ctx.get(runtime.direct.memory_error)
+                assert not ctx.get(bridge.protocol_error)
+                print("minimal image: native SR published; payload ran and returned successfully", flush=True)
+                return
+            await tick()
+        pytest.fail(f"No native completion at {ctx.get(core.imem_addr):#x}")
+
+    sim.add_testbench(bench)
+    sim.run()

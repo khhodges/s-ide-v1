@@ -2,14 +2,17 @@
 
 ## Status
 
-**Blocked before image generation. This is not a reloadable image.**
+**Original saved application pair blocked before image generation.**
+This inspection bundle is not a reloadable image. The owner subsequently
+selected a separate [minimal Lazy diagnostic](minimal-lazy-image.md), leaving
+this saved pair unchanged.
 
 The existing FPGA remains the target. No RTL, bitstream, board state, saved
 Namespace design or saved LUMP was changed. This review used GET requests only
 against the official working IDE at https://lab.cloomc.org.
 
-The assigned image preparation is not complete: the selected startup software
-and exact saved binding must be resolved before producing a candidate. Do not
+The selected full-application startup software and exact saved binding must be
+resolved before producing that application's candidate. Do not
 rename this inspection bundle to an image or use its captured LUMPs as if they
 were destination-bound runtime payloads.
 
@@ -121,14 +124,13 @@ Generated inspection bundles are excluded from Git and deployment. They contain
 the exact captured selected LUMPs, saved documents, machine-readable inspection
 and a self-contained HTML review; they contain no ready-to-install image.
 
-## Decision before image construction
+## Decision after this review
 
-Choose whether the first image should isolate a minimal Lazy Load request or
-include the complete Alice/Mallory worker startup. The former avoids making
-the missing worker initializer a prerequisite to the first Lazy Load test;
-the latter needs the missing native service and matching startup configuration.
-Keep the existing saved designs unchanged until exact software revisions and
-candidate design changes are reviewed.
+The owner chose the minimal Lazy Load test instead of the complete Alice/Mallory
+worker startup. Its separate diagnostic avoids making the missing worker
+initializer a prerequisite to this first test. The full saved application still
+needs the missing native service and matching startup configuration; its saved
+designs remain unchanged.
 
 ## Physical checklist after candidate preparation succeeds
 

@@ -17,5 +17,6 @@
   "tests/server/test_ide_leaf_ownership.py::test_permissionless_thread_alias_compile_save_and_foreign_guard[Boot.Thread]": true,
   "tests/server/test_ide_leaf_ownership.py::test_hierarchy_settings_authoring_parity[minimal]": true,
   "tests/server/test_ide_leaf_ownership.py::test_hierarchy_settings_authoring_parity[optional null tables]": true,
-  "tests/server/test_ide_leaf_ownership.py::test_hierarchy_settings_authoring_parity[legacy aliases and permissionless definition]": true
+  "tests/server/test_ide_leaf_ownership.py::test_hierarchy_settings_authoring_parity[legacy aliases and permissionless definition]": true,
+  "tests/server/test_primary_publish_config.py::test_root_publish_uses_matching_npm_lock_and_explicit_artifact_directory": true
 }
