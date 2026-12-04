@@ -61,7 +61,7 @@ Transport verification alone does not prove peer execution. If execution
 does not reach a checkpoint, report the last observation and preserve the
 FPGA unchanged.
 
-## Physical result so far — 2026-12-04
+## Physical result — 2026-12-04
 
 The observable candidate passed both focused checks, including full framed
 image admission and native UART-observed peer execution. The exact retained
@@ -74,10 +74,30 @@ device/session and install command. The earlier volatile image was replaced.
 After separate owner approval, one START command was sent. Its matching
 acknowledgement confirmed RUNNING at epoch 7. A fresh console event after
 START contained the complete native `DN1|a41204d00a000001|ARMED` line.
-The board is waiting for its payload; no Lazy-delivery command was sent.
-No FPGA logic, saved designs or physical bridge software were changed.
+After separate owner approval, one reviewed Lazy packet was delivered.
+The matching acknowledgement reported RAM verification for the same image,
+packet, selected device/session and epoch. The subsequent native console
+reported, in exact order:
 
-The physical evidence is in the bundle's `physical/` subdirectory. READY
-proves image installation, and ARMED proves the diagnostic reached its receive
-checkpoint. Neither proves peer execution. One reviewed Lazy delivery is the
-next action.
+```text
+DN1|a41204d00a000001|ARMED
+DN1|a41204d00a000001|RELEASED
+DN1|a41204d00a000001|PEER78_RETURNED
+```
+
+The physical one-shot diagnostic passed: primary reception and custody release,
+peer-local validation/publication, received target execution checking result
+78/status 0, then return to primary. The final message is emitted only after
+the peer completes these checks and switches back. This is correlated
+software-reported physical completion, not an independent hardware instruction
+trace or register dump.
+
+No retry, reset, FPGA rebuild/flash, saved-design change or bridge software
+change was performed. The installed bitstream remained unchanged. This does
+not qualify independent peer receiver admission, repeated allocation, general
+automatic library loading or the full saved Alice/Mallory application.
+
+The physical evidence is in the bundle's `physical/` subdirectory, including
+the install/START/delivery requests and acknowledgements, console events and
+`physical-result.json`. The nine original native regression checks and two
+observable-candidate checks passed separately; they remain model evidence.

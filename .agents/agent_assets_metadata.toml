@@ -3174,3 +3174,17 @@ mtime_ms = 1796421132918
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/4cf8e8bd-1475-4a5a-992b-ee23d5b412c0/accca11b-ce7a-4d6b-85a4-d9fbc6483def"
 storage_version_token = "1796421272292329"
 content_type = "text/html"
+
+[[outputs]]
+id = "oMj38Vew_l1q0IC4d_A7S"
+uri = "file://generated-artifacts/dual-namespace-physical-trial-checked/physical-review.html"
+type = "html"
+title = "Dual-Namespace Lazy Load — physical FPGA test passed"
+description = "One delivery passed on the existing FPGA: reception, release, peer result 78/status 0, and return to primary. Matching transport receipt retained. No FPGA changes or retries."
+logical_id = "b61c6a9c-1cf7-46cb-90d3-0d0567313f54"
+content_hash = "sha256:8cd93aec6e7afaa337428924eaa79010f9a0e2809908494d9449d65b212cac03"
+size = 2719
+mtime_ms = 1796423359134
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/b61c6a9c-1cf7-46cb-90d3-0d0567313f54/483b8e07-3d12-48bf-8caf-fd199a7d518f"
+storage_version_token = "1796423390008185"
+content_type = "text/html"
