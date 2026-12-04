@@ -3062,3 +3062,17 @@ mtime_ms = 1796414377552
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/917dcfb9-1bd5-4923-ade8-ef085096e9d4/7ef26b73-c507-451a-8ac3-70938b387239"
 storage_version_token = "1796414387122064"
 content_type = "text/html"
+
+[[outputs]]
+id = "VuWERF78j9_wUgZc75bqr"
+uri = "file://generated-artifacts/minimal-lazy-bridge31-trial-35cf1cc80c6f4126/physical-trial-review.html"
+type = "html"
+title = "Compact Lazy trial — passed"
+description = "Accepted READY, RUNNING and Lazy RAM-verification receipts, plus all four exact native UART milestones. Existing FPGA unchanged; one delivery, no retries. Includes downloadable evidence."
+logical_id = "dd217e6a-b130-4e2a-9ff6-17326cfd7a03"
+content_hash = "sha256:143ec0c5d0bdcc519f6abc8968452bf687d81cff1c8255fe444a1960190d7ea8"
+size = 8121
+mtime_ms = 1796414670640
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/dd217e6a-b130-4e2a-9ff6-17326cfd7a03/f56e18d5-b385-48d0-b224-3536d0a2f0e9"
+storage_version_token = "1796414679440010"
+content_type = "text/html"
