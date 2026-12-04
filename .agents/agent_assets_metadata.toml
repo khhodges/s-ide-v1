@@ -3104,3 +3104,17 @@ mtime_ms = 1796416958551
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/cb1c9e53-e4ac-4749-a9c9-886256f3d09b/8ec5c9fb-d448-4801-823d-aff367427870"
 storage_version_token = "1796416977491469"
 content_type = "text/html"
+
+[[outputs]]
+id = "PupuBhdxvA7SFmOeqdfS9"
+uri = "file://generated-artifacts/minimal-lazy-changed-trial-37ad6c9f9ad4c1e8/physical-install-review.html"
+type = "html"
+title = "Changed Lazy image — RAM READY confirmed"
+description = "Matching, host-accepted READY receipt for the exact approved image at epoch 6. One RAM reload, no retries. START and Lazy delivery were not sent; FPGA unchanged."
+logical_id = "f2d312c9-a1d9-43d3-bad5-034e7d36ec67"
+content_hash = "sha256:100c4d02f94111c8bf3955583e50decf2fdec3574f982c608d694d5af86d4e0b"
+size = 10798
+mtime_ms = 1796417498927
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/f2d312c9-a1d9-43d3-bad5-034e7d36ec67/cdffb7a8-5cdf-4904-980e-76e568d22ac8"
+storage_version_token = "1796417507023826"
+content_type = "text/html"
