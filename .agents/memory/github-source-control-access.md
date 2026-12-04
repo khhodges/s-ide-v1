@@ -53,3 +53,17 @@ saved state.
 **How to apply:** Establish a production-specific export route before calling
 a backup complete. Publishing a new export endpoint first does not preserve
 the old runtime's state and must not be presented as a safe recovery shortcut.
+
+An isolated task's prepared commit is not automatically available in the main
+workspace or its GitHub remotes. Require a source handoff before importing an
+exact reviewed diagnostic.
+
+**Why:** Neither the configured GitHub remote nor its secure provider proxy
+could retrieve prepared task source; the shared-workspace SSH remote also
+required independently verified host trust. A task description alone did not
+make that source available.
+
+**How to apply:** Check local availability and existing trusted source
+transports, then request an exported patch from the source workspace. Do not
+accept an unknown SSH host automatically, treat this as repository corruption,
+or silently replace exact reviewed software with a reconstruction.
