@@ -101,3 +101,24 @@ The physical evidence is in the bundle's `physical/` subdirectory, including
 the install/START/delivery requests and acknowledgements, console events and
 `physical-result.json`. The nine original native regression checks and two
 observable-candidate checks passed separately; they remain model evidence.
+
+## Restart of the configured boot path
+
+The owner subsequently requested reboot and free-running execution under IDE
+control, using the image's existing post-boot behavior. The exact pristine
+software image was reloaded once through the IDE, acknowledged READY at epoch
+8, and separately STARTed once. A matching RUNNING acknowledgement and fresh
+native ARMED message were observed. No second Lazy delivery was sent.
+
+The image is running its authored receive-wait loop, not repeating the completed
+test or running the full saved application. Normal legacy debugger Reboot,
+Run and Halt commands remain unsupported in this Genesis bridge mode; no such
+command was sent. The restart used RAM reload and START without changing the
+FPGA bitstream or saved designs.
+
+During the upload, the status liveness flag briefly became false while the
+same device/session remained recorded and the upload was in flight. Observation
+continued without resubmitting it. START waited for both matching READY evidence
+and a fresh live bridge. Restart evidence is retained beside the original
+trial under `restart-20261204T223712Z/`; the successful epoch-7 evidence was
+not overwritten.

@@ -174,3 +174,4 @@
 - [Synthesized startup evidence](synthesized-init-mapping-evidence.md) — source origin, direct INIT and bounded irrelevance proofs stay distinct; absent names alone prove nothing.
 - [Standalone checkpoint context](standalone-checkpoint-constraints.md) — load retained deferred implementation XDC; echoed Tcl success statements are not executed markers.
 - [Dual-Namespace receiver qualification](dual-namespace-receiver-qualification.md) — reciprocal SWITCH does not prove per-Namespace Lazy receive authority; qualify the actual protected request.
+- [Genesis upload observation](genesis-upload-observation.md) — long uploads can outlast heartbeat freshness; reconcile the same command without confusing liveness with identity.
