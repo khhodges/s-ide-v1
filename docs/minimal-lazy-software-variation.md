@@ -1,0 +1,107 @@
+# Changed Lazy software on the unchanged FPGA
+
+This is a second **disposable, fixed software profile**, not a general loader.
+The first profile and its saved physical evidence are retained. No saved LUMP
+library, application design, permissions, Namespace membership or FPGA source
+is changed by preparing this candidate.
+
+## What changes
+
+- The original target returns result **77**, success status **0**.
+- The second target computes **70 + 8** and returns result **78**, status **0**.
+- The second target has different compiled bytes and a different SHA-256.
+  Both targets happen to occupy the same bounded **256-byte** allocation.
+- The new controller requires result 78 before recording completion 99.
+- Controller setup and native SecurityRegulator checks are generated from the
+  exact second target's word count and digest. They do not accept the first
+  target's compilation under the second fixed profile.
+- UART milestones contain the selected second target's exact digest. The
+  observer must be initialized with that independently reviewed digest; the
+  stream does not get to choose a new expected digest.
+
+The target remains initially absent at the same fixed assignment. Its native
+publication, custody release, ordinary CALL and RETURN use unchanged production
+mechanisms. There is no new permission or M-control grant.
+
+## Reproduce the offline candidate
+
+```sh
+python3 scripts/prepare_minimal_lazy_uart.py \
+  --run-tag 04119a7b2c3d4e5f \
+  --payload-revision changed \
+  --output generated-artifacts/minimal-lazy-changed-payload-fixture
+```
+
+Choose a new directory: existing candidates are immutable. The default
+`--payload-revision original` preserves the original bytes. The non-UART
+builder also accepts `--payload-revision changed`.
+
+### Exact deterministic fixture
+
+| Artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Changed complete UART image | 131072 | `bf71313e7ae69a38c28a427d1d683c727b91b504e396c6d2ca5ed644d57a0e17` |
+| Changed target | 256 | `f897332f275cb022d4bf0d4b01976709889687eb8cc0b13e67a148bd1feb13ca` |
+| Changed DRX1 packet | 304 | `5cdf7bb4e5f9ef5287050812c53087cbb957cbc736e43efe83de2da86bbcbbf1` |
+
+The image's live allocations remain **32128 bytes**, with a separate empty
+256-byte target reservation, inside the same 128 KiB full-reload envelope.
+The peer Namespace remains idle.
+
+The original default non-UART image remains
+`89caa155d5a8826229761aa5cf8e1d3de819ce23c19f1ce44942dcd0cfd0f8d0`.
+The original UART fixture for the same tag remains
+`4ffdd2cf3c111ae3ae99e77c35342cf7ae1f0532d1f3a8bd5a54728805a9266e`.
+Original target and packet identities remain in the
+[first UART diagnostic guide](minimal-lazy-uart-image.md).
+
+## Verification
+
+```sh
+python3 -m pytest -p no:cacheprovider \
+  tests/hardware/test_minimal_lazy_variation.py \
+  tests/hardware/test_minimal_lazy_uart.py \
+  tests/hardware/test_minimal_lazy_image.py -k 'not native and not wire' -q
+
+python3 -m pytest -p no:cacheprovider \
+  tests/hardware/test_minimal_lazy_variation.py -k native -q -s
+```
+
+The native variation cases use both a preloaded diagnostic precondition and
+full framed upload, verified READY, separate START, direct Lazy reception,
+native SecurityRegulator publication and actual target RETURN through the
+unchanged production-top model. They check the receiver's frozen word count
+and expected digest, withhold the final packet byte to exclude early
+publication, and retain result 78, status 0 and completion 99 after all DONE
+output. The production-top byte interface accelerates serial timing; it is
+not a physical-board test.
+
+### Recorded local verification
+
+- **46 fast checks passed**, including exact reconstruction of the first
+  physically successful image and unchanged original fixture identities.
+- **41 handoff and acknowledgement checks passed**.
+- **Both changed-payload native cases passed**, including full framed
+  production-top upload and actual target RETURN (221.23 seconds).
+- **Both original-profile preloaded native regressions passed**
+  (82.37 seconds). The original wire-mode cases were not rerun.
+- `git diff --check` passed.
+
+These are local results only. The earlier physical trial's result 77 is not
+physical evidence for this second payload's result 78.
+
+## Physical boundary
+
+This candidate has not been installed or run on the physical board. Preparation
+and local tests send no commands and do not import the live server.
+
+For a later authorized physical attempt, generate a **fresh run tag** and
+review the resulting new image digest, sources and packet. A different tag
+changes the image digest, not the selected target digest. RAM replacement,
+START and direct delivery require their separate approvals and exact correlated
+receipts. Do not reuse the prior successful running admission or pretend that
+the second target is compatible with the first profile's fixed digest checks.
+
+This establishes a software-variation test path without rebuilding the FPGA.
+It does not establish automatic library fetching, fault-driven CALL resumption,
+worker scheduling, cross-Namespace execution or arbitrary payload admission.

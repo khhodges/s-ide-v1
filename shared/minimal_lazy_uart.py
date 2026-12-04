@@ -21,13 +21,14 @@ def _hex(value, length, name):
     return value
 
 
-def record(run_tag, namespace, stage):
-    """Canonical ASCII record for the fixed, unchanged target assignment."""
+def record(run_tag, namespace, stage, *, payload_sha256=PAYLOAD_SHA256):
+    """Canonical record bound to the explicitly selected payload digest."""
     _hex(run_tag, 16, "Run tag")
     _hex(namespace, 24, "Namespace identity")
+    _hex(payload_sha256, 64, "Payload digest")
     if stage not in STAGES:
         raise ValueError("Unknown milestone")
-    text = f"MLU2|{run_tag}|{namespace}|5:9:4:1|{PAYLOAD_SHA256}|{stage}\n"
+    text = f"MLU2|{run_tag}|{namespace}|5:9:4:1|{payload_sha256}|{stage}\n"
     if len(text) > MAX_RECORD:
         raise ValueError("Milestone exceeds record bound")
     return text
@@ -57,10 +58,11 @@ class MilestoneParser:
     Stale, duplicate, reordered, oversized or altered records invalidate the
     observer. A new stream needs a new parser and independently checked context.
     """
-    def __init__(self, run_tag, namespace, context):
+    def __init__(self, run_tag, namespace, context, *, payload_sha256=PAYLOAD_SHA256):
         if not isinstance(context, StreamContext):
             raise ValueError("An independently selected stream context is required")
-        self.expected = tuple(record(run_tag, namespace, stage) for stage in STAGES)
+        self.expected = tuple(record(
+            run_tag, namespace, stage, payload_sha256=payload_sha256) for stage in STAGES)
         self.context = context
         self.failed = False
         self._buffer = ""

@@ -73,6 +73,7 @@ def test_minimal_image_native_lazy_install_call_and_return(candidate, admission)
 def run_native_lazy_trial(candidate, admission, *, uart_records=None):
     """Shared offline runner; UART mode also waits for complete native records."""
     raw, payload, report = candidate
+    expected_result = report["success"]["payloadResult"]
     metadata = image_metadata(raw, system_slot=7, sr_slot=4)
     if admission == "preloaded":
         top = PreloadedNative(raw)
@@ -99,7 +100,8 @@ def run_native_lazy_trial(candidate, admission, *, uart_records=None):
             context = StreamContext("model-board", "model-session",
                                     hashlib.sha256(raw).hexdigest(), 1)
             parser = MilestoneParser(
-                report["runTag"], report["namespaceIdentity"], context)
+                report["runTag"], report["namespaceIdentity"], context,
+                payload_sha256=report["payloadSha256"])
             output = []
             tx = top.serial if admission == "preloaded" else top.sim_genesis_tx
             tx_start = tx.tx_start if admission == "preloaded" else tx.start
@@ -149,7 +151,7 @@ def run_native_lazy_trial(candidate, admission, *, uart_records=None):
                         elif stage == "DONE":
                             assert target_returns and ctx.get(core.debug_dr_words[15]) == 99
                             assert ctx.get(core.debug_dr_words[1]) == 0
-                            assert ctx.get(core.debug_dr_words[2]) == 77
+                            assert ctx.get(core.debug_dr_words[2]) == expected_result
 
         async def tick(count=1):
             for _ in range(count):
@@ -232,6 +234,7 @@ def run_native_lazy_trial(candidate, admission, *, uart_records=None):
         else:
             pytest.fail(f"Native receiver not armed at {ctx.get(core.imem_addr):#x}")
         assert ctx.get(window.frozen_base) == TARGET_BASE
+        assert ctx.get(window.frozen_words) == len(payload) // 4
         assert ctx.get(window.frozen_expected_digest) == int.from_bytes(hashlib.sha256(payload).digest(), "big")
         print("minimal image: native controller armed the absent target", flush=True)
         packet = direct_frame(
@@ -249,7 +252,7 @@ def run_native_lazy_trial(candidate, admission, *, uart_records=None):
             if (ctx.get(core.debug_dr_words[15]) == 99 and
                     (uart_records is None or parser.done)):
                 assert ctx.get(core.debug_dr_words[1]) == 0
-                assert ctx.get(core.debug_dr_words[2]) == 77
+                assert ctx.get(core.debug_dr_words[2]) == expected_result
                 assert len(publications) == 1 and retired_target
                 assert target_returns
                 assert not ctx.get(window.owned) and not ctx.get(receiver.inspection_held)
@@ -265,7 +268,7 @@ def run_native_lazy_trial(candidate, admission, *, uart_records=None):
                         await tick()
                         assert ctx.get(core.debug_dr_words[15]) == 99
                         assert ctx.get(core.debug_dr_words[1]) == 0
-                        assert ctx.get(core.debug_dr_words[2]) == 77
+                        assert ctx.get(core.debug_dr_words[2]) == expected_result
                 print("minimal image: native SR published; payload ran and returned successfully", flush=True)
                 return
             await tick()

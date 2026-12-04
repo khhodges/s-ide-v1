@@ -7,6 +7,7 @@ The default compact image, target payload and DRX1 packet are unchanged.
 import argparse
 import json
 from pathlib import Path
+import struct
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,9 +40,10 @@ def uart_source(text, stage):
     return code
 
 
-def controller_source(source, namespace, run_tag):
+def controller_source(source, namespace, run_tag, *, payload_sha256=PAYLOAD_SHA256):
     records = {stage: uart_source(
-        record(run_tag, f"{namespace:024x}", stage), stage) for stage in STAGES}
+        record(run_tag, f"{namespace:024x}", stage,
+               payload_sha256=payload_sha256), stage) for stage in STAGES}
     source = original.replace_exact(
         source, " LOAD CR2, CR6, #3\nwait_receipt:\n",
         records["ARMED"] + " LOAD CR2, CR6, #3\nwait_receipt:\n")
@@ -58,26 +60,36 @@ def controller_source(source, namespace, run_tag):
     return source
 
 
-def build(run_tag):
+def build(run_tag, *, payload_revision="original"):
     # Validate before compiling any source.
     record(run_tag, "0" * 24, "ARMED")
+    selected_source, _ = original.payload_profile(payload_revision)
+    expected_words = original.compile_words(selected_source)
+    expected_payload = struct.pack(f"<{len(expected_words)}I", *expected_words)
+    payload_digest = original.sha(expected_payload)
     raw, payload, report = original.build(
-        system_transform=lambda source, ns: controller_source(source, ns, run_tag))
-    if original.sha(payload) != PAYLOAD_SHA256:
+        payload_revision=payload_revision,
+        system_transform=lambda source, ns: controller_source(
+            source, ns, run_tag, payload_sha256=payload_digest))
+    if payload != expected_payload:
+        raise ValueError("Selected fixed payload compilation changed")
+    if payload_revision == "original" and original.sha(payload) != PAYLOAD_SHA256:
         raise ValueError("The fixed Lazy target changed; re-review required")
     report.update(
         format="church.minimal-lazy-uart-replacement/v2",
         sourceKind="new replacement diagnostic; not the unavailable prepared implementation",
         runTag=run_tag,
-        uartRecords=[record(run_tag, report["namespaceIdentity"], stage)
+        uartRecords=[record(run_tag, report["namespaceIdentity"], stage,
+                            payload_sha256=payload_digest)
                      for stage in STAGES],
         evidenceBoundary="offline model only; no physical execution or deployment",
     )
     return raw, payload, report
 
 
-def write_bundle(output, run_tag):
-    return original.write_bundle(output, build_candidate=lambda: build(run_tag))
+def write_bundle(output, run_tag, *, payload_revision="original"):
+    return original.write_bundle(output, build_candidate=lambda: build(
+        run_tag, payload_revision=payload_revision))
 
 
 if __name__ == "__main__":
@@ -85,5 +97,8 @@ if __name__ == "__main__":
     parser.add_argument("--output", required=True)
     parser.add_argument("--run-tag", required=True,
                         help="Fresh 16-character lowercase hexadecimal run identifier")
+    parser.add_argument("--payload-revision", choices=("original", "changed"),
+                        default="original")
     args = parser.parse_args()
-    print(json.dumps(write_bundle(args.output, args.run_tag), indent=2))
+    print(json.dumps(write_bundle(
+        args.output, args.run_tag, payload_revision=args.payload_revision), indent=2))

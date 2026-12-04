@@ -1,4 +1,4 @@
-"""Build-frozen, one-artifact native trial. Not a general linker or live builder."""
+"""Two explicit fixed software trial profiles, not a general linker or loader."""
 import hashlib
 from pathlib import Path
 from hardware.hw_types import make_gt, GT_TYPE_INFORM, GT_TYPE_OUTFORM, PERM_MASK_E
@@ -12,6 +12,25 @@ method Run() {
  RETURNAL #0
 }
 }"""
+
+CHANGED_PAYLOAD_SOURCE = """abstraction test.Installed {
+capabilities { SELF E, test.LazyPeer E }
+method Run() {
+ IADD DR2, DR0, #70
+ IADD DR2, DR2, #8
+ IADD DR1, DR0, #0
+ RETURNAL #0
+}
+}"""
+
+
+def payload_profile(revision):
+    """Two explicit disposable profiles, never arbitrary caller-supplied code."""
+    if revision == "original":
+        return PAYLOAD_SOURCE, 77
+    if revision == "changed":
+        return CHANGED_PAYLOAD_SOURCE, 78
+    raise ValueError("Unknown fixed payload revision")
 
 
 def constant(register, value):
@@ -53,17 +72,18 @@ def command(opcode, label):
             poll("CR2", label) + "MCMP DR1, #0\n BRANCHNE trial_bad\n")
 
 
-def sources(payload_words, namespace):
-    """Only accepts the exact separately compiled trial artifact via the caller.
+def sources(payload_words, namespace, *, payload_revision="original"):
+    """Only accepts the exact separately compiled selected fixed artifact.
 
-    The caller checks compilation against PAYLOAD_SOURCE; no packet selects a
-    profile, destination, permissions or GT value. Constants are compiled into
+    The profile is an offline choice; no packet selects a profile, destination,
+    permissions or GT value. Constants are compiled into
     native SYSTEM/SR, not consulted by a runtime host callback.
     """
     from hardware.test_sr_make_inform_core import compile_words
     if type(namespace) is not int or not 0 < namespace < 2**128:
         raise ValueError("exact nonzero Namespace identity required")
-    if payload_words != compile_words(PAYLOAD_SOURCE):
+    selected_source, _ = payload_profile(payload_revision)
+    if payload_words != compile_words(selected_source):
         raise ValueError("fixed profile only admits the exact trial compilation")
     count = len(payload_words)
     if count < 64 or count > 4096 or count & (count-1):

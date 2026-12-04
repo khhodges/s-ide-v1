@@ -3076,3 +3076,17 @@ mtime_ms = 1796414670640
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/dd217e6a-b130-4e2a-9ff6-17326cfd7a03/f56e18d5-b385-48d0-b224-3536d0a2f0e9"
 storage_version_token = "1796414679440010"
 content_type = "text/html"
+
+[[outputs]]
+id = "2YHKSOKw1wzZaegfG7pwD"
+uri = "file://generated-artifacts/minimal-lazy-changed-payload-2026-12-04/review.html"
+type = "html"
+title = "Changed Lazy payload — offline verification passed"
+description = "Second target returns 78 instead of 77. Includes exact image, payload and packet downloads plus local native model verification. Not installed or physically tested; no FPGA changes."
+logical_id = "67a3d621-1d54-4806-aa85-94fad4050b0a"
+content_hash = "sha256:d329354820c32e58d8e76232a85c60a8ce52595a2c207ee8480bf788fc15b851"
+size = 189695
+mtime_ms = 1796415666017
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/67a3d621-1d54-4806-aa85-94fad4050b0a/9d721097-516d-4284-a07f-cd9c99ef982a"
+storage_version_token = "1796415709352811"
+content_type = "text/html"

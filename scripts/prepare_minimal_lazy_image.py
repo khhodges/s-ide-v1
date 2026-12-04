@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from hardware.fixed_install_trial import PAYLOAD_SOURCE, constant, name_words, sources
+from hardware.fixed_install_trial import constant, name_words, payload_profile, sources
 from hardware.hw_types import GT_TYPE_INFORM, PERM_MASK_E, make_gt
 from hardware.integrity32 import integrity32
 from hardware.direct_receive_protocol import frame as direct_frame
@@ -81,10 +81,12 @@ def gt(slot, rights=PERM_MASK_E, version=0):
     return make_gt(GT_TYPE_INFORM, rights, slot, version)
 
 
-def trial_sources(namespace):
+def trial_sources(namespace, *, payload_revision="original"):
     """Adapt the existing one-payload trial in software, with M held only by SR."""
-    payload_words = compile_words(PAYLOAD_SOURCE)
-    sr, system, payload, caps = sources(payload_words, namespace)
+    payload_source, expected_result = payload_profile(payload_revision)
+    payload_words = compile_words(payload_source)
+    sr, system, payload, caps = sources(
+        payload_words, namespace, payload_revision=payload_revision)
     # Reuse the qualified native fixed-profile checks, changing only source
     # constants for this software image's V2 table and reserved destination.
     for slot in (5, 6):
@@ -134,6 +136,8 @@ minimal_done:
 system_bad:
  HARDFAULT "minimal Lazy test failed"
 """)
+    system = replace_exact(system, " MCMP DR2, #77\n",
+                           f" MCMP DR2, #{expected_result}\n")
     sr = receiver_source(sr, {"CR2": 1, "CR3": 0})
     system = receiver_source(system, {"CR2": 0, "CR3": 2})
     idle = """abstraction test.System {
@@ -143,19 +147,21 @@ idle:
  BRANCH idle
 }
 }"""
-    return dict(system=system, sr=sr, payload=PAYLOAD_SOURCE, peer=idle), payload, caps
+    return dict(system=system, sr=sr, payload=payload_source, peer=idle), payload, caps
 
 
-def build(*, system_transform=None):
-    """Build offline; an optional diagnostic transform edits controller source.
+def build(*, system_transform=None, payload_revision="original"):
+    """Build a selected fixed software profile with an optional source transform.
 
-    The transform runs before ordinary compilation and allocation. With no
-    transform, the original reviewed image remains byte-for-byte unchanged.
+    The transform runs before ordinary compilation and allocation. The default
+    profile without a transform remains byte-for-byte unchanged.
     """
+    _, expected_result = payload_profile(payload_revision)
     root_descriptor = descriptor(0, SLOTS * 4, VERSIONS["root"])
     namespace = ((0x02000000 | VERSIONS["root"] << 16)
                  | root_descriptor[1] << 64)
-    authored, payload, target_caps = trial_sources(namespace)
+    authored, payload, target_caps = trial_sources(
+        namespace, payload_revision=payload_revision)
     if system_transform is not None:
         authored["system"] = system_transform(authored["system"], namespace)
     code = {name: compile_words(source) for name, source in authored.items()}
@@ -249,7 +255,8 @@ def build(*, system_transform=None):
         peerNamespaceIdentity=peer_metadata["boot_namespace"],
         target=dict(name="test.Installed", slot=TARGET_SLOT, version=7,
                     byteAddress=TARGET_BASE, session=9, request=4, ticket=1),
-        success=dict(statusRegister="DR15", statusValue=99, payloadResult=77,
+        payloadRevision=payload_revision,
+        success=dict(statusRegister="DR15", statusValue=99, payloadResult=expected_result,
                      returnStatus=0),
         authority=dict(mControlHolder="ide.SecurityRegulator",
                        systemMControlGT=0, libraryAdmission=False),
@@ -360,7 +367,8 @@ def write_review(output, evidence):
         "<li>The host delivers the exact payload. Native SecurityRegulator checks the "
         "fixed assignment, localizes the C-list and publishes its descriptor.</li>"
         "<li>Native software releases custody, loads normal target E authority, calls "
-        "the target and checks that it returns result 77 and success status 0. "
+        f"the target and checks that it returns result {report['success']['payloadResult']} "
+        "and success status 0. "
         "The original controller then records completion 99 in DR15.</li></ol>"
         "<p>Two Namespaces have separate allocations and reciprocal references. Only "
         "the primary executes; the peer has a separate idle starter. M-control "
@@ -393,5 +401,9 @@ def write_review(output, evidence):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True)
+    parser.add_argument("--payload-revision", choices=("original", "changed"),
+                        default="original")
     args = parser.parse_args()
-    print(json.dumps(write_bundle(args.output), indent=2))
+    print(json.dumps(write_bundle(
+        args.output, build_candidate=lambda: build(
+            payload_revision=args.payload_revision)), indent=2))
