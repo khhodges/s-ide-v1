@@ -19,6 +19,20 @@ matching, impersonate the primary Namespace, or grant broad peer-memory
 access to bypass a missing admission. Follow the image-only/no-FPGA-change
 scope in [the current goal](current-image-test-goal.md).
 
+Do not turn a direct peer receiver denial into a claim that every
+dual-Namespace Lazy-loading arrangement requires FPGA changes.
+
+**Why:** Receiver-origin qualification and the destination of received bytes
+are distinct boundaries. Independent allocation ranges already have separate
+ownership requirements; the receiver's identity is not the identity of every
+eventual executable consumer.
+
+**How to apply:** Review primary-owned reception followed by a protected
+software handoff separately. Such a broker is not qualified merely because
+the receiver accepts a physical range: require explicit reservation,
+inspection completion, custody release, a protected handoff and peer-local
+publication. Do not silently adopt that design or treat it as physical proof.
+
 Use a valid ordinary fresh continuation when testing Boot-to-SYSTEM CHANGE;
 do not substitute a Boot-only root-return sentinel or inject an already
 running context.
