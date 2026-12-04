@@ -74,6 +74,13 @@ receipt records command ID, selected device/session, epoch, image digest,
 packet digest and the RAM-verification result. A successful Lazy transfer
 keeps the same image marked RUNNING; it does not repeat install or START.
 
+An explicit bridge failure is retained as failed delivery, never as a
+RAM-verification receipt. It clears the server's RUNNING admission and requires
+a separately authorized new install/START before another delivery. Unrelated
+legacy image uploads or reset/reboot commands also invalidate matching Genesis
+READY/RUNNING admission. Historical receipts remain evidence, not permission
+to send again.
+
 RAM verification means transport bytes were received and matched the FPGA's
 transfer digest. It does **not** prove native SecurityRegulator publication,
 target execution or successful RETURN. Those need separate native execution
@@ -93,3 +100,28 @@ routing. They do not fetch a library automatically, resume a faulting CALL,
 schedule workers, qualify the peer Namespace, modify saved designs, change
 authority policy, alter RTL, build/flash a bitstream, or perform physical
 operations.
+
+## Code-only verification
+
+The focused verification run passed **140 tests**:
+
+```sh
+python3 -m pytest -p no:cacheprovider \
+  tests/server/test_genesis_lazy_handoff.py \
+  hardware/test_genesis_image_commands.py \
+  hardware/test_genesis_lazy.py \
+  tests/server/test_wukong_command_delivery.py \
+  tests/hardware/test_wukong_bridge_command_ack.py -q
+```
+
+The isolated HTTP integration test uses the exact reviewed compact image hash
+and DRX1 payload. It exercises the real command-poll/upload-ack handlers,
+install, separate START and Lazy bridge executor with a deterministic serial
+protocol double. This proves host handoff/correlation, not physical-board
+behavior; the existing native execution tests remain a distinct evidence layer.
+
+An additional run of the older
+`tests/boot/test_boot_image_send_to_hardware.py` suite did not pass, including
+fixture generation failures because a historical resident LUMP lacked its
+exact compiler-admission record. That suite is not included in the 140 passing
+checks. No saved LUMPs or admission rules were changed to satisfy it.

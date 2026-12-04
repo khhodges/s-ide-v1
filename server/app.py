@@ -24762,7 +24762,7 @@ def wukong_command_post():
         _wukong_cmd_id += 1
         entry['id'] = _wukong_cmd_id
         _wukong_pending_cmd = entry
-        if cmd in ('u', 'q', 'f'):
+        if cmd in ('u', 'f'):
             # A legacy upload or reset/reboot can replace the Genesis runtime
             # without going through the explicit install/START lifecycle.
             # Do not let a prior successful START authorize a later Lazy send.
@@ -25386,7 +25386,10 @@ def wukong_upload_ack_post():
     if not auth_ok:
         return auth_error
     global _wukong_upload_ack, _upload_in_flight
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, accepted=False,
+                       error="Upload acknowledgement must be a JSON object"), 400
     try:
         command_id = int(data.get('id'))
         artifact_size = int(data.get('artifact_size'))

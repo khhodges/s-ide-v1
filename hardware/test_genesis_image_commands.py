@@ -204,6 +204,8 @@ def test_server_install_and_start_need_separate_approval_and_correlated_result(n
     start_delivery = backend._wukong_cmd_delivery
     start_ack = correlated_receipt(
         start_delivery, state="running", lazy=None, packet_sha256=None)
+    with pytest.raises(ValueError, match="READY image epoch"):
+        acknowledge(backend, dict(start_ack, genesis_epoch=2), start_delivery)
     acknowledge(backend, start_ack, start_delivery)
     backend._wukong_pending_cmd = None
     backend._upload_in_flight = False
@@ -220,6 +222,7 @@ def test_server_install_and_start_need_separate_approval_and_correlated_result(n
     # These fail before the command becomes visible to the bridge.
     for changes, status in (
             ({"native_receiver_armed": False}, 400),
+            ({"lazy_packet_base64": "replacement"}, 400),
             ({"genesis_epoch": 2}, 409),
             ({"image_sha256": "f" * 64}, 409),
             ({"target_session_id": "old-session"}, 409),
@@ -268,6 +271,7 @@ def test_server_install_and_start_need_separate_approval_and_correlated_result(n
             {"artifact_sha256": "0" * 64},
             {"artifact_size": lazy_delivery["artifact_size"] + 1},
             {"artifact_identity": "wrong identity"},
+            {"genesis_image_sha256": "0" * 64},
             {"ok": "true"}):
         with pytest.raises(ValueError):
             acknowledge(backend, dict(valid_receipt, **changes), lazy_delivery)

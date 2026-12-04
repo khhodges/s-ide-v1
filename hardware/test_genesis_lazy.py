@@ -264,6 +264,8 @@ def test_host_delivery_uses_correlated_exchange_and_exact_running_epoch(monkeypa
     ("artifact_sha256", "0" * 64),
     ("artifact_size", 1),
     ("artifact_identity", "other"),
+    ("genesis_image_sha256", True),
+    ("genesis_image_sha256", "invalid"),
 ])
 def test_host_lazy_command_rejects_packet_identity_mismatch_before_serial(monkeypatch, field, value):
     from hardware import genesis_upload
@@ -279,6 +281,30 @@ def test_host_lazy_command_rejects_packet_identity_mismatch_before_serial(monkey
         genesis_image_sha256="a" * 64)
     data[field] = value
     with pytest.raises(ValueError, match="packet identity"):
+        genesis_upload.execute(data, object())
+
+
+@pytest.mark.parametrize("reply", [(3, 3), (4, 2)])
+def test_host_refuses_lazy_completion_outside_running_epoch(monkeypatch, reply):
+    from hardware import genesis_upload
+    from shared.genesis_image import PROTOCOL
+    packet = drx_frame(namespace=1, slot=5, session=9, request=4,
+                       ticket=1, payload=bytes(range(256)))
+    digest = hashlib.sha256(packet).hexdigest()
+    replies = iter([(4, 3), reply])
+
+    class Link:
+        def exchange(self, command, **kwargs):
+            return next(replies)
+
+    monkeypatch.setattr(genesis_upload, "get_link", lambda _: Link())
+    data = dict(
+        protocol=PROTOCOL, action="lazy", genesis_epoch=3,
+        data=base64.b64encode(packet).decode(),
+        lazy_packet_sha256=digest, artifact_sha256=digest,
+        artifact_size=len(packet), artifact_identity=f"{PROTOCOL}:lazy:{digest}",
+        genesis_image_sha256="a" * 64)
+    with pytest.raises(ValueError, match="RAM verification"):
         genesis_upload.execute(data, object())
 
 

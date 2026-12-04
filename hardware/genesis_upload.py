@@ -22,16 +22,22 @@ def execute(data, ser, *, timeout=15.0):
         digest = hashlib.sha256(raw).hexdigest()
         if (data.get("lazy_packet_sha256") != digest or
                 data.get("artifact_sha256") != digest or
-                data.get("artifact_size") != len(raw) or
+                type(data.get("artifact_size")) is not int or
+                data["artifact_size"] != len(raw) or
                 data.get("artifact_identity") != f"{PROTOCOL}:lazy:{digest}" or
-                not data.get("genesis_image_sha256")):
+                not isinstance(data.get("genesis_image_sha256"), str) or
+                len(data["genesis_image_sha256"]) != 64 or
+                any(c not in "0123456789abcdef"
+                    for c in data["genesis_image_sha256"])):
             raise ValueError("Direct delivery packet identity does not match its approved command")
         command = Frame.lazy(1, epoch, raw).body[4:]
         link = get_link(ser)
         state, current = link.exchange(frame(0, 0), epoch=None, timeout=timeout)
         if state != 4 or current != epoch:
             raise ValueError("Direct delivery requires that exact RUNNING Genesis image")
-        link.exchange(command, epoch=epoch, timeout=timeout)
+        final_state, final_epoch = link.exchange(command, epoch=epoch, timeout=timeout)
+        if final_state != 4 or final_epoch != epoch:
+            raise ValueError("Lazy receipt requires RAM verification in the matching RUNNING epoch")
         return dict(genesis_state="running", genesis_epoch=epoch,
                     genesis_lazy="ram-verified",
                     genesis_packet_sha256=digest,

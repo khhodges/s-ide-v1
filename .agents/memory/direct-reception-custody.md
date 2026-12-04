@@ -111,3 +111,16 @@ from X to RX, although executable identity and bounds were unchanged.
 **How to apply:** Test the exact legal execution views and deny unrelated rights,
 identity and extent changes. Do not treat role flags as optional observation
 when the next hardware operation depends on them.
+
+Host confirmation that the native receiver was observed armed is an operator
+attestation, not an independent hardware measurement. A correlated
+RAM-verification receipt is still not proof of native publication, execution
+or RETURN.
+
+**Why:** The compact-image test deliberately uses an operator-observed,
+fixed-target handoff without adding FPGA telemetry or changing receiver
+authority. Treating a host checkbox or transfer ACK as native proof would
+silently broaden that approved evidence scope.
+
+**How to apply:** Keep attestation, transport receipt and native execution
+evidence separately labelled when adding host controls or physical reports.

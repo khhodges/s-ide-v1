@@ -117,13 +117,10 @@ def register(app, backend):
                 target_session_id=target["bridge_session"])
             if action == "start":
                 command["genesis_epoch"] = saved["epoch"]
+            backend._wukong_genesis_ready = None
+            backend._wukong_genesis_running = None
             if action == "install":
-                backend._wukong_genesis_ready = None
-                backend._wukong_genesis_running = None
                 backend._wukong_genesis_last_lazy_receipt = None
-            else:
-                backend._wukong_genesis_ready = None
-                backend._wukong_genesis_running = None
             backend._wukong_run_unlocked = False
             backend._wukong_runtime_identity = None
             backend._wukong_uploaded_trace_map = {}
@@ -169,6 +166,8 @@ def register(app, backend):
                 "Explicit approval and operator confirmation of native receiver "
                 "arming are required. No Lazy command was queued.")), 400
         try:
+            if "lazy_packet_base64" in data:
+                raise ValueError("Lazy delivery uses only the packet reviewed at image install")
             epoch = data.get("genesis_epoch")
             if type(epoch) is not int or not 1 <= epoch <= 0xffffffff:
                 raise ValueError("Lazy delivery requires the selected RUNNING image epoch")
@@ -186,9 +185,7 @@ def register(app, backend):
         with backend._wukong_command_lock:
             running = backend._wukong_genesis_running
             if (not running or running.get("epoch") != epoch or
-                    running["prepared"]["artifact_sha256"] != image_digest or
-                    running["prepared"]["artifact_sha256"] !=
-                    data.get("image_sha256")):
+                    running["prepared"]["artifact_sha256"] != image_digest):
                 return jsonify(ok=False, queued=False, error=(
                     "The selected Genesis image is not the exact admitted RUNNING image")), 409
             if (not running.get("lazy_packet") or
@@ -228,6 +225,8 @@ def register(app, backend):
                 id=command_id, cmd="u", protocol=PROTOCOL, action="lazy",
                 queued_ts=time.time(), consumed_ts=None, write_ok=None,
                 write_error="", write_ts=None, **packet_fields,
+                native_receiver_armed=True,
+                arming_confirmation="operator-attestation",
                 genesis_epoch=epoch, genesis_image_sha256=image_digest,
                 lazy_packet_sha256=packet_digest,
                 target_device_uid=target["device_uid"],
@@ -278,6 +277,8 @@ def acknowledge(backend, data, delivery):
             state != expected or type(epoch) is not int or
             not 1 <= epoch <= 0xffffffff):
         raise ValueError("Genesis acknowledgement lacks matching FPGA lifecycle evidence")
+    if data.get("ok") and action == "start" and epoch != pending["epoch"]:
+        raise ValueError("START acknowledgement does not match the READY image epoch")
     if data.get("ok") and action == "lazy":
         if (epoch != pending["epoch"] or
                 data.get("genesis_lazy") != "ram-verified" or
@@ -299,23 +300,28 @@ def acknowledge(backend, data, delivery):
         # The Lazy transfer changes RAM contents, not the admitted RUNNING image.
         backend._wukong_genesis_running = pending
         backend._wukong_genesis_last_lazy_receipt = dict(
+            action="lazy",
             command_id=delivery["id"], device_uid=delivery["target_device_uid"],
             bridge_session=delivery["target_session_id"], epoch=epoch,
             image_sha256=pending["prepared"]["artifact_sha256"],
             lazy_packet_sha256=pending["lazy_packet_sha256"],
+            arming_confirmation="operator-attestation",
             ram_verified=True, received_ts=time.time())
     elif action == "lazy":
         # A correlated failed preflight/transfer means the previous RUNNING
-        # claim can no longer authorize a retry without a fresh START.
+        # claim can no longer authorize a retry without fresh install/START.
         backend._wukong_genesis_running = None
         backend._wukong_genesis_last_lazy_receipt = dict(
+            action="lazy",
             command_id=delivery["id"], device_uid=delivery["target_device_uid"],
             bridge_session=delivery["target_session_id"], epoch=pending["epoch"],
             image_sha256=pending["prepared"]["artifact_sha256"],
             lazy_packet_sha256=pending["lazy_packet_sha256"],
+            arming_confirmation="operator-attestation",
             ram_verified=False, error=str(data.get("error", ""))[:400],
             received_ts=time.time())
-    return dict(genesis_state=state if data.get("ok") else "unconfirmed",
+    return dict(genesis_action=action,
+                genesis_state=state if data.get("ok") else "unconfirmed",
                 genesis_epoch=epoch if data.get("ok") else None,
                 **({"genesis_lazy": "ram-verified",
                     "genesis_packet_sha256": pending["lazy_packet_sha256"],

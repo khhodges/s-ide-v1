@@ -1,0 +1,171 @@
+"""Real HTTP handlers and bridge executor, isolated from the live server.
+
+The serial endpoint is a deterministic protocol double, not a physical board
+or evidence of target execution. Native RAM/execution has separate tests.
+"""
+import ast
+import base64
+import hashlib
+from pathlib import Path
+import sys
+from threading import Lock
+import time
+from types import ModuleType
+
+from flask import Flask, jsonify, request
+import hmac
+import pytest
+
+from hardware.direct_receive_protocol import frame
+from hardware.genesis_upload import execute
+from hardware.test_genesis_image_commands import Serial
+from scripts.prepare_minimal_lazy_image import build
+from server.genesis_image_install import register
+
+
+@pytest.fixture(scope="module")
+def compact_bundle():
+    raw, payload, report = build()
+    assert hashlib.sha256(raw).hexdigest() == (
+        "89caa155d5a8826229761aa5cf8e1d3de819ce23c19f1ce44942dcd0cfd0f8d0")
+    packet = frame(namespace=int(report["namespaceIdentity"], 16), slot=5,
+                   session=9, request=4, ticket=1, payload=payload)
+    return raw, packet
+
+
+@pytest.fixture
+def isolated_api(monkeypatch):
+    backend = ModuleType("_isolated_genesis_handoff")
+    monkeypatch.setitem(sys.modules, backend.__name__, backend)
+    app = Flask(__name__)
+    selected = dict(device_uid="fixture-board", bridge_session="fixture-session")
+
+    def target(data):
+        if (data.get("target_device_uid") != selected["device_uid"] or
+                data.get("target_session_id") != selected["bridge_session"]):
+            return None, "wrong selected board/session"
+        return selected, None
+
+    backend.__dict__.update(
+        app=app, sys=sys, request=request, jsonify=jsonify, hmac=hmac,
+        _wk_time=time, _wukong_control_auth=lambda: (True, None),
+        _wukong_target_error=target,
+        _wukong_target_rejection=lambda error: (jsonify(error=error), 409),
+        _wukong_command_lock=Lock(), _upload_in_flight_lock=Lock(),
+        _wukong_upload_ack_lock=Lock(), _wukong_hw_entry_lock=Lock(),
+        _wukong_bridge_lock=Lock(), _wukong_bridge_info={},
+        _wukong_pending_cmd=None, _wukong_cmd_id=0,
+        _wukong_cmd_delivery=None, _upload_in_flight=False,
+        _wukong_total_bridge_polls=0, _wukong_uploaded_trace_map={})
+    # Execute only these actual route functions, not app initialization,
+    # database services, background jobs or hardware connections.
+    tree = ast.parse(Path("server/app.py").read_text())
+    names = {"wukong_command_get", "wukong_upload_ack_post"}
+    functions = [node for node in tree.body
+                 if isinstance(node, ast.FunctionDef) and node.name in names]
+    assert len(functions) == len(names)
+    exec(compile(ast.Module(body=functions, type_ignores=[]),
+                 "server/app.py", "exec"), backend.__dict__)
+    register(app, backend)
+    return app.test_client(), backend, selected
+
+
+@pytest.mark.parametrize("review_packet", [True, False])
+@pytest.mark.parametrize("outcome", ["success", "bridge-failed"])
+def test_exact_compact_image_install_start_lazy_receipt_http_flow(
+        compact_bundle, isolated_api, review_packet, outcome):
+    raw, packet = compact_bundle
+    client, backend, selected = isolated_api
+    image_digest = hashlib.sha256(raw).hexdigest()
+    packet_digest = hashlib.sha256(packet).hexdigest()
+    target = dict(target_device_uid=selected["device_uid"],
+                  target_session_id=selected["bridge_session"])
+    headers = {"X-Wukong-Device-UID": selected["device_uid"],
+               "X-Wukong-Session": selected["bridge_session"]}
+    serial = Serial()
+
+    def consume_and_execute():
+        assert client.get("/hardware/wukong/command", headers=dict(
+            headers, **{"X-Wukong-Session": "wrong-session"})).status_code == 409
+        response = client.get("/hardware/wukong/command", headers=headers)
+        assert response.status_code == 200
+        command = response.get_json()
+        evidence = execute(command, serial)
+        ack = dict(
+            id=command["id"], ok=True,
+            target_device_uid=selected["device_uid"],
+            session_id=selected["bridge_session"],
+            **{key: command[key] for key in (
+                "artifact_sha256", "artifact_size", "artifact_identity")},
+            **evidence)
+        return command, ack
+
+    install = dict(
+        genesis_approved=True, source_image_base64=base64.b64encode(raw).decode(),
+        artifact_sha256=image_digest, namespace_base=0,
+        system_slot=7, sr_slot=4, **target)
+    if review_packet:
+        install.update(lazy_packet_base64=base64.b64encode(packet).decode(),
+                       lazy_packet_sha256=packet_digest)
+    lazy = dict(
+        genesis_approved=True, native_receiver_armed=True,
+        genesis_epoch=1, image_sha256=image_digest,
+        lazy_packet_sha256=packet_digest, **target)
+    assert client.post("/api/namespace-image/genesis-lazy", json=lazy).status_code == 409
+    assert client.post("/api/namespace-image/genesis-install", json=install).status_code == 200
+    _, ack = consume_and_execute()
+    assert client.post("/hardware/wukong/upload-ack", json=ack).status_code == 200
+    assert backend._wukong_genesis_ready["epoch"] == 1
+    assert backend._wukong_genesis_running is None
+    assert client.post("/api/namespace-image/genesis-lazy", json=lazy).status_code == 409
+    assert client.post("/api/namespace-image/genesis-start", json=install).status_code == 200
+    _, ack = consume_and_execute()
+    assert client.post("/hardware/wukong/upload-ack", json=ack).status_code == 200
+    assert backend._wukong_genesis_running["epoch"] == 1
+    if not review_packet:
+        assert client.post("/api/namespace-image/genesis-lazy", json=lazy).status_code == 409
+        assert backend._wukong_pending_cmd is None
+        return
+    assert client.post("/api/namespace-image/genesis-lazy", json=lazy).status_code == 200
+    command, ack = consume_and_execute()
+    assert command["action"] == "lazy"
+    assert command["genesis_image_sha256"] == image_digest
+    assert base64.b64decode(command["data"]) == packet
+    assert [command_bytes[4] for command_bytes in serial.writes] == [0, 1, 2, 0, 3, 0, 5]
+    if outcome == "bridge-failed":
+        failed = {key: value for key, value in ack.items() if not key.startswith("genesis_")}
+        failed.update(ok=False, error="Direct delivery failed")
+        assert client.post("/hardware/wukong/upload-ack", json=failed).status_code == 200
+        assert backend._wukong_genesis_running is None
+        assert backend._wukong_genesis_last_lazy_receipt["ram_verified"] is False
+        assert not backend._upload_in_flight
+        assert client.post("/api/namespace-image/genesis-lazy", json=lazy).status_code == 409
+        return
+    for malformed in ([], ["not", "an", "object"], "invalid", True, None):
+        response = client.post("/hardware/wukong/upload-ack", json=malformed)
+        assert response.status_code == 400
+        assert backend._upload_in_flight
+    for field, value in (
+            ("id", ack["id"] + 1), ("session_id", "old-session"),
+            ("target_device_uid", "wrong-board"), ("genesis_epoch", 2),
+            ("genesis_lazy", None), ("genesis_packet_sha256", "0" * 64),
+            ("genesis_image_sha256", "0" * 64), ("ok", "true")):
+        response = client.post("/hardware/wukong/upload-ack", json=dict(ack, **{field: value}))
+        assert response.status_code == 409
+        assert backend._upload_in_flight
+        assert backend._wukong_genesis_pending is not None
+    assert client.post("/hardware/wukong/upload-ack", json=ack).status_code == 200
+    assert backend._wukong_genesis_running["epoch"] == 1
+    assert backend._wukong_genesis_pending is None
+    assert not backend._upload_in_flight
+    assert backend._wukong_upload_ack["genesis_image_sha256"] == image_digest
+    assert backend._wukong_upload_ack["genesis_packet_sha256"] == packet_digest
+    receipt = backend._wukong_genesis_last_lazy_receipt
+    assert receipt["command_id"] == command["id"]
+    assert receipt["bridge_session"] == selected["bridge_session"]
+    assert receipt["device_uid"] == selected["device_uid"]
+    assert receipt["ram_verified"] is True
+    assert receipt["action"] == "lazy"
+    assert receipt["arming_confirmation"] == "operator-attestation"
+    assert client.post("/hardware/wukong/upload-ack", json=ack).status_code == 409
+    assert backend._wukong_genesis_last_lazy_receipt == receipt
