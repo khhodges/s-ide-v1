@@ -23361,6 +23361,8 @@ def wukong_bridge_status_post():
                 'reconnect_attempt': int(data.get('reconnect_attempt', 0) or 0),
                 'updated_ts': now,
                 'church_only': bool(data.get('church_only', False)),
+                'protocol': (data.get('protocol') if data.get('protocol') in
+                             ('genesis-framed-v1', 'legacy') else ''),
                 'event': event or 'heartbeat',
             })
             if fault_delivery is not None:
@@ -24575,6 +24577,11 @@ def wukong_command_post():
     target, target_error = _wukong_target_error(data)
     if target_error:
         return _wukong_target_rejection(target_error)
+    from server.genesis_image_install import control_status
+    controls = control_status(sys.modules[__name__], target)
+    if cmd in ('s', 'r', 'h', 'q', 'b', 'f', 'k') and controls["mode"] in ("genesis", "unknown"):
+        return jsonify(ok=False, queued=False, decision="genesis_control_required",
+                       error=controls["reason"] + " No board command was queued."), 409
     entry.update(target)
     # Keep the protocol field explicit in the dequeued command as well as the
     # compact internal device_uid field used by admission.
@@ -24867,6 +24874,7 @@ def wukong_status_get():
     """
     global _wukong_run_unlocked, _wukong_runtime_identity, \
         _wukong_step_write_trace_seq, _wukong_step_bridge_session
+    from server.genesis_image_install import control_status
     now = _wk_time.time()
     with _wukong_trace_lock:
         latest    = dict(_wukong_latest_trace)
@@ -25005,6 +25013,11 @@ def wukong_status_get():
             'session_id': bridge_info.get('session_id', ''),
             'live': target_live,
         },
+        'hardware_controls': control_status(
+                sys.modules[__name__],
+                {'device_uid': bridge_info.get('device_uid', ''),
+                 'bridge_session': bridge_info.get('session_id', '')},
+                bridge_info, upload_ack),
         'runtime_upload_ack': upload_ack,
         'pending_command':    pending,
         'command_delivery':   delivery,

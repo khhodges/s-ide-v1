@@ -322,7 +322,7 @@ SENTINEL_V2_LEN   = 4      # 0xBC  N_INIT&0xFF  TU_VERSION  BUILD_VERSION
 # FPGA source's WUKONG_BUILD_VERSION when it runs on Windows. This is the
 # downloadable host-bridge version, intentionally tracked separately from
 # the FPGA build version.
-BRIDGE_VERSION    = 31
+BRIDGE_VERSION    = 32
 # Hold a complete bounded acceptance run while HTTPS catches up. This does
 # not promise unlimited recording; any overflow must be explicitly reported.
 TRACE_BACKLOG_CAPACITY = 8192
@@ -1966,6 +1966,17 @@ def post_command_ack(ide_base, verify_tls, cmd, ok, error='', cmd_id=None,
         print(f'  [command-ack POST error] {exc}', flush=True)
 
 
+def reject_genesis_debugger(ser, cmd, data, ide_base, verify_tls, session_id, device_uid):
+    """Explicit negative receipt; refusal must never look like a lost write."""
+    if cmd not in ('s', 'r', 'h', 'q', 'b', 'f', 'k') or getattr(ser, "_genesis_link", None) is None:
+        return False
+    post_command_ack(
+        ide_base, verify_tls, cmd, False,
+        error='Genesis rejects legacy debugger commands; use image reload and START.',
+        cmd_id=data.get('id'), session_id=session_id, device_uid=device_uid)
+    return True
+
+
 def execute_board_command(cmd, data, ser, reopen_serial, buf,
                           ide_base, verify_tls, session_id=None,
                           device_uid=None, trace_counter=None, state_counter=None,
@@ -2630,6 +2641,8 @@ def main():
             'reconnect_attempt': reconnect_attempt,
             'last_read_ts': last_read_ts, 'last_write_ts': last_write_ts,
             'church_only': church_only and not trace_policy.detail,
+            'protocol': ('genesis-framed-v1' if
+                         getattr(ser, '_genesis_link', None) is not None else 'legacy'),
         }
         if device_uid:
             payload['device_uid'] = device_uid
@@ -3411,7 +3424,8 @@ def main():
                                            'dequeued command target differs from bridge identity')
                             continue
                         if cmd in ('s', 'r', 'h', 'q', 'b', 'f', 'k'):
-                            if getattr(ser, "_genesis_link", None) is not None:
+                            if reject_genesis_debugger(
+                                    ser, cmd, data, ide_base, verify_tls, session_id, device_uid):
                                 print('[Genesis] legacy debugger command refused; '
                                       'use framed Genesis controls', flush=True)
                                 continue

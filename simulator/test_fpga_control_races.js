@@ -26,6 +26,7 @@ function harness() {
     };
     vm.createContext(context);
     vm.runInContext(source, context);
+    context.hardwareControls = {mode:'legacy'}; // Explicit legacy fixture, not an unobserved board.
     context.bindControlRequest = body => body; // explicit fake target
     context.controlHeaders = () => ({});
     context.runUnlocked = true;
@@ -108,5 +109,24 @@ function harness() {
     assert.equal(h.c.pendingExecutionCmd, 's');
     assert.equal(h.elements.get('btnStep').disabled, true);
     assert.equal(h.elements.get('btnStop').disabled, false);
-    console.log('PASS: Run/Step locking, priority Stop, stale responses, halt evidence and rejected-Stop recovery');
+    h = harness();
+    h.c.hardwareControls = {mode:'genesis',state:'running',restart_available:true,reason:'Genesis controls'};
+    h.c.updateRunButton();
+    for (const id of ['btnStep','btnRun','btnStop','btnBp','btnUpload'])
+        assert.equal(h.elements.get(id).disabled,true);
+    assert.equal(h.elements.get('btnReboot').textContent,'Restart image');
+    for (const cmd of ['s','r','h','q','b','f','k']) h.c.sendCmd({cmd},'TEST');
+    assert.equal(h.requests.length,0,'unsupported Genesis actions must never POST');
+    h.c.hardwareControls.state='ready';
+    h.c.updateRunButton();
+    assert.equal(h.elements.get('btnRun').textContent,'START');
+    assert.equal(h.elements.get('btnRun').disabled,false);
+    h.c.hardwareControls.restart_available=false;
+    h.c.updateRunButton();
+    assert.equal(h.elements.get('btnReboot').disabled,true);
+    h.c.hardwareControls={mode:'unknown',reason:'Protocol unavailable'};
+    h.c.updateRunButton();
+    assert.equal(h.elements.get('btnReboot').disabled,true);
+    assert.equal(h.elements.get('btnRun').disabled,true);
+    console.log('PASS: Legacy control races plus Genesis/unknown control gating and READY-only START');
 })().catch(error => {console.error(error); process.exitCode=1;});

@@ -293,6 +293,7 @@
   </section>
 </div>
 
+<script src="/simulator/fpga-genesis-controls.js?v=20261204"></script>
 <script>
 (function () {
   'use strict';
@@ -329,7 +330,9 @@
 
     // Stage 2: Board trace
     var trace;
-    if (traceAge !== null && traceAge < 3) {
+    if (s.hardware_controls && s.hardware_controls.mode === 'genesis') {
+      trace = { state: 'amber', detail: 'Genesis mode has no legacy instruction trace. Observe native UART messages; silence alone is not a boot failure.' };
+    } else if (traceAge !== null && traceAge < 3) {
       trace = { state: 'green', detail: 'Trace packets flowing — last ' + ageStr(traceAge) };
     } else if (traceAge !== null && traceAge < 30) {
       trace = { state: 'amber', detail: 'Last trace ' + ageStr(traceAge) + ' — board may be halted' };
@@ -346,7 +349,13 @@
 
     // Stage 3: Boot info
     var boot;
-    if (bi.tu_version !== undefined && Object.keys(bi).length) {
+    if (s.hardware_controls && s.hardware_controls.mode === 'genesis') {
+      var lifecycle = s.hardware_controls.state;
+      boot = { state: lifecycle === 'running' || lifecycle === 'ready' ? 'green' : 'amber',
+        detail: 'Genesis image: ' + lifecycle + '. Native boot output depends on the program; a legacy boot sentinel is not required.' };
+    } else if (s.hardware_controls && s.hardware_controls.mode === 'unknown') {
+      boot = { state: 'amber', detail: s.hardware_controls.reason };
+    } else if (bi.tu_version !== undefined && Object.keys(bi).length) {
       if (bi.stale_tu) {
         boot = { state: 'amber', detail: 'Sentinel seen — bitstream is STALE (TU v' + bi.tu_version + ') — reflash the board' };
       } else {
@@ -616,6 +625,7 @@
   // other in the server's one-slot pending-command queue, and prevents a
   // command racing an upload for that slot.
   var ctlBusy = false;
+  var hardwareControls = {mode: 'unknown', reason: 'Waiting for board control capabilities. No command sent.'};
   var controlTarget = null;
   var controlTargetSeenAt = 0;
   function controlTargetBinding() {
@@ -654,11 +664,15 @@
     return Object.assign({}, body, binding.request);
   }
   function observeControlTarget(status) {
+    hardwareControls = status.hardware_controls || {mode: 'legacy'};
     controlTarget = status.physical_target || null;
     controlTargetSeenAt = Date.now();
     var binding = controlTargetBinding();
     var el = document.getElementById('controlTargetStatus');
-    if (el) el.textContent = binding.error || ('Control target verified: ' + binding.request.target_device_uid);
+    if (el) el.textContent = binding.error || ('Control target verified: ' + binding.request.target_device_uid +
+      (hardwareControls.mode !== 'legacy' ? '. ' + hardwareControls.reason +
+       (hardwareControls.mode === 'genesis' && !hardwareControls.restart_available
+         ? ' Install the reviewed image first to enable Restart image.' : '') : ''));
   }
   var boardRunning = false;
   var runUnlocked = false;
@@ -670,6 +684,39 @@
   function updateRunButton() {
     var btn = document.getElementById('btnRun');
     if (!btn) return;
+    if (hardwareControls.mode === 'unknown') {
+      ['btnStep', 'btnRun', 'btnStop', 'btnBp', 'btnUpload', 'btnReboot'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) { el.disabled = true; el.title = hardwareControls.reason; }
+      });
+      btn.textContent = 'Controls unavailable';
+      return;
+    }
+    if (hardwareControls.mode === 'genesis') {
+      ['btnStep', 'btnStop', 'btnBp', 'btnUpload'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) { el.disabled = true; el.title = hardwareControls.reason; }
+      });
+      btn.textContent = hardwareControls.state === 'ready' ? 'START' :
+        hardwareControls.state === 'running' ? 'RUNNING' : 'START unavailable';
+      btn.disabled = ctlBusy || hardwareControls.state !== 'ready';
+      btn.title = 'Genesis START requires a matching READY image; pause and single-step are unavailable.';
+      var reboot = document.getElementById('btnReboot');
+      if (reboot) {
+        reboot.textContent = 'Restart image';
+        reboot.disabled = ctlBusy || !hardwareControls.restart_available;
+        reboot.title = hardwareControls.restart_available
+          ? 'Reload the exact retained RAM image, then START; does not flash the FPGA.'
+          : 'Install the exact reviewed Genesis image first; no retained restart image is available.';
+      }
+      return;
+    }
+    var legacyReboot = document.getElementById('btnReboot');
+    if (legacyReboot) { legacyReboot.textContent = 'Reboot'; legacyReboot.disabled = ctlBusy; }
+    ['btnBp', 'btnUpload'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.disabled = ctlBusy;
+    });
     btn.textContent = boardRunning ? '⏸ HW' : '▶ HW';
     btn.title = boardRunning
       ? "HW Pause — pause at the next instruction boundary ('s')"
@@ -760,7 +807,7 @@
           // Bridge already dequeued our command; another client's command
           // replaced the record before the write ACK. The bridge writes
           // within one poll cycle of consuming — report as likely delivered.
-          note(w.label + ': consumed by bridge, but the delivery record was replaced before write confirmation — assuming delivered');
+          note(w.label + ': delivery record replaced before write confirmation — outcome unconfirmed; no retry sent');
         } else {
           note(w.label + ': superseded by a newer command before delivery');
         }
@@ -800,7 +847,7 @@
           note(w.label + ': consumed by bridge — waiting for serial-write confirmation…');
         }
         if (elapsed > 8) {
-          note(w.label + ': no serial-write confirmation after 8s — bridge may be running an old version (git pull + make on the Chromebook)');
+          note(w.label + ': no serial-write result after 8s — delivery is unconfirmed. Check the bridge terminal for a rejected command or connection error; no retry sent.');
           stopCmdWatch(false);
         }
         return;
@@ -834,6 +881,11 @@
     cmdWatch = null;
   }
   function sendCmd(body, label, onResult, priorityStop) {
+    if (hardwareControls.mode !== 'legacy' && ['s','r','h','q','b','f','k'].includes(body.cmd)) {
+      note(label + ' unavailable — Genesis uses image reload and START, not legacy debugger commands. No command sent.');
+      if (typeof onResult === 'function') onResult(false);
+      return;
+    }
     if (ctlBusy && !priorityStop) return;
     body = bindControlRequest(body, label);
     if (!body) {
@@ -920,6 +972,13 @@
     });
   };
   document.getElementById('btnRun').onclick    = function () {
+    if (hardwareControls.mode === 'unknown') { note(hardwareControls.reason); return; }
+    if (hardwareControls.mode === 'genesis') {
+      if (ctlBusy || hardwareControls.state !== 'ready') return;
+      var startTarget = bindControlRequest({}, 'START');
+      if (startTarget) genesisController().start(startTarget, hardwareControls);
+      return;
+    }
     var wantRunning = !boardRunning;
     if (wantRunning && !runUnlocked) {
       note('RUN blocked — deliver one Step and observe its retirement first');
@@ -1003,7 +1062,7 @@
           w.phase = 'consumed';
         }
         if (elapsed > 8) {
-          note('REBOOT: no serial-write confirmation after 8s — bridge may be running an old version (git pull + make on the Chromebook)');
+          note('REBOOT: no serial-write result after 8s — reboot is unconfirmed. Check the bridge terminal for an unsupported command or connection error; no retry sent.');
           stopRebootWatch();
         }
         return;
@@ -1023,8 +1082,41 @@
       }
     }).catch(function () {});
   }
+  var genesisControl = null;
+  function genesisController() {
+    if (!genesisControl) genesisControl = window.GenesisControls.create({
+      status: function () {
+        return fetch('/hardware/wukong/status', {cache: 'no-store'}).then(function (r) {
+          if (!r.ok) throw new Error('Cannot read board status (HTTP ' + r.status + ').');
+          return r.json();
+        });
+      },
+      post: function (url, body) {
+        return fetch(url, {method: 'POST', headers: controlHeaders(),
+          body: JSON.stringify(body)}).then(function (r) {
+          return r.text().then(function (text) {
+            var data = null;
+            try { data = JSON.parse(text); } catch (_) {}
+            if (!r.ok || !data || !data.ok || !data.queued)
+              throw new Error(controlFailure('Genesis control', r.status, data, text));
+            return data;
+          });
+        });
+      },
+      delay: function (ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); },
+      note: note, busy: setCtlBusy,
+      confirm: function (text) { return window.confirm(text); }
+    });
+    return genesisControl;
+  }
   document.getElementById('btnReboot').onclick = function () {
     if (ctlBusy) return;
+    if (hardwareControls.mode === 'unknown') { note(hardwareControls.reason); return; }
+    if (hardwareControls.mode === 'genesis') {
+      var selected = bindControlRequest({}, 'RESTART');
+      if (selected) genesisController().restart(selected, hardwareControls);
+      return;
+    }
     var body = bindControlRequest({ cmd: 'f' }, 'REBOOT');
     if (!body) return;
     stopRebootWatch();
@@ -1560,7 +1652,9 @@
         // listening, so no sentinel was captured this session.  Tell the user
         // how to get one instead of leaving a bare "not seen".
         var bsEl = document.getElementById('bootSentinel');
-        bsEl.textContent = "not seen — click ↺ Reboot (sends 'f') to reboot the board and re-arm the sentinel";
+        bsEl.textContent = hardwareControls.mode !== 'legacy'
+          ? 'Not required for Genesis. Check image lifecycle and native UART output; do not send legacy reboot.'
+          : "not seen — click Reboot to reboot the board and re-arm the sentinel";
         bsEl.className = 'v dim';
       }
       // Relay banner

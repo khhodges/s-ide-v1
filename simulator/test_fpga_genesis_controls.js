@@ -1,0 +1,77 @@
+'use strict';
+const assert = require('node:assert/strict');
+const {create} = require('./fpga-genesis-controls');
+const fs = require('fs'), vm = require('vm');
+const html = fs.readFileSync('server/fpga_status.html','utf8');
+const classifyAt = html.indexOf('  function classifyPipelineStages(');
+const classifyEnd = html.indexOf('\n  }',classifyAt)+4;
+const classifier = {ageStr:()=> 'recent'};
+vm.createContext(classifier);
+vm.runInContext(html.slice(classifyAt,classifyEnd),classifier);
+const stages = classifier.classifyPipelineStages({
+  hardware_controls:{mode:'genesis',state:'running'},total_bridge_polls:2,bridge_poll_age:0
+});
+assert.equal(stages.find(x=>x.name==='Boot info').state,'green');
+assert(!stages.find(x=>x.name==='Boot info').detail.includes("sends 'f'"));
+assert(stages.find(x=>x.name==='Board trace').detail.includes('native UART'));
+const target = {target_device_uid:'board', target_session_id:'session'};
+const caps = {image_sha256:'a'.repeat(64), restart_available:true};
+function status(id, state, live = true, overrides = {}) {
+  return {
+    bridge_connected:live,
+    physical_target:{device_uid:'board',session_id:'session',live},
+    command_delivery:{id},
+    runtime_upload_ack:Object.assign({
+      id,ok:true,genesis_state:state,genesis_epoch:8,
+      artifact_sha256:caps.image_sha256,target_device_uid:'board',session_id:'session'
+    }, overrides)
+  };
+}
+function harness(states, extra = {}) {
+  const posts = [], notes = [], locks = [];
+  const io = Object.assign({
+    status: async () => { assert(states.length, 'unexpected status poll'); return states.shift(); },
+    post: async (url, body) => { posts.push({url,body}); return {id:posts.length}; },
+    delay: async () => {}, confirm: () => true,
+    busy: b => locks.push(b), note: n => notes.push(n)
+  }, extra);
+  return {controller:create(io),posts,notes,locks};
+}
+(async () => {
+  let h = harness([status(1,'ready',false),status(1,'ready'),status(2,'running')]);
+  assert(await h.controller.restart(target,caps));
+  assert.deepEqual(h.posts.map(x=>x.url), [
+    '/api/namespace-image/genesis-restart','/api/namespace-image/genesis-start']);
+  assert.deepEqual(h.locks,[true,false]);
+  assert(h.notes.at(-1).includes('RUNNING'));
+  assert(h.posts.every(x=>x.body.artifact_sha256===caps.image_sha256 && !x.body.cmd));
+  for (const bad of [
+    status(1,'ready',true,{ok:false,error:'transfer failed'}),
+    status(1,'ready',true,{artifact_sha256:'b'.repeat(64)}),
+    status(1,'ready',true,{session_id:'stale'}),
+    {...status(1,'ready'),physical_target:{device_uid:'other',session_id:'session'}},
+    {...status(0,'ready'),command_delivery:{id:99}}
+  ]) {
+    h=harness([bad]);
+    assert.equal(await h.controller.restart(target,caps),false);
+    assert.equal(h.posts.length,1,'invalid READY must not authorize START');
+    assert.deepEqual(h.locks,[true,false]);
+  }
+  h=harness([status(1,'ready'),status(2,'running',true,{genesis_epoch:9})]);
+  assert.equal(await h.controller.restart(target,caps),false);
+  assert.equal(h.posts.length,2);
+  h=harness([], {confirm:()=>false});
+  assert.equal(await h.controller.restart(target,caps),false);
+  assert.equal(h.posts.length,0);
+  h=harness([]);
+  assert.equal(await h.controller.restart(target,{restart_available:false}),false);
+  assert.equal(h.posts.length,0);
+  h=harness([status(1,'running')]);
+  assert(await h.controller.start(target,caps));
+  assert.equal(h.posts[0].url,'/api/namespace-image/genesis-start');
+  h=harness([status(1,'ready'),status(2,'running')]);
+  const first=h.controller.restart(target,caps);
+  assert.equal(await h.controller.restart(target,caps),false);
+  assert(await first);
+  console.log('PASS: Genesis restart/START, exact acknowledgements, transient liveness, refusal, cancellation and duplicate-click guards');
+})().catch(e=>{console.error(e);process.exitCode=1;});

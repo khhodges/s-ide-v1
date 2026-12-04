@@ -34,8 +34,9 @@ for (const status of [401, 403]) {
     assert(!message.includes('REBOOT FAILED'));
 }
 assert.match(context.controlFailure('REBOOT', 409, {error: 'busy'}, ''), /FAILED: HTTP 409: busy/);
-// All three POST paths use the shared header builder and denial formatter.
-assert.equal((html.match(/method: 'POST'/g) || []).length, 3);
-assert.equal((html.match(/headers: controlHeaders\(\)/g) || []).length, 3);
+// All four POST paths, including Genesis, use the shared header builder.
+assert.equal((html.match(/method: 'POST'/g) || []).length, 4);
+assert.equal((html.match(/headers: controlHeaders\(\)/g) || []).length, 4);
 assert.equal((html.match(/note\(controlFailure\(/g) || []).length, 3);
+assert.match(html, /throw new Error\(controlFailure\('Genesis control'/);
 console.log('PASS FPGA control authorization and denied-request messages (no network requests)');

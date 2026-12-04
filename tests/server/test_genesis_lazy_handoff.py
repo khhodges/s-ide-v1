@@ -24,6 +24,145 @@ from scripts.prepare_minimal_lazy_image import build
 from server.genesis_image_install import register
 
 
+def _admit_restart_image(client, backend, selected, compact_bundle):
+    from server.genesis_image_install import acknowledge
+    raw, packet = compact_bundle
+    body = dict(genesis_approved=True, source_image_base64=base64.b64encode(raw).decode(),
+                system_slot=7, sr_slot=4,
+                lazy_packet_base64=base64.b64encode(packet).decode(),
+                lazy_packet_sha256=hashlib.sha256(packet).hexdigest(),
+                target_device_uid=selected["device_uid"],
+                target_session_id=selected["bridge_session"])
+    response = client.post("/api/namespace-image/genesis-install", json=body)
+    assert response.status_code == 200, response.json
+    delivery = backend._wukong_cmd_delivery
+    ack = dict(id=delivery["id"], ok=True,
+               target_device_uid=selected["device_uid"], session_id=selected["bridge_session"],
+               **{key: delivery[key] for key in ("artifact_sha256", "artifact_size", "artifact_identity")},
+               genesis_state="ready", genesis_epoch=1)
+    acknowledge(backend, ack, delivery)
+    backend._wukong_pending_cmd = None
+    backend._upload_in_flight = False
+    return dict(genesis_approved=True, artifact_sha256=hashlib.sha256(raw).hexdigest(),
+                target_device_uid=selected["device_uid"],
+                target_session_id=selected["bridge_session"])
+
+
+def test_restart_retains_exact_bytes_roles_and_lazy_packet(isolated_api, compact_bundle):
+    from server.genesis_image_install import control_status, invalidate_for_reset
+    client, backend, selected = isolated_api
+    body = _admit_restart_image(client, backend, selected, compact_bundle)
+    raw, packet = compact_bundle
+    invalidate_for_reset(backend, selected)
+    controls = control_status(backend, selected)
+    assert controls["mode"] == "genesis" and controls["restart_available"]
+    assert "raw" not in controls and "lazy_packet" not in controls
+    response = client.post("/api/namespace-image/genesis-restart", json=body)
+    assert response.status_code == 200, response.json
+    command = backend._wukong_pending_cmd
+    assert command["action"] == "install"  # START remains a separate operation.
+    assert base64.b64decode(command["data"]) == raw
+    assert command["system_slot"] == 7 and command["sr_slot"] == 4
+    assert backend._wukong_genesis_pending["lazy_packet"] == packet
+    assert backend._wukong_genesis_running is None
+    assert client.post("/api/namespace-image/genesis-restart", json=body).status_code == 409
+
+
+@pytest.mark.parametrize("change", [
+    {"genesis_approved": False}, {"artifact_sha256": "0" * 64},
+    {"target_session_id": "stale"}, {"source_image_base64": "AAAA"},
+    {"sr_slot": 5}, {"lazy_packet_sha256": "0" * 64},
+])
+def test_restart_rejects_changed_selection_without_queueing(
+        isolated_api, compact_bundle, change):
+    client, backend, selected = isolated_api
+    body = _admit_restart_image(client, backend, selected, compact_bundle)
+    response = client.post("/api/namespace-image/genesis-restart", json=dict(body, **change))
+    assert response.status_code in (400, 409)
+    assert backend._wukong_pending_cmd is None
+    assert not backend._upload_in_flight
+
+
+def test_restart_requires_retained_image_and_does_not_infer_it_from_status(isolated_api):
+    client, backend, selected = isolated_api
+    response = client.post("/api/namespace-image/genesis-restart", json=dict(
+        genesis_approved=True, target_device_uid=selected["device_uid"],
+        target_session_id=selected["bridge_session"]))
+    assert response.status_code == 400
+    assert backend._wukong_pending_cmd is None
+
+
+@pytest.mark.parametrize("cmd", ["s", "r", "h", "q", "b", "f", "k"])
+def test_legacy_debugger_rejection_preserves_genesis_admission(
+        isolated_api, compact_bundle, cmd):
+    client, backend, selected = isolated_api
+    body = _admit_restart_image(client, backend, selected, compact_bundle)
+    saved = backend._wukong_genesis_ready
+    response = client.post("/hardware/wukong/command", json=dict(body, cmd=cmd))
+    assert response.status_code == 409
+    assert response.json["decision"] == "genesis_control_required"
+    assert backend._wukong_genesis_ready is saved
+    assert backend._wukong_pending_cmd is None
+
+
+def test_protocol_capabilities_are_target_scoped_and_unknown_is_not_legacy():
+    from server.genesis_image_install import control_status
+    target = dict(device_uid="board", bridge_session="session")
+    backend = SimpleNamespace()
+    bridge = dict(device_uid="board", session_id="session", bridge_version=31)
+    assert control_status(backend, target, bridge)["mode"] == "unknown"
+    assert control_status(backend, target, dict(bridge, protocol="genesis-framed-v1"))["mode"] == "genesis"
+    assert control_status(backend, target, dict(bridge, protocol="legacy"))["mode"] == "legacy"
+    assert control_status(backend, target, {}, dict(
+        target_device_uid="another-board", session_id="session",
+        artifact_identity="genesis-framed-v1:example"))["mode"] == "legacy"
+
+
+def test_restart_full_http_bridge_flow_keeps_start_separate(isolated_api, compact_bundle):
+    client, backend, selected = isolated_api
+    raw, packet = compact_bundle
+    body = dict(genesis_approved=True, target_device_uid=selected["device_uid"],
+                target_session_id=selected["bridge_session"],
+                artifact_sha256=hashlib.sha256(raw).hexdigest())
+    headers = {"X-Wukong-Device-UID": selected["device_uid"],
+               "X-Wukong-Session": selected["bridge_session"]}
+    serial = Serial()
+
+    def complete():
+        response = client.get("/hardware/wukong/command", headers=headers)
+        assert response.status_code == 200
+        command = response.json
+        evidence = execute(command, serial)
+        ack = dict(id=command["id"], ok=True,
+                   target_device_uid=selected["device_uid"],
+                   session_id=selected["bridge_session"],
+                   **{key: command[key] for key in (
+                       "artifact_sha256", "artifact_size", "artifact_identity")},
+                   **evidence)
+        response = client.post("/hardware/wukong/upload-ack", json=ack)
+        assert response.status_code == 200, response.json
+        return command
+
+    install = dict(body, source_image_base64=base64.b64encode(raw).decode(),
+                   system_slot=7, sr_slot=4,
+                   lazy_packet_base64=base64.b64encode(packet).decode(),
+                   lazy_packet_sha256=hashlib.sha256(packet).hexdigest())
+    assert client.post("/api/namespace-image/genesis-install", json=install).status_code == 200
+    complete()
+    assert client.post("/api/namespace-image/genesis-start", json=body).status_code == 200
+    complete()
+    assert backend._wukong_genesis_running["epoch"] == 1
+    assert client.post("/api/namespace-image/genesis-restart", json=body).status_code == 200
+    restarted = complete()
+    assert restarted["action"] == "install"
+    assert backend._wukong_genesis_ready["epoch"] == 2
+    assert backend._wukong_genesis_running is None
+    assert backend._wukong_genesis_ready["lazy_packet"] == packet
+    assert client.post("/api/namespace-image/genesis-start", json=body).status_code == 200
+    complete()
+    assert backend._wukong_genesis_running["epoch"] == 2
+    assert [data[4] for data in serial.writes] == [0, 1, 2, 0, 3, 0, 1, 2, 0, 3]
+
 @pytest.fixture(scope="module")
 def compact_bundle():
     raw, payload, report = build()
@@ -61,7 +200,7 @@ def isolated_api(monkeypatch):
     # Execute only these actual route functions, not app initialization,
     # database services, background jobs or hardware connections.
     tree = ast.parse(Path("server/app.py").read_text())
-    names = {"wukong_command_get", "wukong_upload_ack_post"}
+    names = {"wukong_command_get", "wukong_upload_ack_post", "wukong_command_post"}
     functions = [node for node in tree.body
                  if isinstance(node, ast.FunctionDef) and node.name in names]
     assert len(functions) == len(names)

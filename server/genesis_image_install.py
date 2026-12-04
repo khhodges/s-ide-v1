@@ -44,13 +44,48 @@ def invalidate_for_reset(backend, target):
             setattr(backend, name, None)
 
 
+def control_status(backend, target, bridge=None, ack=None):
+    """Public control capabilities only; never expose retained image bytes."""
+    bridge = bridge or getattr(backend, "_wukong_bridge_info", {})
+    ack = ack or getattr(backend, "_wukong_upload_ack", {})
+    states = [getattr(backend, name, None) for name in (
+        "_wukong_genesis_ready", "_wukong_genesis_running",
+        "_wukong_genesis_pending", "_wukong_genesis_selected")]
+    matching = [s for s in states if s and s.get("target") == target]
+    ack_matches = (ack.get("target_device_uid") == target.get("device_uid") and
+                   ack.get("session_id") == target.get("bridge_session") and
+                   str(ack.get("artifact_identity", "")).startswith(PROTOCOL + ":"))
+    genesis = bool(matching or ack_matches or (
+        bridge.get("protocol") == PROTOCOL and
+        bridge.get("device_uid") == target.get("device_uid") and
+        bridge.get("session_id") == target.get("bridge_session")))
+    selected = getattr(backend, "_wukong_genesis_selected", None)
+    selected = selected if selected and selected.get("target") == target else None
+    ready = getattr(backend, "_wukong_genesis_ready", None)
+    running = getattr(backend, "_wukong_genesis_running", None)
+    state = ("ready" if ready and ready.get("target") == target else
+             "running" if running and running.get("target") == target else "unconfirmed")
+    unknown = (not genesis and bridge.get("protocol") not in (PROTOCOL, "legacy")
+               and isinstance(bridge.get("bridge_version"), int)
+               and bridge["bridge_version"] >= 30)
+    return dict(mode="genesis" if genesis else "unknown" if unknown else "legacy", state=state,
+                restart_available=bool(selected),
+                image_sha256=selected["prepared"]["artifact_sha256"] if selected else None,
+                reason=("Genesis uses image reload and START; Step, Halt and breakpoints are unavailable."
+                        if genesis else "Bridge protocol is unconfirmed. Update the bridge or install the reviewed Genesis image."
+                        if unknown else "Legacy debugger controls"))
+
+
 def register(app, backend):
     backend._wukong_genesis_ready = None
     backend._wukong_genesis_pending = None
     backend._wukong_genesis_running = None
     backend._wukong_genesis_last_lazy_receipt = None
+    backend._wukong_genesis_selected = None
 
     def queue(action):
+        restart = action == "restart"
+        action = "install" if restart else action
         ok, error = backend._wukong_control_auth()
         if not ok:
             return error
@@ -59,7 +94,22 @@ def register(app, backend):
             return jsonify(ok=False, queued=False, error=(
                 "Explicit Genesis approval is required. No hardware command was queued.")), 400
         try:
-            if action == "install":
+            selected = None
+            if restart:
+                with backend._wukong_command_lock:
+                    selected = backend._wukong_genesis_selected
+                if not selected:
+                    raise ValueError("No exact image is retained for restart. Install the reviewed image through Genesis first.")
+                if any(key in data for key in ("source_image_base64", "lazy_packet_base64",
+                                                "lazy_packet_sha256", "namespace_base",
+                                                "system_slot", "sr_slot")):
+                    raise ValueError("Restart uses only the retained image and its original roles and packet")
+                raw, prepared = selected["raw"], selected["prepared"]
+                if data.get("artifact_sha256") != prepared["artifact_sha256"]:
+                    raise ValueError("Selected restart image changed; refresh board status")
+                packet = selected.get("lazy_packet")
+                packet_digest = selected.get("lazy_packet_sha256")
+            elif action == "install":
                 raw = base64.b64decode(data.get("source_image_base64", ""), validate=True)
                 if data.get("system_slot") is None or data.get("sr_slot") is None:
                     raise ValueError("Genesis requires selected SYSTEM and SR role slots")
@@ -94,6 +144,10 @@ def register(app, backend):
             target, error = backend._wukong_target_error(data)
             if error:
                 return backend._wukong_target_rejection(error)
+            if restart and (backend._wukong_genesis_selected is not selected or
+                            selected["target"] != target):
+                return jsonify(ok=False, queued=False, error=(
+                    "Retained restart image or selected board session changed")), 409
             if backend._wukong_pending_cmd is not None:
                 return jsonify(ok=False, queued=False, error="Another hardware command is pending"), 409
             if action == "start":
@@ -155,6 +209,9 @@ def register(app, backend):
     app.add_url_rule(
         "/api/namespace-image/genesis-start", "genesis_image_start",
         lambda: queue("start"), methods=["POST"])
+    app.add_url_rule(
+        "/api/namespace-image/genesis-restart", "genesis_image_restart",
+        lambda: queue("restart"), methods=["POST"])
 
     def queue_lazy():
         ok, error = backend._wukong_control_auth()
@@ -295,6 +352,7 @@ def acknowledge(backend, data, delivery):
         backend._wukong_genesis_running = None
         if data.get("ok"):
             backend._wukong_genesis_ready = dict(pending, epoch=epoch)
+            backend._wukong_genesis_selected = dict(pending, epoch=epoch)
     elif action == "start":
         backend._wukong_genesis_running = (
             dict(pending, epoch=epoch) if data.get("ok") else None)

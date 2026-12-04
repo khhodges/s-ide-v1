@@ -46,6 +46,23 @@ if ROOT not in sys.path:
 import hardware.wukong_bridge as bridge
 
 
+@pytest.mark.parametrize("cmd", ["s", "r", "h", "q", "b", "f", "k"])
+def test_genesis_refusal_returns_correlated_failure_without_serial_write(monkeypatch, cmd):
+    sent = []
+    monkeypatch.setattr(bridge, "post_command_ack", lambda *args, **kwargs: sent.append((args, kwargs)))
+    serial = types.SimpleNamespace(_genesis_link=object())
+    assert bridge.reject_genesis_debugger(
+        serial, cmd, {"id": 19}, "https://fixture.invalid", True, "session", "board")
+    args, kwargs = sent[0]
+    assert args[2:] == (cmd, False)
+    assert kwargs["cmd_id"] == 19 and kwargs["session_id"] == "session"
+    assert kwargs["device_uid"] == "board"
+    assert "Genesis" in kwargs["error"]
+    assert not bridge.reject_genesis_debugger(
+        types.SimpleNamespace(), cmd, {}, "https://fixture.invalid", True, "session", "board")
+    assert len(sent) == 1
+
+
 class FakeSerial:
     def __init__(self, fail=False):
         self.fail = fail
