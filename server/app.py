@@ -24532,7 +24532,9 @@ def wukong_console_post():
     global _wukong_event_seq
     data = request.get_json(silent=True) or {}
     text = str(data.get('text', ''))[:400]
-    if not text.strip():
+    # UART fragments can split at spaces or line endings. Preserve those bytes
+    # so consumers can reconstruct complete records from the ordered stream.
+    if not text:
         return jsonify({'ok': True})
     entry = {
         'console': text,
