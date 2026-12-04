@@ -87,13 +87,31 @@ not a physical-board test.
   (82.37 seconds). The original wire-mode cases were not rerun.
 - `git diff --check` passed.
 
-These are local results only. The earlier physical trial's result 77 is not
-physical evidence for this second payload's result 78.
+These are local results only. Physical evidence for the second payload comes
+from the separately authorized fresh trial below, not the earlier result 77.
 
 ## Physical boundary
 
-This candidate has not been installed or run on the physical board. Preparation
-and local tests send no commands and do not import the live server.
+The deterministic fixture above was not installed. A separately generated
+fresh candidate was physically tested on 2026-12-04 after separate approvals
+for RAM replacement, START and one direct delivery:
+
+- Fresh complete-image SHA-256:
+  `f40dc723614008c0f4d349dd35452c3aa5fc7d12b03829bdc5a30b0cc40faa29`.
+- Target and DRX1 packet digests match the changed fixture above.
+- Matching, host-accepted READY, RUNNING and RAM-verification receipts
+  confirmed the same board/session and image epoch **6**.
+- Exact native **ARMED → RECEIPT → RELEASED → DONE** records completed.
+- The native program reported successful target CALL/RETURN after requiring
+  result **78** and return status **0**. No independent physical register
+  sample or retirement trace was captured.
+- One RAM replacement, one START and one Lazy delivery; **no retries and no
+  FPGA rebuild or flash**. The first image and its evidence were preserved.
+
+The self-contained physical review and receipts are retained under
+`generated-artifacts/minimal-lazy-changed-trial-37ad6c9f9ad4c1e8/`.
+Preparation and local tests themselves send no commands and do not import the
+live server.
 
 For a later authorized physical attempt, generate a **fresh run tag** and
 review the resulting new image digest, sources and packet. A different tag
@@ -102,6 +120,6 @@ START and direct delivery require their separate approvals and exact correlated
 receipts. Do not reuse the prior successful running admission or pretend that
 the second target is compatible with the first profile's fixed digest checks.
 
-This establishes a software-variation test path without rebuilding the FPGA.
+This demonstrates the bounded software variation without rebuilding the FPGA.
 It does not establish automatic library fetching, fault-driven CALL resumption,
 worker scheduling, cross-Namespace execution or arbitrary payload admission.

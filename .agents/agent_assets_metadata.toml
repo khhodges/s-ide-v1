@@ -3132,3 +3132,17 @@ mtime_ms = 1796417634564
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/21ff42ab-48ae-428d-ba79-802b11b677e8/4898d50f-e531-4d7f-9811-52a21f8e8157"
 storage_version_token = "1796417644090077"
 content_type = "text/html"
+
+[[outputs]]
+id = "OGCYZtD00n9jaNh3ZNPcV"
+uri = "file://generated-artifacts/minimal-lazy-changed-trial-37ad6c9f9ad4c1e8/physical-trial-review.html"
+type = "html"
+title = "Changed Lazy payload — physical trial passed"
+description = "Accepted READY, RUNNING and RAM-verification receipts, exact ARMED→RECEIPT→RELEASED→DONE records, and comparison of native required results 77 and 78. One delivery, no retries or FPGA changes. Includes exact binaries and downloadable evidence."
+logical_id = "48d31734-9c92-4896-8ea8-d9c9c5323656"
+content_hash = "sha256:5d49be4a2cb5e6cef587749d2366ef14f6c0e0ee055358dde47b62375be1d5ad"
+size = 195384
+mtime_ms = 1796417776571
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/48d31734-9c92-4896-8ea8-d9c9c5323656/61f56ecd-4c9f-4254-9801-6428e2a1da80"
+storage_version_token = "1796417829073953"
+content_type = "text/html"
