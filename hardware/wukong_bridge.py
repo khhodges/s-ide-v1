@@ -322,7 +322,7 @@ SENTINEL_V2_LEN   = 4      # 0xBC  N_INIT&0xFF  TU_VERSION  BUILD_VERSION
 # FPGA source's WUKONG_BUILD_VERSION when it runs on Windows. This is the
 # downloadable host-bridge version, intentionally tracked separately from
 # the FPGA build version.
-BRIDGE_VERSION    = 30
+BRIDGE_VERSION    = 31
 # Hold a complete bounded acceptance run while HTTPS catches up. This does
 # not promise unlimited recording; any overflow must be explicitly reported.
 TRACE_BACKLOG_CAPACITY = 8192
@@ -3433,6 +3433,7 @@ def main():
                                                else state_counter),
                                 write_result=_command_write_result)
                         elif cmd == 'u':
+                            from hardware.genesis_ack import UploadAcknowledgementError
                             trace_policy.command('u')
                             if flow_trace:
                                 print('[trace] golden map disabled before upload; '
@@ -3456,6 +3457,12 @@ def main():
                                     # back into the main receive buffer so the
                                     # trace parser sees them on the next loop.
                                     buf[0:0] = _leftover
+                            except UploadAcknowledgementError as _ack_exc:
+                                # A rejected/lost HTTP receipt does not mean the
+                                # physical operation failed. Do not replace it
+                                # with a false failure acknowledgement or retry.
+                                print(f'  [upload] HOST ACK UNCONFIRMED: {_ack_exc}',
+                                      flush=True)
                             except Exception as _upload_exc:
                                 print(f'  [upload] ERROR: unexpected handler '
                                       f'failure: {_upload_exc}', flush=True)
@@ -3546,21 +3553,22 @@ def _handle_upload(data, ser, ide_base, verify_tls, session_id=None,
     """
     global _uploaded_trace_rows, _uploaded_trace_digest, _uploaded_boot_n_init
     if data.get('protocol') in ('genesis-csi3-v1', 'genesis-framed-v1'):
+        from hardware.genesis_ack import post_once
         from hardware.genesis_upload import execute
         _uploaded_trace_rows, _uploaded_trace_digest = {}, None
         try:
             result = execute(data, ser)
         except Exception as exc:
-            _post_upload_ack(
-                data, False, f'Genesis operation failed: {exc}', ide_base,
-                verify_tls, session_id, device_uid)
+            payload = _upload_ack_payload(
+                data, False, f'Genesis operation failed: {exc}', session_id,
+                device_uid)
         else:
             payload = _upload_ack_payload(
                 data, True, '', session_id, device_uid)
             payload.update(result)
-            requests.post(
-                f'{ide_base}/hardware/wukong/upload-ack', json=payload,
-                headers=_bridge_auth_headers(), timeout=2, verify=verify_tls)
+        post_once(
+            data, payload, f'{ide_base}/hardware/wukong/upload-ack',
+            post=requests.post, headers=_bridge_auth_headers(), verify=verify_tls)
         return bytearray()
     # Bytes read from the serial port during the ACK wait that are NOT the 0x06
     # ACK byte (e.g. trace packets the board emits as soon as it starts executing

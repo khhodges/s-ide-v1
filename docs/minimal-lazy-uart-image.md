@@ -180,3 +180,38 @@ been installed, started, delivered to or tested on the physical board.
 Follow the existing [physical handoff guide](minimal-lazy-image-physical-test.md)
 for host correlation boundaries; it is retained as earlier evidence and does
 not become a new physical result by reference.
+
+## Bridge acknowledgement reporting
+
+Bridge version 31 checks the HTTP status, explicit `ok: true` and
+`accepted: true`, and the exact command ID in the host acknowledgement response.
+A successful HTTP connection alone is not acceptance.
+
+Rejected, malformed or indeterminate responses produce a
+`HOST ACK UNCONFIRMED` message in the bridge terminal. Its bounded diagnostic
+contains the command ID, action, epoch, artifact digests, HTTP status when
+available, and presence/match checks for the submitted Genesis proof fields.
+Only fixed known host rejection reasons are included. Raw response text,
+credentials, URLs and binary payloads are not printed.
+
+The bridge does not retry the physical operation or the acknowledgement, and
+does not replace a rejected or indeterminate receipt with a fabricated board
+failure. The host's strict evidence checks and pending state remain unchanged.
+The downloadable standalone bridge embeds the same acknowledgement module.
+
+This reporting correction does not recover a previously rejected receipt or
+identify a historical mismatching field whose value was not retained. Updating
+or restarting a physical bridge, publishing the host, clearing pending state
+and repeating a physical trial remain separate operations, not part of these
+code-only checks.
+
+Focused offline verification (real bridge handler and isolated host routes):
+
+```sh
+python3 -m pytest -p no:cacheprovider \
+  tests/hardware/test_genesis_ack_reporting.py \
+  tests/server/test_genesis_lazy_handoff.py \
+  tests/hardware/test_wukong_bridge_command_ack.py \
+  tests/hardware/test_open_bridge_connections.py \
+  hardware/test_genesis_image_commands.py -q
+```

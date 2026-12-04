@@ -13,6 +13,7 @@ MODULES = (
     "shared.genesis_framing",
     "hardware.genesis_link",
     "hardware.genesis_upload",
+    "hardware.genesis_ack",
 )
 
 

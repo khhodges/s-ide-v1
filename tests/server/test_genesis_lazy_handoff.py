@@ -11,6 +11,7 @@ import sys
 from threading import Lock
 import time
 from types import ModuleType
+from types import SimpleNamespace
 
 from flask import Flask, jsonify, request
 import hmac
@@ -169,3 +170,77 @@ def test_exact_compact_image_install_start_lazy_receipt_http_flow(
     assert receipt["arming_confirmation"] == "operator-attestation"
     assert client.post("/hardware/wukong/upload-ack", json=ack).status_code == 409
     assert backend._wukong_genesis_last_lazy_receipt == receipt
+
+
+@pytest.mark.parametrize("drop_image_proof", [False, True])
+def test_real_bridge_handler_checks_host_receipt(
+        compact_bundle, isolated_api, monkeypatch, drop_image_proof):
+    """Actual bridge HTTP submission, not a manually constructed acknowledgement."""
+    from hardware import genesis_upload, wukong_bridge as bridge
+    from hardware.genesis_ack import UploadAcknowledgementError
+
+    raw, packet = compact_bundle
+    client, backend, selected = isolated_api
+    image_digest = hashlib.sha256(raw).hexdigest()
+    packet_digest = hashlib.sha256(packet).hexdigest()
+    target = dict(target_device_uid=selected["device_uid"],
+                  target_session_id=selected["bridge_session"])
+    headers = {"X-Wukong-Device-UID": selected["device_uid"],
+               "X-Wukong-Session": selected["bridge_session"]}
+    serial, submitted = Serial(), []
+    real_execute = genesis_upload.execute
+
+    def execute_with_optional_missing_proof(command, serial):
+        evidence = real_execute(command, serial)
+        if drop_image_proof and command["action"] == "lazy":
+            del evidence["genesis_image_sha256"]
+        return evidence
+
+    def post_to_isolated_host(url, *, json, **kwargs):
+        assert url == "https://offline.invalid/hardware/wukong/upload-ack"
+        submitted.append(dict(json))
+        response = client.post("/hardware/wukong/upload-ack", json=json)
+        return SimpleNamespace(status_code=response.status_code, json=response.get_json)
+
+    monkeypatch.setattr(genesis_upload, "execute", execute_with_optional_missing_proof)
+    monkeypatch.setattr(bridge.requests, "post", post_to_isolated_host)
+    monkeypatch.setattr(bridge, "_bridge_auth_headers", lambda: {})
+    for key in ("_uploaded_trace_rows", "_uploaded_trace_digest"):
+        monkeypatch.setattr(bridge, key, getattr(bridge, key))
+
+    def consume_with_real_bridge():
+        response = client.get("/hardware/wukong/command", headers=headers)
+        assert response.status_code == 200
+        return bridge._handle_upload(
+            response.get_json(), serial, "https://offline.invalid", True,
+            selected["bridge_session"], selected["device_uid"])
+
+    install = dict(
+        genesis_approved=True, source_image_base64=base64.b64encode(raw).decode(),
+        artifact_sha256=image_digest, namespace_base=0, system_slot=7, sr_slot=4,
+        lazy_packet_base64=base64.b64encode(packet).decode(),
+        lazy_packet_sha256=packet_digest, **target)
+    assert client.post("/api/namespace-image/genesis-install", json=install).status_code == 200
+    assert consume_with_real_bridge() == bytearray()
+    assert client.post("/api/namespace-image/genesis-start", json=install).status_code == 200
+    assert consume_with_real_bridge() == bytearray()
+    assert client.post("/api/namespace-image/genesis-lazy", json=dict(
+        genesis_approved=True, native_receiver_armed=True, genesis_epoch=1,
+        image_sha256=image_digest, lazy_packet_sha256=packet_digest, **target)).status_code == 200
+    if drop_image_proof:
+        pending = backend._wukong_genesis_pending
+        with pytest.raises(UploadAcknowledgementError) as caught:
+            consume_with_real_bridge()
+        assert caught.value.diagnostic["httpStatus"] == 409
+        assert caught.value.diagnostic["serverReason"] == "lazy_verification_mismatch"
+        assert caught.value.diagnostic["submittedProofChecks"]["genesis_image_sha256"] == {
+            "present": False, "matches": False}
+        assert backend._wukong_genesis_pending is pending
+        assert backend._upload_in_flight
+        assert backend._wukong_cmd_delivery["write_ok"] is None
+    else:
+        assert consume_with_real_bridge() == bytearray()
+        assert not backend._upload_in_flight
+        assert backend._wukong_genesis_last_lazy_receipt["ram_verified"] is True
+    assert len(submitted) == 3 and all(item["ok"] is True for item in submitted)
+    assert [item[4] for item in serial.writes] == [0, 1, 2, 0, 3, 0, 5]
