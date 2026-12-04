@@ -3118,3 +3118,17 @@ mtime_ms = 1796417498927
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/f2d312c9-a1d9-43d3-bad5-034e7d36ec67/cdffb7a8-5cdf-4904-980e-76e568d22ac8"
 storage_version_token = "1796417507023826"
 content_type = "text/html"
+
+[[outputs]]
+id = "E1HmIsoZzRQycXAUq4o8A"
+uri = "file://generated-artifacts/minimal-lazy-changed-trial-37ad6c9f9ad4c1e8/physical-start-review.html"
+type = "html"
+title = "Changed Lazy image — RUNNING and ARMED"
+description = "Matching, host-accepted RUNNING receipt at epoch 6 and complete exact native ARMED record. START sent once; no Lazy delivery, retries or FPGA changes."
+logical_id = "21ff42ab-48ae-428d-ba79-802b11b677e8"
+content_hash = "sha256:c9c1f78fa23defc7356410832c891f2216c82b427963eede64cb9200008f3194"
+size = 5376
+mtime_ms = 1796417634564
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/21ff42ab-48ae-428d-ba79-802b11b677e8/4898d50f-e531-4d7f-9811-52a21f8e8157"
+storage_version_token = "1796417644090077"
+content_type = "text/html"
