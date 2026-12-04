@@ -1,5 +1,6 @@
 """Pure codec, bridge lifecycle and isolated server route tests."""
 import base64
+import hashlib
 from threading import Lock
 from types import SimpleNamespace
 import pytest
@@ -7,9 +8,10 @@ from flask import Flask
 
 from hardware.genesis_upload import execute
 from hardware.test_genesis_runtime_image import image
-from server.genesis_image_install import acknowledge, register
+from server.genesis_image_install import acknowledge, invalidate_for_reset, register
 from shared.genesis_image import PROTOCOL, frame, image_metadata
 from shared.genesis_framing import Decoder, Frame, Kind, encode
+from hardware.direct_receive_protocol import frame as drx_frame
 
 
 def command(action="install", raw=None, **extra):
@@ -20,6 +22,29 @@ def command(action="install", raw=None, **extra):
     meta.pop("metadata_bytes")
     return dict(protocol=PROTOCOL, action=action,
                 data=base64.b64encode(raw).decode("ascii"), **meta, **extra)
+
+
+def reviewed_packet(meta):
+    packet = drx_frame(
+        namespace=int(meta["boot_namespace"], 16), slot=5, session=9,
+        request=4, ticket=1, payload=bytes(range(256)))
+    return packet, hashlib.sha256(packet).hexdigest()
+
+
+def correlated_receipt(delivery, *, ok=True, state="running", epoch=1,
+                       lazy="ram-verified", packet_sha256=None, **overrides):
+    receipt = dict(
+        id=delivery["id"], ok=ok,
+        target_device_uid=delivery["target_device_uid"],
+        session_id=delivery["target_session_id"],
+        artifact_sha256=delivery["artifact_sha256"],
+        artifact_size=delivery["artifact_size"],
+        artifact_identity=delivery["artifact_identity"],
+        genesis_state=state, genesis_epoch=epoch,
+        genesis_lazy=lazy,
+        genesis_packet_sha256=packet_sha256 or delivery.get("lazy_packet_sha256"))
+    receipt.update(overrides)
+    return receipt
 
 
 class Serial:
@@ -116,10 +141,17 @@ def test_bridge_missing_role_selection_fails_before_serial_io(missing):
 
 @pytest.mark.parametrize("namespace_base", [0, 65536])
 def test_server_install_and_start_need_separate_approval_and_correlated_result(namespace_base):
+    selected = dict(device_uid="test-board", bridge_session="test-session")
+
+    def target(data):
+        if (data.get("target_device_uid") != selected["device_uid"] or
+                data.get("target_session_id") != selected["bridge_session"]):
+            return None, ("session_mismatch", "wrong selected board session")
+        return selected, None
+
     backend = SimpleNamespace(
         _wukong_control_auth=lambda: (True, None),
-        _wukong_target_error=lambda data: (
-            dict(device_uid="test-board", bridge_session="test-session"), None),
+        _wukong_target_error=target,
         _wukong_target_rejection=lambda error: (dict(error=error), 409),
         _wukong_command_lock=Lock(), _upload_in_flight_lock=Lock(),
         _wukong_upload_ack_lock=Lock(), _wukong_hw_entry_lock=Lock(),
@@ -130,10 +162,14 @@ def test_server_install_and_start_need_separate_approval_and_correlated_result(n
     data = command(raw=image(namespace_base=namespace_base,
                              namespace_words=8192 if namespace_base else 32768),
                    namespace_base=namespace_base)
+    packet, packet_digest = reviewed_packet(data)
     payload = dict(
         genesis_approved=True, source_image_base64=data["data"],
         artifact_sha256=data["artifact_sha256"], namespace_base=namespace_base,
-        system_slot=6, sr_slot=9)
+        system_slot=6, sr_slot=9, lazy_packet_base64=base64.b64encode(packet).decode(),
+        lazy_packet_sha256=packet_digest, **selected,
+        target_device_uid=selected["device_uid"],
+        target_session_id=selected["bridge_session"])
     assert client.post("/api/namespace-image/genesis-install", json={}).status_code == 400
     assert client.post("/api/namespace-image/genesis-start", json=payload).status_code == 400
     assert client.post("/api/namespace-image/genesis-install", json=payload).status_code == 200
@@ -146,8 +182,10 @@ def test_server_install_and_start_need_separate_approval_and_correlated_result(n
     json.dumps(backend._wukong_cmd_delivery)
     delivery = backend._wukong_cmd_delivery
     with pytest.raises(ValueError, match="lifecycle"):
-        acknowledge(backend, dict(ok=True), delivery)
-    acknowledge(backend, dict(ok=True, genesis_state="ready", genesis_epoch=1), delivery)
+        acknowledge(backend, correlated_receipt(delivery), delivery)
+    install_ack = correlated_receipt(
+        delivery, state="ready", lazy=None, packet_sha256=None)
+    acknowledge(backend, install_ack, delivery)
     backend._wukong_pending_cmd = None
     backend._upload_in_flight = False
     changed_root = dict(payload, namespace_base=namespace_base ^ 65536)
@@ -163,5 +201,138 @@ def test_server_install_and_start_need_separate_approval_and_correlated_result(n
     assert backend._wukong_pending_cmd["genesis_epoch"] == 1
     assert backend._wukong_pending_cmd["namespace_base"] == namespace_base
     assert backend._wukong_genesis_ready is None
+    start_delivery = backend._wukong_cmd_delivery
+    start_ack = correlated_receipt(
+        start_delivery, state="running", lazy=None, packet_sha256=None)
+    acknowledge(backend, start_ack, start_delivery)
+    backend._wukong_pending_cmd = None
+    backend._upload_in_flight = False
+    running = backend._wukong_genesis_running
+    assert running["epoch"] == 1
+    assert running["target"] == selected
+
+    lazy_payload = dict(
+        genesis_approved=True, native_receiver_armed=True,
+        genesis_epoch=1, image_sha256=data["artifact_sha256"],
+        lazy_packet_sha256=packet_digest, **selected,
+        target_device_uid=selected["device_uid"],
+        target_session_id=selected["bridge_session"])
+    # These fail before the command becomes visible to the bridge.
+    for changes, status in (
+            ({"native_receiver_armed": False}, 400),
+            ({"genesis_epoch": 2}, 409),
+            ({"image_sha256": "f" * 64}, 409),
+            ({"target_session_id": "old-session"}, 409),
+            ({"target_device_uid": "other-board"}, 409),
+            ({"lazy_packet_sha256": "0" * 64}, 409)):
+        response = client.post("/api/namespace-image/genesis-lazy",
+                               json=dict(lazy_payload, **changes))
+        assert response.status_code == status
+        assert backend._wukong_pending_cmd is None
+    assert client.post("/api/namespace-image/genesis-lazy",
+                       json=dict(lazy_payload, genesis_approved=False)).status_code == 400
+    response = client.post("/api/namespace-image/genesis-lazy", json=lazy_payload)
+    assert response.status_code == 200
+    queued = backend._wukong_pending_cmd
+    assert queued["action"] == "lazy"
+    assert queued["genesis_epoch"] == 1
+    assert queued["target_device_uid"] == selected["device_uid"]
+    assert queued["target_session_id"] == selected["bridge_session"]
+    assert base64.b64decode(queued["data"]) == packet
+    lazy_delivery = backend._wukong_cmd_delivery
+    assert lazy_delivery["lazy_packet_sha256"] == packet_digest
+    assert lazy_delivery["target_device_uid"] == selected["device_uid"]
+    assert lazy_delivery["target_session_id"] == selected["bridge_session"]
+    with pytest.raises(ValueError, match="RUNNING epoch"):
+        acknowledge(backend, correlated_receipt(
+            lazy_delivery, epoch=2), lazy_delivery)
+    with pytest.raises(ValueError, match="RAM verification"):
+        acknowledge(backend, correlated_receipt(
+            lazy_delivery, lazy="transport-accepted"), lazy_delivery)
+    with pytest.raises(ValueError, match="RAM verification"):
+        acknowledge(backend, correlated_receipt(
+            lazy_delivery, packet_sha256="f" * 64), lazy_delivery)
+    serial = Serial(state=4, epoch=1)
+    bridge_evidence = execute(queued, serial)
+    assert bridge_evidence == dict(
+        genesis_state="running", genesis_epoch=1, genesis_lazy="ram-verified",
+        genesis_packet_sha256=packet_digest,
+        genesis_image_sha256=data["artifact_sha256"])
+    assert [item[4] for item in serial.writes] == [0, 5]
+    valid_receipt = correlated_receipt(lazy_delivery)
+    valid_receipt.update(bridge_evidence)
+    for changes in (
+            {"id": lazy_delivery["id"] + 1},
+            {"target_device_uid": "other-board"},
+            {"session_id": "old-session"},
+            {"artifact_sha256": "0" * 64},
+            {"artifact_size": lazy_delivery["artifact_size"] + 1},
+            {"artifact_identity": "wrong identity"},
+            {"ok": "true"}):
+        with pytest.raises(ValueError):
+            acknowledge(backend, dict(valid_receipt, **changes), lazy_delivery)
+    result = acknowledge(backend, valid_receipt, lazy_delivery)
+    assert result["genesis_state"] == "running"
+    assert result["genesis_lazy"] == "ram-verified"
+    assert backend._wukong_genesis_running is not None
+    assert backend._wukong_genesis_running["epoch"] == 1
+    assert backend._wukong_genesis_last_lazy_receipt["command_id"] == lazy_delivery["id"]
+    assert backend._wukong_genesis_last_lazy_receipt["device_uid"] == selected["device_uid"]
+    assert backend._wukong_genesis_last_lazy_receipt["bridge_session"] == selected["bridge_session"]
+    backend._wukong_pending_cmd = None
+    backend._upload_in_flight = False
+    invalidate_for_reset(backend, selected)
+    response = client.post("/api/namespace-image/genesis-lazy", json=lazy_payload)
+    assert response.status_code == 409
+    assert backend._wukong_pending_cmd is None
     backend._wukong_control_auth = lambda: (False, (dict(error="forbidden"), 403))
     assert client.post("/api/namespace-image/genesis-install", json=payload).status_code == 403
+
+
+def test_install_rejects_malformed_or_wrong_namespace_reviewed_lazy_packet():
+    backend = SimpleNamespace(
+        _wukong_control_auth=lambda: (True, None),
+        _wukong_target_error=lambda data: (
+            dict(device_uid="test-board", bridge_session="test-session"), None),
+        _wukong_target_rejection=lambda error: (dict(error=error), 409),
+        _wukong_command_lock=Lock(), _upload_in_flight_lock=Lock(),
+        _wukong_upload_ack_lock=Lock(), _wukong_hw_entry_lock=Lock(),
+        _wukong_pending_cmd=None, _wukong_cmd_id=0, _upload_in_flight=False)
+    app = Flask(__name__)
+    register(app, backend)
+    client = app.test_client()
+    data = command()
+    packet, digest = reviewed_packet(data)
+    wrong_namespace = drx_frame(
+        namespace=int(data["boot_namespace"], 16) + 1, slot=5, session=9,
+        request=4, ticket=1, payload=bytes(range(256)))
+    base = dict(
+        genesis_approved=True, source_image_base64=data["data"],
+        artifact_sha256=data["artifact_sha256"], system_slot=data["system_slot"],
+        sr_slot=data["sr_slot"], namespace_base=0)
+    for encoded, claimed in (
+            (base64.b64encode(packet).decode(), "0" * 64),
+            ("not base64!", digest),
+            (base64.b64encode(wrong_namespace).decode(),
+             hashlib.sha256(wrong_namespace).hexdigest())):
+        response = client.post("/api/namespace-image/genesis-install", json=dict(
+            base, lazy_packet_base64=encoded, lazy_packet_sha256=claimed))
+        assert response.status_code == 400
+        assert backend._wukong_pending_cmd is None
+
+
+def test_unrelated_reset_only_invalidates_matching_genesis_lifecycle():
+    selected = dict(device_uid="board-a", bridge_session="session-a")
+    other = dict(device_uid="board-b", bridge_session="session-b")
+    backend = SimpleNamespace(
+        _wukong_genesis_ready=dict(target=selected),
+        _wukong_genesis_running=dict(target=selected, epoch=7),
+        _wukong_genesis_last_lazy_receipt={"command_id": 12})
+    invalidate_for_reset(backend, other)
+    assert backend._wukong_genesis_ready is not None
+    assert backend._wukong_genesis_running is not None
+    invalidate_for_reset(backend, selected)
+    assert backend._wukong_genesis_ready is None
+    assert backend._wukong_genesis_running is None
+    # Historical receipt remains available as evidence.
+    assert backend._wukong_genesis_last_lazy_receipt == {"command_id": 12}

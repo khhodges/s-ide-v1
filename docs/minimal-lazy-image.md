@@ -195,6 +195,8 @@ The exact diagnostic image and payload bytes remain unchanged.
 
 Relevant existing host operations are the Genesis install/start server routes
 and the matching bridge's `hardware.genesis_upload.execute` Lazy action. The
+new code-only handoff contract and its operator-attestation boundary are in
+[the physical delivery guide](minimal-lazy-image-physical-test.md). The
 candidate does not add a new browser control or claim that the old designer's
-Load control selects this route. Physical host-operation wiring and board
-identity must be reviewed when authorizing the physical test.
+Load control selects this route. Physical use still requires separate
+authorization and review.

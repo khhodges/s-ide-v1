@@ -24762,6 +24762,12 @@ def wukong_command_post():
         _wukong_cmd_id += 1
         entry['id'] = _wukong_cmd_id
         _wukong_pending_cmd = entry
+        if cmd in ('u', 'q', 'f'):
+            # A legacy upload or reset/reboot can replace the Genesis runtime
+            # without going through the explicit install/START lifecycle.
+            # Do not let a prior successful START authorize a later Lazy send.
+            from server.genesis_image_install import invalidate_for_reset
+            invalidate_for_reset(sys.modules[__name__], target)
         _wukong_cmd_delivery = {
             'id':          _wukong_cmd_id,
             'cmd':         cmd,
@@ -25689,6 +25695,8 @@ def boot_image_send_to_hardware():
                                    'artifact_sha256': _artifact_digest,
                                    'artifact_size': len(_wukong_raw),
                                    'artifact_identity': _artifact_identity}
+            from server.genesis_image_install import invalidate_for_reset
+            invalidate_for_reset(sys.modules[__name__], target)
             _wukong_cmd_delivery = {
                 'id':          _wukong_cmd_id,
                 'cmd':         'u',

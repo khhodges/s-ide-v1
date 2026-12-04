@@ -1,5 +1,6 @@
 """Framed Genesis bridge operation; install and START remain separate commands."""
 import base64
+import hashlib
 
 from hardware.genesis_link import get_link
 from shared.genesis_image import PROTOCOL, frame, image_metadata
@@ -18,6 +19,13 @@ def execute(data, ser, *, timeout=15.0):
         epoch = data.get("genesis_epoch")
         if type(epoch) is not int or not 1 <= epoch <= 0xffffffff:
             raise ValueError("Direct delivery requires the current admitted image epoch")
+        digest = hashlib.sha256(raw).hexdigest()
+        if (data.get("lazy_packet_sha256") != digest or
+                data.get("artifact_sha256") != digest or
+                data.get("artifact_size") != len(raw) or
+                data.get("artifact_identity") != f"{PROTOCOL}:lazy:{digest}" or
+                not data.get("genesis_image_sha256")):
+            raise ValueError("Direct delivery packet identity does not match its approved command")
         command = Frame.lazy(1, epoch, raw).body[4:]
         link = get_link(ser)
         state, current = link.exchange(frame(0, 0), epoch=None, timeout=timeout)
@@ -25,7 +33,9 @@ def execute(data, ser, *, timeout=15.0):
             raise ValueError("Direct delivery requires that exact RUNNING Genesis image")
         link.exchange(command, epoch=epoch, timeout=timeout)
         return dict(genesis_state="running", genesis_epoch=epoch,
-                    genesis_lazy="ram-verified")
+                    genesis_lazy="ram-verified",
+                    genesis_packet_sha256=digest,
+                    genesis_image_sha256=data["genesis_image_sha256"])
     if data.get("system_slot") is None or data.get("sr_slot") is None:
         raise ValueError("Genesis requires selected SYSTEM and SR role slots")
     metadata = image_metadata(

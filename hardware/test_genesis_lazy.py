@@ -232,6 +232,7 @@ def test_host_delivery_uses_correlated_exchange_and_exact_running_epoch(monkeypa
     from shared.genesis_image import PROTOCOL
     packet = drx_frame(namespace=1, slot=5, session=9, request=4,
                        ticket=1, payload=bytes(range(256)))
+    digest = hashlib.sha256(packet).hexdigest()
     calls = []
 
     class Link:
@@ -241,16 +242,44 @@ def test_host_delivery_uses_correlated_exchange_and_exact_running_epoch(monkeypa
 
     monkeypatch.setattr(genesis_upload, "get_link", lambda _: Link())
     request = dict(protocol=PROTOCOL, action="lazy", genesis_epoch=3,
-                   data=base64.b64encode(packet).decode())
+                   data=base64.b64encode(packet).decode(),
+                   lazy_packet_sha256=digest, artifact_sha256=digest,
+                   artifact_size=len(packet),
+                   artifact_identity=f"{PROTOCOL}:lazy:{digest}",
+                   genesis_image_sha256="a" * 64)
     if expected:
         result = genesis_upload.execute(request, object())
         assert result["genesis_lazy"] == "ram-verified"
+        assert result["genesis_packet_sha256"] == digest
         assert calls[1][0] == Frame.lazy(1, 3, packet).body[4:]
         assert calls[1][1]["epoch"] == 3
     else:
         with pytest.raises(ValueError, match="exact RUNNING"):
             genesis_upload.execute(request, object())
         assert len(calls) == 1
+
+
+@pytest.mark.parametrize("field,value", [
+    ("lazy_packet_sha256", "0" * 64),
+    ("artifact_sha256", "0" * 64),
+    ("artifact_size", 1),
+    ("artifact_identity", "other"),
+])
+def test_host_lazy_command_rejects_packet_identity_mismatch_before_serial(monkeypatch, field, value):
+    from hardware import genesis_upload
+    from shared.genesis_image import PROTOCOL
+    packet = drx_frame(namespace=1, slot=5, session=9, request=4,
+                       ticket=1, payload=bytes(range(256)))
+    digest = hashlib.sha256(packet).hexdigest()
+    data = dict(
+        protocol=PROTOCOL, action="lazy", genesis_epoch=3,
+        data=base64.b64encode(packet).decode(),
+        lazy_packet_sha256=digest, artifact_sha256=digest,
+        artifact_size=len(packet), artifact_identity=f"{PROTOCOL}:lazy:{digest}",
+        genesis_image_sha256="a" * 64)
+    data[field] = value
+    with pytest.raises(ValueError, match="packet identity"):
+        genesis_upload.execute(data, object())
 
 
 @pytest.mark.parametrize("packet", [

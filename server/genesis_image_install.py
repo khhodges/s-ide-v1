@@ -1,15 +1,54 @@
 """Explicit Genesis whole-image operations; legacy projection remains separate."""
 import base64
+import hashlib
+import re
+import struct
 import time
 
 from flask import jsonify, request
 
 from shared.genesis_image import PROTOCOL, image_metadata
+from hardware.direct_receive_protocol import frame as direct_frame
+
+
+def _approved_lazy_packet(encoded, claimed_digest, prepared):
+    """Validate and bind one exact DRX1 packet to an approved image install."""
+    packet = base64.b64decode(encoded, validate=True)
+    digest = hashlib.sha256(packet).hexdigest()
+    if not isinstance(claimed_digest, str) or not re.fullmatch(
+            r"[0-9a-f]{64}", claimed_digest) or claimed_digest != digest:
+        raise ValueError("Lazy packet digest does not match the reviewed bytes")
+    if len(packet) < 48 or packet[:4] != b"DRX1":
+        raise ValueError("Genesis install requires a complete reviewed DRX1 packet")
+    namespace = int.from_bytes(packet[4:20], "little")
+    slot, session, request_id, ticket, words = struct.unpack_from("<IQIQI", packet, 20)
+    payload = packet[48:]
+    if namespace != int(prepared["boot_namespace"], 16):
+        raise ValueError("Lazy packet Namespace does not match the installed image")
+    try:
+        canonical = direct_frame(
+            namespace=namespace, slot=slot, session=session,
+            request=request_id, ticket=ticket, payload=payload)
+    except (TypeError, ValueError, struct.error) as exc:
+        raise ValueError(f"Invalid reviewed Lazy packet: {exc}") from exc
+    if canonical != packet or words * 4 != len(payload):
+        raise ValueError("Lazy packet framing is not canonical")
+    return packet, digest
+
+
+def invalidate_for_reset(backend, target):
+    """Forget lifecycle admission after an unrelated reset/replacement command."""
+    for name in ("_wukong_genesis_ready", "_wukong_genesis_running"):
+        state = getattr(backend, name, None)
+        if state and state.get("target") == target:
+            setattr(backend, name, None)
 
 
 def register(app, backend):
     backend._wukong_genesis_ready = None
     backend._wukong_genesis_pending = None
+    backend._wukong_genesis_running = None
+    backend._wukong_genesis_last_lazy_receipt = None
 
     def queue(action):
         ok, error = backend._wukong_control_auth()
@@ -27,6 +66,11 @@ def register(app, backend):
                 prepared = image_metadata(
                     raw, namespace_base=data.get("namespace_base", 0),
                     system_slot=data["system_slot"], sr_slot=data["sr_slot"])
+                packet = packet_digest = None
+                if ("lazy_packet_base64" in data or "lazy_packet_sha256" in data):
+                    packet, packet_digest = _approved_lazy_packet(
+                        data.get("lazy_packet_base64", ""),
+                        data.get("lazy_packet_sha256", ""), prepared)
             else:
                 saved = backend._wukong_genesis_ready
                 if not saved:
@@ -73,7 +117,13 @@ def register(app, backend):
                 target_session_id=target["bridge_session"])
             if action == "start":
                 command["genesis_epoch"] = saved["epoch"]
-            backend._wukong_genesis_ready = None
+            if action == "install":
+                backend._wukong_genesis_ready = None
+                backend._wukong_genesis_running = None
+                backend._wukong_genesis_last_lazy_receipt = None
+            else:
+                backend._wukong_genesis_ready = None
+                backend._wukong_genesis_running = None
             backend._wukong_run_unlocked = False
             backend._wukong_runtime_identity = None
             backend._wukong_uploaded_trace_map = {}
@@ -89,9 +139,14 @@ def register(app, backend):
                 target_device_uid=target["device_uid"],
                 target_session_id=target["bridge_session"])
             # Do not put binary/private pending state in the JSON delivery log.
-            backend._wukong_genesis_pending = dict(
+            pending = dict(saved) if action == "start" else {}
+            pending.update(
                 id=command_id, raw=raw, prepared=prepared, target=target,
                 action=action)
+            if action == "install" and packet is not None:
+                pending.update(
+                    lazy_packet=packet, lazy_packet_sha256=packet_digest)
+            backend._wukong_genesis_pending = pending
             backend._wukong_pending_cmd = command
         return jsonify(ok=True, queued=True, id=command_id, action=action, **identity)
 
@@ -102,6 +157,96 @@ def register(app, backend):
         "/api/namespace-image/genesis-start", "genesis_image_start",
         lambda: queue("start"), methods=["POST"])
 
+    def queue_lazy():
+        ok, error = backend._wukong_control_auth()
+        if not ok:
+            return error
+        data = request.get_json(silent=True)
+        if (not isinstance(data, dict) or
+                data.get("genesis_approved") is not True or
+                data.get("native_receiver_armed") is not True):
+            return jsonify(ok=False, queued=False, error=(
+                "Explicit approval and operator confirmation of native receiver "
+                "arming are required. No Lazy command was queued.")), 400
+        try:
+            epoch = data.get("genesis_epoch")
+            if type(epoch) is not int or not 1 <= epoch <= 0xffffffff:
+                raise ValueError("Lazy delivery requires the selected RUNNING image epoch")
+            image_digest = data.get("image_sha256")
+            packet_digest = data.get("lazy_packet_sha256")
+            if not isinstance(image_digest, str) or not re.fullmatch(
+                    r"[0-9a-f]{64}", image_digest):
+                raise ValueError("Select the exact running Genesis image digest")
+            if not isinstance(packet_digest, str) or not re.fullmatch(
+                    r"[0-9a-f]{64}", packet_digest):
+                raise ValueError("Select the exact reviewed Lazy packet digest")
+        except (TypeError, ValueError) as exc:
+            return jsonify(ok=False, queued=False, error=str(exc)), 400
+
+        with backend._wukong_command_lock:
+            running = backend._wukong_genesis_running
+            if (not running or running.get("epoch") != epoch or
+                    running["prepared"]["artifact_sha256"] != image_digest or
+                    running["prepared"]["artifact_sha256"] !=
+                    data.get("image_sha256")):
+                return jsonify(ok=False, queued=False, error=(
+                    "The selected Genesis image is not the exact admitted RUNNING image")), 409
+            if (not running.get("lazy_packet") or
+                    running.get("lazy_packet_sha256") != packet_digest):
+                return jsonify(ok=False, queued=False, error=(
+                    "Lazy packet does not match the packet approved with this image")), 409
+            target, target_error = backend._wukong_target_error(data)
+            if target_error:
+                return backend._wukong_target_rejection(target_error)
+            if running["target"] != target:
+                return jsonify(ok=False, queued=False, error=(
+                    "The selected board session differs from the RUNNING image")), 409
+            if backend._wukong_pending_cmd is not None:
+                return jsonify(ok=False, queued=False, error=(
+                    "Another hardware command is pending")), 409
+            with backend._upload_in_flight_lock:
+                if backend._upload_in_flight:
+                    return jsonify(ok=False, queued=False, error=(
+                        "Another hardware operation is in progress")), 409
+                backend._upload_in_flight = True
+            backend._wukong_cmd_id += 1
+            command_id = backend._wukong_cmd_id
+            packet = running["lazy_packet"]
+            packet_digest = running["lazy_packet_sha256"]
+            identity = f"{PROTOCOL}:lazy:{packet_digest}"
+            packet_fields = dict(
+                artifact_sha256=packet_digest, artifact_size=len(packet),
+                artifact_identity=identity)
+            command = dict(
+                cmd="u", protocol=PROTOCOL, action="lazy", id=command_id,
+                data=base64.b64encode(packet).decode("ascii"),
+                genesis_epoch=epoch, genesis_image_sha256=image_digest,
+                lazy_packet_sha256=packet_digest,
+                **target, target_device_uid=target["device_uid"],
+                target_session_id=target["bridge_session"], **packet_fields)
+            backend._wukong_cmd_delivery = dict(
+                id=command_id, cmd="u", protocol=PROTOCOL, action="lazy",
+                queued_ts=time.time(), consumed_ts=None, write_ok=None,
+                write_error="", write_ts=None, **packet_fields,
+                genesis_epoch=epoch, genesis_image_sha256=image_digest,
+                lazy_packet_sha256=packet_digest,
+                target_device_uid=target["device_uid"],
+                target_session_id=target["bridge_session"])
+            backend._wukong_genesis_pending = dict(
+                running, id=command_id, action="lazy",
+                lazy_packet_sha256=packet_digest, target=target)
+            backend._wukong_pending_cmd = command
+            backend._wukong_genesis_last_lazy_receipt = None
+            with backend._wukong_upload_ack_lock:
+                backend._wukong_upload_ack = {}
+        return jsonify(ok=True, queued=True, id=command_id, action="lazy",
+                       genesis_epoch=epoch, image_sha256=image_digest,
+                       lazy_packet_sha256=packet_digest)
+
+    app.add_url_rule(
+        "/api/namespace-image/genesis-lazy", "genesis_image_lazy",
+        queue_lazy, methods=["POST"])
+
 
 def acknowledge(backend, data, delivery):
     """Called under the existing command lock after its exact correlation."""
@@ -109,16 +254,70 @@ def acknowledge(backend, data, delivery):
         return {}
     pending = backend._wukong_genesis_pending
     action = delivery["action"]
+    if (type(data.get("id")) is not int or data["id"] != delivery.get("id") or
+            data.get("target_device_uid") != delivery.get("target_device_uid") or
+            data.get("session_id") != delivery.get("target_session_id") or
+            data.get("artifact_sha256") != delivery.get("artifact_sha256") or
+            type(data.get("artifact_size")) is not int or
+            data["artifact_size"] != delivery.get("artifact_size") or
+            data.get("artifact_identity") != delivery.get("artifact_identity")):
+        raise ValueError("Genesis acknowledgement command, board, session, or packet identity mismatch")
     expected = "ready" if action == "install" else "running"
     state, epoch = data.get("genesis_state"), data.get("genesis_epoch")
+    if type(data.get("ok")) is not bool:
+        raise ValueError("Genesis acknowledgement requires a boolean result")
+    if action not in ("install", "start", "lazy"):
+        raise ValueError("Unsupported Genesis acknowledgement action")
+    if (not pending or pending["id"] != delivery["id"] or
+            pending.get("action") != action or
+            pending.get("target") != {
+                "device_uid": delivery.get("target_device_uid"),
+                "bridge_session": delivery.get("target_session_id")}):
+        raise ValueError("Genesis acknowledgement does not match the pending operation")
     if data.get("ok") and (
-            not pending or pending["id"] != delivery["id"] or
             state != expected or type(epoch) is not int or
             not 1 <= epoch <= 0xffffffff):
         raise ValueError("Genesis acknowledgement lacks matching FPGA lifecycle evidence")
+    if data.get("ok") and action == "lazy":
+        if (epoch != pending["epoch"] or
+                data.get("genesis_lazy") != "ram-verified" or
+                data.get("genesis_packet_sha256") != pending["lazy_packet_sha256"] or
+                data.get("genesis_image_sha256") !=
+                pending["prepared"]["artifact_sha256"] or
+                pending["lazy_packet_sha256"] != delivery.get("lazy_packet_sha256")):
+            raise ValueError("Lazy receipt does not confirm matching RUNNING epoch and packet RAM verification")
     backend._wukong_genesis_pending = None
     backend._wukong_genesis_ready = None
-    if data.get("ok") and action == "install":
-        backend._wukong_genesis_ready = dict(pending, epoch=epoch)
+    if action == "install":
+        backend._wukong_genesis_running = None
+        if data.get("ok"):
+            backend._wukong_genesis_ready = dict(pending, epoch=epoch)
+    elif action == "start":
+        backend._wukong_genesis_running = (
+            dict(pending, epoch=epoch) if data.get("ok") else None)
+    elif action == "lazy" and data.get("ok"):
+        # The Lazy transfer changes RAM contents, not the admitted RUNNING image.
+        backend._wukong_genesis_running = pending
+        backend._wukong_genesis_last_lazy_receipt = dict(
+            command_id=delivery["id"], device_uid=delivery["target_device_uid"],
+            bridge_session=delivery["target_session_id"], epoch=epoch,
+            image_sha256=pending["prepared"]["artifact_sha256"],
+            lazy_packet_sha256=pending["lazy_packet_sha256"],
+            ram_verified=True, received_ts=time.time())
+    elif action == "lazy":
+        # A correlated failed preflight/transfer means the previous RUNNING
+        # claim can no longer authorize a retry without a fresh START.
+        backend._wukong_genesis_running = None
+        backend._wukong_genesis_last_lazy_receipt = dict(
+            command_id=delivery["id"], device_uid=delivery["target_device_uid"],
+            bridge_session=delivery["target_session_id"], epoch=pending["epoch"],
+            image_sha256=pending["prepared"]["artifact_sha256"],
+            lazy_packet_sha256=pending["lazy_packet_sha256"],
+            ram_verified=False, error=str(data.get("error", ""))[:400],
+            received_ts=time.time())
     return dict(genesis_state=state if data.get("ok") else "unconfirmed",
-                genesis_epoch=epoch if data.get("ok") else None)
+                genesis_epoch=epoch if data.get("ok") else None,
+                **({"genesis_lazy": "ram-verified",
+                    "genesis_packet_sha256": pending["lazy_packet_sha256"],
+                    "genesis_image_sha256": pending["prepared"]["artifact_sha256"]}
+                   if data.get("ok") and action == "lazy" else {}))
