@@ -3146,3 +3146,17 @@ mtime_ms = 1796417776571
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/48d31734-9c92-4896-8ea8-d9c9c5323656/61f56ecd-4c9f-4254-9801-6428e2a1da80"
 storage_version_token = "1796417829073953"
 content_type = "text/html"
+
+[[outputs]]
+id = "s0_b83ZoJV4Wiw898MGrn"
+uri = "file://generated-artifacts/dual-namespace-preparation-2026-12-04/review.html"
+type = "html"
+title = "Dual-Namespace preparation — result and blocker"
+description = "Native switching passed; peer Lazy receiver access was denied. Seven focused checks passed. No FPGA changes or board commands; not an installation candidate."
+logical_id = "a1d5a3e7-1c61-4b76-bf1b-f5d90b474394"
+content_hash = "sha256:14f7e09e923e52e8eb460acd6f1977916ee08d587ec67e42c221ae27d5229f6c"
+size = 4553
+mtime_ms = 1796419510310
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/a1d5a3e7-1c61-4b76-bf1b-f5d90b474394/4b82a348-2f38-4ec5-8930-2deecfed42e5"
+storage_version_token = "1796419600744624"
+content_type = "text/html"

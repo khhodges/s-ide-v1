@@ -3,6 +3,17 @@ name: Callable LUMP method-table prefix
 description: Defines the binary-layout requirement for generated artifacts entered through a numbered CALL method.
 ---
 
+Derive generated test CALL selectors from the compiled API, not a count of
+public source declarations. Private methods also occupy table positions.
+
+**Why:** A native receiver-denial probe initially called a private helper when
+its selector was calculated from public declarations only. The resulting
+permission fault happened before the intended receiver operation.
+
+**How to apply:** Resolve the exact named method in compiler output and assert
+that the intended native request occurred before accepting a denial as
+evidence about that request.
+
 Every callable LUMP starts with its header and method-routing table, before
 method bodies. Use the established compiler/LUMP builder and CALL contract;
 do not create a new dispatcher or use method-zero entry as an excuse to omit
