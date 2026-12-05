@@ -157,6 +157,12 @@
     .code-row { grid-template-columns:22px 74px 78px minmax(0,1fr) 30px; gap:5px; }
     .code-row .addr { display:none; }
   }
+  #genesisConfirmDialog { width:min(520px,90vw); box-sizing:border-box; background:#111827; color:#e2e8f0; border:1px solid #64748b; border-radius:8px; padding:22px; font:14px/1.6 system-ui,sans-serif; }
+  #genesisConfirmDialog::backdrop { background:rgba(0,0,0,.65); }
+  #genesisConfirmDialog h2 { margin:0 0 12px; font-size:20px; }
+  #genesisConfirmDialog p { white-space:pre-line; overflow-wrap:anywhere; }
+  #genesisConfirmDialog .actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:12px; margin-top:20px; }
+  #controlResult { color:#e2e8f0; border-left:3px solid #60a5fa; padding:8px 12px; background:#111827; }
 </style>
 <link rel="stylesheet" href="/simulator/testing-build-dna.css">
 <script src="/simulator/namespace-selection.js" defer></script>
@@ -193,6 +199,16 @@
   Working UART output does not prove server authorization. If the bridge terminal reports HTTP 401/403 for registration or snapshots, check the intended --ide server and securely configure its REPORT_TOKEN in the terminal running the bridge, then restart the bridge. Never paste credentials into logs, URLs or chat. A rejected bridge may be invisible to this page. Old logs do not establish current UART health. Wait for accepted registration and a fresh identified session before retrying actions; a remembered UID is not authorization. Reconnecting does not resend an unconfirmed command.
 </details>
 <div id="controlResult" class="status-note" role="status" aria-live="polite">No control command sent from this page.</div>
+<dialog id="genesisConfirmDialog" aria-labelledby="genesisConfirmTitle" aria-describedby="genesisConfirmText">
+  <div>
+    <h2 id="genesisConfirmTitle">Confirm RAM replacement</h2>
+    <p id="genesisConfirmText"></p>
+    <div class="actions">
+      <button id="genesisConfirmCancel" type="button" value="cancel" autofocus>Cancel</button>
+      <button id="genesisConfirmAccept" type="button" value="confirm" class="primary">Replace RAM</button>
+    </div>
+  </div>
+</dialog>
 
 <div id="healthStrip" style="margin-bottom:8px;background:#111827;border:1px solid #1f2b3e;border-radius:8px;padding:10px 14px;">
   <div class="health-head">
@@ -294,7 +310,7 @@
   </section>
 </div>
 
-<script src="/simulator/fpga-genesis-controls.js?v=20261204b"></script>
+<script src="/simulator/fpga-genesis-controls.js?v=20261204c"></script>
 <script>
 (function () {
   'use strict';
@@ -1089,6 +1105,26 @@
     }).catch(function () {});
   }
   var genesisControl = null;
+  function confirmGenesisOperation(text) {
+    return new Promise(function (resolve, reject) {
+      var dialog = document.getElementById('genesisConfirmDialog');
+      if (!dialog || typeof dialog.showModal !== 'function') {
+        reject(new Error('In-page confirmation is unavailable. No command sent; use a current browser.'));
+        return;
+      }
+      if (dialog.open) { reject(new Error('Another confirmation is already open. No command sent.')); return; }
+      document.getElementById('genesisConfirmText').textContent = text;
+      dialog.returnValue = 'cancel';
+      document.getElementById('genesisConfirmCancel').onclick = function () { dialog.close('cancel'); };
+      document.getElementById('genesisConfirmAccept').onclick = function () { dialog.close('confirm'); };
+      dialog.onclose = function () {
+        dialog.onclose = null;
+        resolve(dialog.returnValue === 'confirm');
+      };
+      try { dialog.showModal(); }
+      catch (error) { dialog.onclose = null; reject(error); }
+    });
+  }
   function genesisController() {
     if (!genesisControl) genesisControl = window.GenesisControls.create({
       status: function () {
@@ -1115,7 +1151,7 @@
       },
       delay: function (ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); },
       note: note, busy: setCtlBusy,
-      confirm: function (text) { return window.confirm(text); }
+      confirm: confirmGenesisOperation
     });
     return genesisControl;
   }
@@ -1167,6 +1203,7 @@
     if (hardwareControls.mode === 'genesis') {
       var picker = document.getElementById('genesisImageFile');
       picker.value = '';
+      note('INSTALL — choose the reviewed JSON image bundle. No board command has been sent.');
       picker.click();
       return;
     }
@@ -1197,7 +1234,9 @@
              'queued — await board acknowledgement and startup evidence; installation not yet confirmed');
   };
   document.getElementById('genesisImageFile').onchange = async function () {
-    if (ctlBusy || !this.files || !this.files[0]) return;
+    if (ctlBusy) { note('INSTALL blocked — another operation is active. No additional command sent.'); return; }
+    if (!this.files || !this.files[0]) { note('INSTALL cancelled — no file selected. No command sent.'); return; }
+    note('INSTALL — selected ' + this.files[0].name + '; reading image bundle. No board command sent.');
     var target = bindControlRequest({}, 'INSTALL');
     if (!target) return;
     try {
@@ -1209,6 +1248,9 @@
     } catch (error) {
       note('INSTALL blocked — cannot read image bundle: ' + error.message + ' No command sent.');
     }
+  };
+  document.getElementById('genesisImageFile').oncancel = function () {
+    note('INSTALL cancelled — no file selected. No command sent.');
   };
 
   function eventName(e) {

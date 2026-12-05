@@ -53,9 +53,25 @@ function harness(states, extra = {}) {
     assert.equal(await install.controller.install(target,bad),false);
     assert.equal(install.posts.length,0);
   }
-  install=harness([], {confirm:()=>false});
+  install=harness([], {confirm:async()=>false});
   assert.equal(await install.controller.install(target,bundle),false);
   assert.equal(install.posts.length,0);
+  assert(install.notes.at(-1).includes('INSTALL cancelled'));
+  let decide;
+  install=harness([status(1,'ready')],{
+    confirm:()=>new Promise(resolve=>{decide=resolve;})
+  });
+  const pendingInstall=install.controller.install(target,bundle);
+  assert.equal(install.posts.length,0,'pending confirmation cannot queue');
+  assert.equal(await install.controller.install(target,bundle),false,'duplicate click while confirming');
+  decide(false);
+  assert.equal(await pendingInstall,false);
+  assert.equal(install.posts.length,0);
+  assert.deepEqual(install.locks,[true,false]);
+  install=harness([],{confirm:async()=>{throw new Error('confirmation unavailable');}});
+  assert.equal(await install.controller.install(target,bundle),false);
+  assert.equal(install.posts.length,0);
+  assert(install.notes.at(-1).includes('confirmation unavailable'));
   install=harness([status(1,'ready',true,{artifact_sha256:'b'.repeat(64)})]);
   assert.equal(await install.controller.install(target,bundle),false);
   assert.equal(install.posts.length,1,'failed install cannot START');
@@ -84,6 +100,7 @@ function harness(states, extra = {}) {
   h=harness([], {confirm:()=>false});
   assert.equal(await h.controller.restart(target,caps),false);
   assert.equal(h.posts.length,0);
+  assert(h.notes.at(-1).includes('RESTART cancelled'));
   h=harness([]);
   assert.equal(await h.controller.restart(target,{restart_available:false}),false);
   assert.equal(h.posts.length,0);

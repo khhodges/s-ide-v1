@@ -33,14 +33,19 @@
         io.note('RESTART unavailable — install the exact reviewed Genesis image first. No command sent.');
         return false;
       }
-      if (restart && !io.confirm('Restart the retained image? This replaces board RAM, discards current execution, and starts its configured boot path. It does not flash the FPGA or automatically deliver a Lazy payload.'))
-        return false;
       active = true;
       io.busy(true);
       var body = Object.assign({}, target, {
         genesis_approved: true, artifact_sha256: capabilities.image_sha256
       });
       try {
+        if (restart) {
+          io.note('RESTART — awaiting confirmation to replace RAM. No command sent.');
+          if (!await io.confirm('Restart the retained image? This replaces board RAM, discards current execution, and starts its configured boot path. It does not flash the FPGA or automatically deliver a Lazy payload.')) {
+            io.note('RESTART cancelled — no command sent.');
+            return false;
+          }
+        }
         var ready = null;
         if (restart) {
           var reload = await io.post('/api/namespace-image/genesis-restart', body);
@@ -92,11 +97,14 @@
         return false;
       }
       var name = typeof bundle.name === 'string' ? bundle.name.slice(0,120) : 'the selected image';
-      if (!io.confirm('Install ' + name + '? This replaces board RAM and discards current execution. It does not flash the FPGA. Installation stops at READY; START is a separate action. A bundled Lazy packet is retained, not delivered.'))
-        return false;
       active = true;
       io.busy(true);
       try {
+        io.note('INSTALL — awaiting confirmation for ' + name + '. No board command sent.');
+        if (!await io.confirm('Install ' + name + '? This replaces board RAM and discards current execution. It does not flash the FPGA. Installation stops at READY; START is a separate action. A bundled Lazy packet is retained, not delivered.')) {
+          io.note('INSTALL cancelled — no command sent.');
+          return false;
+        }
         var command = await io.post('/api/namespace-image/genesis-install',body);
         io.note('INSTALL — RAM image queued; waiting for matching READY evidence…');
         await waitFor(command,'ready',body,body.artifact_sha256);

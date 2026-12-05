@@ -9,19 +9,25 @@ const {chromium} = require('playwright');
   assert(base, 'Set GENESIS_CONTROL_TEST_URL to the development app URL');
   const baseline = await (await fetch(base + '/hardware/wukong/status')).json();
   const target = {device_uid:'fixture-board',session_id:'fixture-session',live:true};
-  const digest = 'a'.repeat(64), posts = [], errors = [];
-  let state = 'unconfirmed', retained = false, ack = {}, id = 0;
+  const digest = 'a'.repeat(64);
   const browser = await chromium.launch({
     executablePath:process.env.CHROMIUM || '/repl/tools/bin/chromium',
     headless:true,args:['--no-sandbox']
   });
   try {
+    for (const embedded of [false,true]) {
+    const posts = [], errors = [];
+    let state = 'unconfirmed', retained = false, ack = {}, id = 0;
     const context = await browser.newContext();
     await context.addInitScript(() => {
       localStorage.setItem('church_programming_target_v1', JSON.stringify({
         mode:'wukong-runtime-ram',deviceUid:'fixture-board'
       }));
     });
+    await context.route('**/__embedded-control-test',route=>route.fulfill({
+      contentType:'text/html',
+      body:'<script>window.TargetState={resolve:()=>({mode:"wukong-runtime-ram",deviceUid:"fixture-board"})}</script><iframe id="testingIframe" sandbox="allow-scripts allow-same-origin" src="/fpga" style="width:100%;height:900px"></iframe>'
+    }));
     await context.route('**/hardware/wukong/status', route => route.fulfill({
       json:Object.assign({},baseline,{
         physical_target:target,bridge_connected:true,bridge_poll_age:0,
@@ -60,53 +66,73 @@ const {chromium} = require('playwright');
     });
     const page = await context.newPage();
     page.on('pageerror',error=>errors.push(error.message));
-    let approve = false;
-    page.on('dialog',dialog=>approve ? dialog.accept() : dialog.dismiss());
-    await page.goto(base+'/fpga');
-    await page.waitForFunction(() =>
+    page.on('dialog',dialog=>{
+      errors.push('Unexpected native confirmation');
+      return dialog.dismiss();
+    });
+    await page.goto(base+(embedded ? '/__embedded-control-test' : '/fpga'));
+    if (embedded) await page.frameLocator('#testingIframe').locator('#btnReboot').waitFor();
+    const pane = embedded ? page.frames().find(f=>f.url().endsWith('/fpga')) : page;
+    assert(pane);
+    await pane.waitForFunction(() =>
       document.getElementById('btnReboot').textContent==='Restart image');
     for (const selector of ['#btnStep','#btnRun','#btnStop','#btnBp','#btnReboot'])
-      assert(await page.locator(selector).isDisabled(),selector);
-    assert(await page.locator('#btnUpload').isEnabled());
+      assert(await pane.locator(selector).isDisabled(),selector);
+    assert(await pane.locator('#btnUpload').isEnabled());
     const bundle = {format:'church-genesis-image-bundle/v1',name:'Reviewed browser fixture',
       artifact_sha256:digest,source_image_base64:'dGVzdA==',
       namespace_base:0,system_slot:7,sr_slot:4};
     const file = {name:'reviewed-image.json',mimeType:'application/json',
       buffer:Buffer.from(JSON.stringify(bundle))};
     const chooser = page.waitForEvent('filechooser');
-    await page.locator('#btnUpload').click();
+    await pane.locator('#btnUpload').click();
     await (await chooser).setFiles({name:'wrong.json',mimeType:'application/json',
       buffer:Buffer.from('{}')});
-    await page.waitForFunction(() =>
+    await pane.waitForFunction(() =>
       document.getElementById('controlResult').textContent.includes('INSTALL blocked'));
     assert.equal(posts.length,0);
-    await page.locator('#genesisImageFile').setInputFiles(file);
-    await page.waitForTimeout(100);
+    await pane.locator('#genesisImageFile').setInputFiles(file);
+    await pane.locator('#genesisConfirmDialog[open]').waitFor();
+    assert.equal(posts.length,0,'opening confirmation must not install');
+    fs.mkdirSync('generated-artifacts/genesis-ide-controls',{recursive:true});
+    if (embedded) await page.screenshot({path:'generated-artifacts/genesis-ide-controls/embedded-confirmation.jpg'});
+    await pane.locator('#genesisConfirmDialog button[value=cancel]').click();
+    await pane.waitForFunction(() =>
+      document.getElementById('controlResult').textContent.includes('INSTALL cancelled'));
     assert.equal(posts.length,0,'cancelled confirmation cannot install');
-    approve = true;
-    await page.locator('#genesisImageFile').setInputFiles(file);
-    await page.waitForFunction(() =>
+    await pane.locator('#genesisImageFile').setInputFiles(file);
+    await pane.locator('#genesisConfirmDialog[open]').waitFor();
+    await pane.locator('#genesisConfirmDialog').press('Escape');
+    await pane.waitForFunction(() =>
+      document.getElementById('controlResult').textContent.includes('INSTALL cancelled'));
+    assert.equal(posts.length,0,'Escape must not install');
+    await pane.locator('#genesisImageFile').setInputFiles(file);
+    await pane.locator('#genesisConfirmDialog button[value=confirm]').click();
+    await pane.waitForFunction(() =>
       document.getElementById('controlResult').textContent.includes('INSTALL confirmed'));
     assert.deepEqual(posts,['/api/namespace-image/genesis-install']);
-    await page.waitForFunction(() => !document.getElementById('btnRun').disabled);
-    assert.equal(await page.locator('#btnRun').textContent(),'START');
-    await page.locator('#btnRun').click();
-    await page.waitForFunction(() =>
+    await pane.waitForFunction(() => !document.getElementById('btnRun').disabled);
+    assert.equal(await pane.locator('#btnRun').textContent(),'START');
+    await pane.locator('#btnRun').click();
+    await pane.waitForFunction(() =>
       document.getElementById('controlResult').textContent.includes('START confirmed'));
-    await page.waitForFunction(() => !document.getElementById('btnReboot').disabled);
-    await page.locator('#btnReboot').click();
-    await page.waitForFunction(() =>
+    await pane.waitForFunction(() => !document.getElementById('btnReboot').disabled);
+    await pane.locator('#btnReboot').click();
+    await pane.locator('#genesisConfirmDialog button[value=confirm]').click();
+    await pane.waitForFunction(() =>
       document.getElementById('controlResult').textContent.includes('RESTART confirmed'));
     assert.deepEqual(posts,['/api/namespace-image/genesis-install',
       '/api/namespace-image/genesis-start','/api/namespace-image/genesis-restart',
       '/api/namespace-image/genesis-start']);
-    assert(await page.locator('#btnRun').isDisabled());
-    assert.equal(await page.locator('#btnRun').textContent(),'RUNNING');
-    assert(!(await page.locator('#bootSentinel').textContent()).includes("sends 'f'"));
+    assert(await pane.locator('#btnRun').isDisabled());
+    assert.equal(await pane.locator('#btnRun').textContent(),'RUNNING');
+    assert(!(await pane.locator('#bootSentinel').textContent()).includes("sends 'f'"));
     assert.deepEqual(errors,[]);
     fs.mkdirSync('generated-artifacts/genesis-ide-controls',{recursive:true});
-    await page.screenshot({path:'generated-artifacts/genesis-ide-controls/browser.jpg'});
-    console.log('PASS: actual FPGA page recovered from no retained image via file selection, cancellation, explicit install/READY, separate START and exact-image restart. No hardware POST reached the server.');
+    await page.screenshot({path:'generated-artifacts/genesis-ide-controls/'+(embedded?'embedded-browser':'browser')+'.jpg'});
+    await context.close();
+    console.log('PASS: '+(embedded?'embedded without allow-modals':'standalone')+' FPGA page: visible confirmation, Cancel/Escape, install/READY, separate START and restart. No hardware POST reached the server.');
+    }
   } finally {
     await browser.close();
   }

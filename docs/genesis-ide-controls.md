@@ -35,6 +35,13 @@ Lazy packet. It contains no board/session authorization. The current verified
 IDE target and a fresh user confirmation are required before an install POST.
 The existing server checks the image and packet before queueing.
 
+Confirmation is an in-page dialog, not `window.confirm()`: embedded browser
+frames can suppress native JavaScript popups. Selecting a file shows its name
+and reading status immediately; the dialog and its pending status appear before
+any board POST. Cancel, Escape, rejected files and unavailable confirmation
+report explicitly that no command was sent. The operation is locked while the
+dialog is open to prevent duplicate submissions.
+
 Installation replaces RAM only, waits for matching READY evidence, and stops.
 START is a separate button. Selecting a file, cancelling, malformed input or a
 failed acknowledgement never starts execution or delivers a Lazy packet.
@@ -67,3 +74,8 @@ upload liveness, user cancellation and duplicate clicks.
 
 No physical install, reboot, START, Lazy delivery or bitstream change is part
 of implementing or testing this control fix.
+
+The real-browser regression runs both standalone and inside an iframe without
+`allow-modals`. It exercises the actual file picker and in-page confirmation,
+Cancel/Escape and install → READY → separate START, with every hardware POST
+intercepted before it can reach the server.

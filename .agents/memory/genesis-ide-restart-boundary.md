@@ -32,3 +32,16 @@ installation. An explicitly selected portable image contains bytes and roles,
 not prior board/session consent. Bind it to the current verified target, confirm
 RAM replacement, wait for READY, and leave START separate. Never infer that
 missing server evidence means the physical board stopped.
+
+Genesis confirmations must work inside restricted browser frames. Do not rely
+on native JavaScript popups or form submission for destructive consent.
+
+**Why:** A restricted-frame reproduction silently suppressed the native
+confirmation and returned cancellation while the standalone test passed.
+Even an HTML dialog's form-based close can be blocked without frame permission
+to submit forms.
+
+**How to apply:** Use an awaited in-page dialog with explicit button-driven
+close, default Cancel/Escape behavior, visible pending/cancelled messages and
+no command before consent. Exercise the actual flow in a frame lacking both
+modal and form permissions, not only on a standalone page.
