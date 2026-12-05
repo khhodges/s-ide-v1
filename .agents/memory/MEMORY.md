@@ -6,6 +6,7 @@
 - [Amoeba read-only reclamation](amoeba-readonly-reclamation.md) — first reclaim step excludes mutable or modified bodies; continuation protection and slot identity remain required.
 - [CM KISS rule](cm-kiss-hard-fault.md) — default to hard fault; correct first-occurrence causes instead of adding recovery strategies; hardware never changes versions.
 - [Tooling and exports](tooling-lessons-index.md) — notebook capture limits, spreadsheet formula caches, Python ABI and TypeScript test compilation.
+- [Guarded PowerShell instructions](powershell-guarded-commands.md) — verification and bridge launch must share one invocation; a failed interactive guard must not leave a separate launch.
 - [Offline backend isolation](offline-backend-isolation.md) — importing the live server can start database initialization and services; offline evidence needs a side-effect-free interface.
 - [Table-only merge boundary](table-only-merge-classification.md) — preserving reviewed preparation is not image certification; mixed policy/catalog merges still require full admission.
 - [Mint compiler upgrade scope](mint-compiler-upgrade-scope.md) — focused current-ISA/Mint checks gate the upgrade, not unrelated legacy cleanup; baseline is not new-ABI acceptance.
