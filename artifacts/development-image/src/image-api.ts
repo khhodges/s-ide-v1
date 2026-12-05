@@ -37,6 +37,7 @@ export type PreparedImage = {
 };
 export type Inspection = {
   id: string; name: string; rows: Slot[]; fingerprint: string; designFingerprint?: string | null;
+  objectEditorFingerprint?: string;
   layoutRows?: Slot[]; layoutSource?: string;
   capacityWords: number; capacitySource: string; image: PreparedImage | null;
   imageSha256: string | null; imageBytes: number | null;

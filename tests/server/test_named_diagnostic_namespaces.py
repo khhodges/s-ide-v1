@@ -65,6 +65,7 @@ def test_diagnostic_slot_does_not_fall_back_to_library(backend):
 def test_selection_is_region_specific_read_only_and_does_not_relocate(index, backend):
     identifier = diagnostic.identifier(index)
     result = inspect_image(backend, identifier)
+    assert result["objectEditorFingerprint"] == diagnostic.IMAGE_HASH
     assert result["name"] == diagnostic.NAMES[index]
     assert result["metadata"]["namespaceBaseByte"] == index * 65536
     assert result["imageSha256"] == diagnostic.IMAGE_HASH

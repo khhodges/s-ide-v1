@@ -90,6 +90,9 @@ export default function DevelopmentImage({onSwitch}: {onSwitch?: (selectionKey: 
   const addressRegion = addressWord === null ? undefined : containingRegion(slots, addressWord);
   const sorted = [...slots].sort((a, b) => a.slot - b.slot);
   const selected = slots.find(row => row.slot === selectedSlot);
+  // Diagnostic snapshots support exact-object navigation without becoming
+  // editable Namespace designs. Do not use a design-write identity as its gate.
+  const objectEditorFingerprint = input?.designFingerprint || input?.objectEditorFingerprint;
   const selectedKind = selected?.kind ?? (selected?.filename ? "lump" : selected?.name.includes("DEV") ? "mmio" : selected?.name.includes("Thread") ? "thread" : "namespace");
   const selectedIsMmio = selectedKind === "mmio";
   const selectedIsLump = selectedKind === "lump";
@@ -251,8 +254,8 @@ export default function DevelopmentImage({onSwitch}: {onSwitch?: (selectionKey: 
       }};
       if (host === window || !host.NamespaceDesignV1?.openObjectEditor)
         throw Error("Open Memory Glass inside the IDE to edit this object.");
-      if (!input.designFingerprint) throw Error("This historical object is read-only; select its saved Namespace to edit.");
-      await host.NamespaceDesignV1.openObjectEditor(entry.selection_key, input.designFingerprint, selected.slot);
+      if (!objectEditorFingerprint) throw Error("This historical object has no exact editor link; select its saved Namespace to edit.");
+      await host.NamespaceDesignV1.openObjectEditor(entry.selection_key, objectEditorFingerprint, selected.slot);
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
   }
 
@@ -554,7 +557,7 @@ export default function DevelopmentImage({onSwitch}: {onSwitch?: (selectionKey: 
                     <span className="kiss-device-kicker">{selectedIsMmio ? "SELECTED MMIO" : selectedIsLump ? "SELECTED LUMP" : selectedIsBoot ? "SELECTED BOOT ENTRY" : selectedIsThread ? "SELECTED THREAD" : "SELECTED NAMESPACE"}</span>
                     <strong>{selected.name.replace(/_DEV$/, "").replaceAll("_", " ")}</strong>
                     <button className="kiss-primary" type="button" onClick={() => void editSelectedObject()}
-                      disabled={!input?.designFingerprint || view !== "saved" || !entries.find(entry => (entry.selection_key || entry.id) === namespace)?.selection_key || namespace === "namespace:legacy"}
+                      disabled={loading || !objectEditorFingerprint || view !== "saved" || !entries.find(entry => (entry.selection_key || entry.id) === namespace)?.selection_key || namespace === "namespace:legacy"}
                       title={view !== "saved" ? "Switch to the saved Namespace to edit" : `Edit ${selected.name}`}
                       aria-label={`Edit ${selected.name} in ${selectedIsLump ? "Code Edit" : selectedIsThread ? "Thread Designer" : selectedIsMmio ? "MMIO Designer" : "Namespace Designer"}`}>EDIT</button>
                     {selectedIsMmio ? <>

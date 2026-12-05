@@ -73,6 +73,20 @@ if(!origin.startsWith('https://') || !origin.includes('.replit.dev'))
       await expect(image.locator('body')).toContainText(name,{timeout:20000});
       await expect(image.locator('body')).toContainText('Read-only diagnostic inspection');
       await expect(image.locator('body')).not.toContainText('The linked Namespace is unavailable');
+      for(const slot of slots){
+        const exact=await (await context.request.get(
+          `${origin}/api/namespace/diagnostic/${item.id}/slot/${slot}`)).json();
+        await image.getByRole('button',{name:`Show details for slot ${slot}, ${exact.abstraction}`,exact:true}).click();
+        const edit=image.getByRole('button',{name:`Edit ${exact.abstraction} in Code Edit`,exact:true});
+        await expect(edit).toBeEnabled();
+        await edit.click();
+        await expect(page.locator('#asmEditor')).toBeVisible();
+        await expect(page.locator('#asmEditor')).toHaveValue(exact.source_snapshot,{timeout:20000});
+        await expect(page.locator('#diagnosticLumpDetails')).toContainText(name);
+        assert.deepEqual(await page.evaluate(()=>window._faultNavigationBinary.words),exact.words);
+        await page.evaluate(()=>switchView('development-image'));
+      }
+      console.log(`PASS ${name}: Memory Glass Edit opens every exact diagnostic LUMP`);
       console.log(`PASS ${name}: Namespace table, original addresses, shared picker, image viewer`);
     }
     assert(!blocked.some(path=>/\/hardware\/|\/prepare|\/bind/.test(path)),JSON.stringify(blocked));

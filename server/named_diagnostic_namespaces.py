@@ -121,6 +121,7 @@ def inspect(value):
     ]
     return dict(ok=True, id=value, name=NAMES[index], rows=rows, layoutRows=rows,
                 layoutSource="frozen-image", fingerprint=IMAGE_HASH,
+                objectEditorFingerprint=IMAGE_HASH,
                 capacityWords=16384, capacitySource="Exact diagnostic Namespace region",
                 baseWord=base // 4, image=None, imageSha256=IMAGE_HASH,
                 imageBytes=len(raw), inspectionOnly=True, releaseApproved=False,

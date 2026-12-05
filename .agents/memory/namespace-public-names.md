@@ -146,6 +146,14 @@ because clicking test.DualBoot did not open its code.
 original bytes plus separately verified source. Never substitute a current
 same-name library LUMP or mislabel external source as embedded.
 
+Memory Glass **Edit** must also navigate to the selected exact object.
+Read-only snapshot provenance must not disable a button that only opens code.
+**Why:** Namespace Table links worked, but Memory Glass still gated navigation
+on an editable-design identity and left its Edit button disabled.
+**How to apply:** Keep navigation identity distinct from write authority and
+verify the actual Edit button in each viewer, not just the shared navigation
+helper or a different entry point.
+
 Explicit Namespace links must outrank startup defaults even while the catalog
 and initial design load are resolving.
 **Why:** An initial profile fetch could start after catalog lookup began and
