@@ -3272,3 +3272,17 @@ mtime_ms = 1796482806529
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/a98f530c-d7e2-41f4-9e20-a1d203294ef4/23fa6914-eca6-454f-a603-2d328ba9abbe"
 storage_version_token = "1796482835744818"
 content_type = "text/html"
+
+[[outputs]]
+id = "qbcUGgyg6usqylK9DOUQw"
+uri = "file://generated-artifacts/free-running-lazy-call-20261205/v34-fresh-epoch3-receipt.txt"
+type = "text"
+title = "Physical free-running Lazy trial — PASS"
+description = "Fresh RAM-only trial: 62 worker turns before one delivery, followed by 40 checked CALL returns and 40 worker turns. Includes correlation checks and scope limits."
+logical_id = "bad9c58a-8d27-45db-99d8-7657bfec754b"
+content_hash = "sha256:376a08fc8b1a28896cb79bacb34ae1a4167da6a4ba1ffdac6ea528f2878e7a80"
+size = 2399
+mtime_ms = 1796488457410
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/bad9c58a-8d27-45db-99d8-7657bfec754b/22429dce-ab51-412a-9eb9-3d1e90006d68"
+storage_version_token = "1796488478754567"
+content_type = "text/plain"
