@@ -3230,3 +3230,17 @@ mtime_ms = 1796452478039
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/d9ac8740-4aba-448a-83b2-1fe990c66f79/2d75b979-5edf-4d4c-afcc-18c7fea38b7e"
 storage_version_token = "1796452556688122"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "9VcsN_7tMyv3nNj7k70Y8"
+uri = "file://generated-artifacts/free-running-lazy-call-20261205/free-running-lazy-image.json"
+type = "unspecified"
+title = "Free-running Lazy CALL diagnostic"
+description = "Exact software image and retained Lazy packet checked offline. Not yet tested on the board; installation replaces runtime RAM only."
+logical_id = "4081f84c-43ae-499b-89e7-e3ee0bb87c93"
+content_hash = "sha256:cc09e8de8db0551a39f35e7b57ae225290e4652479b323d694c0ff39b2dac7c9"
+size = 175589
+mtime_ms = 1796477718961
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/4081f84c-43ae-499b-89e7-e3ee0bb87c93/f088b76b-e5d1-461c-8cbf-902369eb5507"
+storage_version_token = "1796477781245362"
+content_type = "application/octet-stream"

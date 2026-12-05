@@ -58,3 +58,16 @@ before reaching the mechanism being investigated.
 
 **How to apply:** Qualify the real startup transfer first. Do not report an
 invalid fixture's first fault as an FPGA incompatibility.
+
+Qualify each diagnostic's starting conditions separately when moving from
+explicit delivery to demand loading. A delivery destination and an object that
+can legally trigger an unavailable CALL are not interchangeable preconditions.
+
+**Why:** Reusing the empty destination of a successful direct-delivery test
+caused a structural fault before the unavailable-CALL handoff was reached.
+Correcting the disposable software fixture allowed the native request/wait/
+worker/resume check to pass without changing RTL.
+
+**How to apply:** Establish startup admission and valid nonresident object
+representation before interpreting an offline failure as an installed-hardware
+limitation. Keep model evidence separate from the later physical test.
