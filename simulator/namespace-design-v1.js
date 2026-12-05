@@ -12,6 +12,7 @@
     let copies = [];
     let copiesLoaded = false;
     let copiesRequest = null;
+    let loadRequest = null;
     function loadCopies() {
         if (copiesLoaded) return Promise.resolve();
         if (!copiesRequest) {
@@ -60,6 +61,9 @@
         root.NamespaceSelection?.select(selectionKey());
     }
     async function selectShared(key) {
+        // An explicit link/selection must outlive the default startup fetch.
+        // Do not silently discard it because the first profile is still loading.
+        if (loadRequest) await loadRequest;
         if (key === selectionKey()) return true;
         if (state.loading || state.saving || state.dirty ||
                 root._nsTableDirty || root._nsPrefetchDirty) {
@@ -144,6 +148,7 @@
     function accept(data) {
         invalidatePreview();
         state.document = clone(data.document);
+        state.inspection = data.inspection || null;
         state.fingerprint = data.fingerprint;
         state.projection = data.projection;
         state.composition = data.bindingReport?.composition || null;
@@ -152,15 +157,18 @@
         state.error = '';
         publishSelection();
     }
-    async function load() {
-        if (state.loading) return;
+    function load() {
+        if (loadRequest) return loadRequest;
         state.loading = true;
-        try {
-            await loadCopies();
-            accept(await request('GET'));
-        }
-        catch (e) { state.error = e.message; }
-        finally { state.loading = false; render(); }
+        loadRequest=(async()=>{
+            try {
+                await loadCopies();
+                accept(await request('GET'));
+            }
+            catch (e) { state.error = e.message; }
+            finally { state.loading = false; render(); }
+        })().finally(()=>{loadRequest=null;});
+        return loadRequest;
     }
     async function reloadSaved() {
         if (state.loading || state.saving) return;
@@ -184,6 +192,8 @@
         finally { state.loading=false; render(); }
     }
     async function selectCopy(identifier) {
+        // The initial default load can start while the catalog is awaited.
+        if (loadRequest) await loadRequest;
         if (state.loading || state.saving) return;
         if (state.dirty) {
             state.error='Save your Namespace changes before switching copies. Your draft is retained.';
@@ -201,6 +211,10 @@
     }
     function duplicateNamespace() {
         if (state.loading || state.saving) return;
+        if (state.inspection) {
+            state.error='This diagnostic is an exact inspection, not an editable Namespace design. Nothing was duplicated.';
+            render(); return;
+        }
         if (state.dirty || !state.persisted) {
             state.error='Save the source Namespace before duplicating it. Your draft is retained.';
             render(); return;
@@ -364,6 +378,25 @@
             if (!state.loading && !state.error) load();
             return;
         }
+        if (state.inspection) {
+            const view=state.inspection;
+            const address=value=>value==null?'Not allocated':hex(value);
+            host.innerHTML=`<h3>${esc(view.name)}</h3>
+                <p role="status">Read-only diagnostic Namespace · original image, not live RAM.</p>
+                <p>${view.name==='NamespaceOne'?'Active diagnostic region':'Inactive peer region'} ·
+                Namespace base ${address(view.metadata.namespaceBaseByte)} · 64 KiB</p>
+                <table class="ns-table"><thead><tr><th>Slot</th><th>Name</th><th>Kind</th>
+                <th>Byte address</th><th>Descriptor span</th><th>Original-image state</th></tr></thead><tbody>
+                ${view.rows.map(row=>`<tr id="ns-row-${row.slot}"><td>${row.slot}</td>
+                <td>${esc(row.name)}</td><td>${esc(row.kind)}</td>
+                <td>${address(row.byteAddress)}</td><td>${row.sizeBytes==null?'—':row.sizeBytes+' bytes'}</td>
+                <td>${esc(row.residency)}</td></tr>`).join('')}</tbody></table>
+                ${view.warnings.map(w=>`<p>${esc(w)}</p>`).join('')}
+                <details><summary>Exact image identity and Namespace header</summary>
+                <p>Image SHA-256: <code>${esc(view.imageSha256)}</code></p>
+                <pre>${esc(JSON.stringify(view.metadata,null,2))}</pre></details>`;
+            return;
+        }
         // The original table owns its toolbar, statistics, columns and styles.
         // Supply design rows without projecting them into the live simulator.
         root.updateNamespace(true);
@@ -401,6 +434,9 @@
         return item ? item.name : root.NamespaceProfileNames.label(state.profile);
     }
     function designStatus() {
+        if (state.inspection) return `<div class="nr-state" role="status">
+            <span class="nr-saved">Exact diagnostic inspection</span>
+            <span class="nr-state-note">Read-only · not live RAM · no hardware changes</span></div>`;
         const icon = typeof root._namespaceHeaderIcon === 'function' ? root._namespaceHeaderIcon : () => '';
         const origin = state.persisted === true
             ? 'Loaded from a saved design in this environment.'
@@ -1063,6 +1099,7 @@
         }
     }
     async function save(bindNow = false) {
+        if(state.inspection) { state.error='Diagnostic inspection is read-only. Nothing was saved or bound.'; render(); return; }
         if(state.saving || !state.document) return;
         bindNow = bindNow === true;
         // Stop old execution before the first await. Failed or partial binds
@@ -1146,7 +1183,8 @@
                 root.alert('Could not load saved Namespace choices: '+error.message+
                     '. No saved data was changed. Reopen the IDE to retry.');
             });
-            const selected=root.NamespaceSelection?.current();
+            const linkedDesign=new URLSearchParams(root.location?.search || '').get('namespaceDesign');
+            const selected=linkedDesign ? 'namespace:copy:'+linkedDesign : root.NamespaceSelection?.current();
             if (selected && selected!==selectionKey()) {
                 selectShared(selected).catch(error=>{state.error=error.message;render();});
                 return;

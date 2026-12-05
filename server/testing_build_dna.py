@@ -268,7 +268,12 @@ def install(app, store_factory, authorize=None, evidence_factory=InspectionEvide
             if bit_id and ns_id:
                 raise ValueError("Select a bitstream or inspect a Namespace separately, not both")
             result = {"ok": True, "installed": INSTALLED}
-            if bit_id == BIT_ID or ns_id == NS_ID:
+            from server.named_diagnostic_namespaces import contains, graph as diagnostic_graph, catalog as diagnostic_catalog
+            if contains(ns_id):
+                result.update(diagnostic_graph(ns_id), namespaceRevisionId=ns_id,
+                              inspectionOnly=True, releaseApproved=False,
+                              association="unassociated", bitstream=None)
+            elif bit_id == BIT_ID or ns_id == NS_ID:
                 evidence = evidence_factory()
                 result.update(graph(evidence, NS_ID), namespaceRevisionId=NS_ID,
                               inspectionOnly=True, releaseApproved=False,
@@ -302,6 +307,8 @@ def install(app, store_factory, authorize=None, evidence_factory=InspectionEvide
                      "imageAvailable": any(k in r["files"] for k in ("boot-image.bin", "simulation.bin"))}
                     for r in records(store, "namespace", issues)]
                 result["issues"] = issues
+                result["namespaces"].extend(dict(id=item["id"], label=item["name"], imageAvailable=True)
+                                            for item in diagnostic_catalog())
                 try:
                     evidence = evidence_factory()
                     result["bitstreams"].append(evidence.summary())

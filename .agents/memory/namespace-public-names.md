@@ -128,3 +128,18 @@ selections should be retained without suggesting subsequent edits are tested.
 
 **How to apply:** Preserve source selection identity and keep the original
 unchanged; duplication must not implicitly bind, install or inherit approval.
+
+The owner named the physical Lazy CALL diagnostic's primary and inactive peer
+Namespaces **NamespaceOne** and **NamespaceTwo** for IDE selection.
+**Why:** Anonymous runtime regions were not discoverable in Namespace viewers.
+Naming is not permission to convert their historical layout, change sealed
+image bytes, or activate anything on the FPGA.
+**How to apply:** Preserve exact diagnostic provenance and distinguish original
+image inspection from later Lazy-installed state and live RAM readback.
+
+Explicit Namespace links must outrank startup defaults even while the catalog
+and initial design load are resolving.
+**Why:** An initial profile fetch could start after catalog lookup began and
+silently discard a requested named selection.
+**How to apply:** Keep the explicit selection pending across both asynchronous
+startup stages; never replace it with a successful-looking default selection.

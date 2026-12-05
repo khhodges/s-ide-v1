@@ -23,7 +23,15 @@ def catalog(legacy):
                   key=lambda item: item["name"].casefold())
 
 
+def viewer_catalog(legacy):
+    from server.named_diagnostic_namespaces import catalog as diagnostic_catalog
+    return sorted(catalog(legacy) + diagnostic_catalog(), key=lambda item: item["name"].casefold())
+
+
 def resolve_store(profile, identifier, lumps, legacy):
+    from server.named_diagnostic_namespaces import contains
+    if contains(identifier):
+        raise ValueError("This Namespace is an exact diagnostic inspection, not an editable design. No bytes were changed.")
     if profile not in ("ascending", "phase1"):
         raise ValueError("Unknown Namespace design profile")
     if identifier:
@@ -61,7 +69,7 @@ def duplicate(payload, lumps, legacy):
     with open(root / ".lock", "a") as lock, open(str(source.path) + ".lock", "a") as source_lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         fcntl.flock(source_lock, fcntl.LOCK_EX)
-        if any(item["name"].casefold() == name.casefold() for item in catalog(legacy)):
+        if any(item["name"].casefold() == name.casefold() for item in viewer_catalog(legacy)):
             raise ValueError("A Namespace with that name already exists")
         document = copy.deepcopy(source.read_document())
         if digest(document) != payload["fingerprint"]:

@@ -89,7 +89,11 @@ def test_tamper_is_not_a_graph(evidence):
         stream.write(b"tampered")
     assert client.get("/api/testing/build-dna?bitstream=" + bit).status_code == 409
     catalog = client.get("/api/testing/build-dna").json
-    assert catalog["issues"] and catalog["namespaces"] == []
+    # A corrupt retained build stays excluded; independent named diagnostic
+    # inspections remain selectable and do not substitute for that build.
+    from server.named_diagnostic_namespaces import catalog as diagnostics
+    assert catalog["issues"]
+    assert {item["id"] for item in catalog["namespaces"]} == {item["id"] for item in diagnostics()}
 
 
 def test_invalid_selection_and_read_only(evidence):

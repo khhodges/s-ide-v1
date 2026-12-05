@@ -1,0 +1,54 @@
+/* Read-only browser regression against a running development IDE. */
+'use strict';
+const {chromium,expect}=require('@playwright/test');
+const {execFileSync}=require('node:child_process');
+const assert=require('node:assert/strict');
+const origin=process.env.NAMESPACE_VIEW_TEST_ORIGIN || `https://${process.env.REPLIT_DEV_DOMAIN}`;
+if(!origin.startsWith('https://') || !origin.includes('.replit.dev'))
+  throw Error('This test only accepts a development preview, never the published hardware IDE.');
+(async()=>{
+  const browser=await chromium.launch({headless:true,executablePath:execFileSync('which',['chromium'],{encoding:'utf8'}).trim(),
+    args:['--no-sandbox']});
+  try{
+    const context=await browser.newContext({viewport:{width:1440,height:1050}});
+    const blocked=[];
+    await context.route('**/*',async route=>{
+      const req=route.request();
+      if(!['GET','HEAD','OPTIONS'].includes(req.method())){
+        blocked.push(new URL(req.url()).pathname);
+        return route.fulfill({status:409,contentType:'application/json',
+          body:JSON.stringify({ok:false,error:'Read-only browser test; mutation blocked.'})});
+      }
+      return route.continue();
+    });
+    const page=await context.newPage();
+    const catalog=await (await context.request.get(origin+'/api/namespace/design-copies')).json();
+    const names=['NamespaceOne','NamespaceTwo'];
+    for(const name of names){
+      const item=catalog.copies.find(c=>c.name===name);
+      assert(item,`${name} is selectable`);
+      await page.goto(`${origin}/simulator/?namespaceDesign=${item.id}#namespace`,{waitUntil:'domcontentloaded'});
+      await expect(page.locator('#namespaceTable')).toContainText(name,{timeout:30000});
+      await expect(page.locator('#namespaceTable')).toContainText('not live RAM');
+      assert.equal(await page.locator('#namespaceDesignProfile').inputValue(),'copy:'+item.id);
+      if(name==='NamespaceOne'){
+        await expect(page.locator('#ns-row-5')).toContainText('test.Installed');
+        await expect(page.locator('#ns-row-5')).toContainText('0x0000E000');
+        await expect(page.locator('#ns-row-5')).toContainText('Absent in original image');
+      }else{
+        await expect(page.locator('#ns-row-1')).toContainText('0x00010040');
+        assert.equal(await page.locator('#ns-row-5').count(),0);
+      }
+      // Selecting the named inspection never creates editing/binding controls.
+      assert.equal(await page.locator('#namespaceTable button').filter({hasText:/Bind|Save|Add|Edit|Prepare|Load/}).count(),0);
+      await page.goto(`${origin}/development-image/?namespace=${item.id}`,{waitUntil:'domcontentloaded'});
+      const image=page.frameLocator('iframe[src*="/development-image/"]');
+      await expect(image.locator('body')).toContainText(name,{timeout:20000});
+      await expect(image.locator('body')).toContainText('Read-only diagnostic inspection');
+      await expect(image.locator('body')).not.toContainText('The linked Namespace is unavailable');
+      console.log(`PASS ${name}: Namespace table, original addresses, shared picker, image viewer`);
+    }
+    assert(!blocked.some(path=>/\/hardware\/|\/prepare|\/bind/.test(path)),JSON.stringify(blocked));
+    console.log('PASS no hardware, preparation or binding writes requested');
+  }finally{await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});

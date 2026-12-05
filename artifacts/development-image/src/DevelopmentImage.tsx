@@ -115,17 +115,18 @@ export default function DevelopmentImage({onSwitch}: {onSwitch?: (selectionKey: 
   // placements or calculate allocation order in the browser.
   const locatedEntries = slots.map(row => ({
     row,
-    start: wordValue(row.location),
+    start: wordValue(row.location) === undefined ? undefined :
+      wordValue(row.location)! - (view === "built" ? 0 : Number(input?.metadata?.namespaceBaseByte ?? 0) / 4),
     words: row.allocationWords ?? undefined,
   })).filter((item): item is typeof item & { start: number } =>
-    item.row.kind !== "mmio" && item.start !== undefined && item.start >= 0 &&
+    item.row.kind !== "mmio" && item.row.kind !== "memory-range" && item.start !== undefined && item.start >= 0 &&
     typeof item.words === "number" && item.words > 0 && item.start + item.words <= glassCapacity
   );
   const colorForSlot = (slot: number) => {
     const index = locatedEntries.findIndex(item => item.row.slot === slot);
     return index < 0 ? undefined : colors[index % colors.length];
   };
-  const missingResidents = slots.filter(row => row.kind !== "mmio" &&
+  const missingResidents = slots.filter(row => row.kind !== "mmio" && row.kind !== "memory-range" && row.kind !== "namespace-reference" &&
     (row.policy ?? row.load_policy) !== "Lazy" &&
     !locatedEntries.some(item => item.row.slot === row.slot));
 

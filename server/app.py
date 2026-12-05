@@ -5470,6 +5470,13 @@ def namespace_design_v1():
         return jsonify(ok=False, error="Unknown Namespace design profile"), 400
     try:
         from server.namespace_design_copies import resolve_store
+        from server.named_diagnostic_namespaces import contains, editor_view
+        identifier = request.args.get("design", "")
+        if contains(identifier):
+            if request.method != "GET":
+                return jsonify(ok=False, error="Diagnostic Namespace inspection is read-only. No bytes were changed.",
+                               dataChanged=False), 409
+            return jsonify(editor_view(identifier))
         store = resolve_store(profile, request.args.get("design", ""), LUMPS_DIR, NS_STATE_PATH)
         if request.method == "PUT":
             if not _is_ide_design_request():
@@ -5496,7 +5503,7 @@ def namespace_design_v1():
 
 @app.route("/api/namespace/design-copies", methods=["GET", "POST"])
 def namespace_design_copies():
-    from server.namespace_design_copies import catalog, duplicate
+    from server.namespace_design_copies import viewer_catalog as catalog, duplicate
     try:
         if request.method == "POST":
             if not _is_ide_design_request():

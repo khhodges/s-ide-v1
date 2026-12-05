@@ -136,10 +136,18 @@ def inventory(backend):
             warnings.append(f"Retained revision {path.parent.name[:12]}: {error}")
     # The shared catalog includes the named saved designs, not current drafts.
     entries = catalog(records, backend._BUILD_SNAPSHOTS_DIR, backend.NS_STATE_PATH)
+    from server.named_diagnostic_namespaces import catalog as diagnostic_catalog
+    entries.extend(dict(id=item["id"], name=item["name"],
+                        selection_key="namespace:copy:" + item["id"],
+                        preparation="Exact diagnostic inspection")
+                   for item in diagnostic_catalog())
     return entries, {r["revision_id"]: r for r in records}, warnings
 
 
 def inspect(backend, identifier):
+    from server.named_diagnostic_namespaces import contains, inspect as inspect_diagnostic
+    if contains(identifier):
+        return inspect_diagnostic(identifier)
     from server.testing_dna_evidence import NS_ID
     if identifier == NS_ID:
         return inspect_frozen(backend, identifier)
@@ -251,6 +259,11 @@ def register(app, backend):
     @app.get("/api/development-image/open")
     def development_image_open():
         try:
+            from server.named_diagnostic_namespaces import contains
+            diagnostic_id = request.args.get("design", "")
+            if contains(diagnostic_id):
+                return redirect("/development-image/?namespace=" + diagnostic_id +
+                                "&selection=namespace:copy:" + diagnostic_id)
             with backend._namespace_commit_guard():
                 profile = request.args.get("profile", "")
                 identifier = request.args.get("design", "")
@@ -312,7 +325,9 @@ def register(app, backend):
         try:
             with backend._namespace_commit_guard():
                 result = inspect(backend, request.args.get("id", ""))
-                if request.args.get("planning") == "latest":
+                if result.get("inspectionOnly") and request.args.get("planning") == "latest":
+                    result.update(planning=True, planningNote="Exact original diagnostic layout; no newer artifacts substituted.")
+                elif request.args.get("planning") == "latest":
                     from server.development_memory_plan import resolve_inspection
                     result = resolve_inspection(backend, result)
                 elif request.args.get("planning") == "layout":
