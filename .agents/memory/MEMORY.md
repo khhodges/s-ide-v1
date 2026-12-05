@@ -177,3 +177,4 @@
 - [Dual-Namespace receiver qualification](dual-namespace-receiver-qualification.md) — reciprocal SWITCH does not prove per-Namespace Lazy receive authority; qualify the actual protected request.
 - [Genesis upload observation](genesis-upload-observation.md) — long uploads can outlast heartbeat freshness; reconcile the same command without confusing liveness with identity.
 - [Genesis IDE restart](genesis-ide-restart-boundary.md) — exact retained-image reload, READY then START; never legacy debugger fallback or implicit catalog substitution.
+- [Genesis stream startup](genesis-stream-startup.md) — a fresh serial handle can join active native traffic mid-frame; capture first, never infer an FPGA fault from initial decoder rejection.
