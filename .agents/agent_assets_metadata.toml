@@ -3244,3 +3244,17 @@ mtime_ms = 1796477718961
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/4081f84c-43ae-499b-89e7-e3ee0bb87c93/f088b76b-e5d1-461c-8cbf-902369eb5507"
 storage_version_token = "1796477781245362"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "TaHvfInbczz4fvimjDjDw"
+uri = "file://generated-artifacts/free-running-lazy-call-20261205/bounded-trial-result.json"
+type = "unspecified"
+title = "Physical Lazy trial — completion unconfirmed"
+description = "Native request, waiting-worker progress and matching RAM-verified delivery were observed. Release and resumed-CALL completion were not observed within the bounded trial."
+logical_id = "f8bcc15f-7663-4dd1-adf1-f665c9a6c8c9"
+content_hash = "sha256:b68c3fc4ec206786ad7f50bc2f9948837c526945602de0667f3b89bfcc8fbc28"
+size = 1444
+mtime_ms = 1796482486021
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/f8bcc15f-7663-4dd1-adf1-f665c9a6c8c9/654e2501-47c9-4c42-ae1e-e39502437190"
+storage_version_token = "1796482524059231"
+content_type = "application/octet-stream"

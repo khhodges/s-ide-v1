@@ -65,9 +65,23 @@ can legally trigger an unavailable CALL are not interchangeable preconditions.
 
 **Why:** Reusing the empty destination of a successful direct-delivery test
 caused a structural fault before the unavailable-CALL handoff was reached.
-Correcting the disposable software fixture allowed the native request/wait/
+Correcting the disposable software fixture allowed the offline native request/wait/
 worker/resume check to pass without changing RTL.
 
 **How to apply:** Establish startup admission and valid nonresident object
 representation before interpreting an offline failure as an installed-hardware
 limitation. Keep model evidence separate from the later physical test.
+
+Demand-loading acceptance must separately observe transport receipt, native
+publication/custody release, and the original suspended CALL completing.
+
+**Why:** A physical free-running trial emitted the missing-CALL request and
+worker progress and received a matching RAM-verified acknowledgement, but the
+bounded observer did not obtain release or resumed-CALL records. The same
+software had passed the preloaded native model. Neither model success nor
+transport acknowledgement closed the physical completion boundary.
+
+**How to apply:** Preserve exact image/session/epoch evidence and report missing
+completion as unqualified, not successful. Missing UART records alone do not
+establish whether the cause is native execution or output delivery. Investigate
+that distinction without automatic retries, resets or FPGA changes.
