@@ -30,14 +30,23 @@ if(!origin.startsWith('https://') || !origin.includes('.replit.dev'))
       await page.goto(`${origin}/simulator/?namespaceDesign=${item.id}#namespace`,{waitUntil:'domcontentloaded'});
       await expect(page.locator('#namespaceTable')).toContainText(name,{timeout:30000});
       await expect(page.locator('#namespaceTable')).toContainText('not live RAM');
+      assert.deepEqual(await page.locator('#namespaceTable .ns-table thead th').allTextContents(),
+        ['Idx','v#','Label','W0: Location','W1: Type','W1: F','W1: G','W1: Limit',
+          'W1: Seq','W2: Integrity32','Source']);
+      for(const row of await page.locator('#namespaceTable .ns-table tbody tr').all())
+        assert.equal(await row.locator('td').count(),11);
       assert.equal(await page.locator('#namespaceDesignProfile').inputValue(),'copy:'+item.id);
       if(name==='NamespaceOne'){
         await expect(page.locator('#ns-row-5')).toContainText('test.Installed');
-        await expect(page.locator('#ns-row-5')).toContainText('0x0000E000');
+        await expect(page.locator('#ns-row-5')).toContainText('0x00003800');
+        await expect(page.locator('#ns-row-5 [data-testid="ns-load-policy"]')).toHaveText('Lazy-load · 256 bytes');
         await expect(page.locator('#ns-row-5')).toContainText('Absent in original image');
+        await expect(page.getByTestId('ns-lazy-summary')).toContainText('test.Installed · 256 bytes · byte address 0x0000E000');
+        await expect(page.getByTestId('ns-lazy-summary')).toContainText('Live installation is not confirmed');
       }else{
-        await expect(page.locator('#ns-row-1')).toContainText('0x00010040');
+        await expect(page.locator('#ns-row-1')).toContainText('0x00004010');
         assert.equal(await page.locator('#ns-row-5').count(),0);
+        await expect(page.getByTestId('ns-lazy-summary')).toHaveText('No Lazy-load LUMPs assigned in this Namespace.');
       }
       // Selecting the named inspection never creates editing/binding controls.
       assert.equal(await page.locator('#namespaceTable button').filter({hasText:/Bind|Save|Add|Edit|Prepare|Load/}).count(),0);

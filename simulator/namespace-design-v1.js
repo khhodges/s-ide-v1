@@ -381,17 +381,34 @@
         if (state.inspection) {
             const view=state.inspection;
             const address=value=>value==null?'Not allocated':hex(value);
+            const lazy=view.rows.filter(row=>row.kind==='lump' && row.policy==='Lazy');
             host.innerHTML=`<h3>${esc(view.name)}</h3>
                 <p role="status">Read-only diagnostic Namespace · original image, not live RAM.</p>
                 <p>${view.name==='NamespaceOne'?'Active diagnostic region':'Inactive peer region'} ·
                 Namespace base ${address(view.metadata.namespaceBaseByte)} · 64 KiB</p>
-                <table class="ns-table"><thead><tr><th>Slot</th><th>Name</th><th>Kind</th>
-                <th>Byte address</th><th>Descriptor span</th><th>Original-image state</th></tr></thead><tbody>
-                ${view.rows.map(row=>`<tr id="ns-row-${row.slot}"><td>${row.slot}</td>
-                <td><button class="ns-source-link" type="button" style="background:none;border:0;padding:3px 0;color:#f0ca57;font:inherit;text-decoration:underline;cursor:pointer" onclick="NamespaceDesignV1.source(${row.slot})"
-                    title="${row.kind==='lump'?'Open exact diagnostic code in editor':'Inspect exact object definition'}">${esc(row.name)}</button></td><td>${esc(row.kind)}</td>
-                <td>${address(row.byteAddress)}</td><td>${row.sizeBytes==null?'—':row.sizeBytes+' bytes'}</td>
-                <td>${esc(row.residency)}</td></tr>`).join('')}</tbody></table>
+                <p role="status" data-testid="ns-lazy-summary">${lazy.length ? `Lazy-load LUMPs: ${lazy.map(row=>`${esc(row.name)} · ${row.sizeBytes} bytes · byte address ${address(row.byteAddress)}`).join('; ')}. Reviewed payload available; absent in original image. Live installation is not confirmed by this snapshot.` : 'No Lazy-load LUMPs assigned in this Namespace.'}</p>
+                <div style="overflow-x:auto"><table class="ns-table"><thead><tr>
+                <th>Idx</th><th class="ns-saved-version-col">v#</th><th class="ns-label-col">Label</th>
+                <th>W0: Location</th><th>W1: Type</th><th>W1: F</th><th>W1: G</th><th>W1: Limit</th>
+                <th>W1: Seq</th><th>W2: Integrity32</th><th>Source</th></tr></thead><tbody>
+                ${view.rows.map(row=>{
+                    const symbolic=row.kind==='namespace-reference';
+                    const authority=row.rawWords[1] >>> 0;
+                    return `<tr id="ns-row-${row.slot}" class="ns-row" data-ns-slot="${row.slot}" data-load-policy="${esc(row.policy)}"${row.policy==='Lazy'?' style="color:#f0a040;background:rgba(240,160,64,0.06)"':''}>
+                    <td class="ns-idx-cell">${row.slot}${row.boot?' <span class="boot-entry-active" title="Boot entry in the original image">boot</span>':''}</td>
+                    <td class="ns-saved-version-cell ns-saved-version-unavailable" title="No saved revision number in this diagnostic snapshot">NA</td>
+                    <td class="ns-label ns-label-clickable"><button class="ns-source-link" type="button" style="background:none;border:0;padding:3px 0;color:#f0ca57;font:inherit;text-decoration:underline;cursor:pointer" onclick="NamespaceDesignV1.source(${row.slot})"
+                        title="${row.kind==='lump'?'Open exact diagnostic code in editor':'Inspect exact object definition'}">${esc(row.name)}</button></td>
+                    <td title="Exact original descriptor location; word address for RAM, device address for MMIO. Byte address: ${address(row.byteAddress)}">${symbolic?'Not allocated':hex(row.location)}</td>
+                    <td title="Namespace descriptors do not record a GT type. Object kind: ${esc(row.kind)}">—</td>
+                    <td class="ns-flag">${symbolic?'—':authority>>>31}</td>
+                    <td class="ns-flag">${symbolic?'—':(authority>>>30)&1}</td>
+                    <td title="Descriptor span: ${row.sizeBytes==null?'not allocated':row.sizeBytes+' bytes'}">${row.limit==null?'—':'0x'+row.limit.toString(16).toUpperCase().padStart(5,'0')}</td>
+                    <td>${symbolic?'—':row.sequence}</td>
+                    <td>${symbolic?'—':hex(row.rawWords[2])}</td>
+                    <td class="ns-entry-actions"><span class="ns-fixed-policy" data-testid="ns-load-policy" style="color:${row.policy==='Lazy'?'#f0a040':'#4ec9b0'}">${esc(row.policy==='Lazy'?'Lazy-load':row.policy)}${row.kind==='lump'?` · ${row.sizeBytes} bytes`:''}</span>
+                    <small style="display:block;white-space:normal;max-width:24rem;color:#aaa">${esc(row.residency)}</small></td></tr>`;
+                }).join('')}</tbody></table></div>
                 ${view.warnings.map(w=>`<p>${esc(w)}</p>`).join('')}
                 <details><summary>Exact image identity and Namespace header</summary>
                 <p>Image SHA-256: <code>${esc(view.imageSha256)}</code></p>

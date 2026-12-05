@@ -140,8 +140,12 @@ image inspection from later Lazy-installed state and live RAM readback.
 Named diagnostic Namespace rows must retain normal slot navigation: LUMP labels
 open the exact selected code in the Editor; other labels inspect their object
 definitions. Read-only Namespace inspection is not permission to omit links.
+Use the same column format as other Namespace tables, and visibly identify
+Lazy-load LUMPs with their sizes and locations rather than hiding their policy
+inside original-image prose.
 **Why:** The owner immediately reported the plain-text diagnostic rows as broken
 because clicking test.DualBoot did not open its code.
+The owner also explicitly requested the standard table format and Lazy LUMPs.
 **How to apply:** Use the shared draft-preserving editor navigation and retain
 original bytes plus separately verified source. Never substitute a current
 same-name library LUMP or mislabel external source as embedded.
