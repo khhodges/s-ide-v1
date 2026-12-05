@@ -133,6 +133,7 @@ const context = {
     CapabilityTokens: {
         hierarchyConfigurationError: require('./capability_tokens').hierarchyConfigurationError,
         checkLeafOwnership: require('./capability_tokens').checkLeafOwnership,
+        checkCapabilityReference: require('./capability_tokens').checkCapabilityReference,
         isContextualSelf(cap) {
             return !!cap && (cap.name === 'SELF' || cap.name === '__SELF__');
         },

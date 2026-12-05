@@ -162,7 +162,7 @@ def configuration():
     return with_release_definitions(config)
 
 
-def validate(capabilities, config=None):
+def validate(capabilities, config=None, *, references=False):
     """Use shared whole-configuration validation for leaf authoring.
 
     SELF/NULL and empty declarations do not claim IDE-owned leaves and retain
@@ -178,13 +178,14 @@ const p = require(process.argv[1]);
 let input = '';
 process.stdin.on('data', c => input += c);
 process.stdin.on('end', () => {
-  const {caps, config} = JSON.parse(input);
-  process.stdout.write(JSON.stringify(caps.map(c => p.checkLeafOwnership(c, config))));
+  const {caps, config, references} = JSON.parse(input);
+  const check = references ? p.checkCapabilityReference : p.checkLeafOwnership;
+  process.stdout.write(JSON.stringify(caps.map(c => check(c, config))));
 });
 """
     result = subprocess.run(
         ["node", "-e", script, _TOKENS],
-        input=json.dumps({"caps": capabilities, "config": config}),
+        input=json.dumps({"caps": capabilities, "config": config, "references": references}),
         capture_output=True, text=True, timeout=10, check=True,
     )
     decisions = json.loads(result.stdout)
@@ -192,3 +193,12 @@ process.stdin.on('end', () => {
     if errors:
         raise ValueError("; ".join(errors))
     return decisions
+
+
+def validate_references(capabilities, config=None):
+    """Validate C-list names and requested rights without claiming ownership.
+
+    Keep definition authoring on validate(); importing a foreign reference
+    neither changes that definition nor establishes runtime authority.
+    """
+    return validate(capabilities, config, references=True)

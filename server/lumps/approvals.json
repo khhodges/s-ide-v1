@@ -9603,6 +9603,105 @@
         "signature": "bc9f35c2b28090ee71ce151112475e7f6e19bd1f4def8f48263d84e2029e1899"
       },
       "identity_hash": "07c7e3dfeb54dcdeb56978496c4b81ba6ccc256f8fb698642f2bbe4378d4371f"
+    },
+    "3928aee926a48cb7d9b9b4b8275fe11864db9a733be960564c7b8bc9bb385095": {
+      "binary_hash": "3928aee926a48cb7d9b9b4b8275fe11864db9a733be960564c7b8bc9bb385095",
+      "dot_name": "test.Requester",
+      "issue_n": 1,
+      "abstraction": "test.Requester",
+      "filename": "test.Requester.1.6c0c2562.lump",
+      "compiled_at": 1796507045.3315346,
+      "portable_binding": {
+        "calls": [],
+        "dependencies": [
+          {
+            "name": "SELF",
+            "relocation_row": 0,
+            "rights": [
+              "E"
+            ],
+            "symbolic_self": true
+          },
+          {
+            "name": "test.Installed",
+            "relocation_row": 1,
+            "rights": [
+              "E"
+            ],
+            "symbolic_self": false
+          },
+          {
+            "name": "test.SystemThread",
+            "relocation_row": 2,
+            "rights": [],
+            "symbolic_self": false
+          },
+          {
+            "name": "test.Progress",
+            "relocation_row": 3,
+            "rights": [
+              "R",
+              "W"
+            ],
+            "symbolic_self": false
+          },
+          {
+            "name": "test.Setup",
+            "relocation_row": 4,
+            "rights": [
+              "R",
+              "W"
+            ],
+            "symbolic_self": false
+          }
+        ],
+        "owner": "test.Requester",
+        "schema": "church.symbolic-lump-binding/v1"
+      },
+      "trust_origin": "trusted-home-ide",
+      "compiler_identity": "Trusted Home IDE compiler",
+      "compiler_version": "server-compile-v1",
+      "compiler_record": {
+        "binary_hash": "3928aee926a48cb7d9b9b4b8275fe11864db9a733be960564c7b8bc9bb385095",
+        "source_hash": "739df75dc763457f24b5c21207892a58687b863ec263438e181a884f3e40f846",
+        "language": "javascript",
+        "compiler_identity": "Trusted Home IDE compiler",
+        "compiler_version": "server-compile-v1",
+        "compact_compile_context": {
+          "compiler_sha256": "edd2e2417e8d71984c341fbb7606ed369a0af40a351f057affa683b5000ad608",
+          "inputs": {
+            "language": "auto",
+            "_resolved_call_api_authorities": {},
+            "_ide_hierarchy": {
+              "node": "ide",
+              "aliases": {
+                "Thread.2": "ide.Thread2",
+                "Thread.3": "ide.Thread3",
+                "ide.Thread.2": "ide.Thread2",
+                "ide.Thread.3": "ide.Thread3",
+                "Boot.Thread": "ide.BootThread"
+              },
+              "definitions": {
+                "Boot.Services": []
+              }
+            }
+          },
+          "source_language": "javascript"
+        },
+        "hardfault_sites": [
+          {
+            "offset": 192,
+            "reason": "EXPLICIT_FAULT",
+            "explanation": "requester result mismatch",
+            "method": "Run",
+            "sourceLine": 232
+          }
+        ],
+        "signing_scheme": "church-compiler-hmac-sha256/v2",
+        "signing_key_id": "compiler-signing-secret/v1",
+        "signature": "a00507cb5f8511e963a82e99ba4d2abf3df19161858c5823dc76d76f41ca98ce"
+      },
+      "identity_hash": "280c3265ffac2518aceff482c36eb10228df0faa34b185552fd72b0e14528026"
     }
   }
 }

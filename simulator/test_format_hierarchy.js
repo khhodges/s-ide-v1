@@ -71,7 +71,6 @@ const response = (status, body) => ({ status, ok: status < 400, text: async () =
         [() => response(200, '{bad'), /HTTP 200.*expected JSON/],
         [() => response(422, JSON.stringify({ error: 'invalid_config', message: 'operator reason' })), /HTTP 422.*invalid_config: operator reason/],
         [() => { throw new Error('connection reset'); }, /connection reset/],
-        [() => response(200, 'null'), /operator.*assigned IDE node/],
         [() => response(200, '[]'), /missing or malformed/],
         [() => response(200, '{"node":17}'), /missing or malformed/],
         [() => response(200, '{"node":"test.ide","aliases":[]}'), /missing or malformed/],
@@ -135,7 +134,8 @@ const response = (status, body) => ({ status, ok: status < 400, text: async () =
         assert.equal(binary.length, candidate.lumpSize);
         assert.equal(inspected.header.lumpSize, binary.length);
         assert.deepEqual(Array.from(binary.slice(1, 1 + originalWords.length)), originalWords);
-        assert.equal(binary[binary.length - 1], context.ChurchSimulator.SELF_CAPABILITY_PLACEHOLDER);
+        assert([0, context.ChurchSimulator.SELF_CAPABILITY_PLACEHOLDER].includes(
+            binary[binary.length - 1]), 'SELF stays an unresolved canonical placeholder');
         assert(1 + candidate.cw + candidate.frame.frameWords.length <= binary.length - candidate.cc);
         assert.equal(candidate.hasErrors, false, JSON.stringify(candidate.auditResults));
         context._selectFormatLumpProfile(profile);

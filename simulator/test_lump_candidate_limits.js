@@ -53,7 +53,7 @@ async function check(path, cw, cc, fw, valid) {
         },
         CapabilityTokens: {
             hierarchyConfigurationError: () => null,
-            checkLeafOwnership: () => ({}),
+            checkCapabilityReference: () => ({}),
             materialize: (_caps, candidate) => {
                 binary = candidate;
                 throw new Error('test stop after valid allocation');

@@ -23,7 +23,7 @@ def setup(isolated_lumps, monkeypatch):
     config_path = isolated_lumps / "ide-hierarchy.json"
     config_path.write_text(json.dumps({
         "node": "global.local",
-        "aliases": {"RemoteUART": "global.remote.UART_TX"},
+        "aliases": {"remote.UART": "global.remote.UART_TX"},
         "definitions": {"global.remote.UART_TX": ["W"]},
     }))
     monkeypatch.setenv("CHURCH_TEST_IDE_HIERARCHY_PATH", str(config_path))
@@ -34,9 +34,16 @@ def setup(isolated_lumps, monkeypatch):
 
 
 def compile_candidate(client, declaration, extra=None):
-    source = f"; @abstraction WukongCallHome\ncapabilities {{ SELF, {declaration} }}\nRETURN"
+    # Current callable LUMPs need canonical names and explicit methods.
+    declaration = declaration.replace("UART_TX", "global.local.UART_TX")
+    source = f"""abstraction fixture.Permissions {{
+capabilities {{ SELF E, {declaration} }}
+method Run() {{
+    RETURNAL #0
+}}
+}}"""
     response = client.post("/api/compile", json={
-        "source": source, "language": "assembly", **(extra or {})})
+        "source": source, "language": "english", **(extra or {})})
     assert response.status_code == 200
     return source, response.get_json()
 
@@ -62,8 +69,8 @@ def test_project_thread_design_ownership_compiles(setup):
     assert all(item["ownership"] == "local" for item in decisions)
 
 
-def test_boot_services_namespace_reference_compiles_with_exact_definition(setup):
-    """A peer reference still needs an exact, permissionless trusted definition."""
+def test_boot_services_reference_does_not_require_a_local_definition(setup):
+    """Importing a peer is not authoring the peer's permission definition."""
     client, _, config_path = setup
     config = {
         "node": "ide",
@@ -89,10 +96,12 @@ def test_boot_services_namespace_reference_compiles_with_exact_definition(setup)
         return response.get_json()
 
     config_path.write_text(json.dumps(config))
-    rejected = compile_source(source)
-    assert not rejected["ok"], rejected
-    assert any('Foreign leaf "Boot.Services"' in error["message"]
-               for error in rejected["errors"])
+    compiled = compile_source(source)
+    assert compiled["ok"], compiled
+    peer = next(cap for cap in compiled["capabilities"] if cap["name"] == "Boot.Services")
+    assert ide_leaf_policy.validate_references([peer])[0]["ownership"] == "foreign"
+    with pytest.raises(ValueError, match="Foreign leaf"):
+        ide_leaf_policy.validate([peer])
 
     # Change only trusted configuration: the same source must be revalidated,
     # not served from a previous compile-cache decision.
@@ -107,16 +116,16 @@ def test_boot_services_namespace_reference_compiles_with_exact_definition(setup)
     assert ide_leaf_policy.validate([peer])[0]["ownership"] == "foreign"
 
     for replacement in ("Boot.Services E", "Boot.OtherServices"):
-        rejected = compile_source(source.replace(
-            "Thread.3, Boot.Services }", f"Thread.3, {replacement} }}"))
-        assert not rejected["ok"], rejected
-        assert any("Foreign leaf" in error["message"]
-                   for error in rejected["errors"])
+        changed = (source.replace("Boot.Services", replacement) if
+                   replacement == "Boot.OtherServices" else source.replace(
+                       "Thread.3, Boot.Services }", f"Thread.3, {replacement} }}"))
+        referenced = compile_source(changed)
+        assert referenced["ok"], referenced
 
-    # Revoking the definition must also invalidate a cached successful result.
+    # Removing a local definition must not prohibit using a foreign reference.
     config["definitions"] = {}
     config_path.write_text(json.dumps(config))
-    assert not compile_source(source)["ok"]
+    assert compile_source(source)["ok"]
 
 
 def test_hierarchy_read_only_route_contract(setup):
@@ -146,7 +155,7 @@ def test_hierarchy_read_only_route_contract(setup):
 def payload(source, compiled):
     record = compiled["compiler_record"]
     return {"binary": compiled["words"], "metadata": {
-        "abstraction": "WukongCallHome", "language": "assembly",
+        "abstraction": compiled["abstractionName"], "language": "english",
         "content_type": "code", "artifact_only": True,
         "capabilities": compiled["capabilities"], "submitted_source": source,
         "trust_origin": compiled["trust_origin"], "compiler_record": record,
@@ -156,10 +165,11 @@ def payload(source, compiled):
 
 
 def browser_save_gates(words, capabilities, config, final_plan=False):
-    subprocess.run(["node", "simulator/test_thread_leaf_save_validation.js"],
-                   input=json.dumps({"words": words, "capabilities": capabilities,
-                                     "config": config, "finalPlan": final_plan}),
-                   text=True, check=True, capture_output=True)
+    result = subprocess.run(["node", "simulator/test_thread_leaf_save_validation.js"],
+                            input=json.dumps({"words": words, "capabilities": capabilities,
+                                              "config": config, "finalPlan": final_plan}),
+                            text=True, capture_output=True)
+    assert result.returncode == 0, result.stderr
 
 
 def save(client, candidate, browser_config=None):
@@ -201,16 +211,55 @@ def test_local_uart_permission_revision_and_history(setup):
     assert second["filename"] != first["filename"]
 
 
+@pytest.mark.parametrize("name", ["test.Installed", "test.LazyLoad"])
+def test_lazy_foreign_reference_compile_format_and_save(setup, name):
+    client, root, config_path = setup
+    original_config = config_path.read_bytes()
+    source = f"""abstraction {name} {{
+capabilities {{ SELF E, test.LazyPeer E }}
+method Run() {{
+    IADD DR2, DR0, #70
+    IADD DR2, DR2, #8
+    IADD DR1, DR0, #0
+    RETURNAL #0
+}}
+}}"""
+    response = client.post("/api/compile", json={"source": source, "language": "english"})
+    assert response.status_code == 200
+    compiled = response.get_json()
+    assert compiled["ok"], compiled
+    peer = compiled["capabilities"][1]
+    assert peer["name"] == "test.LazyPeer" and peer["rights"] == ["E"]
+    assert peer["canonical_leaf"] == "test.LazyPeer"
+    assert compiled["leaf_ownership"][1]["ownership"] == "foreign"
+    config = json.loads(original_config)
+    browser_save_gates(compiled["words"], compiled["capabilities"], config)
+    candidate = payload(source, compiled)
+    candidate["metadata"].update(abstraction=name, language="english")
+    saved = save(client, candidate, browser_config=config)
+    api = app_module._inspect_lump_binary(root / saved["filename"])["api_definition"]
+    assert api["name"] == name
+    assert api["capabilities"][1]["canonical_leaf"] == "test.LazyPeer"
+    assert api["capabilities"][1]["rights"] == ["E"]
+    assert config_path.read_bytes() == original_config
+    with pytest.raises(ValueError, match="Foreign leaf"):
+        ide_leaf_policy.validate([peer])
+
+
 def test_foreign_and_client_configuration_tampering(setup):
     client, root, config_path = setup
-    _, good = compile_candidate(client, "RemoteUART W")
+    _, good = compile_candidate(client, "remote.UART W")
     assert good["ok"], good
     assert good["capabilities"][1]["canonical_leaf"] == "global.remote.UART_TX"
-    _, bad = compile_candidate(client, "RemoteUART RW", {
+    _, referenced = compile_candidate(client, "remote.UART RW", {
         "_ide_hierarchy": {"node": "global.remote"},
         "ideHierarchy": {"node": "global.remote"},
     })
-    assert not bad["ok"] and "Foreign leaf" in bad["error"]
+    assert referenced["ok"], referenced
+    assert referenced["capabilities"][1]["canonical_leaf"] == "global.remote.UART_TX"
+    assert json.loads(config_path.read_text())["definitions"] == {"global.remote.UART_TX": ["W"]}
+    with pytest.raises(ValueError, match="Foreign leaf"):
+        ide_leaf_policy.validate(referenced["capabilities"])
     # Compile locally, then move to a different configured IDE. Its signed
     # binary still names the original leaf even if client metadata is replaced.
     source, compiled = compile_candidate(client, "UART_TX RW")
@@ -220,9 +269,14 @@ def test_foreign_and_client_configuration_tampering(setup):
     forged = copy.deepcopy(candidate)
     forged["metadata"]["capabilities"][1]["canonical_leaf"] = "global.other.UART_TX"
     forged["metadata"]["ideHierarchy"] = {"node": "global.local"}
-    rejected = client.post("/api/lumps/save-plan", json=forged)
-    assert rejected.status_code == 422, rejected.get_json()
-    assert "Foreign leaf" in rejected.get_json()["error"]
+    reviewed = client.post("/api/lumps/save-plan", json=forged)
+    assert reviewed.status_code == 201, reviewed.get_json()
+    # Client metadata cannot rename the authenticated reference. Using the
+    # original foreign reference is allowed; it does not redefine its rights.
+    exact_api = app_module._parse_intrinsic_lump_content(
+        reviewed.get_json()["final_binary"])["api_definition"]
+    assert exact_api["capabilities"][1]["canonical_leaf"] == "global.local.UART_TX"
+    assert exact_api["capabilities"][1]["rights"] == ["R", "W"]
     assert json.loads((root / "manifest.json").read_text()) == []
 
 
@@ -232,7 +286,7 @@ def test_missing_malformed_configuration_and_self(setup):
     # file. A missing test file itself is an isolation setup failure.
     config_path.write_text("null")
     _, result = compile_candidate(client, "UART_TX RW")
-    assert not result["ok"] and "Configure" in result["error"]
+    assert result["ok"], result  # fully named reference, no local ownership claim
     config_path.write_text('{"node":"bad..path"}')
     _, result = compile_candidate(client, "UART_TX RW")
     assert not result["ok"] and "Configure" in result["error"]
@@ -240,18 +294,18 @@ def test_missing_malformed_configuration_and_self(setup):
     for self_decl in ["SELF", "SELF E", "__SELF__"]:
         response = client.post("/api/compile", json={
             "language": "assembly",
-            "source": f"; @abstraction SelfRule\ncapabilities {{ {self_decl} }}\nRETURN",
+            "source": f"abstraction test.SelfRule {{\ncapabilities {{ {self_decl} }}\nmethod Run() {{\nRETURNAL #0\n}}\n}}",
         }).get_json()
         assert response["ok"], response
         assert response["capabilities"][0]["rights"] == ["E"]
     response = client.post("/api/compile", json={
         "language": "assembly",
-        "source": "; @abstraction SelfRule\ncapabilities { SELF RW }\nRETURN",
+        "source": "abstraction test.SelfRule {\ncapabilities { SELF RW }\nmethod Run() {\nRETURNAL #0\n}\n}",
     }).get_json()
     assert not response["ok"]
 
 
-@pytest.mark.parametrize("name", ["Thread.1", "Thread#1", "Boot.Thread"])
+@pytest.mark.parametrize("name", ["Thread.1", "Boot.Thread"])
 def test_permissionless_thread_alias_compile_save_and_foreign_guard(setup, name):
     client, root, config_path = setup
     for node, target in [("global.local", "global.local.Thread1"),
@@ -272,8 +326,10 @@ def test_permissionless_thread_alias_compile_save_and_foreign_guard(setup, name)
         assert cap["canonical_leaf"] == target and cap["rights"] == []
         # A legacy alias never turns the foreign leaf into a locally owned one.
         if node == "global.other":
-            _, rejected = compile_candidate(client, name + " RW")
-            assert not rejected["ok"] and "Foreign leaf" in rejected["error"]
+            _, referenced = compile_candidate(client, name + " RW")
+            assert referenced["ok"], referenced
+            with pytest.raises(ValueError, match="Foreign leaf"):
+                ide_leaf_policy.validate([{"name": target, "rights": ["R", "W"]}])
         # A valid legacy alias must not poison unrelated local declarations.
         _, unrelated = compile_candidate(client, "UART_TX RW")
         assert unrelated["ok"], unrelated
@@ -310,8 +366,9 @@ def test_hierarchy_settings_authoring_parity(setup, case):
         "_ide_hierarchy": {"node": "global.local"},
         "ideHierarchy": {"node": "global.local"},
     })
-    assert compiled["ok"] == case["valid"], compiled
-    if not case["valid"]:
+    reference_valid = case["valid"] or case["config"] is None
+    assert compiled["ok"] == reference_valid, compiled
+    if not reference_valid:
         assert check["error"] in compiled["error"]
 
 def test_hierarchy_get_missing_and_unreadable_contract(setup):

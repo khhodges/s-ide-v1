@@ -19,6 +19,8 @@ const context = vm.createContext({
     _svBinary: input.words.slice(), _lumpsCache: [],
     lumpDecodeContentFrameApi: Frame.lumpDecodeContentFrameApi,
 });
+context.window = context;
+context.SymbolicLumpGuard = require('./symbolic-lump-guard');
 const preStart = source.indexOf('        var _preSaveHdr =');
 const preEnd = source.indexOf('        if (!_preSaveValidation.ok)', preStart);
 assert(preStart > 0 && preEnd > preStart);
@@ -31,7 +33,17 @@ function check(words) {
     assert(context._validateFinalLumpSaveBinary(words, input.capabilities, {}));
 }
 check(input.words); // compiler zero rows or authoritative final plan
-if (!input.finalPlan) {
+if (context.SymbolicLumpGuard.validate(input.words).symbolic) {
+    // Canonical foreign references must remain unresolved, not materialized
+    // into invented local authority by a formatter fixture.
+    const bad = input.words.slice();
+    const header = sim.parseLumpHeader(bad[0]);
+    const row = header.lumpSize - header.cc + 1;
+    assert.strictEqual(bad[row], 0);
+    bad[row] = 0x42000005;
+    assert.throws(() => context.SymbolicLumpGuard.validate(bad),
+        /row 1 contains a destination-local word/);
+} else if (!input.finalPlan) {
     const formatted = input.words.slice();
     const header = sim.parseLumpHeader(formatted[0]);
     const materialized = Tokens.materialize(input.capabilities, formatted,

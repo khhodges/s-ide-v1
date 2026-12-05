@@ -13921,9 +13921,9 @@ def save_lump():
                 "committed": False,
                 "safe_retry": True,
             }), 422
-    # Inspect exact binary declarations; client metadata cannot bypass ownership.
+    # Inspect exact binary references; declarations do not confer ownership.
     try:
-        from server.ide_leaf_policy import validate as _validate_leaf_ownership
+        from server.ide_leaf_policy import validate_references as _validate_leaf_ownership
         _leaf_api = (_parse_intrinsic_lump_content(_sl_words) or {}).get("api_definition") or {}
         _leaf_caps = _leaf_api.get("capabilities") or metadata.get("capabilities") or []
         _validate_leaf_ownership(_leaf_caps)
@@ -22746,7 +22746,7 @@ def _compile_development_source(body):
         try:
             from server.compile_reference_verification import verify_pinned_references, UnsupportedReferenceError
             _reference_api = (_parse_intrinsic_lump_content(_compile_words) or {}).get("api_definition") or {}
-            from server.ide_leaf_policy import validate as _validate_leaf_ownership
+            from server.ide_leaf_policy import validate_references as _validate_leaf_ownership
             result["leaf_ownership"] = _validate_leaf_ownership(
                 _reference_api.get("capabilities") or [])
             from server.symbolic_binding import embedded as _compile_symbolic_binding

@@ -117,7 +117,10 @@
 
     // Exact path components, not textual prefixes or imported short names.
     // Only the server-provisioned alias/definition table is ownership evidence.
-    function checkLeafOwnership(cap, config) {
+    // Definition authoring and C-list references are distinct operations.
+    // A reference requests rights; it neither owns nor rewrites a definition,
+    // and it does not establish a runtime grant.
+    function checkLeafOwnership(cap, config, referenceOnly = false) {
         const name = _nameOf(cap);
         if (name === 'NULL' || (cap && cap.null_row)) return { ownership: 'null', error: null };
         let rights;
@@ -128,11 +131,14 @@
                 (rights.length !== 1 || rights[0] !== 'E')
                 ? 'SELF permissions are compiler-owned E. Use bare SELF or SELF E.' : null };
         }
-        const configuration = validateHierarchyConfiguration(config);
-        if (!configuration.ok) return { ownership: 'unconfigured', error: configuration.error };
-        const aliases = config.aliases || {};
-        const definitions = config.definitions || {};
         const explicit = cap && typeof cap === 'object' && (cap.N || cap.identity_string || cap.canonical_leaf);
+        const configuration = validateHierarchyConfiguration(config);
+        const independentReference = referenceOnly && config == null &&
+            (explicit || name.includes('.'));
+        if (!configuration.ok && !independentReference)
+            return { ownership: 'unconfigured', error: configuration.error };
+        const aliases = config && config.aliases || {};
+        const definitions = config && config.definitions || {};
         const canonical = explicit ? String(explicit).replace(/#[1-9][0-9]*$/, '') :
             Object.prototype.hasOwnProperty.call(aliases, name) ? aliases[name] :
             name.includes('.') ? name : `${config.node}.${name}`;
@@ -146,7 +152,8 @@
         }
         const parts = canonical.split('.');
         const parent = parts.slice(0, -1).join('.');
-        if (parent === config.node) return { ownership: 'local', canonical, error: null };
+        if (config && parent === config.node) return { ownership: 'local', canonical, error: null };
+        if (referenceOnly) return { ownership: 'foreign', canonical, error: null };
         let defined;
         try {
             if (!Object.prototype.hasOwnProperty.call(definitions, canonical)) throw new Error('missing');
@@ -158,6 +165,10 @@
         return { ownership: 'foreign', canonical,
             error: rights.slice().sort().join('') === defined.slice().sort().join('') ? null :
                 `Foreign leaf "${canonical}" cannot redefine permissions (${defined.join('') || 'none'}). Change its definition on the owning IDE, not this IDE.` };
+    }
+
+    function checkCapabilityReference(cap, config) {
+        return checkLeafOwnership(cap, config, true);
     }
 
     function isContextualSelf(cap) {
@@ -247,10 +258,9 @@
             };
         }
 
-        // Token inspection of historical artifacts is not a definition change.
-        // Authoring callers supply the server's hierarchy explicitly.
+        // C-list references do not author the referenced object's definition.
         const ownership = Object.prototype.hasOwnProperty.call(context, 'ideHierarchy')
-            ? checkLeafOwnership(cap, context.ideHierarchy) : { error: null };
+            ? checkCapabilityReference(cap, context.ideHierarchy) : { error: null };
         if (ownership.error) {
             return { name, rights, grants, nsIndex: null,
                 source: ownership.ownership, error: ownership.error };
@@ -683,6 +693,7 @@
         normalizeRights,
         validateHierarchyConfiguration,
         checkLeafOwnership,
+        checkCapabilityReference,
         authoredRightsForName,
         rightsToPerms,
         isContextualSelf,

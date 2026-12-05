@@ -251,13 +251,13 @@ if (isMainThread) {
         }
     }
 
-    // Private server configuration is injected by /api/compile, not accepted
-    // from browser ownership claims. Persist resolved names in the binary.
+    // Private server configuration resolves aliases, not a foreign-object
+    // allowlist. C-list declarations are references, not definition changes.
     if (Object.prototype.hasOwnProperty.call(payload, '_ide_hierarchy')) {
         const policy = require(path.join(SIM_DIR, 'capability_tokens.js'));
         const locations = global.ChurchAssembler.objectSourceLocations(compileResult, source);
         for (const cap of compileResult.capabilities || []) {
-            const decision = policy.checkLeafOwnership(cap, payload._ide_hierarchy);
+            const decision = policy.checkCapabilityReference(cap, payload._ide_hierarchy);
             if (decision.error) {
                 compileResult.errors = [...(compileResult.errors || []),
                     { ...locations.capabilityLocation(cap), message: decision.error }];

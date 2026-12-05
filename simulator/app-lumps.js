@@ -10144,7 +10144,7 @@ window.showFormatLump = async function() {
     const hierarchyOperation = 'Format LUMP hierarchy lookup (/api/ide-hierarchy)';
     const hierarchyOptions = {
         dataChanged: false,
-        nextAction: 'Check the IDE connection and ask the operator to verify that the current Church Machine IDE server is running and provision server/ide-hierarchy.json from server/ide-hierarchy.example.json with the assigned node, exact aliases and trusted foreign definitions. Then retry Format LUMP.',
+        nextAction: 'Check the IDE connection and any configured node or aliases, then retry Format LUMP. Fully named foreign references do not require local ownership definitions.',
     };
     try {
         let response;
@@ -10154,13 +10154,16 @@ window.showFormatLump = async function() {
             throw new Error(_formatActionableNetworkError(hierarchyOperation, error, hierarchyOptions));
         }
         ideHierarchy = await _actionableJsonResponse(response, hierarchyOperation, hierarchyOptions);
-        const configurationError = CapabilityTokens.hierarchyConfigurationError(ideHierarchy);
+        // An absent local node does not prevent fully named foreign references.
+        // Still report malformed provisioned settings instead of hiding them.
+        const configurationError = ideHierarchy == null ? null :
+            CapabilityTokens.hierarchyConfigurationError(ideHierarchy);
         if (configurationError) throw new Error(
             _formatActionableHttpError(hierarchyOperation, response.status,
                 { error: configurationError }, hierarchyOptions));
         for (let i = 0; i < _caps.length; i++) {
             const cap = _caps[i];
-            const decision = CapabilityTokens.checkLeafOwnership(cap, ideHierarchy);
+            const decision = CapabilityTokens.checkCapabilityReference(cap, ideHierarchy);
             if (decision.error) throw new Error(
                 _formatActionableHttpError(hierarchyOperation, response.status,
                     { error: decision.error }, hierarchyOptions));

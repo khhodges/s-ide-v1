@@ -8320,5 +8320,78 @@
       "signing_key_id": "compiler-signing-secret/v1",
       "signature": "bc9f35c2b28090ee71ce151112475e7f6e19bd1f4def8f48263d84e2029e1899"
     }
+  },
+  {
+    "token": "8f04941f",
+    "abstraction": "test.Requester",
+    "filename": "test.Requester.1.6c0c2562.lump",
+    "lump_version": 1,
+    "compiled_at": 1796507045.3315346,
+    "operation_id": "811dfaaa-932f-4479-9bec-3ed3ff00a081",
+    "output_variants": {
+      "api": {
+        "sha256": "3928aee926a48cb7d9b9b4b8275fe11864db9a733be960564c7b8bc9bb385095",
+        "bytes": 2048,
+        "file_bytes": 499,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/7cea45e3385af93fcfcb879c1d579c2744f89fa67aa691ada500616e6d9c4219/api?compressed=1"
+      },
+      "compact": {
+        "sha256": "9d38dcbfa6672f7094d93aa07ce808bd249ab35204a4b74bd487326153bbf6d2",
+        "bytes": 8192,
+        "file_bytes": 1093,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/7cea45e3385af93fcfcb879c1d579c2744f89fa67aa691ada500616e6d9c4219/compact?compressed=1"
+      },
+      "full": {
+        "sha256": "21641f2dae2b17140f1329c7cc72d6e2647b3bf3916855ebaa2e93709842e3ed",
+        "bytes": 8192,
+        "file_bytes": 1094,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/7cea45e3385af93fcfcb879c1d579c2744f89fa67aa691ada500616e6d9c4219/full?compressed=1"
+      }
+    },
+    "variant_primary_hash": "3928aee926a48cb7d9b9b4b8275fe11864db9a733be960564c7b8bc9bb385095",
+    "variant_bundle_id": "7cea45e3385af93fcfcb879c1d579c2744f89fa67aa691ada500616e6d9c4219",
+    "variant_compiler_record": {
+      "binary_hash": "3928aee926a48cb7d9b9b4b8275fe11864db9a733be960564c7b8bc9bb385095",
+      "source_hash": "739df75dc763457f24b5c21207892a58687b863ec263438e181a884f3e40f846",
+      "language": "javascript",
+      "compiler_identity": "Trusted Home IDE compiler",
+      "compiler_version": "server-compile-v1",
+      "compact_compile_context": {
+        "compiler_sha256": "edd2e2417e8d71984c341fbb7606ed369a0af40a351f057affa683b5000ad608",
+        "inputs": {
+          "language": "auto",
+          "_resolved_call_api_authorities": {},
+          "_ide_hierarchy": {
+            "node": "ide",
+            "aliases": {
+              "Thread.2": "ide.Thread2",
+              "Thread.3": "ide.Thread3",
+              "ide.Thread.2": "ide.Thread2",
+              "ide.Thread.3": "ide.Thread3",
+              "Boot.Thread": "ide.BootThread"
+            },
+            "definitions": {
+              "Boot.Services": []
+            }
+          }
+        },
+        "source_language": "javascript"
+      },
+      "hardfault_sites": [
+        {
+          "offset": 192,
+          "reason": "EXPLICIT_FAULT",
+          "explanation": "requester result mismatch",
+          "method": "Run",
+          "sourceLine": 232
+        }
+      ],
+      "signing_scheme": "church-compiler-hmac-sha256/v2",
+      "signing_key_id": "compiler-signing-secret/v1",
+      "signature": "a00507cb5f8511e963a82e99ba4d2abf3df19161858c5823dc76d76f41ca98ce"
+    }
   }
 ]
