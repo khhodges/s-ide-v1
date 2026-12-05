@@ -256,6 +256,17 @@ def register(app, backend):
     from server.development_build_review import register as register_private_build_review
     register_private_build_review(app, backend)
 
+    @app.get("/api/namespace/diagnostic/<identifier>/slot/<int:slot>")
+    def diagnostic_slot_artifact(identifier, slot):
+        try:
+            from server.named_diagnostic_namespaces import slot_artifact
+            response = jsonify(slot_artifact(identifier, slot))
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            response = jsonify(ok=False, error=str(error), dataChanged=False)
+            response.status_code = 409
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
     @app.get("/api/development-image/open")
     def development_image_open():
         try:

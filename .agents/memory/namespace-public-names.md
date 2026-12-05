@@ -137,6 +137,15 @@ image bytes, or activate anything on the FPGA.
 **How to apply:** Preserve exact diagnostic provenance and distinguish original
 image inspection from later Lazy-installed state and live RAM readback.
 
+Named diagnostic Namespace rows must retain normal slot navigation: LUMP labels
+open the exact selected code in the Editor; other labels inspect their object
+definitions. Read-only Namespace inspection is not permission to omit links.
+**Why:** The owner immediately reported the plain-text diagnostic rows as broken
+because clicking test.DualBoot did not open its code.
+**How to apply:** Use the shared draft-preserving editor navigation and retain
+original bytes plus separately verified source. Never substitute a current
+same-name library LUMP or mislabel external source as embedded.
+
 Explicit Namespace links must outrank startup defaults even while the catalog
 and initial design load are resolving.
 **Why:** An initial profile fetch could start after catalog lookup began and

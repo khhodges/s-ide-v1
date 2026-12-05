@@ -41,6 +41,33 @@ if(!origin.startsWith('https://') || !origin.includes('.replit.dev'))
       }
       // Selecting the named inspection never creates editing/binding controls.
       assert.equal(await page.locator('#namespaceTable button').filter({hasText:/Bind|Save|Add|Edit|Prepare|Load/}).count(),0);
+      const slots=name==='NamespaceOne'?[3,4,5,7,10,11]:[7];
+      for(const slot of slots){
+        await page.locator(`#ns-row-${slot} button`).click();
+        const exact=await (await context.request.get(
+          `${origin}/api/namespace/diagnostic/${item.id}/slot/${slot}`)).json();
+        await expect(page.locator('#asmEditor')).toHaveValue(exact.source_snapshot,{timeout:20000});
+        await expect(page.locator('#diagnosticLumpDetails')).toContainText(exact.abstraction);
+        await expect(page.locator('#diagnosticLumpDetails')).toContainText('Named C-list');
+        await expect(page.locator('#diagnosticLumpDetails')).toContainText('API declarations');
+        await expect(page.locator('#diagnosticLumpDetails')).toContainText('not a live RAM readback');
+        assert.deepEqual(await page.evaluate(()=>window._faultNavigationBinary.words),exact.words);
+        await page.evaluate(()=>switchView('namespace'));
+      }
+      if(name==='NamespaceOne'){
+        await page.locator('#ns-row-3 button').click();
+        await expect(page.locator('#asmEditor')).toHaveValue(/abstraction test\.DualBoot/);
+        const draft=await page.locator('#asmEditor').inputValue()+'\n; diagnostic navigation draft retained\n';
+        await page.locator('#asmEditor').fill(draft);
+        await page.evaluate(()=>switchView('namespace'));
+        await page.locator('#ns-row-11 button').click();
+        await expect(page.locator('#asmEditor')).toHaveValue(/abstraction test\.Worker/);
+        await page.evaluate(()=>switchView('namespace'));
+        await page.locator('#ns-row-3 button').click();
+        await expect(page.locator('#asmEditor')).toHaveValue(draft);
+        console.log('PASS switching diagnostic LUMPs preserves the outgoing owned draft');
+        await page.evaluate(()=>switchView('namespace'));
+      }
       await page.goto(`${origin}/development-image/?namespace=${item.id}`,{waitUntil:'domcontentloaded'});
       const image=page.frameLocator('iframe[src*="/development-image/"]');
       await expect(image.locator('body')).toContainText(name,{timeout:20000});

@@ -388,7 +388,8 @@
                 <table class="ns-table"><thead><tr><th>Slot</th><th>Name</th><th>Kind</th>
                 <th>Byte address</th><th>Descriptor span</th><th>Original-image state</th></tr></thead><tbody>
                 ${view.rows.map(row=>`<tr id="ns-row-${row.slot}"><td>${row.slot}</td>
-                <td>${esc(row.name)}</td><td>${esc(row.kind)}</td>
+                <td><button class="ns-source-link" type="button" style="background:none;border:0;padding:3px 0;color:#f0ca57;font:inherit;text-decoration:underline;cursor:pointer" onclick="NamespaceDesignV1.source(${row.slot})"
+                    title="${row.kind==='lump'?'Open exact diagnostic code in editor':'Inspect exact object definition'}">${esc(row.name)}</button></td><td>${esc(row.kind)}</td>
                 <td>${address(row.byteAddress)}</td><td>${row.sizeBytes==null?'—':row.sizeBytes+' bytes'}</td>
                 <td>${esc(row.residency)}</td></tr>`).join('')}</tbody></table>
                 ${view.warnings.map(w=>`<p>${esc(w)}</p>`).join('')}
@@ -746,6 +747,7 @@
             throw Error('The saved Namespace changed. Refresh Memory Glass before editing.');
         const row=state.document.rows.find(item=>item.slot===slot);
         if (!row) throw Error('The selected object is no longer in this Namespace.');
+        if (state.inspection) return source(slot);
         if (row.kind==='lump') return source(slot);
         root.switchView('namespace');
         if (row.kind==='namespace') return;
@@ -857,6 +859,26 @@
     async function source(slot, assignedArtifact=false) {
         const row=state.document.rows.find(r=>r.slot===slot);
         if (!row) return;
+        if (state.inspection) {
+            if (row.kind!=='lump') return dialog(`${state.inspection.name} · ${row.name}`,
+                `<p>Exact original diagnostic object definition · read-only, not live RAM.</p>
+                <pre>${esc(JSON.stringify(row,null,2))}</pre>`);
+            const selectedDocument=state.document, ticket=++sourceRequest;
+            root._explicitEditorNavigationClaimed=true;
+            const guard=root._captureEditorWriteGuard('open diagnostic LUMP: '+row.name);
+            try {
+                return await root.openLumpInEditor(row.diagnosticArtifact.token,{
+                    diagnosticArtifact:clone(row.diagnosticArtifact), namespaceAssignedOnly:true,
+                    writeGuard:guard, accepts:()=>ticket===sourceRequest &&
+                        state.document===selectedDocument && guard.accepts()});
+            } catch(error) {
+                if(ticket!==sourceRequest || state.document!==selectedDocument || !guard.accepts()) return;
+                state.error='Open diagnostic LUMP failed: '+error.message+
+                    ' No Namespace or hardware data was changed. Retry the slot.';
+                render();
+            }
+            return;
+        }
         state.focusedSlot=slot;
         root._lumpRepositoryFollowsExecution=true;
         state.focusedExecutionKey=typeof root._namespaceExecutionKey==='function'

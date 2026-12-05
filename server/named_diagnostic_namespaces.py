@@ -6,6 +6,7 @@ The capsule preserves both original Namespace regions and the separate payload.
 import base64
 import hashlib
 import json
+import re
 from pathlib import Path
 import struct
 import zlib
@@ -15,6 +16,7 @@ from shared.namespace_header import unpack_namespace_word0
 CAPSULE = Path(__file__).with_name("namespace-inspections") / "free-running-lazy.json"
 NAMES = ("NamespaceOne", "NamespaceTwo")
 IMAGE_HASH = "4d5c9391cbd7abca5dafd2c0de54dba97b6d18ce9ba216b1e579053fb5aea800"
+SOURCE_HASH = "4697832ee18ecb1e30c2a9bbc9269dc8d81f8e53691fee9efdcb415db5edfb2f"
 LABELS = {
     0: {0: "NamespaceOne", 1: "Boot.Thread", 2: "SYSTEM.Thread",
         3: "test.DualBoot", 4: "ide.SecurityRegulator", 5: "test.Installed",
@@ -102,6 +104,15 @@ def inspect(value):
                          else "Device mapping" if hardware else
                          "RAM authority range; not another allocation" if memory_range else "Preloaded",
                          boot=not symbolic and not hardware and byte_address == words[4]))
+    for row in rows:
+        if row["kind"] == "lump":
+            body = payload if index == 0 and row["slot"] == 5 else raw[
+                row["byteAddress"]:row["byteAddress"] + row["sizeBytes"]]
+            row["diagnosticArtifact"] = dict(
+                namespace=value, slot=row["slot"],
+                token=f"diagnostic-{value}-{row['slot']}",
+                filename=f"{NAMES[index]}.{row['slot']}.snapshot.lump",
+                abstraction=row["name"], binary_hash=hashlib.sha256(body).hexdigest())
     warnings = [
         "Exact original diagnostic image, not a live RAM readback. Naming does not alter the FPGA.",
         "NamespaceOne is the active diagnostic region; NamespaceTwo is inactive in this trial.",
@@ -126,6 +137,57 @@ def editor_view(value):
                 inspection=result, projection=dict(rows=result["rows"], warnings=result["warnings"]),
                 document=dict(format="church.named-inspection/v1", capacityWords=16384,
                               slotCount=64, rows=result["rows"]))
+
+
+def slot_artifact(value, slot):
+    """An exact frozen body, never a name lookup in the mutable LUMP library."""
+    view = inspect(value)
+    row = next((r for r in view["rows"] if r["slot"] == slot), None)
+    if not row or row["kind"] != "lump":
+        raise ValueError("This slot is not a diagnostic code LUMP")
+    index = NAMES.index(view["name"])
+    raw, payload = read_capsule()
+    separate = index == 0 and slot == 5
+    body = payload if separate else raw[row["byteAddress"]:row["byteAddress"] + row["sizeBytes"]]
+    packed = json.loads(CAPSULE.with_name("free-running-lazy-sources.json").read_text())
+    decoder = zlib.decompressobj()
+    source_bytes = decoder.decompress(base64.b64decode(packed["sourceZlibBase64"], validate=True), 262145)
+    if (len(source_bytes) > 262144 or not decoder.eof or decoder.unused_data
+            or hashlib.sha256(source_bytes).hexdigest() != SOURCE_HASH):
+        raise ValueError("Diagnostic source snapshot integrity verification failed")
+    snapshots = json.loads(source_bytes)
+    if snapshots["imageSha256"] != IMAGE_HASH or snapshots["format"] != "church.diagnostic-source/v1":
+        raise ValueError("Diagnostic source snapshot belongs to another image")
+    snapshot = snapshots["sources"][f"{index}:{slot}"]
+    source = snapshot["source"]
+    words = list(struct.unpack(f"<{len(body)//4}I", body))
+    cw = (words[0] >> 10) & 8191
+    if (hashlib.sha256(source.encode()).hexdigest() != snapshot["sha256"]
+            or hashlib.sha256(body[:(cw+1)*4]).hexdigest() != snapshot["codeSha256"]):
+        raise ValueError("Diagnostic source does not match the selected code")
+    declared = re.search(r"\bcapabilities\s*\{([^}]+)\}", source)
+    names = [entry.strip().split()[0] for entry in declared[1].split(",")] if declared else []
+    from server.testing_build_dna import decode_gt
+    entries = {r["slot"]: dict(zip(("w0", "w1", "w2", "w3"), r["rawWords"]))
+               for r in view["rows"] if r["kind"] != "namespace-reference"}
+    labels = {r["slot"]: r["name"] for r in view["rows"]}
+    cc = words[0] & 255
+    if cc != len(names):
+        raise ValueError("Retained capability names do not match the exact C-list")
+    edges = []
+    for i in range(cc):
+        edge = decode_gt(words[len(words)-cc+i], f"slot-{slot}", f"C-list[{i}]", entries, i)
+        edges.append(dict(edge, name=names[i],
+                          targetName=labels.get(edge.get("targetSlot"), "NULL or unresolved")))
+    return dict(ok=True, **row["diagnosticArtifact"], words=words,
+                namespaceName=view["name"], imageSha256=IMAGE_HASH,
+                inspectionOnly=True, byte_count=len(body), raw_tail_hex="",
+                source_snapshot=source, source_sha256=snapshot["sha256"],
+                source_provenance="Separately retained source; exact compiled instruction words verified. Not embedded source.",
+                api_snapshot=re.findall(r"^\s*(?:main\s+)?method\s+[^\n{]+", source, re.M),
+                capability_names=names, diagnostic_edges=edges,
+                provenance="Separate reviewed Lazy payload; absent from original image, not a live RAM readback."
+                if separate else "Exact original diagnostic image; not a live RAM readback.")
 
 
 def graph(value):

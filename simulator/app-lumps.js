@@ -8199,9 +8199,16 @@ function _preserveEditorNavigationBuffer() {
 }
 
 async function openLumpInEditor(token, options) {
-    var _exactSelection = options && options.exactSavedArtifact;
+    var _diagnosticSelection = options && options.diagnosticArtifact;
+    var _exactSelection = options && (options.exactSavedArtifact || _diagnosticSelection);
     if (_exactSelection) {
-        if (!/^[0-9a-f]{8}$/i.test(String(token || '')) ||
+        var _validOpenIdentity = _diagnosticSelection
+            ? /^[a-f0-9]{32}$/.test(_diagnosticSelection.namespace || '') &&
+                Number.isInteger(_diagnosticSelection.slot) && _diagnosticSelection.slot >= 0 &&
+                _diagnosticSelection.slot < 64 &&
+                token === 'diagnostic-'+_diagnosticSelection.namespace+'-'+_diagnosticSelection.slot
+            : /^[0-9a-f]{8}$/i.test(String(token || ''));
+        if (!_validOpenIdentity ||
                 String(_exactSelection.token).toLowerCase() !== String(token).toLowerCase() ||
                 typeof _exactSelection.filename !== 'string' ||
                 !/^[^/\\]+\.lump$/.test(_exactSelection.filename) ||
@@ -8405,7 +8412,10 @@ async function openLumpInEditor(token, options) {
     } else {
         try {
             var _wordsUrl = '/api/lump/' + encodeURIComponent(token) + '/words';
-            if (_exactSelection) {
+            if (_diagnosticSelection) {
+                _wordsUrl='/api/namespace/diagnostic/'+_diagnosticSelection.namespace+
+                    '/slot/'+_diagnosticSelection.slot;
+            } else if (_exactSelection) {
                 _wordsUrl += '?exact_filename=' +
                     encodeURIComponent(_exactSelection.filename) +
                     '&binary_hash=' + encodeURIComponent(_exactSelection.binary_hash);
@@ -8427,6 +8437,10 @@ async function openLumpInEditor(token, options) {
                         'The exact saved filename or SHA-256 does not match this Namespace selection.';
                     throw new Error(_exactOpenFailure);
                 }
+                if (_diagnosticSelection && (!_wj.inspectionOnly ||
+                        _wj.namespace !== _diagnosticSelection.namespace ||
+                        _wj.slot !== _diagnosticSelection.slot || _wj.token !== token))
+                    throw new Error('The diagnostic response belongs to another Namespace or slot.');
                 // Only a numeric uint32 word array is binary inspection data.
                 // In particular, an HTTP 200 JSON auth/error envelope must not
                 // be coerced into a LUMP or passed to a decoder.
@@ -9042,6 +9056,10 @@ async function openLumpInEditor(token, options) {
         ? (_sourceResolution.origin === 'exact-revision-source-bundle'
             ? _sourceResolution.source : (_browserFrameSource || ''))
         : _sourceResolution.source;
+    // This source is retained separately and verified against the frozen
+    // instructions, not falsely represented as embedded in the LUMP frame.
+    if (_diagnosticSelection)
+        _recoveredSource = _wordsResponse.source_snapshot || '';
     if (!(options && options.namespaceAssignedOnly) &&
             !_recoveredSource && Array.isArray(_sourceResolution.inspectionSources)) {
         var _draftSourceRecord = _sourceResolution.inspectionSources.find(function(item) {
@@ -9425,6 +9443,30 @@ async function openLumpInEditor(token, options) {
                     !!(_exactResponseLump &&
                         _exactResponseLump._identityProvenance === 'unverified')
             }, _inMemoryLump ? null : serverWords);
+        if (_diagnosticSelection) {
+            var diagnosticPanel=document.createElement('section');
+            diagnosticPanel.id='diagnosticLumpDetails';
+            var diagnosticHeading=document.createElement('h3');
+            diagnosticHeading.textContent=_wordsResponse.namespaceName+' · '+lumpName;
+            var diagnosticProvenance=document.createElement('p');
+            diagnosticProvenance.textContent=_wordsResponse.provenance+' '+_wordsResponse.source_provenance;
+            var diagnosticClist=document.createElement('pre');
+            diagnosticClist.textContent='Named C-list (exact selected body):\n'+
+                _wordsResponse.diagnostic_edges.map(function(edge){
+                    return edge.register+' '+edge.name+' → '+edge.targetName+
+                        ' · '+edge.permissions.join(', ')+' · '+edge.status;
+                }).join('\n');
+            var diagnosticApi=document.createElement('pre');
+            diagnosticApi.textContent='API declarations from verified retained source (not an embedded API):\n'+
+                _wordsResponse.api_snapshot.join('\n');
+            diagnosticPanel.append(diagnosticHeading,diagnosticProvenance,diagnosticClist,diagnosticApi);
+            var diagnosticIdentity=document.getElementById('savedLumpIdentityPanel');
+            if(diagnosticIdentity) {
+                diagnosticIdentity.prepend(diagnosticPanel);
+                diagnosticIdentity.style.display='';
+            }
+            _setDisassemblyPresentationStatus('Exact diagnostic snapshot · not live RAM · retained source shown separately.');
+        }
         // Unsaved compiled LUMPs also have exact code words for navigation.
         window._faultNavigationBinary = serverWords
             ? { token: token, words: Array.from(serverWords),

@@ -34,6 +34,33 @@ def test_exact_bytes_and_names_survive_without_generated_directory():
     assert diagnostic.identifier(0) != diagnostic.identifier(1)
 
 
+@pytest.mark.parametrize("region,slot", [(0, 3), (0, 4), (0, 5), (0, 7), (0, 10), (0, 11), (1, 7)])
+def test_exact_diagnostic_slot_source_and_capabilities(region, slot, backend):
+    value = diagnostic.identifier(region)
+    data = diagnostic.slot_artifact(value, slot)
+    assert data["source_snapshot"] and data["api_snapshot"]
+    assert data["binary_hash"] == hashlib.sha256(
+        __import__("struct").pack(f"<{len(data['words'])}I", *data["words"])).hexdigest()
+    assert len(data["diagnostic_edges"]) == (data["words"][0] & 255)
+    assert all(edge["name"] and edge["targetName"] for edge in data["diagnostic_edges"])
+    app = Flask(__name__)
+    register(app, backend)
+    response = app.test_client().get(f"/api/namespace/diagnostic/{value}/slot/{slot}")
+    assert response.status_code == 200 and response.get_json() == data
+    if slot == 5:
+        assert "absent from original image" in data["provenance"]
+        assert "Separate" in data["provenance"]
+
+
+def test_diagnostic_slot_does_not_fall_back_to_library(backend):
+    with pytest.raises(ValueError):
+        diagnostic.slot_artifact(diagnostic.identifier(1), 3)
+    with pytest.raises(ValueError):
+        diagnostic.slot_artifact(diagnostic.identifier(0), 14)
+    with pytest.raises(ValueError):
+        diagnostic.slot_artifact("x"*32, 3)
+
+
 @pytest.mark.parametrize("index", (0, 1))
 def test_selection_is_region_specific_read_only_and_does_not_relocate(index, backend):
     identifier = diagnostic.identifier(index)
