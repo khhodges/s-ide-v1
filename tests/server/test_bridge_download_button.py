@@ -76,12 +76,30 @@ assert 'genesis' in bridge['main'].__code__.co_consts[
     next(i for i, value in enumerate(bridge['main'].__code__.co_consts)
          if isinstance(value, tuple) and 'auto' in value)]
 print('Standalone Genesis QUERY and APP framing passed')
+from shared.genesis_framing import FrameError
+assert bridge['BRIDGE_VERSION'] == 34
+joined_port = Port()
+bridge['initialize_serial_protocol'](joined_port, 'genesis', startup_alignment=True)
+joined_link = get_link(joined_port)
+try:
+    joined_link.exchange(frame(0, 0), epoch=None, timeout=1)
+    raise AssertionError('Startup command was not blocked')
+except FrameError as exc:
+    assert 'alignment pending' in str(exc)
+assert joined_port.writes == []
+joined_link.feed(bytes.fromhex('01 01 31 7e') + encode(Frame.application(48)))
+assert joined_link.startup_aligned and joined_link.startup_discarded == 4
+assert joined_link.drain_application() == b'0'
+assert joined_link.exchange(frame(0, 0), epoch=None, timeout=1) == (0, 0)
+assert joined_link.drain_application() == b'~'
+print('Standalone explicit startup alignment and command guard passed')
 """
     result = subprocess.run(
         [sys.executable, "-I", "-c", program, str(downloaded)],
         cwd=tmp_path, capture_output=True, text=True, timeout=10)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Standalone Genesis QUERY and APP framing passed" in result.stdout
+    assert "Standalone explicit startup alignment and command guard passed" in result.stdout
 
 
 def test_bridge_buttons_escape_preview_without_hardware_gates():

@@ -103,6 +103,57 @@ def test_delayed_http_batches_preserve_request_worker_release_and_calls(monkeypa
         release.set()
         worker.close()
 
+def test_startup_aligned_native_records_reach_observer_without_serial_writes(monkeypatch, route):
+    """Synthetic full receive/reporting path, not physical trial evidence."""
+    from unittest.mock import Mock
+    from hardware.genesis_link import GenesisLink
+    from shared.genesis_framing import Frame, encode
+
+    app, scope = route
+    trial = Trial(TAG)
+    offset = 0
+
+    def post(url, **kwargs):
+        nonlocal offset
+        assert url == "https://offline.invalid/hardware/wukong/console"
+        with app.test_client() as client:
+            response = client.post("/hardware/wukong/console", json=kwargs["json"])
+        for event in scope["_wukong_event_queue"][offset:]:
+            trial.feed(event["console"])
+        offset = len(scope["_wukong_event_queue"])
+        return SimpleNamespace(status_code=response.status_code, json=response.get_json)
+
+    monkeypatch.setattr(bridge, "_bridge_auth_headers", lambda: {})
+    monkeypatch.setattr(bridge.requests, "post", post)
+    port = Mock()
+    receiver = GenesisLink(port, startup_alignment=True)
+    worker = bridge.FaultDeliveryWorker("https://offline.invalid", True,
+                                       session_id="session-a", device_uid="board-a")
+    before = native("REQUEST|slot=5") + native("ARMED") + native("WORKER") * 3
+    after = native("RELEASED") + (native("CALL_RETURNED") + native("WORKER")) * 3
+    try:
+        for phase, text in enumerate((before, after)):
+            wire = b"".join(encode(Frame.application(b)) for b in text.encode())
+            if phase == 0:
+                wire = bytes.fromhex("01 01 31 7e") + wire
+            for start in range(0, len(wire), 19):
+                receiver.feed(wire[start:start + 19])
+                data = receiver.drain_application()
+                if data:
+                    assert worker.submit("console", {"text": data.decode(), "ts": start})
+            idle(worker)
+            if phase == 0:
+                assert trial.ready
+                trial.mark_attempt()  # Synthetic observer phase, no delivery.
+        assert receiver.startup_discarded == 4
+        assert receiver.startup_aligned and not receiver.decoder.failed
+        assert trial.complete and trial.returns == trial.after_workers == 3
+        assert worker.console_delivery_failures == 0
+        for name in ("write", "flush", "send_break", "reset_input_buffer"):
+            getattr(port, name).assert_not_called()
+    finally:
+        worker.close()
+
 
 @pytest.mark.parametrize("middle", [
     ("status", {"event": "barrier"}),

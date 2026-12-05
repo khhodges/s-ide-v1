@@ -322,7 +322,7 @@ SENTINEL_V2_LEN   = 4      # 0xBC  N_INIT&0xFF  TU_VERSION  BUILD_VERSION
 # FPGA source's WUKONG_BUILD_VERSION when it runs on Windows. This is the
 # downloadable host-bridge version, intentionally tracked separately from
 # the FPGA build version.
-BRIDGE_VERSION    = 33
+BRIDGE_VERSION    = 34
 # Hold a complete bounded acceptance run while HTTPS catches up. This does
 # not promise unlimited recording; any overflow must be explicitly reported.
 TRACE_BACKLOG_CAPACITY = 8192
@@ -2413,11 +2413,17 @@ def open_bridge_serial(port, baud, protocol):
     return handle
 
 
-def initialize_serial_protocol(ser, protocol):
+def initialize_serial_protocol(ser, protocol, *, startup_alignment=False):
     """Select strict Genesis explicitly; never probe it with legacy commands."""
+    if startup_alignment and protocol != 'genesis':
+        raise ValueError("Startup alignment requires explicit Genesis protocol")
     if protocol == 'genesis':
         from hardware.genesis_link import get_link
-        get_link(ser)
+        get_link(ser, startup_alignment=startup_alignment)
+        if startup_alignment:
+            print('[Genesis] explicit startup alignment: receive-only, bounded initial '
+                  'tail; commands blocked until a complete frame validates. '
+                  'No runtime resynchronization.', flush=True)
         print('[Genesis] framed controller selected; no automatic QUERY, '
               'install, START, receive flush or legacy probing', flush=True)
         return None
@@ -2504,6 +2510,10 @@ def main():
                         help='auto passively detects UCV4 (read-only); select genesis '
                              'explicitly for the matching framed image controller; '
                              'legacy requires a confirmed legacy bitstream')
+    parser.add_argument('--genesis-startup-align', action='store_true',
+                        help='Genesis only: explicitly join an already transmitting '
+                             'stream at startup; bounded receive-only acquisition, '
+                             'no commands until a complete frame validates')
     parser.add_argument('--ide', default='http://localhost:5000', help='IDE base URL')
     parser.add_argument('--pair-code', help='Single-use connection code created by the IDE')
     parser.add_argument(
@@ -2529,6 +2539,8 @@ def main():
                         help='Run after each boot sentinel instead of sending automatic '
                              'Halt. Does not bypass faults or breakpoints.')
     args = parser.parse_args()
+    if args.genesis_startup_align and args.protocol != 'genesis':
+        parser.error('--genesis-startup-align requires --protocol genesis')
     if args.protocol != 'legacy' and (args.free_run or args.phase1_golden or args.calls_only):
         parser.error('Legacy control/trace options require --protocol legacy')
     if args.calls_only and not args.phase1_golden:
@@ -2653,7 +2665,8 @@ def main():
             return 1
         return 0
 
-    expected_n_init = initialize_serial_protocol(ser, protocol)
+    expected_n_init = initialize_serial_protocol(
+        ser, protocol, startup_alignment=args.genesis_startup_align)
     sync = StreamSync(out=lambda msg: print(msg, flush=True))
     session_id = uuid.uuid4().hex
     bridge_state = 'connected'
@@ -2946,24 +2959,26 @@ def main():
                 ser = _reopen_serial()
                 buf.clear()
                 continue
-            if chunk:
-                genesis_link = getattr(ser, "_genesis_link", None)
-                if genesis_link is not None:
-                    # Genesis traffic must never enter the legacy magic-byte
-                    # trace/status scanner. Keep one decoder across commands.
-                    if not genesis_link.decoder.failed:
-                        try:
-                            genesis_link.feed(chunk)
-                        except ValueError as exc:
-                            # Stay failed explicitly; never hand the remainder
-                            # to the permissive historical packet scanner.
-                            _bridge_status('genesis_stream_error', 'serial_error',
-                                           f'Genesis receive stream failed: {exc}')
-                            print(f'[Genesis] receive stream failed: {exc}; '
-                                  'automatic resynchronization disabled', flush=True)
-                else:
-                    buf.extend(chunk)
             genesis_link = getattr(ser, "_genesis_link", None)
+            if genesis_link is not None:
+                # Empty reads also check the startup observer deadline.
+                # Genesis traffic never enters the legacy packet scanner.
+                if not genesis_link.decoder.failed:
+                    acquiring = not genesis_link.startup_aligned
+                    try:
+                        genesis_link.feed(chunk)
+                        if acquiring and genesis_link.startup_aligned:
+                            print('[Genesis] startup alignment acquired; discarded '
+                                  f'{genesis_link.startup_discarded} initial byte(s). '
+                                  'Strict validation active; no commands sent by alignment.',
+                                  flush=True)
+                    except ValueError as exc:
+                        _bridge_status('genesis_stream_error', 'serial_error',
+                                       f'Genesis receive stream failed: {exc}')
+                        print(f'[Genesis] receive stream failed: {exc}; '
+                              'automatic resynchronization disabled', flush=True)
+            elif chunk:
+                buf.extend(chunk)
             if genesis_link is not None:
                 application_output = genesis_link.drain_application()
                 if application_output:

@@ -17,6 +17,8 @@ failed or that the FPGA needed replacement.
 **How to apply:** Preserve raw receive-only evidence and distinguish offline
 inspection of a bounded capture from live decoder resynchronization. Do not
 reset the failed decoder, scan garbage, change strict defaults, or automatically
-retry commands. Any explicit startup-alignment policy requires review and must
-retain bounded acquisition, visible discarded-prefix accounting, strict
-post-acquisition validation, and unchanged command/epoch authorization.
+retry commands. The owner approved explicit, opt-in startup alignment for an
+already transmitting board. Retain bounded acquisition, visible discarded-prefix
+accounting, blocked transmission until a complete frame validates, strict
+post-acquisition validation, and unchanged command/epoch authorization. Default
+strict startup stays unchanged; approval does not permit runtime resynchronization.

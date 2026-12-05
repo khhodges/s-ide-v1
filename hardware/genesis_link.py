@@ -1,27 +1,105 @@
-"""Persistent host framing state. Never scan raw bytes or auto-retry commands."""
+"""Persistent framing state; optional bounded startup, never runtime resync."""
 from itertools import count
 import struct
 import time
 
 from shared.genesis_framing import (
-    CommandRejected, Decoder, Frame, FrameError, Kind, PendingReply, iter_encode,
+    BOUNDARY, CommandRejected, Decoder, Frame, FrameError, Kind, PendingReply, iter_encode,
 )
 
 _requests = count(1)
+# Device-to-host REPLY is the largest legal incoming frame: 13 unescaped
+# bytes including version/kind, at most 28 wire bytes including boundaries.
+# A partial initial tail can contain at most 27 of those bytes.
+STARTUP_PREFIX_LIMIT = 27
+STARTUP_FRAME_LIMIT = 28
+STARTUP_TIMEOUT = 5.0
 
 
 class GenesisLink:
-    def __init__(self, serial):
+    def __init__(self, serial, *, startup_alignment=False, clock=time.monotonic):
         self.serial = serial
         self.decoder = Decoder()
         self.application = bytearray()
         self.latest_event = None
         self.pending = self.reply = None
+        self.startup_alignment = startup_alignment
+        self.startup_aligned = not startup_alignment
+        self.startup_discarded = 0
+        self._startup_clock = clock
+        self._startup_deadline = clock() + STARTUP_TIMEOUT if startup_alignment else None
+        self._startup_phase = "first"
+        self._startup_frame_bytes = 0
+
+    def _startup_fail(self, reason):
+        self.decoder.failed = True
+        raise FrameError(reason)
+
+    def check_startup(self):
+        if self.decoder.failed:
+            raise FrameError("Host receive decoder failed; no commands were sent")
+        if (not self.startup_aligned and
+                self._startup_clock() >= self._startup_deadline):
+            self._startup_fail("Startup alignment timed out; no commands were sent")
+
+    def _receive_frames(self, raw):
+        if self.decoder.failed:
+            return self.decoder.feed(raw)  # Preserve the strict decoder's error.
+        self.check_startup()
+        if not self.startup_alignment or self.startup_aligned:
+            return self.decoder.feed(raw)
+        if not isinstance(raw, (bytes, bytearray)):
+            self._startup_fail("Serial input must be bytes")
+        for offset, byte in enumerate(raw):
+            phase = self._startup_phase
+            if phase == "first":
+                if byte == BOUNDARY:
+                    self._startup_phase = "boundary"
+                else:
+                    self.startup_discarded = 1
+                    self._startup_phase = "tail"
+                continue
+            if phase == "tail":
+                self.startup_discarded += 1
+                if self.startup_discarded > STARTUP_PREFIX_LIMIT:
+                    self._startup_fail("Initial receive tail exceeds startup bound")
+                if byte == BOUNDARY:
+                    self._startup_phase = "need_open"
+                continue
+            if phase == "need_open":
+                # Wire frames have separate closing and opening delimiters.
+                # Do not search past an invalid first candidate or guess a
+                # shared-delimiter protocol.
+                if byte != BOUNDARY:
+                    self._startup_fail("Initial receive tail lacks next opening boundary")
+                data = bytes([BOUNDARY])
+                self._startup_phase = "frame"
+            elif phase == "boundary":
+                if byte == BOUNDARY:
+                    self.startup_discarded = 1
+                    data = bytes([BOUNDARY])
+                else:
+                    data = bytes([BOUNDARY, byte])
+                self._startup_phase = "frame"
+            else:
+                data = bytes([byte])
+            self._startup_frame_bytes += len(data)
+            if self._startup_frame_bytes > STARTUP_FRAME_LIMIT:
+                self._startup_fail("First receive frame exceeds startup bound")
+            frames = self.decoder.feed(data)
+            if frames:
+                if any(item.kind == Kind.COMMAND for item in frames):
+                    self._startup_fail("FPGA sent a host-only COMMAND frame")
+                self.startup_aligned = True
+                # The existing decoder continues from here. No reset, skip,
+                # fallback or second acquisition is possible on this link.
+                return frames + self.decoder.feed(raw[offset + 1:])
+        return []
 
     def feed(self, raw):
         rejection = None
         try:
-            for item in self.decoder.feed(raw):
+            for item in self._receive_frames(raw):
                 if item.kind == Kind.APPLICATION:
                     if len(self.application) >= 1024 * 1024:
                         raise FrameError("Application output buffer full; drain it before continuing")
@@ -69,6 +147,9 @@ class GenesisLink:
             raise RuntimeError("Cannot recover while a Genesis exchange is active")
         if self.decoder.failed:
             raise FrameError("Host receive decoder failed; receive-only BREAK cannot repair it")
+        self.check_startup()
+        if not self.startup_aligned:
+            raise FrameError("Startup alignment pending; BREAK and QUERY were not sent")
         self.serial.flush()
         self.serial.send_break(duration=0.010)
         time.sleep(0.001)
@@ -81,6 +162,9 @@ class GenesisLink:
             raise RuntimeError("A Genesis exchange is already active")
         if self.decoder.failed:
             raise FrameError("Host receive decoder failed; no commands were sent")
+        self.check_startup()
+        if not self.startup_aligned:
+            raise FrameError("Startup alignment pending; no commands were sent")
         request_id = next(_requests)
         if request_id > 0xffffffff:
             raise FrameError("Genesis request ID space exhausted; restart the bridge")
@@ -103,11 +187,13 @@ class GenesisLink:
             self.pending = None
 
 
-def get_link(serial):
+def get_link(serial, *, startup_alignment=False):
     link = getattr(serial, "_genesis_link", None)
     if link is None:
-        link = GenesisLink(serial)
+        link = GenesisLink(serial, startup_alignment=startup_alignment)
         serial._genesis_link = link
+    elif startup_alignment:
+        raise FrameError("Startup alignment requires a new link; existing state is retained")
     return link
 
 
