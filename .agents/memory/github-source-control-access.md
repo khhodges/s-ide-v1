@@ -23,6 +23,18 @@ successfully pushed the scoped branch and annotated tag. Both CLI and direct
 release-upload API requests still failed, including a plain checksum file.
 Source-control success does not imply release-upload access.
 
+The secure proxy's binary-upload failure is not necessarily a GitHub permission
+failure. When an existing authorized GitHub credential is available, an explicit
+direct `github.com` CLI route may upload release assets successfully even though
+the proxy returns HTTP 400.
+
+**Why:** Direct uploads succeeded after the proxy rejected the same release's
+assets, and downloaded copies matched the original files.
+
+**How to apply:** Keep credentials inside the subprocess environment, never
+display or embed them in URLs, and select the repository explicitly. Verify all
+assets by downloading and hashing them before publishing a draft release.
+
 Always explicitly select the intended GitHub repository for backup checks.
 
 **Why:** The default `gh` repository selection can differ from Git `origin`

@@ -3202,3 +3202,31 @@ mtime_ms = 1796427289685
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/4db1a0e7-0238-4b21-96f8-d943e79275a2/cedf105e-f911-4b06-adb2-4866529c3aed"
 storage_version_token = "1796428008694260"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "c-1z0Umx3g2JpGpzgqR6K"
+uri = "file://generated-artifacts/genesis-flash-download/experimental-genesis.mcs"
+type = "unspecified"
+title = "Genesis configuration flash image"
+description = "Vivado-generated SPIx4 image for the existing Genesis build. Exact payload verified; no FPGA design rebuild."
+logical_id = "a8330340-4d3c-4d95-b9a8-40fd12976b7a"
+content_hash = "sha256:2e7f022c0edc22dac0b120eb048d959c6a39789705f47c478991e2ffbaa680fe"
+size = 10521876
+mtime_ms = 1796452479295
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/a8330340-4d3c-4d95-b9a8-40fd12976b7a/aa4aa07f-8f4e-4e34-806a-7b11b3293902"
+storage_version_token = "1796452556097976"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "mVygKQ7x-OCh9n4xzDZCD"
+uri = "file://generated-artifacts/genesis-flash-download/experimental-genesis.bit"
+type = "unspecified"
+title = "Matching Genesis bitstream"
+description = "The exact original bitstream used to generate the MCS image."
+logical_id = "d9ac8740-4aba-448a-83b2-1fe990c66f79"
+content_hash = "sha256:19eb5e16b801f0cce292ac2c37198a21f361ef7116580ebc0731b37eab1286d7"
+size = 3826002
+mtime_ms = 1796452478039
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/d9ac8740-4aba-448a-83b2-1fe990c66f79/2d75b979-5edf-4d4c-afcc-18c7fea38b7e"
+storage_version_token = "1796452556688122"
+content_type = "application/octet-stream"
