@@ -3258,3 +3258,17 @@ mtime_ms = 1796482486021
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/f8bcc15f-7663-4dd1-adf1-f665c9a6c8c9/654e2501-47c9-4c42-ae1e-e39502437190"
 storage_version_token = "1796482524059231"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "2-A9mz7fFLpElt4PrFKBQ"
+uri = "file://generated-artifacts/free-running-lazy-call-20261205/offline-investigation.html"
+type = "html"
+title = "Offline investigation — Lazy completion reporting"
+description = "Confirmed silent UART truncation with an isolated reproduction and identified reporting delay. Physical native completion remains unqualified; no board commands were sent."
+logical_id = "a98f530c-d7e2-41f4-9e20-a1d203294ef4"
+content_hash = "sha256:be1c9a86eb65bf63c4dd8356becdc6470b44038121ab72d1c5abb0a3e6df78fc"
+size = 5205
+mtime_ms = 1796482806529
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/a98f530c-d7e2-41f4-9e20-a1d203294ef4/23fa6914-eca6-454f-a603-2d328ba9abbe"
+storage_version_token = "1796482835744818"
+content_type = "text/html"

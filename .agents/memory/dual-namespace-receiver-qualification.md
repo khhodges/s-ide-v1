@@ -85,3 +85,15 @@ transport acknowledgement closed the physical completion boundary.
 completion as unqualified, not successful. Missing UART records alone do not
 establish whether the cause is native execution or output delivery. Investigate
 that distinction without automatic retries, resets or FPGA changes.
+
+Prove the UART observation stream is contiguous and has reached the relevant
+execution period before treating absent completion records as a native failure.
+
+**Why:** The physical observer received a damaged stream covering only a short
+span of bridge-source time despite a much longer observation window. Offline
+reproduction showed that successful console HTTP submissions could discard
+text, while tiny-fragment posting could leave later output queued.
+
+**How to apply:** Separate acquisition timestamps from server arrival and board
+execution. Check truncation, queue coverage and record continuity first; do not
+extend waits or infer that the CPU stopped solely from missing live-log records.
