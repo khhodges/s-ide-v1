@@ -24532,23 +24532,46 @@ def wukong_console_post():
     if not auth_ok:
         return auth_error
     global _wukong_event_seq
-    data = request.get_json(silent=True) or {}
-    text = str(data.get('text', ''))[:400]
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get('text', ''), str):
+        return jsonify(ok=False, error="Console text must be a string"), 400
+    text = data.get('text', '')
+    # Match the bridge's bounded console batches. Never acknowledge text that
+    # was silently sliced off: reject oversize inputs before changing history.
+    if len(text) > 16 * 1024:
+        return jsonify(ok=False, error="Console batch exceeds 16384 characters"), 413
+    try:
+        timestamp = float(data.get('ts', 0.0))
+        end_timestamp = float(data.get('source_end_ts', timestamp))
+        if any(value != value or abs(value) == float('inf')
+               for value in (timestamp, end_timestamp)):
+            raise ValueError("Non-finite console timestamp")
+    except (TypeError, ValueError, OverflowError):
+        return jsonify(ok=False, error="Invalid console timestamp"), 400
+    context = {}
+    for key in ('device_uid', 'session_id'):
+        if key in data:
+            if not isinstance(data[key], str) or len(data[key]) > 256:
+                return jsonify(ok=False, error="Invalid console context"), 400
+            context[key] = data[key]
+    if 'source_end_ts' in data:
+        context['source_end_ts'] = end_timestamp
     # UART fragments can split at spaces or line endings. Preserve those bytes
     # so consumers can reconstruct complete records from the ordered stream.
     if not text:
-        return jsonify({'ok': True})
-    entry = {
-        'console': text,
-        'ts':      float(data.get('ts', 0.0)),
-    }
+        return jsonify(ok=True, accepted_chars=0)
+    # Keep individual UI events small, while retaining the whole accepted
+    # batch atomically and in order relative to traces and other console jobs.
     with _wukong_trace_lock:
-        _wukong_event_seq += 1
-        entry['seq'] = _wukong_event_seq
-        _wukong_event_queue.append(entry)
+        for offset in range(0, len(text), 400):
+            _wukong_event_seq += 1
+            _wukong_event_queue.append({
+                'console': text[offset:offset + 400],
+                'ts': timestamp, 'seq': _wukong_event_seq, **context,
+            })
         if len(_wukong_event_queue) > _WUKONG_EVENT_QUEUE_MAXLEN:
             del _wukong_event_queue[:-_WUKONG_EVENT_QUEUE_MAXLEN]
-    return jsonify({'ok': True})
+    return jsonify(ok=True, accepted_chars=len(text))
 
 
 @app.route('/hardware/wukong/command', methods=['POST'])

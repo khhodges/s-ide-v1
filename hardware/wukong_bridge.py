@@ -322,10 +322,13 @@ SENTINEL_V2_LEN   = 4      # 0xBC  N_INIT&0xFF  TU_VERSION  BUILD_VERSION
 # FPGA source's WUKONG_BUILD_VERSION when it runs on Windows. This is the
 # downloadable host-bridge version, intentionally tracked separately from
 # the FPGA build version.
-BRIDGE_VERSION    = 32
+BRIDGE_VERSION    = 33
 # Hold a complete bounded acceptance run while HTTPS catches up. This does
 # not promise unlimited recording; any overflow must be explicitly reported.
 TRACE_BACKLOG_CAPACITY = 8192
+# Must match the console endpoint's explicit input limit. Batching reduces
+# HTTPS work, not UART data fidelity; oversized serial drains are split here.
+CONSOLE_BATCH_CHARS = 16 * 1024
 
 # Explicit operator-selected map for the preserved golden BIT, not a live
 # firmware attestation. Addresses are bytes, derived from its embedded NST.
@@ -1471,6 +1474,7 @@ class FaultDeliveryWorker:
         self._wake = threading.Event()
         self.telemetry_overflows = 0
         self.telemetry_delivery_failures = 0
+        self.console_delivery_failures = 0
         # Ordinary trace retries must not occupy the fault/control worker.
         self._reliable_traces = queue.Queue(maxsize=TRACE_BACKLOG_CAPACITY)
         self._trace_thread = threading.Thread(
@@ -1576,11 +1580,23 @@ class FaultDeliveryWorker:
             print(f'  [BRIDGE DELIVERY ONLY] {kind}: reserved delivery queue full; retry pending',
                   flush=True)
             return False
+        # Serial output is a stream, not one HTTP request per tiny UART read.
+        # Split large drains before queueing; the consumer coalesces adjacent
+        # compatible fragments without delaying the serial reader.
+        text = payload.get('text', '') if kind == 'console' else None
+        if kind == 'console' and not isinstance(text, str):
+            raise ValueError("Console text must be a string")
+        pieces = (range(0, len(text), CONSOLE_BATCH_CHARS)
+                  if text else (0,))
         try:
-            target.put_nowait((kind, payload, critical))
+            for offset in pieces:
+                part = (dict(payload, text=text[offset:offset + CONSOLE_BATCH_CHARS])
+                        if kind == 'console' else payload)
+                target.put_nowait((kind, part, critical))
             self._wake.set()
             return True
         except queue.Full:
+            self._wake.set()
             self.telemetry_overflows += 1
             n = self.telemetry_overflows
             if n == 1 or n & (n - 1) == 0:
@@ -1657,6 +1673,10 @@ class FaultDeliveryWorker:
                 except queue.Empty:
                     self._wake.wait(timeout=0.05)
                     continue
+            jobs = 1
+            if source is self._telemetry_jobs and kind == 'console':
+                payload, extra_jobs = self._console_batch(payload)
+                jobs += extra_jobs
             try:
                 if kind == 'trace_fault':
                     reply = _post_wukong_trace(
@@ -1693,6 +1713,13 @@ class FaultDeliveryWorker:
                     if kind == 'status':
                         self._report_registration_http(response.status_code)
                     reply = {} if 200 <= response.status_code < 300 else None
+                    if kind == 'console' and reply is not None:
+                        receipt = response.json()
+                        reply = (receipt if isinstance(receipt, dict)
+                                 and receipt.get('ok') is True
+                                 and type(receipt.get('accepted_chars')) is int
+                                 and receipt['accepted_chars'] == len(payload.get('text', ''))
+                                 else None)
                 else:
                     try:
                         response = requests.post(
@@ -1719,6 +1746,14 @@ class FaultDeliveryWorker:
                     print(f'  [BRIDGE DELIVERY ONLY] {n} trace uploads unconfirmed '
                           'this session; IDE history may have gaps. '
                           'A missing HTTP acknowledgement does not prove packet loss.', flush=True)
+            if kind == 'console' and reply is None:
+                self.console_delivery_failures += 1
+                n = self.console_delivery_failures
+                if n == 1 or n & (n - 1) == 0:
+                    print(f'  [BRIDGE DELIVERY ONLY] {n} console deliveries unconfirmed; '
+                          'IDE history is incomplete. A matching IDE must acknowledge '
+                          'the complete character count. No automatic console or board retry.',
+                          flush=True)
             result = {
                 'kind': kind, 'payload': payload, 'reply': reply}
             target = self._fault_results if critical else self._telemetry_results
@@ -1731,7 +1766,42 @@ class FaultDeliveryWorker:
                 if critical:
                     target.put(result)
             finally:
-                source.task_done()
+                for _ in range(jobs):
+                    source.task_done()
+
+    def _console_batch(self, payload):
+        """Take only the consecutive compatible head of the telemetry FIFO.
+
+        Hold the queue mutex only while removing ready jobs, never for HTTP.
+        Their unfinished-task counts remain live until the batch completes,
+        so wait_for_idle() cannot return while accepted text is in flight.
+        A non-console job or changed context is a strict batching barrier.
+        """
+        q = self._telemetry_jobs
+        parts = [payload.get('text', '')]
+        length, extra = len(parts[0]), 0
+        identity = {k: v for k, v in payload.items()
+                    if k not in ('text', 'ts', 'source_end_ts')}
+        end_timestamp = payload.get('source_end_ts', payload.get('ts', 0.0))
+        with q.mutex:
+            while q.queue:
+                kind, candidate, critical = q.queue[0]
+                if (kind != 'console' or critical or
+                        {k: v for k, v in candidate.items()
+                         if k not in ('text', 'ts', 'source_end_ts')} != identity):
+                    break
+                text = candidate.get('text', '')
+                if length + len(text) > CONSOLE_BATCH_CHARS:
+                    break
+                q._get()
+                q.not_full.notify()
+                parts.append(text)
+                length += len(text)
+                extra += 1
+                end_timestamp = candidate.get('source_end_ts', candidate.get('ts', 0.0))
+        if extra:
+            payload = dict(payload, text=''.join(parts), source_end_ts=end_timestamp)
+        return payload, extra
 
 def _post_json_retry(url, payload, verify_tls, label, accept_reply,
                      max_attempts=None, timeout=1, headers=None):

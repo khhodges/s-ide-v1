@@ -51,7 +51,7 @@ def test_whitespace_fragment_survives_unchanged(console_api, text):
     response = client.post("/hardware/wukong/console",
                            json={"text": text, "ts": 12.5})
     assert response.status_code == 200
-    assert response.get_json() == {"ok": True}
+    assert response.get_json() == {"ok": True, "accepted_chars": len(text)}
     assert scope["_wukong_event_queue"] == [
         {"console": text, "ts": 12.5, "seq": 41}
     ]
@@ -84,13 +84,14 @@ def test_split_record_keeps_spaces_line_endings_and_trace_order(console_api):
     assert "".join(event["console"] for event in events) == "ARMED run=fixture\n"
 
 
-def test_fragment_length_limit_is_unchanged(console_api):
+def test_fragment_beyond_old_limit_is_preserved_in_order(console_api):
     client, scope, _ = console_api
     text = " " + "x" * 399 + "\n"
     assert client.post("/hardware/wukong/console",
                        json={"text": text}).status_code == 200
     assert scope["_wukong_event_queue"] == [
-        {"console": text[:400], "ts": 0.0, "seq": 41}
+        {"console": text[:400], "ts": 0.0, "seq": 41},
+        {"console": text[400:], "ts": 0.0, "seq": 42},
     ]
 
 
@@ -106,7 +107,7 @@ def test_console_preserves_the_exact_fragment_pattern_that_failed_live(console_a
         response = client.post("/hardware/wukong/console",
                                json={"text": text, "ts": float(index)})
         assert response.status_code == 200
-        assert response.get_json() == {"ok": True}
+        assert response.get_json() == {"ok": True, "accepted_chars": len(text)}
     assert scope["_wukong_event_queue"] == [
         {"console": text, "ts": float(index), "seq": 40 + index}
         for index, text in enumerate(chunks, start=1)
@@ -129,3 +130,48 @@ def test_denied_request_cannot_queue_even_whitespace(console_api):
     assert calls == [True] * 4
     assert scope["_wukong_event_queue"] == []
     assert scope["_wukong_event_seq"] == 40
+
+
+def test_complete_batch_retains_release_returns_unicode_and_context(console_api):
+    client, scope, _ = console_api
+    scope["_WUKONG_EVENT_QUEUE_MAXLEN"] = 100
+    text = "FR1|worker\n" * 60 + "FR1|RELEASED\n" + "FR1|CALL_RETURNED\n" * 3 + " λ🙂\r\n"
+    response = client.post("/hardware/wukong/console", json={
+        "text": text, "ts": 5, "source_end_ts": 8,
+        "device_uid": "board-a", "session_id": "session-a",
+    })
+    assert response.get_json() == {"ok": True, "accepted_chars": len(text)}
+    events = scope["_wukong_event_queue"]
+    assert "".join(x["console"] for x in events) == text
+    assert [x["seq"] for x in events] == list(range(41, 41 + len(events)))
+    assert all(x["device_uid"] == "board-a" and x["session_id"] == "session-a"
+               and x["source_end_ts"] == 8 and len(x["console"]) <= 400 for x in events)
+
+
+def test_maximum_batch_has_no_silent_loss(console_api):
+    client, scope, _ = console_api
+    scope["_WUKONG_EVENT_QUEUE_MAXLEN"] = 100
+    text = "x" * (16 * 1024)
+    response = client.post("/hardware/wukong/console", json={"text": text})
+    assert response.get_json() == {"ok": True, "accepted_chars": len(text)}
+    assert "".join(x["console"] for x in scope["_wukong_event_queue"]) == text
+
+
+@pytest.mark.parametrize("data,status", [
+    ({"text": "x" * (16 * 1024 + 1)}, 413),
+    ({"text": None}, 400),
+    ({"text": ["bad"]}, 400),
+    ({"text": "fine", "ts": "bad"}, 400),
+    ({"text": "fine", "source_end_ts": "nan"}, 400),
+    ({"text": "fine", "ts": "inf"}, 400),
+    ({"text": "fine", "session_id": []}, 400),
+    (["bad"], 400),
+    ([], 400),
+    (None, 400),
+    (0, 400),
+])
+def test_invalid_batch_is_rejected_before_history_changes(console_api, data, status):
+    client, scope, _ = console_api
+    response = client.post("/hardware/wukong/console", json=data)
+    assert response.status_code == status and response.get_json()["ok"] is False
+    assert scope["_wukong_event_queue"] == [] and scope["_wukong_event_seq"] == 40
