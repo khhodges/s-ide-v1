@@ -119,7 +119,7 @@
 - [IDE configuration authorization](ide-browser-write-authorization.md) — ordinary Namespace configuration saves must not depend on REPORT_TOKEN; privileged hardware and deployment operations remain protected
 - [Callable LUMP method-table prefix](callable-lump-method-table-prefix.md) — any LUMP entered through CALL method N needs canonical dispatch words before its source body
 - [Static path-write guard precision](static-path-write-guard-precision.md) — distinguish write destinations, lexical scope, temp roots, and env-backed fallbacks to avoid unsafe gaps or read-only false positives
-- [IDE leaf permission ownership](authored-gt-permissions.md) — trusted IDE hierarchy owns leaf definitions; local revisions may change rights, foreign imports confer no ownership.
+- [IDE leaf permission ownership](authored-gt-permissions.md) — definition ownership must not block foreign object references; requested rights do not grant runtime authority.
 - [SelfTest status evidence](selftest-status-evidence.md) — discarded DR0 failure writes can mask test failures; inspect branch evidence independently of DR1 return status
 - [Namespace save layout versus identity](namespace-save-layout-identity.md) — regeneration may normalize descriptors without substituting artifacts; ordinary unchanged saves preserve layout
 - [Resident installation isolation](resident-install-execution-isolation.md) — background deployments must not splice a new c-list into running code; direct-run activation is explicit

@@ -3,16 +3,23 @@ name: GT permission enforcement boundary
 description: IDE-instance leaf ownership controls authored definitions; runtime M-bit operations are separate.
 ---
 
-Do not equate standalone source compilation with acceptance by the IDE's
-trusted permission policy.
+The IDE node identifies owned branches, not an allowlist of objects that a
+program may reference. Foreign dot-name objects must remain usable.
 
-**Why:** A candidate passed raw compiler/binary construction but failed in
-the IDE because its nested hardware-view identity had no trusted definition.
-Approving a dot.name did not establish its permission definition.
+**Why:** The owner explicitly corrected the interpretation: “that ide is only
+used for some branches it is not a constraint otherwise foreign object can
+never be used.” Requiring a trusted foreign permission entry for every
+C-list reference incorrectly conflates use with definition ownership.
 
-**How to apply:** Include the trusted hierarchy policy in candidate acceptance
-checks before claiming IDE compilation succeeds. Keep syntax/encoding results
-separate from permission admission, physical binding and runtime execution.
+**How to apply:** Separate authoring/changing an owned definition from
+referencing or importing an object. Do not demand local ownership, an alias,
+or a manually provisioned foreign definition merely to compile a valid
+foreign reference. Declaring requested permissions does not grant them:
+actual capability authority remains subject to the specified binding and ISA
+runtime checks. Do not solve this by renaming foreign objects, changing the
+IDE node, adding blanket trust, or whitelisting each historical test name.
+This correction supersedes older blanket foreign-reference admission
+requirements below; definition ownership itself remains distinct and valid.
 
 Each IDE instance owns its leaves in the global dot.name hierarchy and may establish or change their permissions. Human users need not be identified. This supersedes the earlier human-ownership and universally frozen-owner-permissions assumptions.
 
@@ -85,23 +92,26 @@ Hierarchy setup validation must not make empty, SELF-only, or NULL-only programs
 
 **Why:** These declarations make no IDE-owned leaf claim. Requiring configuration before checking for ordinary leaves breaks standalone compiler attestation and bootstrap artifact publication.
 
-**How to apply:** Validate the entire configuration, including unused foreign definitions, whenever authoring checks an ordinary leaf. Keep compiler-owned SELF and NULL exceptions configuration-independent; Settings still reports the configuration's actual status.
+**How to apply:** Validate configuration when authoring a definition or saving
+settings, not as a prerequisite for every foreign reference. Keep
+compiler-owned SELF and NULL exceptions configuration-independent; Settings
+still reports the configuration's actual status.
 
 Permission changes to a register-held Golden Token are a runtime M-bit concern, distinct from changing a leaf definition on its owning IDE. Permissionless Thread GTs remain valid for SWITCH/CHANGE. In `SWITCH CR12, Thread.1 ; CR6, #0`, the semicolon makes the remainder a comment: `Thread.1` is a pet name and must resolve through the active C-list to its current CR6 row.
 
 Alias-key syntax and canonical hierarchy syntax are different contracts. Legacy Thread PetNames, including numeric and hash-separated instances, need exact configured aliases rather than fabricated canonical identities.
 
-Offline candidate compilation must enforce the same trusted hierarchy as normal
-IDE compilation. Successful worker output without that context is not evidence
-that a selected historical artifact can be republished.
+Offline candidate acceptance must exercise the same relevant checks as normal
+IDE compilation. A syntax-only worker test does not prove the complete
+compile/save path succeeds.
 
-**Why:** Recovering an older artifact's source can compile syntactically while
-its Thread references still lack the explicit canonical aliases or foreign
-definitions required by current ownership policy.
+**Why:** The raw compiler and the IDE's additional validation can differ.
+An existing rejection does not make that rejection architecturally correct.
 
-**How to apply:** Retain exact source and diagnostics, supply trusted authoring
-context, and request the missing identity decisions. Do not omit ownership
-checks, invent aliases, or patch old executable bytes to obtain a passing build.
+**How to apply:** Retain exact source and diagnostics and distinguish syntax,
+definition authoring, imported references and runtime authority. Do not
+invent aliases, confer ownership or patch old executable bytes to obtain a
+passing build.
 
 The owner approved a narrowly scoped trusted, permissionless `Boot.Services`
 Namespace reference, not ownership of arbitrary names under `Boot`.
