@@ -44,6 +44,23 @@ def invalidate_for_reset(backend, target):
             setattr(backend, name, None)
 
 
+def interrupted_upload(backend, target):
+    """Identify old-session tracking only; never infer that UART work stopped."""
+    delivery = getattr(backend, "_wukong_cmd_delivery", None) or {}
+    if (getattr(backend, "_upload_in_flight", False) and
+            getattr(backend, "_wukong_pending_cmd", None) is None and
+            delivery.get("protocol") == PROTOCOL and
+            delivery.get("cmd") == "u" and
+            delivery.get("consumed_ts") is not None and
+            delivery.get("write_ok") is None and
+            not delivery.get("tracking_abandoned") and
+            delivery.get("target_device_uid") == target.get("device_uid") and
+            delivery.get("target_session_id") and target.get("bridge_session") and
+            delivery["target_session_id"] != target["bridge_session"]):
+        return dict(id=delivery["id"], session_id=delivery["target_session_id"])
+    return None
+
+
 def control_status(backend, target, bridge=None, ack=None):
     """Public control capabilities only; never expose retained image bytes."""
     bridge = bridge or getattr(backend, "_wukong_bridge_info", {})
@@ -69,6 +86,7 @@ def control_status(backend, target, bridge=None, ack=None):
                and isinstance(bridge.get("bridge_version"), int)
                and bridge["bridge_version"] >= 30)
     return dict(mode="genesis" if genesis else "unknown" if unknown else "legacy", state=state,
+                interrupted_upload=interrupted_upload(backend, target),
                 restart_available=bool(selected),
                 image_sha256=selected["prepared"]["artifact_sha256"] if selected else None,
                 reason=("Genesis uses image reload and START; Step, Halt and breakpoints are unavailable."
@@ -82,6 +100,54 @@ def register(app, backend):
     backend._wukong_genesis_running = None
     backend._wukong_genesis_last_lazy_receipt = None
     backend._wukong_genesis_selected = None
+
+    def clear_interrupted():
+        ok, error = backend._wukong_control_auth()
+        if not ok:
+            return error
+        data = request.get_json(silent=True)
+        if (not isinstance(data, dict) or
+                data.get("previous_bridge_stopped") is not True):
+            return jsonify(ok=False, queued=False, error=(
+                "Confirm that all previous bridge processes have stopped. "
+                "This clears server tracking only; board outcome remains unconfirmed.")), 400
+        with backend._wukong_command_lock:
+            target, error = backend._wukong_target_error(data)
+            if error:
+                return backend._wukong_target_rejection(error)
+            with backend._upload_in_flight_lock:
+                interrupted = interrupted_upload(backend, target)
+                if (not interrupted or
+                        type(data.get("interrupted_command_id")) is not int or
+                        data["interrupted_command_id"] != interrupted["id"] or
+                        data.get("interrupted_session_id") != interrupted["session_id"]):
+                    return jsonify(ok=False, queued=False, error=(
+                        "Interrupted operation changed or is not from an old bridge session. "
+                        "Refresh status; no tracking or board state was changed.")), 409
+                delivery = backend._wukong_cmd_delivery
+                delivery["tracking_abandoned"] = True
+                delivery["tracking_abandoned_ts"] = time.time()
+                # Do not manufacture a failed write or READY evidence. Late
+                # receipts fail pending-operation admission after this point.
+                backend._wukong_genesis_pending = None
+                for name in ("_wukong_genesis_ready", "_wukong_genesis_running",
+                             "_wukong_genesis_selected"):
+                    setattr(backend, name, None)
+                backend._wukong_run_unlocked = False
+                backend._wukong_runtime_identity = None
+                backend._wukong_uploaded_trace_map = {}
+                with backend._wukong_upload_ack_lock:
+                    backend._wukong_upload_ack = {}
+                with backend._wukong_hw_entry_lock:
+                    backend._wukong_pending_entry_slot = None
+                    backend._wukong_pending_thread_contexts = []
+                backend._upload_in_flight = False
+        return jsonify(ok=True, cleared=True, queued=False,
+                       board_outcome="unconfirmed", id=interrupted["id"])
+
+    app.add_url_rule(
+        "/api/namespace-image/genesis-clear-interrupted",
+        "genesis_clear_interrupted", clear_interrupted, methods=["POST"])
 
     def queue(action):
         restart = action == "restart"

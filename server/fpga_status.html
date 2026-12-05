@@ -185,6 +185,7 @@
   <button id="btnBp" title="Arm a breakpoint at this NIA ('b' + NIA)">Set BP</button>
   <span class="sep"></span>
   <button id="btnUpload" title="Install only the approved Namespace revision selected in Builder">Install Image</button>
+  <button id="btnClearInterrupted" type="button" hidden>Clear interrupted upload</button>
   <input id="genesisImageFile" type="file" accept=".json,application/json" hidden>
   <span class="sep"></span>
   <button id="btnReboot" title="Force the board to retransmit its boot sentinel ('f') — confirms which bitstream is running">↺ Reboot</button>
@@ -682,6 +683,9 @@
   }
   function observeControlTarget(status) {
     hardwareControls = status.hardware_controls || {mode: 'legacy'};
+    var clearInterrupted = document.getElementById('btnClearInterrupted');
+    clearInterrupted.hidden = !hardwareControls.interrupted_upload;
+    clearInterrupted.disabled = ctlBusy;
     controlTarget = status.physical_target || null;
     controlTargetSeenAt = Date.now();
     var binding = controlTargetBinding();
@@ -720,7 +724,7 @@
       btn.title = 'Genesis START requires a matching READY image; pause and single-step are unavailable.';
       var installButton = document.getElementById('btnUpload');
       if (installButton) {
-        installButton.disabled = ctlBusy;
+        installButton.disabled = ctlBusy || !!hardwareControls.interrupted_upload;
         installButton.title = 'Choose the exact reviewed Genesis image bundle. Reloads RAM only, then waits at READY for a separate START.';
       }
       var reboot = document.getElementById('btnReboot');
@@ -754,6 +758,7 @@
   }
   function setCtlBusy(b) {
     ctlBusy = b;
+    document.getElementById('btnClearInterrupted').disabled = b;
     CTL_IDS.forEach(function (id) { document.getElementById(id).disabled = b; });
     updateRunButton();
   }
@@ -1105,7 +1110,7 @@
     }).catch(function () {});
   }
   var genesisControl = null;
-  function confirmGenesisOperation(text) {
+  function confirmGenesisOperation(text, acceptLabel) {
     return new Promise(function (resolve, reject) {
       var dialog = document.getElementById('genesisConfirmDialog');
       if (!dialog || typeof dialog.showModal !== 'function') {
@@ -1114,6 +1119,9 @@
       }
       if (dialog.open) { reject(new Error('Another confirmation is already open. No command sent.')); return; }
       document.getElementById('genesisConfirmText').textContent = text;
+      document.getElementById('genesisConfirmTitle').textContent =
+        acceptLabel ? 'Clear interrupted server tracking' : 'Confirm RAM replacement';
+      document.getElementById('genesisConfirmAccept').textContent = acceptLabel || 'Replace RAM';
       dialog.returnValue = 'cancel';
       document.getElementById('genesisConfirmCancel').onclick = function () { dialog.close('cancel'); };
       document.getElementById('genesisConfirmAccept').onclick = function () { dialog.close('confirm'); };
@@ -1125,6 +1133,38 @@
       catch (error) { dialog.onclose = null; reject(error); }
     });
   }
+  document.getElementById('btnClearInterrupted').onclick = async function () {
+    if (ctlBusy) return;
+    var interrupted = hardwareControls.interrupted_upload;
+    var target = bindControlRequest({}, 'Clear interrupted upload');
+    if (!interrupted || !target) return;
+    setCtlBusy(true);
+    try {
+      if (!await confirmGenesisOperation(
+          'Confirm all previous bridge processes have been stopped and only the current bridge is running. This clears the abandoned server record only. It does not stop, reset, query, install or START the board. The previous board outcome remains unconfirmed; a fresh reviewed RAM install is required.',
+          'Clear server record')) {
+        note('Clear interrupted upload cancelled — no record changed and no board command sent.');
+        return;
+      }
+      var response = await fetch('/api/namespace-image/genesis-clear-interrupted', {
+        method:'POST', headers:controlHeaders(), body:JSON.stringify(Object.assign({}, target, {
+          previous_bridge_stopped:true, interrupted_command_id:interrupted.id,
+          interrupted_session_id:interrupted.session_id
+        }))
+      });
+      var result = await response.json();
+      if (!response.ok || !result.ok || result.cleared !== true || result.queued !== false)
+        throw new Error(result.error || 'Server did not confirm clearing the old record.');
+      note('Interrupted server record cleared — no board command sent. Choose Install Image, wait for READY, then START. Leave this bridge running during the transfer.');
+      var status = await fetch('/hardware/wukong/status', {cache:'no-store'});
+      if (!status.ok) throw new Error('Record cleared, but status refresh failed; refresh this page.');
+      observeControlTarget(await status.json());
+    } catch (error) {
+      note('Clear interrupted upload — ' + error.message + ' No board command sent.');
+    } finally {
+      setCtlBusy(false);
+    }
+  };
   function genesisController() {
     if (!genesisControl) genesisControl = window.GenesisControls.create({
       status: function () {

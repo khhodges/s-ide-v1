@@ -45,3 +45,16 @@ to submit forms.
 close, default Cancel/Escape behavior, visible pending/cancelled messages and
 no command before consent. Exercise the actual flow in a frame lacking both
 modal and form permissions, not only on a standalone page.
+
+Clearing an abandoned upload is server bookkeeping, not physical recovery.
+Never release a live session's operation merely because a timeout elapsed.
+
+**Why:** Restarting the bridge during installation left an old-session operation
+reserved indefinitely, while missing acknowledgement could not establish the
+physical board outcome. Repeated server restarts did not address that boundary.
+
+**How to apply:** Require operator confirmation that the previous bridge stopped,
+an exact old command/session and a freshly verified current target. Reject
+same-session, queued, changed and completed operations. Preserve the unknown
+physical outcome, invalidate pending authority and require a fresh explicit
+install and READY before START. Never retry UART work as part of clearing.

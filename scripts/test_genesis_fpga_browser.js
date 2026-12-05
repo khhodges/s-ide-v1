@@ -18,6 +18,7 @@ const {chromium} = require('playwright');
     for (const embedded of [false,true]) {
     const posts = [], errors = [];
     let state = 'unconfirmed', retained = false, ack = {}, id = 0;
+    let interrupted = {id:41,session_id:'stopped-bridge-session'};
     const context = await browser.newContext();
     await context.addInitScript(() => {
       localStorage.setItem('church_programming_target_v1', JSON.stringify({
@@ -32,6 +33,7 @@ const {chromium} = require('playwright');
       json:Object.assign({},baseline,{
         physical_target:target,bridge_connected:true,bridge_poll_age:0,
         hardware_controls:{mode:'genesis',state,restart_available:retained,
+          interrupted_upload:interrupted,
           image_sha256:retained ? digest : null,reason:'Genesis uses image reload and START.'},
         command_delivery:{id},runtime_upload_ack:ack,pending_command:null
       })
@@ -44,6 +46,14 @@ const {chromium} = require('playwright');
       posts.push(path);
       assert.equal(body.target_device_uid,target.device_uid);
       assert.equal(body.target_session_id,target.session_id);
+      if (path.endsWith('genesis-clear-interrupted')) {
+        assert.equal(body.previous_bridge_stopped,true);
+        assert.equal(body.interrupted_command_id,41);
+        assert.equal(body.interrupted_session_id,'stopped-bridge-session');
+        assert.equal(posts.length,1,'clearing cannot trigger install or START');
+        interrupted = null;
+        return route.fulfill({json:{ok:true,cleared:true,queued:false,board_outcome:'unconfirmed',id:41}});
+      }
       assert.equal(body.artifact_sha256,digest);
       assert.equal(body.genesis_approved,true);
       assert(!('cmd' in body));
@@ -78,6 +88,19 @@ const {chromium} = require('playwright');
       document.getElementById('btnReboot').textContent==='Restart image');
     for (const selector of ['#btnStep','#btnRun','#btnStop','#btnBp','#btnReboot'])
       assert(await pane.locator(selector).isDisabled(),selector);
+    await pane.locator('#btnClearInterrupted').waitFor();
+    assert(await pane.locator('#btnUpload').isDisabled());
+    await pane.locator('#btnClearInterrupted').click();
+    await pane.locator('#genesisConfirmCancel').click();
+    await pane.waitForFunction(() => document.getElementById('controlResult').textContent.includes('cancelled'));
+    assert.equal(posts.length,0,'cancelling recovery cannot POST');
+    await pane.locator('#btnClearInterrupted').click();
+    await pane.locator('#genesisConfirmAccept').click();
+    await pane.waitForFunction(() => document.getElementById('controlResult').textContent.includes('server record cleared'));
+    await pane.waitForFunction(() => document.getElementById('btnClearInterrupted').hidden);
+    assert(await pane.locator('#btnRun').isDisabled(),'clearing cannot authorize START');
+    assert.deepEqual(posts,['/api/namespace-image/genesis-clear-interrupted']);
+    posts.length = 0;
     assert(await pane.locator('#btnUpload').isEnabled());
     const bundle = {format:'church-genesis-image-bundle/v1',name:'Reviewed browser fixture',
       artifact_sha256:digest,source_image_base64:'dGVzdA==',

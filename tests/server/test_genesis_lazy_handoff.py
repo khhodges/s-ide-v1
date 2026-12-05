@@ -210,6 +210,97 @@ def isolated_api(monkeypatch):
     return app.test_client(), backend, selected
 
 
+def _interrupted_install(isolated_api, compact_bundle):
+    client, backend, selected = isolated_api
+    raw, _ = compact_bundle
+    body = dict(genesis_approved=True, system_slot=7, sr_slot=4,
+                source_image_base64=base64.b64encode(raw).decode(),
+                target_device_uid=selected["device_uid"],
+                target_session_id=selected["bridge_session"])
+    assert client.post("/api/namespace-image/genesis-install", json=body).status_code == 200
+    delivery = backend._wukong_cmd_delivery
+    delivery["consumed_ts"] = time.time()
+    backend._wukong_pending_cmd = None
+    old_session = selected["bridge_session"]
+    selected["bridge_session"] = "replacement-session"
+    recovery = dict(target_device_uid=selected["device_uid"],
+                    target_session_id=selected["bridge_session"],
+                    previous_bridge_stopped=True,
+                    interrupted_command_id=delivery["id"],
+                    interrupted_session_id=old_session)
+    return client, backend, selected, body, recovery
+
+
+def test_clear_interrupted_tracking_is_not_a_board_command(isolated_api, compact_bundle):
+    from server.genesis_image_install import control_status
+    client, backend, selected, body, recovery = _interrupted_install(
+        isolated_api, compact_bundle)
+    assert control_status(backend, selected)["interrupted_upload"]["id"] == recovery["interrupted_command_id"]
+    delivery = dict(backend._wukong_cmd_delivery)
+    result = client.post("/api/namespace-image/genesis-clear-interrupted", json=recovery)
+    assert result.status_code == 200, result.json
+    assert result.json == dict(ok=True, cleared=True, queued=False,
+                               board_outcome="unconfirmed", id=delivery["id"])
+    assert backend._wukong_pending_cmd is None
+    assert not backend._upload_in_flight
+    assert backend._wukong_genesis_pending is None
+    assert backend._wukong_genesis_ready is None
+    assert backend._wukong_genesis_running is None
+    assert backend._wukong_cmd_delivery["write_ok"] is None
+    assert backend._wukong_cmd_delivery["tracking_abandoned"]
+    assert control_status(backend, selected)["interrupted_upload"] is None
+    # A late receipt from the old session must not restore READY.
+    old_ack = dict(id=delivery["id"], ok=True, genesis_state="ready",
+                   genesis_epoch=1, session_id=recovery["interrupted_session_id"],
+                   **{k: delivery[k] for k in (
+                       "target_device_uid", "artifact_sha256", "artifact_size", "artifact_identity")})
+    assert client.post("/hardware/wukong/upload-ack", json=old_ack).status_code == 409
+    assert backend._wukong_genesis_ready is None
+    assert client.post("/api/namespace-image/genesis-start", json=recovery).status_code == 400
+    assert client.post("/api/namespace-image/genesis-clear-interrupted", json=recovery).status_code == 409
+    body["target_session_id"] = selected["bridge_session"]
+    assert client.post("/api/namespace-image/genesis-install", json=body).status_code == 200
+    assert backend._wukong_pending_cmd["action"] == "install"
+
+
+@pytest.mark.parametrize("change", [
+    "same-session", "queued-command", "legacy", "not-in-flight", "completed",
+    "wrong-id", "wrong-old-session", "wrong-target", "no-confirmation", "auth",
+])
+def test_clear_interrupted_refuses_active_or_changed_operations(
+        isolated_api, compact_bundle, change):
+    client, backend, selected, _, recovery = _interrupted_install(
+        isolated_api, compact_bundle)
+    if change == "same-session":
+        backend._wukong_cmd_delivery["target_session_id"] = selected["bridge_session"]
+    elif change == "queued-command":
+        backend._wukong_pending_cmd = {"id": 99, "cmd": "u"}
+    elif change == "legacy":
+        backend._wukong_cmd_delivery["protocol"] = "legacy"
+    elif change == "not-in-flight":
+        backend._upload_in_flight = False
+    elif change == "completed":
+        backend._wukong_cmd_delivery["write_ok"] = True
+    elif change == "wrong-id":
+        recovery["interrupted_command_id"] += 1
+    elif change == "wrong-old-session":
+        recovery["interrupted_session_id"] = "not-the-old-session"
+    elif change == "wrong-target":
+        recovery["target_device_uid"] = "another-board"
+    elif change == "no-confirmation":
+        recovery["previous_bridge_stopped"] = False
+    elif change == "auth":
+        backend._wukong_control_auth = lambda: (False, (jsonify(ok=False), 403))
+    pending = backend._wukong_pending_cmd
+    busy = backend._upload_in_flight
+    delivery = dict(backend._wukong_cmd_delivery)
+    response = client.post("/api/namespace-image/genesis-clear-interrupted", json=recovery)
+    assert response.status_code in (400, 403, 409)
+    assert backend._wukong_pending_cmd == pending
+    assert backend._upload_in_flight == busy
+    assert backend._wukong_cmd_delivery == delivery
+
+
 @pytest.mark.parametrize("review_packet", [True, False])
 @pytest.mark.parametrize("outcome", ["success", "bridge-failed"])
 def test_exact_compact_image_install_start_lazy_receipt_http_flow(

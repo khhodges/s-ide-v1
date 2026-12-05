@@ -20,6 +20,22 @@ Restart does not flash the FPGA, pick a newer saved design, deliver a Lazy
 payload, or promise a boot banner. Native output depends on the loaded program.
 There is no automatic retry or legacy-command fallback.
 
+## Interrupted install after a bridge restart
+
+If an install was consumed by an older bridge session but never acknowledged,
+the page offers **Clear interrupted upload** instead of another install.
+The operator must confirm that the previous bridge processes have stopped.
+This clears only the abandoned server record, never sends UART traffic, and
+does not claim the physical operation succeeded or failed. START stays disabled.
+A fresh, separately confirmed RAM install must reach READY before START.
+
+The authenticated endpoint checks the exact interrupted command, previous
+session and current live target again under the command lock. It refuses
+same-session operations, queued commands, other boards, legacy uploads and
+changed/completed operations. Old receipts cannot restore lifecycle authority.
+Leave the current bridge running during installation; delivery-only HTTP
+timeouts are not FPGA fault evidence.
+
 The retained source is in-memory, target/session-bound and not a new saved
 design. A server restart or bridge-session change can make Restart unavailable.
 The page then requires installing the exact reviewed Genesis image again; it
