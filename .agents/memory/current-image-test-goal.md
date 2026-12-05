@@ -7,6 +7,17 @@ The owner's current goal is to use the last FPGA build, which they state enables
 a full image reload, and prepare a compact full software image to test Lazy Load.
 Keep the FPGA unchanged.
 
+The owner agrees that persisting the exact existing Genesis build in configuration
+flash stabilizes the test bed before further software-image trials.
+
+**Why:** A JTAG-only configuration is lost on power-off; packaging the same
+bitstream for flash avoids unintentionally returning to a different FPGA build.
+
+**How to apply:** Distinguish packaging the existing bitstream as `.mcs` from
+changing or rebuilding the FPGA design. This agreement is not authorization for
+the agent to program flash or send board commands, and persistence does not
+resolve an interrupted IDE software-image upload.
+
 **Why:** On 2026-12-04 the owner corrected goal drift: “The last buld enables a
 full image reload-the nest goal is a full image compact to test laxy load, any
 FPGA changes will upset this plan”. This supersedes treating a new bitstream,
