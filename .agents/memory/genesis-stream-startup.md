@@ -14,6 +14,12 @@ valid application output, a checked-return marker, and the known diagnostic run
 prefix. The reported framing error was not evidence that native execution had
 failed or that the FPGA needed replacement.
 
+Physical bring-up subsequently confirmed that the approved explicit startup
+alignment can attach to active application traffic without sending a board
+command, followed by repeated native returns and worker progress. That connection
+success does not restore server-side image identity after publication or qualify
+a fresh install/START/delivery lifecycle.
+
 **How to apply:** Preserve raw receive-only evidence and distinguish offline
 inspection of a bounded capture from live decoder resynchronization. Do not
 reset the failed decoder, scan garbage, change strict defaults, or automatically
