@@ -14,6 +14,36 @@ from server import heap_counter_review as review
 from server.portability_evidence import register
 
 
+def test_current_counter_has_no_helper_or_unreviewed_examples():
+    """Current saved and editable Counter agree; historical evidence stays intact."""
+    import struct
+    from server.lump_file import unpack_lump
+    from server.portability_evidence import sections
+    root = Path(__file__).resolve().parents[2]
+    source = (root / "simulator/cloomc/heap.counter.cloomc").read_text()
+    assert all(text not in source for text in
+               ("diagnostic.Helper", "CALL ", "Left", "Right"))
+    assert "IADD DR1, DR0, #0" in source
+    manifest = json.loads((root / "server/lumps/manifest.json").read_text())
+    current = [r for r in manifest if r.get("abstraction") == "heap.counter"
+               and not r.get("archived") and r.get("current") is not False]
+    assert len(current) == 1
+    row = current[0]
+    raw = unpack_lump((root / "server/lumps" / row["filename"]).read_bytes())
+    layout = sections(list(struct.unpack(f">{len(raw)//4}I", raw)))
+    frame = layout["sections"]["embeddedSource"]["words"]
+    encoded = struct.pack(f">{len(frame)-1}I", *frame[1:])[:frame[0]]
+    if layout["embeddedSource"]["encoding"] == "raw-deflate":
+        import zlib
+        encoded = zlib.decompress(encoded, -15)
+    assert encoded.decode() == source
+    api = json.loads(layout["embeddedAPI"])
+    assert [d["name"] for d in api["symbolic_binding"]["dependencies"]] == ["SELF"]
+    assert api["symbolic_binding"].get("calls", []) == []
+    assert "diagnostic.Helper" not in json.dumps(api)
+    assert row.get("ns_slot") is None
+
+
 def assert_packaged(report):
     assert report["state"] == "packaged" and report["firstBlocker"] is None
     assert report["compileSave"]["state"] == "passed"

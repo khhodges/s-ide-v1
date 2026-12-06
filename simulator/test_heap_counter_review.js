@@ -22,11 +22,12 @@ w.fetch=async(url,options)=>{
     api.state.dirty=true; // Inspecting must not require saving or replace drafts.
     const before=JSON.stringify(api.state), storage=JSON.stringify(w.localStorage);
     api.refreshHeader();
-    assert.equal(w.document.querySelector('#heapCounterReview').textContent,'Review heap-first Counter');
+    assert.equal(w.document.querySelector('#heapCounterReview').textContent,'Review historical Counter v1');
     w.document.querySelector('#heapCounterReview').click();
     await new Promise(resolve=>setTimeout(resolve,0));
     const view=w.document.querySelector('[data-testid="heap-counter-review"]');
     assert(view);
+    assert(view.textContent.includes('Historical v1 evidence, not the current Counter.'));
     for(const text of ['heap.counter','Dependencies: unbound','Execution: not tested',
         '512 words','2048 decoded bytes','Count','Thread trust domain','fresh-session',
         'DR1','DR2', evidence.artifact.filename,evidence.artifact.binarySha256,evidence.sourceSha256])

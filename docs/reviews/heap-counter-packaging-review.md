@@ -1,5 +1,13 @@
 # Heap-first Counter: packaging review
 
+**Current Counter:** The owner removed the helper and unreviewed example
+material from this task. The current editable and saved `heap.counter` only
+reads Count, increments it, writes it back, sets DR1 to zero and returns the
+scalar in DR2. Its only capability declaration is SELF E. Heap preparation is
+still explicit; this change does not bind, initialize or run anything.
+The report and original source below are retained **historical v1 evidence**,
+not the current implementation.
+
 **Result:** One full-source `heap.counter` compiled and saved through the
 ordinary trusted compiler, save-plan, approval-intent and save routes, inside
 an empty disposable test library. This is packaging evidence, not execution.
@@ -9,10 +17,9 @@ an empty disposable test library. This is packaging evidence, not execution.
 For ordinary editor access, open **Open File Catalog**, search `heap.counter`,
 and choose **Editable source · heap.counter**. The discoverable working copy
 is `simulator/cloomc/heap.counter.cloomc`; its explicit CLOOMC language header
-prevents opening it under the previously selected Assembly mode. It adds
-editor-only explanatory comments to the retained source below. It is not a
-new saved binary revision, and editing it does not change the immutable
-packaging evidence. Compile/save remains an explicit separate action.
+prevents opening it under the previously selected Assembly mode. The current
+working source removes the helper and future-example comments. Editing it does
+not change the immutable historical packaging evidence.
 
 **Open saved LUMP** is a separate picker: it lists only actual saved library
 artifacts, not editable source files or isolated packaging reports. Its Sort
@@ -28,7 +35,7 @@ No Namespace slot was assigned; saved Namespace and boot configuration bytes
 were checked unchanged. No initialization, binding or execution was performed.
 This later library publication does not alter the historical isolated report.
 
-In the Namespace view, choose **Review heap-first Counter**. A read-only
+In the Namespace view, choose **Review historical Counter v1**. A read-only
 deep link is also supported: append
 `?debug=1&packagingReview=heap-counter#namespace` to the IDE's simulator URL.
 Opening, inspecting, closing or reopening does not compile, save, select a

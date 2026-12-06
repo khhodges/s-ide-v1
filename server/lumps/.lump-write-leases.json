@@ -4,14 +4,7 @@
     "CapabilityTest": [],
     "ide.AmoebaStartup": [],
     "ide.CooperativePayload": [],
-    "heap.counter": [
-      {
-        "owner_key": "Ho6QkCigrChP-f8NY9HMFL5z_B8oME-Z",
-        "operation_id": "dd4aef1a08f94fe5841d3dfa0e5f199d",
-        "requested_at": 1796571781.0776062,
-        "expires_at": 1796572081.0776062
-      }
-    ]
+    "heap.counter": []
   },
   "messages": {}
 }

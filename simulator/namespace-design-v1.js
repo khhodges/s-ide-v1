@@ -491,7 +491,7 @@
         const evidenceButton=document.createElement('button');
         evidenceButton.type='button';
         evidenceButton.id='heapCounterReview';
-        evidenceButton.textContent='Review heap-first Counter';
+        evidenceButton.textContent='Review historical Counter v1';
         evidenceButton.onclick=heapCounterReview;
         host.appendChild(evidenceButton);
     }
@@ -666,6 +666,7 @@
             if(!overlay.isConnected) return;
             const r=data.evidence, a=r.artifact, c=r.contract;
             content.innerHTML=`<section data-testid="heap-counter-review">
+                <p><strong>Historical v1 evidence, not the current Counter.</strong> The current saved Counter has no helper dependency. Open heap.counter through Open saved LUMP for the current source.</p>
                 <p role="status"><strong>Packaging: ${esc(r.state)}. Dependencies: unbound. Execution: ${esc(r.execution.state)}.</strong></p>
                 <p>Read-only retained evidence · not a new compile or save · no live selection, binding, RAM initialization or hardware change.</p>
                 ${r.firstBlocker?`<h4>First exact blocker</h4><pre style="white-space:pre-wrap">${esc(JSON.stringify(r.firstBlocker,null,2))}</pre>`:''}
@@ -673,7 +674,7 @@
                 <p>${esc(c.context)}</p><p>${esc(c.trust)}</p><p>${esc(c.lifetime)}</p>
                 <pre style="white-space:pre-wrap">${esc(JSON.stringify({heap:c.heap,api:c.api,helper:c.helper},null,2))}</pre>
                 <p>${esc(c.limits)} No purity, same-Thread adversarial isolation, physical portability or Lazy execution claim.</p>
-                <details open><summary>Exact new source · ${esc(c.name)}</summary>
+                <details open><summary>Historical v1 source · ${esc(c.name)}</summary>
                 <pre style="white-space:pre-wrap">${esc(r.source)}</pre></details>
                 <p style="overflow-wrap:anywhere">Source SHA-256: <code>${esc(r.sourceSha256)}</code></p>
                 ${a?`<h4>Exact saved portable artifact</h4>

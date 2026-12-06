@@ -38,6 +38,8 @@ test('saved heap.counter opens Advance from the real library picker',async({page
     await expect(button).toBeVisible();
     await button.click();
     await expect(page.locator('#asmEditor')).toHaveValue(/abstraction heap\.counter \{[\s\S]*method Advance\(\)/);
+    await expect(page.locator('#asmEditor')).not.toHaveValue(/diagnostic\.Helper|\bCALL\b|Left|Right/);
+    await expect(page.locator('#asmEditor')).toHaveValue(/IADD DR1, DR0, #0/);
     await expect(page.locator('#editorSavedLumpPicker')).not.toHaveAttribute('open','');
     expect(writes.filter(path=>/namespace|boot|wukong/.test(path))).toEqual([]);
 });

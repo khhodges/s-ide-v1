@@ -9811,6 +9811,99 @@
         "signature": "f83f063f8e2cc0ccbb51ffd1bb60ae55321dec6d41b08b83791bb9b2b3d0f780"
       },
       "identity_hash": "a5d9f20136b8a59af053b2f39662ded7940df1c07893905c4da3819a87d1e1e6"
+    },
+    "dee1ceb479df558c76782124d804c47ada65775ecfcf246f3da28ef917ded751": {
+      "binary_hash": "dee1ceb479df558c76782124d804c47ada65775ecfcf246f3da28ef917ded751",
+      "dot_name": "heap.counter",
+      "issue_n": 1,
+      "abstraction": "heap.counter",
+      "filename": "heap.counter.1.078c8378.lump",
+      "compiled_at": 1796572712.992046,
+      "portable_binding": {
+        "calls": [],
+        "dependencies": [
+          {
+            "name": "SELF",
+            "relocation_row": 0,
+            "rights": [
+              "E"
+            ],
+            "symbolic_self": true
+          }
+        ],
+        "owner": "heap.counter",
+        "schema": "church.symbolic-lump-binding/v1",
+        "tuples": {
+          "accesses": [
+            {
+              "condition": 14,
+              "name": "Count",
+              "operation": "DREAD",
+              "register": 2,
+              "source_line": 10,
+              "word_offset": 2
+            },
+            {
+              "condition": 14,
+              "name": "Count",
+              "operation": "DWRITE",
+              "register": 2,
+              "source_line": 12,
+              "word_offset": 4
+            }
+          ],
+          "requirements": [
+            {
+              "fields": [
+                {
+                  "initial": 0,
+                  "name": "value",
+                  "size": 1,
+                  "type": "uint32"
+                }
+              ],
+              "name": "Count",
+              "scalar": true
+            }
+          ],
+          "version": 1
+        }
+      },
+      "trust_origin": "trusted-home-ide",
+      "compiler_identity": "Trusted Home IDE compiler",
+      "compiler_version": "server-compile-v1",
+      "compiler_record": {
+        "binary_hash": "dee1ceb479df558c76782124d804c47ada65775ecfcf246f3da28ef917ded751",
+        "source_hash": "61cac6da0e8d8eb6b03953f5d14ac293bac3fb57e632b39692034afa8246fd8e",
+        "language": "javascript",
+        "compiler_identity": "Trusted Home IDE compiler",
+        "compiler_version": "server-compile-v1",
+        "compact_compile_context": {
+          "compiler_sha256": "b9a223558d4abebc4140c712341c40aca9634e3842cd9888a4d70e1092e7e7f1",
+          "inputs": {
+            "_ide_hierarchy": {
+              "aliases": {
+                "Boot.Thread": "ide.BootThread",
+                "Thread.2": "ide.Thread2",
+                "Thread.3": "ide.Thread3",
+                "ide.Thread.2": "ide.Thread2",
+                "ide.Thread.3": "ide.Thread3"
+              },
+              "definitions": {
+                "Boot.Services": []
+              },
+              "node": "ide"
+            },
+            "_resolved_call_api_authorities": {},
+            "language": "javascript"
+          }
+        },
+        "hardfault_sites": [],
+        "signing_scheme": "church-compiler-hmac-sha256/v2",
+        "signing_key_id": "compiler-signing-secret/v1",
+        "signature": "f094ae7639fdce9ed2fda73f722662744a8940bb5450426bd2fdbc4195f090e5"
+      },
+      "identity_hash": "a5d9f20136b8a59af053b2f39662ded7940df1c07893905c4da3819a87d1e1e6"
     }
   }
 }

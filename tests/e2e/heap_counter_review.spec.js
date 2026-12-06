@@ -13,9 +13,9 @@ test('heap.counter is discoverable and opens Advance in the ordinary source edit
     ]));
     const file=await request.get('/simulator/cloomc/heap.counter.cloomc');
     expect(await file.text()).toBe(source);
-    // Only editor metadata comments distinguish the working copy from the
-    // immutable original. No binary, Namespace or saved library is modified.
-    expect(source.split('\n').slice(3).join('\n')).toBe(evidence.source);
+    // The current Counter is independent; retained v1 evidence is historical.
+    expect(source).not.toMatch(/diagnostic\.Helper|\bCALL\b|Left|Right/);
+    expect(source).toContain('IADD DR1, DR0, #0');
     await page.goto('/simulator/?debug=1#editor');
     await page.waitForFunction(()=>typeof showOpenFileDialog==='function' &&
         typeof window._captureEditorWriteGuard==='function');
@@ -68,7 +68,7 @@ test('Counter packaging review opens and closes without changing IDE selections'
     }));
     await dialog.getByRole('button',{name:'Close',exact:true}).click();
     await expect(dialog).toHaveCount(0);
-    const button=page.getByRole('button',{name:'Review heap-first Counter',exact:true});
+    const button=page.getByRole('button',{name:'Review historical Counter v1',exact:true});
     await expect(button).toBeVisible();
     await button.click();
     await expect(dialog).toBeVisible();

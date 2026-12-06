@@ -8400,6 +8400,15 @@
     "filename": "heap.counter.1.72c2535a.lump",
     "lump_version": 1,
     "compiled_at": 1796571946.2764094,
-    "operation_id": "cabe56b1450f4fd29c0dc8f41a68f509"
+    "operation_id": "cabe56b1450f4fd29c0dc8f41a68f509",
+    "archived": true
+  },
+  {
+    "token": "2089d15b",
+    "abstraction": "heap.counter",
+    "filename": "heap.counter.1.078c8378.lump",
+    "lump_version": 2,
+    "compiled_at": 1796572712.992046,
+    "operation_id": "819698781d61466ca8a4254ec97bd5aa"
   }
 ]

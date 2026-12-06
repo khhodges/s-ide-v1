@@ -1,5 +1,15 @@
 # Church Machine IDE — Release History
 
+## Removed Counter's unreviewed helper dependency (2026-12-06)
+
+- Saved `heap.counter` v2 with only SELF E. `Advance()` reads and increments
+  Count in the active Thread heap, writes it back, sets DR1 to success and
+  returns the scalar in DR2. There is no external CALL or helper dependency.
+- Removed future Left/Right example material from the current source. Kept
+  normal saved revision history and marked the original packaging review as
+  historical v1 rather than presenting it as the current Counter.
+- No Namespace assignment, binding, heap initialization or execution.
+
 ## Saved Counter discovery and picker ordering (2026-12-06)
 
 - Saved `heap.counter` v1 through the normal trusted compiler/save path into

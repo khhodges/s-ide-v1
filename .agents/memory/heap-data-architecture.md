@@ -75,3 +75,14 @@ The owner then used Open saved LUMP and still could not find it.
 source access. Verify the actual requested picker and editor opening before
 describing an abstraction as available there. Library-only saving does not
 authorize Namespace assignment, binding, installation or execution.
+
+Keep the current Counter limited to its requested heap increment and return
+behavior. Do not add helper dependencies or unreviewed future examples.
+
+**Why:** The owner explicitly rejected the missing diagnostic helper as
+unnecessary complication and instructed removal of unreviewed example material,
+not expansion into possible future tests.
+
+**How to apply:** Change the current source and saved revision together; retain
+immutable history as clearly historical. Do not broaden the implementation or
+add speculative options without review.
