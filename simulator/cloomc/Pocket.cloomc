@@ -1,0 +1,128 @@
+// Language: cloomc
+// Pocket v1 — SOURCE OUTLINE ONLY. "..." means an unimplemented method body.
+// Intended compiler support is assumed, not implemented or qualified here.
+//
+// One Pocket abstraction, with its own private application state in CR5.
+// X/Y/Z/T, Entry and Count are Pocket's internal pet names, not public arguments.
+// "private tuples" is proposed source visibility, NOT machine isolation.
+// Other code sharing this Thread's CR5 authority is in the same trust domain.
+// No Set/Get by caller name, passed heap offsets, extra Arithmetic abstraction,
+// diagnostic helper, host Math, new GT or new ISA operation is introduced.
+//
+// v1 selects one Pocket reservation per explicitly prepared Thread session.
+// Initialize it once during fresh-session preparation, never on method entry.
+// CALL does not switch CR5. Calls on this Pocket instance must be serialized;
+// independent recursive or concurrent use of its registers is not specified.
+//
+// Number is the proposed fixed-precision decimal type, not a machine word.
+// Its encoding, precision/range, rounding, entry capacity and result ABI must
+// be defined before compiler lowering or concrete heap allocation.
+// Arithmetic bodies must supply local digit algorithms; Number "+", "-", "*"
+// and "/" are NOT assumed to provide the very arithmetic being defined here.
+//
+// Intended status: DR1 = 0 on success; defined nonzero numeric/input status
+// before changing state on a service failure. Exact codes remain unspecified.
+// Machine capability faults remain faults. Multiword heap commits can tear on
+// interruption or a fault: no atomicity, rollback or recovery is promised.
+
+abstraction Pocket {
+    capabilities { SELF E }
+
+    private tuples {
+        X: Number = 0;
+        Y: Number = 0;
+        Z: Number = 0;
+        T: Number = 0;
+        Entry: DigitBuffer = empty;
+        Entering: Bool = false;
+        LiftOnEntry: Bool = true;
+        Count: U32 = 0;
+    }
+
+    method Digit(d: U32) {
+        // Require 0..9. Starting entry lifts X->Y->Z->T if LiftOnEntry,
+        // then edits Entry. During entry Entry is authoritative, not X.
+        // Validate capacity before changing the entry buffer or stack.
+        ...
+    }
+
+    method DecimalPoint() {
+        // Start entry under the same lift rule; append one decimal point.
+        // If already present, leave the entry unchanged.
+        ...
+    }
+
+    method Enter() {
+        // Convert Entry to X if entering, with checked decimal conversion.
+        // Then T=Z, Z=Y, Y=X; retain X and suppress the next entry's lift.
+        ...
+    }
+
+    method Add() {
+        // Read Y and current X/entry value into scratch; compute the decimal
+        // sum with an internal digit algorithm, then commit X=result,
+        // Y=old Z, Z=old T, T unchanged. End entry; enable next entry lift.
+        ...
+    }
+
+    method Subtract() {
+        // Same success transition as Add; compute Y minus current X.
+        ...
+    }
+
+    method Multiply() {
+        // Same success transition as Add; compute Y times current X.
+        ...
+    }
+
+    method Divide() {
+        // Reject a zero current X before commit. Compute Y divided by X
+        // using internal digit arithmetic and the defined decimal rounding.
+        // On success use Add's stack-drop transition.
+        ...
+    }
+
+    method ChangeSign() {
+        // Toggle Entry's sign while entering; otherwise negate X.
+        // No stack movement and no change to Count.
+        ...
+    }
+
+    method ClearEntry() {
+        // Set X=0, clear Entry, end entry and suppress the next entry's lift.
+        // Preserve Y/Z/T and Count.
+        ...
+    }
+
+    method ClearAll() {
+        // Set X/Y/Z/T=0, clear Entry, end entry and enable next entry lift.
+        // Preserve the separate Count; it resets only on a fresh session.
+        ...
+    }
+
+    method Swap() {
+        // Convert entry if active, then exchange X and Y; preserve Z/T.
+        // End entry and enable next entry lift.
+        ...
+    }
+
+    method RollDown() {
+        // Convert entry if active; X=old Y, Y=old Z, Z=old T, T=old X.
+        // End entry and enable next entry lift.
+        ...
+    }
+
+    method Display() -> Text {
+        // Return Entry text while entering; otherwise format X.
+        // No stored display duplicate, heap reference export or state change.
+        ...
+    }
+
+    method Advance() -> U32 {
+        // Explicit Counter feature, not a count of keys or arithmetic calls.
+        // If Count is U32 maximum, return overflow status without changing it.
+        // Otherwise increment Count exactly once and return it; preserve the
+        // calculator registers and entry state. No decimal rounding applies.
+        ...
+    }
+}

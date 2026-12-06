@@ -1,76 +1,106 @@
-# Calculator v1: CLOOMC source outline
+# Pocket v1: private-state CLOOMC outline
 
-**Status: source outline only.** This follows the owner's request to outline the
-first version while assuming compiler support is intended. It is not a
-successfully compiled abstraction, saved LUMP or execution result.
+**Decision:** The owner selected Pocket-owned private registers instead of
+caller-owned named variables. This supersedes the earlier Calculator outline
+and its Set/Get and by-reference PetName interface.
 
-Open **Open File Catalog**, search **Calculator**, and select
-**Editable source · Calculator**. The source is
-`simulator/cloomc/Calculator.cloomc`. It is intentionally not listed in
-**Open saved LUMP**: no binary was created.
+**Status: source outline, not executable code.** Open **Open File Catalog**,
+search **Pocket**, and choose **Editable source · Pocket**. The source is
+`simulator/cloomc/Pocket.cloomc`. No Pocket binary has been compiled or saved,
+so it is not an entry in **Open saved LUMP**.
 
-## One abstraction, caller-owned data
+## Ownership and scope
 
-`Calculator` contains shared behavior, no fixed X/Y/Z/T variables, display
-buffer, implicit stack, persistent scratch or global register set.
+One Pocket abstraction owns X/Y/Z/T, entry state and an integer counter in its
+explicitly prepared CR5 heap reservation. These are internal pet-named variables,
+not public registers the caller can address through Set/Get.
 
-Each `PetName` parameter represents a binding supplied by the caller to its own
-declared variable. `heap[name]` is proposed source notation for accessing that
-binding through the actual Thread CR5 heap. It is not a global runtime name
-registry, arbitrary address or newly granted authority.
+The compiler must enforce source visibility and localize private heap accesses.
+No PetName parameter, runtime name lookup, caller-offset validation status or
+forwarded frame-identity mechanism is required by this interface.
 
-Bindings must retain their owning context when passed through Calculator calls;
-they must not be rebound against Calculator's frame. Different live caller
-frames can use the same local spelling without naming the same cell. A caller
-may explicitly pass the same binding when sharing is intended.
+V1 selects one Pocket instance per prepared Thread session. Preparation
+initializes its state once; opening, inspecting, calling, or continuing it must
+not initialize it again. The session owns its lifetime. Teardown/reuse needs
+the normal reviewed Thread lifecycle and is not implemented by this outline.
 
-Callers own reservations, initialization and lifetime. Calculator does not
-allocate missing variables, initialize state on entry, or retain bindings after
-return. Access to an expired binding must be rejected before it can affect a
-reused cell. The precise compiler representation and validation of those
-bindings are required language-support work, not behavior already established.
+Code in the same Thread still shares CR5 authority. Private source names and
+keys do not prevent hostile same-Thread memory access. Stronger separation
+would require separately qualified Thread confinement, not a source modifier.
+CALL/RETURN does not switch CR5. Calls on the instance must be serialized;
+re-entrant independent stacks and concurrent multiword updates are not promised.
 
-Normal CALL/RETURN does not switch CR5. All cooperating calls inside the same
-Thread share its heap trust domain; frame/variable distinctions do not establish
-adversarial isolation.
+## Internal state
 
-## Minimal method set
+| Private field | Intended type | Fresh-session value |
+|---|---|---|
+| X, Y, Z, T | Number | zero |
+| Entry | bounded DigitBuffer | empty |
+| Entering | Bool | false |
+| LiftOnEntry | Bool | true |
+| Count | U32 | zero |
 
-| Method | Effect |
-|---|---|
-| `Set(name, value)` | Write a validated number to the caller-bound variable. |
-| `Get(name)` | Return the variable's value without changing it. |
-| `Add(destination, left, right)` | Write left + right to destination. |
-| `Subtract(destination, left, right)` | Write left − right to destination. |
-| `Multiply(destination, left, right)` | Write left × right to destination. |
-| `Divide(destination, left, right)` | Write checked, rounded left ÷ right to destination. |
-| `Negate(name)` | Change the sign of the named variable in place. |
-| `Advance(name)` | Explicit Counter feature: add one and return the updated value. |
+The source's `private tuples`, Number, DigitBuffer and Text are intended
+language/type support, not claims about the current compiler.
+No concrete sizes or offsets can be certified before their layouts are defined.
+There are no independently resident application DATA objects or per-field RW GTs.
 
-Arithmetic reads its operands completely before writing. Destination may be the
-same binding as either input. Otherwise inputs remain unchanged. No automatic
-stack movement, hidden counting, calculator-global selection or helper call
-occurs. Advance uses the same simple increment behavior as the reviewed Counter,
-but proposes Number arithmetic rather than claiming its U32 implementation has
-already been generalized.
+## Public interface and transitions
 
-## Intended compiler support, not implemented here
+The defined key set is digits 0–9, decimal point, ENTER, +, −, ×, ÷, CHS,
+CLx, CLR, swap and roll-down, plus read-only Display and explicit Counter Advance.
+STO/RCL, EEX and scientific functions are outside this v1.
 
-- Typed caller bindings (`PetName`), checked decimal values (`Number`), and
-  binding-preserving `heap[name]` accesses.
-- Per-invocation temporaries and validation of readable/writable bindings.
-- One defined decimal precision, representation, exponent/range and rounding
-  rule. None is silently selected by this outline.
-- A defined multiword argument/result convention where needed. Number is not
-  assumed to fit in one 32-bit data register.
-- DR1 zero on normal completion, defined nonzero service statuses on invalid
-  bindings or numeric failures, and no destination write on those failures.
-  Exact status codes and numeric rules remain to be specified before lowering.
-- Existing capability faults remain the machine's fault behavior. The outline
-  does not promise recovery from hardware faults, transactional rollback after
-  interruption, or same-Thread concurrent access safety.
+- **Digit / DecimalPoint:** start or extend Entry. Starting entry lifts the stack
+  only when LiftOnEntry is true. A digit outside 0–9 or entry capacity failure
+  is a service error before any state change; a repeated point is a no-op.
+- **Enter:** convert the entry if present, then lift the stack while retaining X.
+  Suppress stack lift for the next new entry.
+- **Add / Subtract / Multiply / Divide:** compute from Y and the current X
+  value (parsing Entry into scratch if active). On success replace X with the
+  result, move old Z to Y and old T to Z, retain T, clear/end entry and enable
+  next-entry lift. Arithmetic and input checks precede the commit.
+- **ChangeSign:** toggle entry sign during entry; otherwise change X's sign.
+  Do not move the stack.
+- **ClearEntry:** clear X/Entry and end entry, preserving Y/Z/T; suppress the
+  next-entry lift.
+- **ClearAll:** clear X/Y/Z/T and entry state; enable next-entry lift.
+- **Swap / RollDown:** convert any entry before the indicated register movement,
+  end entry and enable next-entry lift.
+- **Display:** return entry text while entering; otherwise return a formatted
+  view of X. It neither maintains a second display value nor mutates state.
+- **Advance:** increment private U32 Count and return it, independently of
+  calculator keys and stack state. At U32 maximum return overflow without
+  modification. All other methods, including ClearAll, leave Count unchanged;
+  a new explicitly prepared session initializes it.
 
-This is an explicit outline of the intended source-language contract. A parser
-accepting its text would not establish that these semantics were implemented.
-No host calculator, JavaScript Math fallback, new external service, ISA change,
-compiler extension, binary publication, binding or execution is included.
+Expected review sequence: digits 1, 2, ENTER, digit 3, Add, Display produces 15,
+with Y/Z/T zero. This is a proposed acceptance expectation, not an execution result.
+Inspection must not change any field; Advance changes only Count.
+
+## Arithmetic and failure boundary
+
+Pocket is **stateful**, not a pure value service. The local Number arithmetic
+algorithms are unimplemented. Ellipses deliberately mark missing bodies; they
+are not executable methods and no numeric operator is presented as an algorithm.
+
+V1 keeps one abstraction rather than adding an unreviewed Arithmetic service
+or helper dependency. Arithmetic implementation belongs inside Pocket; its
+constants belong in immutable artifact material, not mutable application state.
+There is no host Math fallback or compiler-provided decimal arithmetic claim.
+
+Before lowering, define one decimal precision, exponent/range, encoding,
+rounding and underflow policy, entry/display capacity and return convention.
+Specify exact nonzero DR1 service statuses for invalid input, division by zero,
+numeric overflow and any defined underflow failure. DR1 is zero on success.
+Do not silently adopt JavaScript Number semantics or promise HP35 conformance.
+
+Expected input/numeric service errors are detected in scratch before changing
+registers or entry state. That does not make the eventual multiword write
+atomic: a hardware fault or interruption can leave a partial commit. Existing
+capability faults remain faults; no rollback, repair or recovery is promised.
+
+## Not changed
+
+No compiler, arithmetic engine, UI, saved library, standalone heap.counter
+revision, Namespace, binding, initialization, simulator or hardware execution.

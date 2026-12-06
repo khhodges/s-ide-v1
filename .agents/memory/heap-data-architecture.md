@@ -87,18 +87,17 @@ not expansion into possible future tests.
 immutable history as clearly historical. Do not broaden the implementation or
 add speculative options without review.
 
-The owner narrowed the calculator direction to one simple v1 abstraction for
-everyday needs, rather than separate SlideRule and Pocket implementations.
-In Set(name, value), name is a user pet name, not a fixed Calculator-owned
-X/Y/Z/T field. Many caller/stack levels can share the Calculator abstraction
-while remaining responsible for their own variables in the Thread's CR5 heap.
+The owner selected Pocket-owned private registers after reviewing the initial
+caller-owned named-variable Calculator outline. This explicitly supersedes
+the earlier Set/Get(PetName) direction. Keep one simple v1 abstraction for
+everyday calculator needs, with internal CR5 state and public operations/display.
 
-**Why:** The owner rejected unnecessary complexity, proposed Set(name, value)
-instead of keys and ENTER, then explicitly corrected the fixed-register
-interpretation. HP35 is reference material, not a required RPN storage model.
+**Why:** Asked directly to choose between caller-owned named variables and
+Pocket-owned private registers, the owner selected the latter on 2026-12-06.
+Do not treat the earlier enthusiastic confirmation as overriding that choice.
 
-**How to apply:** Separate shared calculator code from caller-owned named data.
-Specify explicit caller/frame bindings and storage lifetime; do not invent
-automatic CR5 switching, global mutable registers, a runtime name registry,
-or same-Thread security isolation. Numeric representation remains a design
-question, not an approved decimal implementation.
+**How to apply:** Keep Pocket's X/Y/Z/T and entry state private in source,
+within an explicit Thread heap reservation/session lifetime. Private names
+are not same-Thread machine isolation. Do not invent automatic CR5 switching,
+runtime PetName lookup or an extra helper dependency. Numeric representation
+and algorithms remain design questions, not approved compiler/runtime support.
