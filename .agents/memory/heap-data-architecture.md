@@ -110,12 +110,15 @@ For R1 the owner selected eight types: three type bits plus five error-detection
 bits, leaving 56 payload bits. Exact type codes and check algorithm remain to
 be agreed.
 The owner also requires binary and A–Z typewriter keys among the R1 types.
+An Escape type is also required for meanings not yet defined; its detailed
+extension encoding remains open.
 Do not assume a key encoding, binary numeric interpretation, or fill the
 remaining type slots without review.
 
 **Why:** The owner corrected the premature all-eight-bits ECC assumption,
 required agreement on the split first, and then selected eight types with
-five error-detection bits as sufficient for R1.
+five error-detection bits as sufficient for R1. The owner explicitly requested
+an escape type to accommodate something as yet unknown.
 
 **How to apply:** Use the agreed 3+5 allocation in subsequent R1 design work;
 agree type codes and verify the selected code's detection guarantees before
