@@ -87,17 +87,18 @@ not expansion into possible future tests.
 immutable history as clearly historical. Do not broaden the implementation or
 add speculative options without review.
 
-The owner selected Pocket-owned private registers after reviewing the initial
-caller-owned named-variable Calculator outline. This explicitly supersedes
-the earlier Set/Get(PetName) direction. Keep one simple v1 abstraction for
-everyday calculator needs, with internal CR5 state and public operations/display.
+The owner selected Pocket-owned private registers, then explicitly confirmed
+combining those hidden registers with a user-pet-name source interface. These
+are complementary layers, not mutually exclusive calculator designs.
 
-**Why:** Asked directly to choose between caller-owned named variables and
-Pocket-owned private registers, the owner selected the latter on 2026-12-06.
-Do not treat the earlier enthusiastic confirmation as overriding that choice.
+**Why:** The owner asked why hidden X/Y/Z/T could not coexist with user pet
+names and confirmed the explanation that names are resolved at the caller,
+input values are passed to Pocket and returned results are stored by the caller.
+The earlier forced choice between names and hidden registers was too restrictive.
 
-**How to apply:** Keep Pocket's X/Y/Z/T and entry state private in source,
-within an explicit Thread heap reservation/session lifetime. Private names
-are not same-Thread machine isolation. Do not invent automatic CR5 switching,
-runtime PetName lookup or an extra helper dependency. Numeric representation
-and algorithms remain design questions, not approved compiler/runtime support.
+**How to apply:** Keep one simple everyday calculator abstraction. Resolve
+user pet names at the call site, not through runtime PetName lookup or passed
+heap references. Pocket's private CR5 state remains an implementation detail
+within an explicit Thread reservation/session lifetime. Source privacy is not
+same-Thread machine isolation; CALL does not switch CR5. Numeric representation,
+value ABI and lowering remain design work, not proven compiler/runtime support.
