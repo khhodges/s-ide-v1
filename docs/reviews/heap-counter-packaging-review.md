@@ -6,6 +6,14 @@ an empty disposable test library. This is packaging evidence, not execution.
 
 ## Open in the existing IDE
 
+For ordinary editor access, open **Open File Catalog**, search `heap.counter`,
+and choose **Editable source · heap.counter**. The discoverable working copy
+is `simulator/cloomc/heap.counter.cloomc`; its explicit CLOOMC language header
+prevents opening it under the previously selected Assembly mode. It adds
+editor-only explanatory comments to the retained source below. It is not a
+new saved binary revision, and editing it does not change the immutable
+packaging evidence. Compile/save remains an explicit separate action.
+
 In the Namespace view, choose **Review heap-first Counter**. A read-only
 deep link is also supported: append
 `?debug=1&packagingReview=heap-counter#namespace` to the IDE's simulator URL.

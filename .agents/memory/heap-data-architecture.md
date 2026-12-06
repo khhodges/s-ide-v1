@@ -61,3 +61,14 @@ meaning the owner explicitly requires for the portable abstraction.
 Keep relative-offset preparation separate from runtime CR5 context; do not
 infer same-Thread instance selection from this name or claim compiler support
 without verifying it.
+
+IDE-delivered portable abstractions must be discoverable by their dot-name
+through the ordinary source catalog and open in the editor, not only in a
+separate read-only evidence view.
+
+**Why:** The owner repeatedly tried to open Counter through the normal catalog;
+an isolated packaging report did not meet that practical IDE-review need.
+
+**How to apply:** Preserve immutable packaging evidence separately from editable
+source access. Verify actual catalog search and editor opening before describing
+an abstraction as available in the IDE; do not infer installation or execution.

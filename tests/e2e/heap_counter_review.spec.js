@@ -2,6 +2,41 @@
 const {test,expect}=require('@playwright/test');
 const evidence=require('../../server/heap-counter-review/evidence.json');
 
+test('heap.counter is discoverable and opens Advance in the ordinary source editor',async({page,request})=>{
+    const fs=require('node:fs');
+    const source=fs.readFileSync('simulator/cloomc/heap.counter.cloomc','utf8');
+    const catalog=await request.get('/api/source-files');
+    expect(catalog.status()).toBe(200);
+    expect((await catalog.json()).files).toEqual(expect.arrayContaining([
+        expect.objectContaining({path:'simulator/cloomc/heap.counter.cloomc',
+            name:'heap.counter',abstraction:'heap.counter'})
+    ]));
+    const file=await request.get('/simulator/cloomc/heap.counter.cloomc');
+    expect(await file.text()).toBe(source);
+    // Only editor metadata comments distinguish the working copy from the
+    // immutable original. No binary, Namespace or saved library is modified.
+    expect(source.split('\n').slice(3).join('\n')).toBe(evidence.source);
+    await page.goto('/simulator/?debug=1#editor');
+    await page.waitForFunction(()=>typeof showOpenFileDialog==='function' &&
+        typeof window._captureEditorWriteGuard==='function');
+    // Test the real catalog click and normal guarded loader, including
+    // explicit consent to replacing editor text.
+    await page.locator('#asmEditor').fill('');
+    await page.evaluate(()=>showOpenFileDialog());
+    const dialog=page.locator('#openFileDialog');
+    await expect(dialog).toBeVisible();
+    await page.locator('#openFileSearch').fill('heap.counter');
+    const entry=dialog.getByRole('button',{name:/Editable source · heap.counter/});
+    await expect(entry).toBeVisible();
+    await entry.click();
+    await page.getByRole('button',{name:'Confirm this change',exact:true}).click();
+    await expect(dialog).not.toBeVisible();
+    await expect(page.locator('#asmEditor')).toHaveValue(source);
+    await expect(page.locator('#langSelector')).toHaveValue('cloomc');
+    expect(await page.evaluate(()=>window._editorSourceFilePath))
+        .toBe('simulator/cloomc/heap.counter.cloomc');
+});
+
 test('Counter packaging review opens and closes without changing IDE selections',async({page,request})=>{
     const writes=[];
     page.on('request',r=>{
