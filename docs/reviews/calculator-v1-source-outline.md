@@ -89,6 +89,11 @@ Inspection must not change any field; Advance changes only Count.
 
 ## Arithmetic and failure boundary
 
+The next-stage [native validation and value boundary design](pocket-native-value-boundary.md)
+defines a proposed register convention, existing Hard Fault lowering route,
+normal status codes and a multi-String Display result. It remains a review
+design, not implemented compiler support.
+
 Pocket is **stateful**, not a pure value service. The local Decimal10 arithmetic
 algorithms are unimplemented. Ellipses deliberately mark missing bodies; they
 are not executable methods and no numeric operator is presented as an algorithm.
