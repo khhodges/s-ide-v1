@@ -1,0 +1,22 @@
+// heap means the active Thread CR5 context, not a global data owner.
+// Count is one scalar per explicitly selected named instance.
+// Explicit fresh-session preparation initializes it to zero once.
+// Reservations last for the prepared session; inspection and entry never reset.
+// Future Left/Right instances share one Thread trust domain, not security fences.
+// Bounded small-value diagnostic only; overflow and re-entry are not qualified.
+// Helper.Check: DR2 scalar in/out unchanged; DR1 zero success, nonzero failure.
+// Helper is unbound. No helper implementation or execution is claimed here.
+// An interrupted/failed helper may leave Count updated; no rollback or retry.
+abstraction heap.counter {
+capabilities { SELF E, diagnostic.Helper E }
+tuples { Count: U32 = 0; }
+method Advance() -> U32 {
+    DREAD DR2, Count
+    IADD DR2, DR2, #1
+    DWRITE DR2, Count
+    CALL diagnostic.Helper.Check
+    // Forward helper status in DR1 and scalar in DR2, including failure status.
+    // RETURN mask zero exports no capabilities; ordinary DR results survive.
+    RETURNAL #0
+}
+}

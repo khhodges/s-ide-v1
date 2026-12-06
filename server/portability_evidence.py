@@ -212,6 +212,17 @@ def reviews(state_path, namespace, slot):
 def register(app, backend):
     from flask import jsonify, request
 
+    @app.get("/api/portability/heap-counter")
+    def heap_counter_packaging():
+        try:
+            from server.heap_counter_review import retained
+            response = jsonify(ok=True, evidence=retained())
+        except (OSError, ValueError, KeyError, TypeError, struct.error) as error:
+            response = jsonify(ok=False, error=str(error), dataChanged=False)
+            response.status_code = 409
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
     @app.route("/api/namespace/diagnostic/<identifier>/slot/<int:slot>/portability", methods=["GET", "POST"])
     def diagnostic_portability(identifier, slot):
         try:

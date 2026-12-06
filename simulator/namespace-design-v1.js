@@ -488,6 +488,12 @@
             const dirty = root._nsTableDirty || root._nsPrefetchDirty;
             host.innerHTML = `<div class="nr-state" role="status"><span class="nr-saved" data-status="${dirty?'draft':'unknown'}">${dirty?'Unsaved local draft':ready?'Saved assignments':'Saved status unavailable'}</span><span class="nr-state-note">Original Namespace table</span></div>`;
         }
+        const evidenceButton=document.createElement('button');
+        evidenceButton.type='button';
+        evidenceButton.id='heapCounterReview';
+        evidenceButton.textContent='Review heap-first Counter';
+        evidenceButton.onclick=heapCounterReview;
+        host.appendChild(evidenceButton);
     }
     function renderRows(html, host) {
         const d=state.document, p=state.projection;
@@ -644,6 +650,54 @@
         document.body.appendChild(overlay);
         overlay.querySelector('#nsDraftClose').onclick=()=>overlay.remove();
         return overlay;
+    }
+    async function heapCounterReview() {
+        const overlay=dialog('heap.counter · portable packaging review',
+            '<p role="status">Loading retained packaging evidence…</p>');
+        const section=overlay.querySelector('section');
+        section.style.maxWidth='1000px';
+        const content=document.createElement('div');
+        section.insertBefore(content,overlay.querySelector('#nsDraftClose'));
+        section.querySelector('[role=status]').remove();
+        try {
+            const response=await fetch('/api/portability/heap-counter',{cache:'no-store'});
+            const data=await response.json();
+            if(!response.ok || !data.ok) throw Error(data.error || 'Retained evidence unavailable');
+            if(!overlay.isConnected) return;
+            const r=data.evidence, a=r.artifact, c=r.contract;
+            content.innerHTML=`<section data-testid="heap-counter-review">
+                <p role="status"><strong>Packaging: ${esc(r.state)}. Dependencies: unbound. Execution: ${esc(r.execution.state)}.</strong></p>
+                <p>Read-only retained evidence · not a new compile or save · no live selection, binding, RAM initialization or hardware change.</p>
+                ${r.firstBlocker?`<h4>First exact blocker</h4><pre style="white-space:pre-wrap">${esc(JSON.stringify(r.firstBlocker,null,2))}</pre>`:''}
+                <h4>Heap state and ownership</h4>
+                <p>${esc(c.context)}</p><p>${esc(c.trust)}</p><p>${esc(c.lifetime)}</p>
+                <pre style="white-space:pre-wrap">${esc(JSON.stringify({heap:c.heap,api:c.api,helper:c.helper},null,2))}</pre>
+                <p>${esc(c.limits)} No purity, same-Thread adversarial isolation, physical portability or Lazy execution claim.</p>
+                <details open><summary>Exact new source · ${esc(c.name)}</summary>
+                <pre style="white-space:pre-wrap">${esc(r.source)}</pre></details>
+                <p style="overflow-wrap:anywhere">Source SHA-256: <code>${esc(r.sourceSha256)}</code></p>
+                ${a?`<h4>Exact saved portable artifact</h4>
+                    <p style="overflow-wrap:anywhere">${esc(a.filename)}<br>Binary SHA-256: <code>${esc(a.binarySha256)}</code><br>
+                    Stored-file SHA-256: <code>${esc(a.fileSha256)}</code></p>
+                    <p>${a.totalWords} words · ${a.totalBytes} decoded bytes · ${a.storedBytes} stored bytes. Full-source form, not a stripped payload comparison.</p>
+                    <table class="ns-table" data-testid="heap-counter-costs"><thead><tr><th>Component</th><th>Words</th><th>Bytes</th></tr></thead><tbody>
+                    ${Object.entries(a.costs).map(([key,cost])=>`<tr><td>${esc(key)}</td><td>${cost.words}</td><td>${cost.bytes}</td></tr>`).join('')}
+                    </tbody></table>
+                    <details><summary>Embedded API, scalar schema and unbound references</summary>
+                    <pre style="white-space:pre-wrap">${esc(JSON.stringify(a.api,null,2))}</pre></details>
+                    <details><summary>Exact words, including unresolved placeholders and zero C-list</summary>
+                    <pre style="max-height:20rem;overflow:auto">${esc(a.words.map((w,i)=>`${i}: ${hex(w)}`).join('\n'))}</pre></details>
+                    <details><summary>Complete stored portable bytes</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(a.fileHex)}</pre></details>`:
+                    '<p>No saved artifact claimed. No substitute name, GT, address or compiler repair was used.</p>'}
+                <details><summary>Trusted compiler provenance and packaging operations</summary>
+                <pre style="white-space:pre-wrap">${esc(JSON.stringify({compileSave:r.compileSave,operations:r.operations,destination:r.destination,unchanged:r.unchanged,execution:r.execution,hardware:r.hardware},null,2))}</pre></details>
+                <p>Historical Requester and its DATA-dependent physical trial remain unchanged and held.
+                Future Left/Right preparation and helper/output-service selection require separate review.</p>
+            </section>`;
+        } catch(error) {
+            if(overlay.isConnected) content.textContent='Counter evidence unavailable: '+error.message+
+                ' Nothing was changed. Close and reopen the review to retry.';
+        }
     }
     async function portability(slot) {
         const view=state.inspection, owner=state.document;
@@ -1309,7 +1363,7 @@
             render();
         }
     }
-    root.NamespaceDesignV1={state,render,refreshHeader,load,reloadSaved,save,edit,inspect,source,assigned,authoring,thread,threadSize,setThread,clear,setProfile,snapshot,renderRows,policy,boot,addFromOriginal,identity,capacity,advanceSavedRevision,newSelfTestRevision,bindingPreview,preview,selectCopy,duplicateNamespace,designQuery,prepareLoad,openObjectEditor,setMmio,showInformation,peerReference,setPeerReference,refreshLibrary,portability};
+    root.NamespaceDesignV1={state,render,refreshHeader,load,reloadSaved,save,edit,inspect,source,assigned,authoring,thread,threadSize,setThread,clear,setProfile,snapshot,renderRows,policy,boot,addFromOriginal,identity,capacity,advanceSavedRevision,newSelfTestRevision,bindingPreview,preview,selectCopy,duplicateNamespace,designQuery,prepareLoad,openObjectEditor,setMmio,showInformation,peerReference,setPeerReference,refreshLibrary,portability,heapCounterReview};
     if(typeof document!=='undefined') {
         root.NamespaceDesignV1.selectShared=selectShared;
         root.NamespaceDesignV1.selectionKey=selectionKey;
@@ -1321,6 +1375,9 @@
                 });
         });
         const initialize = () => {
+            // An evidence-only deep link does not select a Namespace or LUMP.
+            if(new URLSearchParams(root.location?.search || '').get('packagingReview')==='heap-counter')
+                heapCounterReview();
             // The catalog belongs to every profile, including Original, which
             // does not call load() for an ascending design document.
             loadCopies().then(syncNamespacePicker).catch(error=>{
