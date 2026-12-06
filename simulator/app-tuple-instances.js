@@ -17,6 +17,47 @@
         if (!r.ok || data.ok === false) throw new Error(data.error || 'Tuple request failed');
         return data;
     }
+    function runtimeTable(instances, callbacks) {
+        let design, failure;
+        try { design = callbacks.snapshot(); }
+        catch (error) { failure = error.message; }
+        return '<h4>Current simulator values — read-only</h4>' +
+            '<p>Declared initial values are design intent, not observed values. ' +
+            'Current values are sampled from a verified prepared simulator session when this panel refreshes. ' +
+            'No initialization, execution, boot image, or hardware change. Reservations do not isolate instances; CR5 is shared within the Thread.</p>' +
+            '<button type="button" onclick="TupleInstanceUI.inspect()">Refresh current values</button>' +
+            (failure ? '<p>Unavailable: '+esc(failure)+'</p>' : '') +
+            '<div style="overflow-x:auto"><table class="le-tu-table"><thead><tr>' +
+            '<th>Originating Thread</th><th>Instance / tuple / field</th><th>Reserved Heap range</th>' +
+            '<th>Declared initial value</th><th>Current simulator value</th></tr></thead><tbody>' +
+            (instances || []).map(instance => {
+                let observed = {available:false,reason:failure || 'Simulator unavailable.'};
+                if (design && typeof sim !== 'undefined' && sim && root.TuplePreparation)
+                    observed = root.TuplePreparation.lookup(sim,design,instance.name);
+                return (instance.requirements || []).map(tuple => {
+                    const name = instance.name+'.'+tuple.name;
+                    const reservation = design && design.tuples.find(t => t.name === name);
+                    const range = reservation ? reservation.offset+'..'+
+                        (reservation.offset+tuple.fields.length-1) : 'Unavailable';
+                    return tuple.fields.map(field => {
+                        const qualified = name+'.'+field.name;
+                        const value = observed.available && observed.fields.find(f => f.name === qualified);
+                        return '<tr><td>'+esc(design ? design.target.namespaceName+' / '+
+                            design.target.name+' (NS['+design.target.slot+'])' : 'Unavailable')+
+                            '</td><td><code>'+esc(qualified)+'</code></td><td>'+esc(range)+
+                            '</td><td>'+esc(field.initial)+'</td><td>'+
+                            (value ? esc(value.current) : 'Unavailable — '+esc(observed.reason || 'Field not verified.'))+
+                            '</td></tr>';
+                    }).join('');
+                }).join('');
+            }).join('') + '</tbody></table></div>' +
+            (!(instances || []).length ? '<p>No source-defined instances selected. Current values are unavailable.</p>' : '');
+    }
+    function inspect() {
+        // Rendering performs only session validation and reads. It must not
+        // share the reservation/preparation actions or their server requests.
+        if (hooks) hooks.render();
+    }
     function render(instances, callbacks) {
         hooks = callbacks;
         return '<section class="le-panel" id="le-tuple-instances"><h3>Source-defined tuple instances</h3>' +
@@ -34,7 +75,8 @@
             'Preparing below changes only the stopped simulator; it does not build or install a boot image.</p>' +
             '<ul>'+(instances || []).map(i=>'<li><code>'+esc(i.name)+'</code> — '+esc(i.filename)+
                 ' <button type="button" data-instance="'+esc(i.name)+'" onclick="TupleInstanceUI.prepare(this.dataset.instance)">Review simulator preparation</button></li>').join('')+'</ul>' +
-            '<p id="le-ti-status" role="status">'+esc(message)+'</p></section>';
+            '<p id="le-ti-status" role="status">'+esc(message)+'</p>'+
+            runtimeTable(instances,callbacks)+'</section>';
     }
     async function action(fn) {
         if (busy) return;
@@ -98,5 +140,5 @@
             if (typeof updateUI === 'function') updateUI();
         });
     }
-    root.TupleInstanceUI={render,refresh,selectArtifact,reserve,prepare};
+    root.TupleInstanceUI={render,refresh,selectArtifact,reserve,prepare,inspect};
 })(globalThis);

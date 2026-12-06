@@ -2,7 +2,10 @@
 // Explicit simulator-only preparation. No dispatch or access control at runtime.
 (function(root) {
     const sessions = new WeakMap();
-    const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+    const stable = value => JSON.stringify(value, (_key, item) =>
+        item && typeof item === 'object' && !Array.isArray(item)
+            ? Object.keys(item).sort().reduce((out,key) => {out[key]=item[key];return out;}, {}) : item);
+    const same = (a,b) => stable(a) === stable(b);
     function assertIdle(sim) {
         const controlPlane = root._canPrepareSavedArtifactWhileIdle;
         if (typeof window !== 'undefined' && typeof controlPlane !== 'function')
@@ -120,7 +123,10 @@
         sim.nsLabels[plan.codeSlot] = plan.instance;
         session.records.push({instance:plan.instance,targetSlot:plan.target.slot,
             bindingHash:plan.bindingHash,context,codeSlot:plan.codeSlot,codeBase,
-            words:plan.words.slice(),addresses:changes.map(c => c.address)});
+            words:plan.words.slice(),addresses:changes.map(c => c.address),
+            requirements:contract && contract.tuples
+                ? JSON.parse(JSON.stringify(contract.tuples.requirements)) : null,
+            plan:JSON.parse(JSON.stringify(plan))});
         sessions.set(sim,session);
         return {initialized:true,changedWords:changes.filter(c=>c.before!==c.after).length,
             reservedWords:changes.length,codeSlot:plan.codeSlot,codeBase,
@@ -132,7 +138,54 @@
         const r = s.records.find(r=>r.targetSlot===target.slot && r.instance===instance);
         return r ? r.codeSlot : null;
     }
-    const api = {assertIdle,review,prepare,freeSlot,existingSlot};
+    // Observation only: never call review/prepare, allocate a slot, or resolve a
+    // capability. Names describe an explicitly prepared session, not authority.
+    function lookup(sim, design, instance) {
+        const unavailable = reason => ({available:false,reason});
+        if (!design || !design.target)
+            return unavailable('Select a named Thread and its tuple reservations first.');
+        const session = sessions.get(sim);
+        if (!session || session.memory !== sim.memory ||
+                session.epoch !== (sim._tuplePreparationEpoch || 0))
+            return unavailable('No matching prepared simulator session. Values are unavailable.');
+        const record = session.records.find(r =>
+            r.targetSlot === design.target.slot && r.instance === instance);
+        if (!record) return unavailable('This instance has not been explicitly prepared in this simulator session.');
+        const plan = record.plan;
+        const selected = (design.tupleInstances || []).filter(i => i.name === instance);
+        if (!same(design.target,plan.target) || design.sizeWords !== plan.sizeWords ||
+                design.stackWords !== plan.stackWords || selected.length !== 1 ||
+                selected[0].binary_hash !== plan.binary_hash ||
+                !record.requirements || !same(selected[0].requirements,record.requirements) ||
+                plan.ranges.some(r => {
+                    const matches = (design.tuples || []).filter(t => t.name === r.name);
+                    return matches.length !== 1 || matches[0].offset !== r.offset ||
+                        matches[0].policy !== 'initialize' || !same(matches[0].fields,r.fields);
+                }))
+            return unavailable('Thread selection, schema, or reservation differs from the prepared binding.');
+        try {
+            if (!same(snapshot(sim,plan),record.context))
+                return unavailable('Simulator Thread/Namespace context changed since preparation.');
+        } catch (error) {
+            return unavailable('Simulator Thread/Namespace geometry or binding changed since preparation.');
+        }
+        const code = sim.readNSEntry(record.codeSlot);
+        if (!code || code.gtSeq !== plan.codeSequence || code.word0_location !== record.codeBase ||
+                (code.word1_limit & 0x1fffff) + 1 !== plan.words.length ||
+                !same(Array.from(sim.memory.slice(record.codeBase,record.codeBase+plan.words.length)),plan.words))
+            return unavailable('Prepared executable changed or was removed.');
+        // Copy scalars out; callers cannot mutate the private session record.
+        return {available:true,thread:{...plan.target},instance,
+            fields:plan.ranges.flatMap(r => r.fields.map((field,index) => {
+                const offset = r.offset + index;
+                const address = record.context.threadBase + plan.heapStart + offset;
+                return {name:r.name+'.'+field.name,type:field.type,
+                    rangeStart:r.offset,rangeEnd:r.offset+r.words-1,offset,address,
+                    initial:field.initial,current:field.type === 'int32'
+                        ? sim.memory[address] | 0 : sim.memory[address] >>> 0};
+            }))};
+    }
+    const api = {assertIdle,review,prepare,freeSlot,existingSlot,lookup};
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.TuplePreparation = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
