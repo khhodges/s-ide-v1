@@ -21,3 +21,17 @@ is a new artifact, not proof that a previously frozen artifact was unchanged.
 This principle does not itself authorize code changes, I/O rebinding, removal
 of existing capabilities, hardware operations, or claims of completed
 functional or portability qualification.
+
+Distinguish explicit state-transition specifications from private mutable
+representations. A caller-carried value, an encapsulated heap cell, and newly
+allocated immutable heap values are different designs; an example must choose
+which it specifies and what that example can establish.
+
+**Why:** The owner's review identified that the proposal's driver-carried
+counter did not exercise the heap ownership promised by its title. Private
+heap state is an encapsulation argument, not by itself a claim of purity.
+
+**How to apply:** State representation and ownership explicitly in paper
+examples. Do not label encapsulated mutation pure, or treat a value-passing
+example as evidence of heap isolation. The review's suggested representation,
+shared-service owner, and observation interface remain proposals until agreed.
