@@ -36,20 +36,17 @@ examples. Do not label encapsulated mutation pure, or treat a value-passing
 example as evidence of heap isolation. Shared-service ownership and new machine
 authority remain unapproved.
 
-For the first heap-first implementation design, choose the Thread as the
-confinement unit. Cooperating named instances inside one Thread share a trust
-domain; their disjoint reservations are placement, not adversarial isolation.
-Mutually distrusting components need separately qualified Thread contexts,
-not an invented instance boundary or a per-instance resident data GT.
+The original first-experiment framing was superseded when the owner adopted
+the final direction project-wide. The standing policy now lives in
+[project instructions](../../replit.md#standing-vstvts-data-and-confinement-direction);
+the implementation specification is the
+[final design](../../docs/reviews/heap-first-thread-confinement-design.md).
 
-**Why:** The owner's second review recommended this bounded direction and the
-owner then requested a final choice and implementation details. The selected
-design accepts the lack of established same-Thread instance confinement rather
-than requiring new CALL/RETURN or RTL behavior.
+**Why:** The owner explicitly extended the selected direction to all VST/VTS
+design tasks and implementation artifacts on 2026-12-06. Do not retain the
+earlier first-test-only scope.
 
-**How to apply:** Use the final Thread-confinement design for the first
-diagnostic redesign. Keep portable originals and localized derivatives distinct.
-Treat output observation as a separately bound effect; do not turn old UART
-status-polling code into a supposedly working W-only device path by deleting R.
-This design choice is not implementation, hardware-operation authorization, or
-proof that data cannot be exported through other explicitly granted authority.
+**How to apply:** Consult the standing project policy and final design for new
+or revised VST/VTS work. The bounded diagnostic example is not a universal ABI.
+Scope adoption does not rewrite historical artifacts or provide operational
+authorization.

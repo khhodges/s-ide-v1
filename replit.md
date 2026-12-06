@@ -23,6 +23,45 @@ S-IDE v1 is a simplified entry-point IDE built on the Church Machine codebase, p
 ## System Architecture
 The system integrates an Amaranth HDL-based FPGA hardware with a web IDE (HTML/JS/CSS) and a Flask backend.
 
+### Standing VST/VTS data and confinement direction
+
+The owner adopted the [heap-first Thread-confinement design](docs/reviews/heap-first-thread-confinement-design.md)
+on 2026-12-06 as the direction for **all VST/VTS design tasks and implementation
+artifacts**, not only the first diagnostic. Apply it to task specifications,
+architecture documents, compiler/runtime work, IDE workflows, tests, generated
+candidate artifacts and evidence. This supersedes earlier first-experiment-only
+scope language.
+
+- Ordinary application data belongs in the CR5 Heap under explicit Thread,
+  named-instance and lifetime arrangements. Do not introduce independently
+  resident application DATA objects or per-instance RW data GTs as the default.
+- The Thread is the confinement unit. Cooperating instances inside a Thread
+  share its trust domain; disjoint reservations and localized offsets are
+  placement properties, not machine-enforced instance security boundaries.
+  Mutually distrusting components require separately qualified Thread contexts.
+- Do not assume instance-specific CR5 selection/restoration on CALL/RETURN or
+  introduce new ISA/RTL behavior as an implementation convenience. A different
+  confinement mechanism requires a separately reviewed architectural decision.
+- Use Lambda Calculus state transitions as a specification style; do not claim
+  that private mutable heap state is pure computation.
+- Keep immutable portable artifacts, destination-local derivatives, actual
+  bindings and observed execution identities distinct. No hand-inserted GTs,
+  silent source substitutions or destination addresses in portable artifacts.
+- Treat observation as an explicitly bound output effect, not shared RW
+  application state. The diagnostic's selected E-only emitting interface and
+  its transport must be verified normally; they do not authorize new grants.
+- Every new or revised task/artifact must disclose its trust domain, data
+  ownership/lifetime, destination binding and limits of evidence where relevant.
+  Identify conflicts with this direction before implementation; do not silently
+  carry a historical diagnostic exception into a new design.
+
+The detailed counter example and register ABI in the design are a bounded first
+implementation specification, not a mandatory application API for every VST/VTS
+artifact. Historical artifacts remain historical; this direction does not
+authorize rewriting saved bytes, rebinding live state, changing residency,
+operating hardware or claiming qualification. Hold affected DATA-dependent
+trials, not unrelated stateless Lazy work with its own approvals.
+
 ### Implementation status and evidence policy
 
 - **Current hardware target:** QMTECH Wukong A7 / XC7A100T. Its source, build

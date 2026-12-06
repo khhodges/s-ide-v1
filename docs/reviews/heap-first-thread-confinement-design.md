@@ -2,11 +2,18 @@
 
 **Date:** 2026-12-06
 
-**Status:** Selected direction and implementation specification following the
-second review. No implementation or hardware acceptance is claimed.
+**Status:** Owner-adopted standing direction for all VST/VTS design tasks and
+implementation artifacts; includes a bounded first implementation specification.
+No implementation or hardware acceptance is claimed.
 
-**Decision:** Adopt **Option A: the Thread is the confinement unit** for the
-first heap-first implementation and redesigned diagnostic.
+**Decision:** Adopt **Option A: the Thread is the confinement unit** across
+VST/VTS design and implementation, including the first heap-first diagnostic.
+
+**Scope adoption:** On 2026-12-06 the owner directed that this apply to all
+VST/VTS design tasks and implementation artifacts. The standing project
+instructions carry that requirement. The counter example, selected diagnostic
+ABI and bounded test sequence below are the first concrete slice, not universal
+APIs or compulsory examples for every application.
 
 This document supersedes the unresolved choice of confinement boundary in the
 [earlier proposal](heap-first-data-architecture-proposal.md). It does not
@@ -48,12 +55,12 @@ configuration errors must remain within the security analysis.
 
 | Boundary | Decision | Reason |
 |---|---|---|
-| A. Thread-scoped CR5 Heap; instances share one trust domain | Selected for the first implementation | Fits the inspected entry behavior and the heap-first direction without new ISA/RTL or independent application-data GTs. |
+| A. Thread-scoped CR5 Heap; instances share one trust domain | Standing VST/VTS direction | Fits the inspected entry behavior and the heap-first direction without new ISA/RTL or independent application-data GTs. |
 | B. Instance-private data object reached through its capability list | Not selected | A non-exported GT could provide a different encapsulation design; it is not inherently shared just because it is a GT. But it reintroduces per-instance objects, provisioning and lifetime obligations. Its precise privacy and non-export conditions have not been qualified here. |
 | C. Instance-bounded CR5 installed on entry and restored on return | Deferred | Requires a concrete authority, bounds, restoration and CHANGE design and potentially ISA/RTL changes. It is not an existing property to assume. |
 
 Option B is not rejected as an invalid capability technique. It is rejected
-as the default implementation for this heap-first experiment. Open B or C
+as the default VST/VTS implementation direction. Open B or C
 only for a concrete requirement for mutually distrusting instances inside
 one Thread, under a separate proposal.
 
@@ -329,7 +336,7 @@ by this document.
 | Item | Status |
 |---|---|
 | Heap-first ordinary application data; no diagnostic-driven resident DATA extension | Accepted architectural direction. |
-| Thread confinement; shared trust inside a Thread | Selected direction for this implementation design. |
+| Thread confinement; shared trust inside a Thread | Owner-adopted standing direction for all VST/VTS design tasks and implementation artifacts. |
 | Same-Thread instance security through current named reservations | Not provided by the inspected mechanisms. |
 | CR5 unchanged across ordinary CALL/RETURN; TPERM not a heap-bounds derivation | Current documented/source-level findings, not new physical evidence. |
 | Two localized derivatives from one saved abstraction | Supported by the localizer's output model; complete normal-path integration remains to be verified. |
