@@ -3314,3 +3314,17 @@ mtime_ms = 1796560092665
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/2934cafc-9de5-4b83-a6cb-6a770ab92518/13a708f3-c16c-46cf-bc42-4d2a352d705d"
 storage_version_token = "1796560163765638"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "Hwz6EeUf8btml8lPRwy4C"
+uri = "file://docs/reviews/vts-portability-work-plan.md"
+type = "text"
+title = "Updated VST/VTS work plan"
+description = "Six separately reviewed stages, the held historical trial, and the proposed one-Counter packaging step."
+logical_id = "4bee3b92-87b4-4697-9254-9eab95cc2c23"
+content_hash = "sha256:0d1a51315afd08a2089aa78382fd29921ea2551445caca9b6b5351852969f97a"
+size = 6691
+mtime_ms = 1796562313440
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/4bee3b92-87b4-4697-9254-9eab95cc2c23/9120c356-6f5e-4acd-bbef-151e89961d3e"
+storage_version_token = "1796562329897813"
+content_type = "text/markdown"
