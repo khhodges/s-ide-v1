@@ -109,6 +109,9 @@ Fault on detected corruption. Two words may have other meanings, such as strings
 For R1 the owner selected eight types: three type bits plus five error-detection
 bits, leaving 56 payload bits. Exact type codes and check algorithm remain to
 be agreed.
+The owner also requires binary and A–Z typewriter keys among the R1 types.
+Do not assume a key encoding, binary numeric interpretation, or fill the
+remaining type slots without review.
 
 **Why:** The owner corrected the premature all-eight-bits ECC assumption,
 required agreement on the split first, and then selected eight types with
