@@ -3286,3 +3286,17 @@ mtime_ms = 1796488457410
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/bad9c58a-8d27-45db-99d8-7657bfec754b/22429dce-ab51-412a-9eb9-3d1e90006d68"
 storage_version_token = "1796488478754567"
 content_type = "text/plain"
+
+[[outputs]]
+id = "Qh2jxm1N5F1IGUTehBdBd"
+uri = "file://docs/reviews/heap-first-data-architecture-proposal.md"
+type = "text"
+title = "Heap-first data architecture proposal"
+description = "Argument from pure Lambda Calculus against default resident shared RW application data, CR5 Heap ownership principles, and a bounded first design step for review."
+logical_id = "e5fba9e7-8245-4066-8b59-0a5d53b296e8"
+content_hash = "sha256:379db18fb18962b5250eb95e13c882a8499590f7939285df22f52620bfe1940c"
+size = 12322
+mtime_ms = 1796557941786
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/e5fba9e7-8245-4066-8b59-0a5d53b296e8/d57e410c-5467-4fec-9dfb-69f4ac7f3f14"
+storage_version_token = "1796557958825559"
+content_type = "text/markdown"
