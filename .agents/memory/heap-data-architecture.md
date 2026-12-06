@@ -103,15 +103,18 @@ within an explicit Thread reservation/session lifetime. Source privacy is not
 same-Thread machine isolation; CALL does not switch CR5. Numeric representation,
 value ABI and lowering remain design work, not proven compiler/runtime support.
 
-The owner requested a declared fixed ten-significant-digit decimal type with
-ECC using the eight spare bits of a two-word representation, and Hard Fault on
-detected corruption. Two words may have other meanings, such as strings, when
-their declared type differs; width must not select decimal semantics.
+The owner requested a fixed ten-significant-digit decimal representation with
+type and error protection sharing the eight spare bits of two words, and Hard
+Fault on detected corruption. Two words may have other meanings, such as strings.
+The allocation is not agreed: the owner raised four type bits plus four check
+bits for discussion, not eight ECC bits with an external type.
 
-**Why:** The owner explicitly asked to use the spare bits for ECC instead of
-leaving them unused, while retaining adaptable typed interpretation of storage.
+**Why:** The owner corrected the premature all-eight-bits ECC assumption and
+explicitly required agreement on the type/protection split first.
 
-**How to apply:** Keep ECC separate from type selection and authentication.
-Reject detected corruption without correction/retry; disclose finite ECC
-coverage. A codec, native fault path and compiler lowering still need verified
-implementation. This does not authorize a new ISA instruction or FPGA change.
+**How to apply:** Agree the bit allocation and its detection guarantees before
+revising the numeric contract or implementing it. Include the type bits in the
+protected data. Do not claim four check bits provide SECDED across a 64-bit
+value. Reject detected corruption without correction/retry; disclose finite
+coverage and distinguish it from authentication. A codec, native fault path and
+compiler lowering remain unproven. No ISA or FPGA change is authorized.
