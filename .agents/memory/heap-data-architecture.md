@@ -63,12 +63,15 @@ infer same-Thread instance selection from this name or claim compiler support
 without verifying it.
 
 IDE-delivered portable abstractions must be discoverable by their dot-name
-through the ordinary source catalog and open in the editor, not only in a
-separate read-only evidence view.
+and open in the editor, not only in a separate read-only evidence view.
+Distinguish editable source catalog access from an actual saved-library entry
+in the **Open saved LUMP** picker; the former does not satisfy the latter.
 
 **Why:** The owner repeatedly tried to open Counter through the normal catalog;
 an isolated packaging report did not meet that practical IDE-review need.
+The owner then used Open saved LUMP and still could not find it.
 
 **How to apply:** Preserve immutable packaging evidence separately from editable
-source access. Verify actual catalog search and editor opening before describing
-an abstraction as available in the IDE; do not infer installation or execution.
+source access. Verify the actual requested picker and editor opening before
+describing an abstraction as available there. Library-only saving does not
+authorize Namespace assignment, binding, installation or execution.

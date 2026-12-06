@@ -8393,5 +8393,13 @@
       "signing_key_id": "compiler-signing-secret/v1",
       "signature": "a00507cb5f8511e963a82e99ba4d2abf3df19161858c5823dc76d76f41ca98ce"
     }
+  },
+  {
+    "token": "2089d15b",
+    "abstraction": "heap.counter",
+    "filename": "heap.counter.1.72c2535a.lump",
+    "lump_version": 1,
+    "compiled_at": 1796571946.2764094,
+    "operation_id": "cabe56b1450f4fd29c0dc8f41a68f509"
   }
 ]

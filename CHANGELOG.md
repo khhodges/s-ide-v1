@@ -1,5 +1,18 @@
 # Church Machine IDE — Release History
 
+## Saved Counter discovery and picker ordering (2026-12-06)
+
+- Saved `heap.counter` v1 through the normal trusted compiler/save path into
+  the development IDE library, with no Namespace assignment, binding or
+  execution. Its 512-word binary matches the earlier isolated packaging review.
+- Added A–Z and latest compile date ordering to **Open saved LUMP**. Unknown
+  dates sort last; date tooltips use the retained compile timestamp.
+- Verified actual Counter selection opens `Advance()` in the editor, and
+  sorting alone preserves editor contents. Focused browser and unit tests pass.
+- The broader LUMP consistency run retains the same seven previously observed
+  failures unrelated to Counter; Counter identity, manifest and unassigned-slot
+  checks pass. This is not a whole-project release qualification.
+
 ---
 
 ## Fix: `Salvation` dot-name CALL/ELOADCALL failed with "No method conventions registered" (2026-07-10)

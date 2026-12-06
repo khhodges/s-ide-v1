@@ -14,6 +14,20 @@ editor-only explanatory comments to the retained source below. It is not a
 new saved binary revision, and editing it does not change the immutable
 packaging evidence. Compile/save remains an explicit separate action.
 
+**Open saved LUMP** is a separate picker: it lists only actual saved library
+artifacts, not editable source files or isolated packaging reports. Its Sort
+control offers A–Z and latest compile date, using retained compile timestamps
+with unknown dates last. Selecting a sort does not open, compile or run a LUMP.
+
+**Subsequent library publication, 2026-12-06:** After the owner reported that
+the saved-LUMP picker still could not find Counter, the ordinary trusted
+compile/save path saved `heap.counter` v1 into the development IDE's actual
+library. Its full binary SHA-256 matches the retained artifact below.
+It is now available through **Open saved LUMP**, not just source discovery.
+No Namespace slot was assigned; saved Namespace and boot configuration bytes
+were checked unchanged. No initialization, binding or execution was performed.
+This later library publication does not alter the historical isolated report.
+
 In the Namespace view, choose **Review heap-first Counter**. A read-only
 deep link is also supported: append
 `?debug=1&packagingReview=heap-counter#namespace` to the IDE's simulator URL.
@@ -32,7 +46,8 @@ The historical Requester and its DATA-dependent physical trial remain held.
 - Complete stored bytes, decoded words, embedded API, component accounting,
   compiler-signed record and operation results are retained in
   `server/heap-counter-review/evidence.json`. The test library itself was
-  disposed of; this artifact was **not added to the live library**.
+disposed of; that isolated attempt **did not add it to the live library**.
+The subsequent explicit library publication is recorded above.
 
 The ordinary save path verified compiler provenance. The saved binary's
 compiler attestation was independently checked before disposing of the backend.

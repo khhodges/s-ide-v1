@@ -22,12 +22,30 @@ async function refreshEditorSavedLumps() {
                 latest.set(row.abstraction, row);
         }
         choices.replaceChildren();
-        for (const row of [...latest.values()].sort((a,b)=>a.abstraction.localeCompare(b.abstraction))) {
+        const sort = document.getElementById('editorSavedLumpSort');
+        const compiledTime = row => {
+            if (row.compiled_at == null || row.compiled_at === '') return 0;
+            const numeric = Number(row.compiled_at);
+            const value = Number.isFinite(numeric)
+                ? (numeric < 1e12 ? numeric * 1000 : numeric)
+                : Date.parse(row.compiled_at);
+            return Number.isFinite(value) && value > 0 ? value : 0;
+        };
+        const compareNames = (a,b) =>
+            a.abstraction.localeCompare(b.abstraction, undefined, {sensitivity:'base'}) ||
+            a.filename.localeCompare(b.filename);
+        const ordered = [...latest.values()].sort((a,b)=>
+            (sort && sort.value === 'compiled' ? compiledTime(b)-compiledTime(a) : 0) ||
+            compareNames(a,b));
+        for (const row of ordered) {
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'btn btn-sm';
             button.textContent = row.abstraction +
                 (Number.isInteger(row.lump_version) ? ' · v' + row.lump_version : '');
+            button.title = compiledTime(row)
+                ? 'Compiled: ' + new Date(compiledTime(row)).toISOString()
+                : 'Compilation date unknown';
             button.onclick = async () => {
                 error.hidden = true;
                 choices.querySelectorAll('button').forEach(b => { b.disabled = true; });

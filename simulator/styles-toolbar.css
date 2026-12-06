@@ -1,5 +1,7 @@
 .editor-saved-lump-picker { position: relative; color: #ddd; font-size: 12px; }
 .editor-saved-lump-picker summary { cursor: pointer; padding: 6px 9px; border: 1px solid #45516b; border-radius: 4px; background: #192438; }
+.saved-lump-sort { display: flex; align-items: center; gap: 8px; padding: 8px 4px 0; }
+.saved-lump-sort select { color: #eee; background: #192438; border: 1px solid #45516b; border-radius: 4px; padding: 5px 8px; }
 #editor .toolbar-phase:has(.editor-saved-lump-picker[open]) { width: 100%; align-items: center; }
 #editor .editor-saved-lump-picker[open] { order: 100; flex: 1 0 100%; width: 100%; min-width: 0; margin-top: 6px; }
 #editorSavedLumpChoices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 6px; max-height: min(55vh, 600px); overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; padding: 8px 4px; align-content: start; }

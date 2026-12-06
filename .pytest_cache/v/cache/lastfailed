@@ -17,5 +17,12 @@
   "tests/server/test_ide_leaf_ownership.py::test_permissionless_thread_alias_compile_save_and_foreign_guard[Boot.Thread]": true,
   "tests/server/test_ide_leaf_ownership.py::test_hierarchy_settings_authoring_parity[minimal]": true,
   "tests/server/test_ide_leaf_ownership.py::test_hierarchy_settings_authoring_parity[optional null tables]": true,
-  "tests/server/test_ide_leaf_ownership.py::test_hierarchy_settings_authoring_parity[legacy aliases and permissionless definition]": true
+  "tests/server/test_ide_leaf_ownership.py::test_hierarchy_settings_authoring_parity[legacy aliases and permissionless definition]": true,
+  "tests/lump/test_lump_consistency.py::TestR3_LumpHasManifestEntry::test_all_lumps_in_manifest": true,
+  "tests/lump/test_lump_consistency.py::TestR22_SelfGTCorrect::test_approval_identity_seals_match_identity_string": true,
+  "tests/lump/test_lump_consistency.py::TestR22_ClistGtFormat::test_clist_gt_format[04b2913d]": true,
+  "tests/lump/test_lump_consistency.py::TestR22_ClistGtFormat::test_clist_gt_format[3b057bbb]": true,
+  "tests/lump/test_lump_consistency.py::TestR22_ClistGtFormat::test_clist_gt_format[Ethernet.1.b169bba4]": true,
+  "tests/lump/test_lump_consistency.py::TestR22_ClistGtFormat::test_clist_gt_format[Ethernet.1.fc72b0e3]": true,
+  "tests/lump/test_lump_consistency.py::TestR25_GitTrackedLumpsInManifest::test_git_tracked_lumps_in_manifest": true
 }
