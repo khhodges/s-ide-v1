@@ -1,8 +1,9 @@
 # Pocket v1: private-state CLOOMC outline
 
-**Decision:** The owner selected Pocket-owned private registers instead of
-caller-owned named variables. This supersedes the earlier Calculator outline
-and its Set/Get and by-reference PetName interface.
+**Decision:** Pocket owns its private registers; user pet names remain possible
+in a compiler source interface that resolves names at the caller and passes
+values. These are complementary layers. The former runtime by-reference
+PetName/Set/Get outline remains superseded, not the use of user pet names.
 
 **Status: source outline, not executable code.** Open **Open File Catalog**,
 search **Pocket**, and choose **Editable source · Pocket**. The source is
@@ -16,6 +17,9 @@ explicitly prepared CR5 heap reservation. These are internal pet-named variables
 not public registers the caller can address through Set/Get.
 
 The compiler must enforce source visibility and localize private heap accesses.
+The source facade and numeric value calling convention still need a defined
+lowering; this outline does not claim those features already work or permit the
+facade to bypass private state access.
 No PetName parameter, runtime name lookup, caller-offset validation status or
 forwarded frame-identity mechanism is required by this interface.
 
@@ -34,15 +38,20 @@ re-entrant independent stacks and concurrent multiword updates are not promised.
 
 | Private field | Intended type | Fresh-session value |
 |---|---|---|
-| X, Y, Z, T | Number | zero |
+| X, Y, Z, T | Decimal10ECC | canonical ECC-protected zero |
 | Entry | bounded DigitBuffer | empty |
 | Entering | Bool | false |
 | LiftOnEntry | Bool | true |
 | Count | U32 | zero |
 
-The source's `private tuples`, Number, DigitBuffer and Text are intended
-language/type support, not claims about the current compiler.
-No concrete sizes or offsets can be certified before their layouts are defined.
+The source's `private tuples`, Decimal10ECC, DigitBuffer and Text are intended
+language/type support, not claims about the current compiler. Decimal10ECC
+selects a fixed ten-significant-digit decimal representation in two words:
+56 payload bits plus eight ECC bits. See
+[the numeric contract](decimal10-ecc-v1.md) for packing, fault policy and limits.
+Other two-word types may mean strings or other data; width alone is not a type.
+The numeric storage is 32 bytes for X/Y/Z/T; the full reservation and offsets
+cannot be certified before all layouts and the ECC mapping are finalized.
 There are no independently resident application DATA objects or per-field RW GTs.
 
 ## Public interface and transitions
@@ -80,7 +89,7 @@ Inspection must not change any field; Advance changes only Count.
 
 ## Arithmetic and failure boundary
 
-Pocket is **stateful**, not a pure value service. The local Number arithmetic
+Pocket is **stateful**, not a pure value service. The local Decimal10ECC arithmetic
 algorithms are unimplemented. Ellipses deliberately mark missing bodies; they
 are not executable methods and no numeric operator is presented as an algorithm.
 
@@ -89,10 +98,14 @@ or helper dependency. Arithmetic implementation belongs inside Pocket; its
 constants belong in immutable artifact material, not mutable application state.
 There is no host Math fallback or compiler-provided decimal arithmetic claim.
 
-Before lowering, define one decimal precision, exponent/range, encoding,
-rounding and underflow policy, entry/display capacity and return convention.
-Specify exact nonzero DR1 service statuses for invalid input, division by zero,
-numeric overflow and any defined underflow failure. DR1 is zero on success.
+The precision is now fixed at ten significant decimal digits with eight ECC
+bits; the numeric contract proposes the exact payload packing and range.
+Before lowering, freeze and verify the ECC mapping, arithmetic rounding/error
+policies, entry/display capacity and return convention. DR1 is zero on success.
+Detected ECC or malformed-encoding errors must enter native Hard Fault with
+no correction, retry or ordinary status fallback. Input/domain errors such as
+division by zero are a separate policy still requiring review; the corruption
+rule does not silently settle their exact statuses or fault behavior.
 Do not silently adopt JavaScript Number semantics or promise HP35 conformance.
 
 Expected input/numeric service errors are detected in scratch before changing

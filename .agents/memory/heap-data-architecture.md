@@ -102,3 +102,16 @@ heap references. Pocket's private CR5 state remains an implementation detail
 within an explicit Thread reservation/session lifetime. Source privacy is not
 same-Thread machine isolation; CALL does not switch CR5. Numeric representation,
 value ABI and lowering remain design work, not proven compiler/runtime support.
+
+The owner requested a declared fixed ten-significant-digit decimal type with
+ECC using the eight spare bits of a two-word representation, and Hard Fault on
+detected corruption. Two words may have other meanings, such as strings, when
+their declared type differs; width must not select decimal semantics.
+
+**Why:** The owner explicitly asked to use the spare bits for ECC instead of
+leaving them unused, while retaining adaptable typed interpretation of storage.
+
+**How to apply:** Keep ECC separate from type selection and authentication.
+Reject detected corruption without correction/retry; disclose finite ECC
+coverage. A codec, native fault path and compiler lowering still need verified
+implementation. This does not authorize a new ISA instruction or FPGA change.

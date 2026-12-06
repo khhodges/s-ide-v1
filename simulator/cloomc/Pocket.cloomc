@@ -6,7 +6,9 @@
 // X/Y/Z/T, Entry and Count are Pocket's internal pet names, not public arguments.
 // "private tuples" is proposed source visibility, NOT machine isolation.
 // Other code sharing this Thread's CR5 authority is in the same trust domain.
-// No Set/Get by caller name, passed heap offsets, extra Arithmetic abstraction,
+// User pet names may exist in a compiler facade: resolve them at the caller,
+// pass values and store results there, without exposing X/Y/Z/T.
+// No runtime PetName argument, passed heap offset, extra Arithmetic abstraction,
 // diagnostic helper, host Math, new GT or new ISA operation is introduced.
 //
 // v1 selects one Pocket reservation per explicitly prepared Thread session.
@@ -14,25 +16,32 @@
 // CALL does not switch CR5. Calls on this Pocket instance must be serialized;
 // independent recursive or concurrent use of its registers is not specified.
 //
-// Number is the proposed fixed-precision decimal type, not a machine word.
-// Its encoding, precision/range, rounding, entry capacity and result ABI must
-// be defined before compiler lowering or concrete heap allocation.
-// Arithmetic bodies must supply local digit algorithms; Number "+", "-", "*"
+// Decimal10ECC is a declared type, not the meaning of every two-word value:
+// fixed ten-significant-digit decimal, 56 payload bits plus eight ECC bits.
+// Use a shortened extended-Hamming SECDED code, detection-only: every detected
+// ECC or malformed numeric-encoding error must Hard Fault, never correct/retry.
+// Eight ECC bits cannot detect every possible corruption pattern.
+// Other declared two-word types may represent strings with a different layout.
+// Type selection is outside the codeword, not hidden in its eight ECC bits.
+// See docs/reviews/decimal10-ecc-v1.md. Parity equations, numeric error/rounding
+// policy, entry capacity and result ABI still need definition/verification.
+// Arithmetic bodies must supply local digit algorithms; Decimal10ECC "+", "-", "*"
 // and "/" are NOT assumed to provide the very arithmetic being defined here.
 //
 // Intended status: DR1 = 0 on success; defined nonzero numeric/input status
 // before changing state on a service failure. Exact codes remain unspecified.
-// Machine capability faults remain faults. Multiword heap commits can tear on
+// ECC/encoding faults are not ordinary service statuses. Capability faults
+// remain faults. Multiword heap commits can tear on
 // interruption or a fault: no atomicity, rollback or recovery is promised.
 
 abstraction Pocket {
     capabilities { SELF E }
 
     private tuples {
-        X: Number = 0;
-        Y: Number = 0;
-        Z: Number = 0;
-        T: Number = 0;
+        X: Decimal10ECC = 0;
+        Y: Decimal10ECC = 0;
+        Z: Decimal10ECC = 0;
+        T: Decimal10ECC = 0;
         Entry: DigitBuffer = empty;
         Entering: Bool = false;
         LiftOnEntry: Bool = true;
@@ -53,7 +62,7 @@ abstraction Pocket {
     }
 
     method Enter() {
-        // Convert Entry to X if entering, with checked decimal conversion.
+        // Convert Entry to a valid ECC-protected X if entering.
         // Then T=Z, Z=Y, Y=X; retain X and suppress the next entry's lift.
         ...
     }
