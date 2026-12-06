@@ -1,5 +1,10 @@
 # Proposal: Heap-first data for a functional Church Machine
 
+> **Historical proposal.** The confinement decision and implementation
+> specification are superseded by the
+> [final Thread-confinement design](heap-first-thread-confinement-design.md).
+> Retained here as the record reviewed before that decision.
+
 **Status:** Revised after review; not an implementation approval.
 
 **Date:** 2026-12-06

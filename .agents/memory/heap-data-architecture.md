@@ -33,5 +33,23 @@ heap state is an encapsulation argument, not by itself a claim of purity.
 
 **How to apply:** State representation and ownership explicitly in paper
 examples. Do not label encapsulated mutation pure, or treat a value-passing
-example as evidence of heap isolation. The review's suggested representation,
-shared-service owner, and observation interface remain proposals until agreed.
+example as evidence of heap isolation. Shared-service ownership and new machine
+authority remain unapproved.
+
+For the first heap-first implementation design, choose the Thread as the
+confinement unit. Cooperating named instances inside one Thread share a trust
+domain; their disjoint reservations are placement, not adversarial isolation.
+Mutually distrusting components need separately qualified Thread contexts,
+not an invented instance boundary or a per-instance resident data GT.
+
+**Why:** The owner's second review recommended this bounded direction and the
+owner then requested a final choice and implementation details. The selected
+design accepts the lack of established same-Thread instance confinement rather
+than requiring new CALL/RETURN or RTL behavior.
+
+**How to apply:** Use the final Thread-confinement design for the first
+diagnostic redesign. Keep portable originals and localized derivatives distinct.
+Treat output observation as a separately bound effect; do not turn old UART
+status-polling code into a supposedly working W-only device path by deleting R.
+This design choice is not implementation, hardware-operation authorization, or
+proof that data cannot be exported through other explicitly granted authority.

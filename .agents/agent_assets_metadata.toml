@@ -3300,3 +3300,17 @@ mtime_ms = 1796559083757
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/e5fba9e7-8245-4066-8b59-0a5d53b296e8/6d890887-9cab-4175-9968-9250e8ecf3d7"
 storage_version_token = "1796559095135425"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "oxNeF1hr-3XZfGMSezR6d"
+uri = "file://docs/reviews/heap-first-thread-confinement-design.md"
+type = "text"
+title = "Final heap-first Thread-confinement design"
+description = "Selects the Thread as the trust boundary; specifies localized instance copies, ABI, lifetime, re-entry, output-only observation and bounded verification. No ISA, implementation or hardware changes."
+logical_id = "2934cafc-9de5-4b83-a6cb-6a770ab92518"
+content_hash = "sha256:ba40a791a82fcf7484e0914355d032e040c573c904bfab138a9d6ed789e34acf"
+size = 18629
+mtime_ms = 1796560092665
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/2934cafc-9de5-4b83-a6cb-6a770ab92518/13a708f3-c16c-46cf-bc42-4d2a352d705d"
+storage_version_token = "1796560163765638"
+content_type = "text/markdown"
