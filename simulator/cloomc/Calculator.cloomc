@@ -1,0 +1,90 @@
+// Language: cloomc
+// Calculator v1 — SOURCE OUTLINE. Compiler support below is intended, not proven.
+//
+// One shared abstraction; no Calculator-owned variables or fixed stack.
+// PetName denotes a caller-supplied binding to that caller's variable.
+// heap[name] is proposed CLOOMC notation for that binding in the Thread's CR5
+// heap, NOT a string lookup, global dictionary, raw address or new capability.
+// Forwarding a binding preserves its caller/frame identity through nested calls.
+// CALL does not switch CR5; callers own allocation, initialization and lifetime.
+// Cooperating callers in one Thread share its trust domain.
+//
+// Intended compiler contract:
+// - PetName, Number and heap[name] require compiler support; this is not ready
+//   to compile, save as a LUMP, bind or execute with the current compiler.
+// - Number is one checked decimal value type. Precision, encoding, rounding and
+//   its multiword argument/result ABI still require definition before lowering.
+// - Validate all supplied bindings and values before reading or changing data.
+// - Locals are per-invocation temporaries, never shared Calculator state.
+// - Evaluate the full result before writing: destination may alias an input.
+// - Normal return sets DR1 = 0; return(value) also returns the Number result
+//   using the defined Number ABI, not an assumed single 32-bit register.
+// - Invalid bindings, division by zero or unrepresentable numeric results
+//   return a defined nonzero DR1 status without writing the destination.
+// - Existing machine capability faults remain faults, not service statuses.
+// - The compiler must implement these contracts, not silently use host Math,
+//   truncate values, allocate persistent cells or call an undeclared helper.
+//
+// No display, keypad, ENTER, hidden accumulator or automatic operation count.
+// A display may format a caller-selected value; it does not own another copy.
+
+abstraction Calculator {
+    capabilities { SELF E }
+
+    method Set(name: PetName, value: Number) {
+        heap[name] = value
+        return()
+    }
+
+    method Get(name: PetName) -> Number {
+        value = heap[name]
+        return(value)
+    }
+
+    method Add(destination: PetName, left: PetName, right: PetName) {
+        a = heap[left]
+        b = heap[right]
+        result = a + b
+        heap[destination] = result
+        return()
+    }
+
+    method Subtract(destination: PetName, left: PetName, right: PetName) {
+        a = heap[left]
+        b = heap[right]
+        result = a - b
+        heap[destination] = result
+        return()
+    }
+
+    method Multiply(destination: PetName, left: PetName, right: PetName) {
+        a = heap[left]
+        b = heap[right]
+        result = a * b
+        heap[destination] = result
+        return()
+    }
+
+    method Divide(destination: PetName, left: PetName, right: PetName) {
+        a = heap[left]
+        b = heap[right]
+        // Checked Number division rejects zero and applies the defined rounding.
+        result = a / b
+        heap[destination] = result
+        return()
+    }
+
+    method Negate(name: PetName) {
+        value = heap[name]
+        result = 0 - value
+        heap[name] = result
+        return()
+    }
+
+    method Advance(name: PetName) -> Number {
+        value = heap[name]
+        result = value + 1
+        heap[name] = result
+        return(result)
+    }
+}

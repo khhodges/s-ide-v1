@@ -1,0 +1,31 @@
+'use strict';
+const {test,expect}=require('@playwright/test');
+const fs=require('node:fs');
+
+test('Calculator outline is discoverable and opens as source, without compilation or publication',async({page,request})=>{
+    const source=fs.readFileSync('simulator/cloomc/Calculator.cloomc','utf8');
+    const catalog=await request.get('/api/source-files');
+    expect(catalog.status()).toBe(200);
+    expect((await catalog.json()).files).toEqual(expect.arrayContaining([
+        expect.objectContaining({path:'simulator/cloomc/Calculator.cloomc',
+            abstraction:'Calculator'})
+    ]));
+    const writes=[];
+    page.on('request',r=>{
+        if(r.url().includes('/api/') && !['GET','HEAD','OPTIONS'].includes(r.method()))
+            writes.push(new URL(r.url()).pathname);
+    });
+    await page.goto('/simulator/?debug=1#editor');
+    await page.waitForFunction(()=>typeof showOpenFileDialog==='function');
+    await page.locator('#asmEditor').fill('');
+    await page.evaluate(()=>showOpenFileDialog());
+    const dialog=page.locator('#openFileDialog');
+    await expect(dialog).toBeVisible();
+    await page.locator('#openFileSearch').fill('Calculator');
+    await dialog.getByRole('button',{name:/Editable source · Calculator/}).click();
+    await page.getByRole('button',{name:'Confirm this change',exact:true}).click();
+    await expect(dialog).not.toBeVisible();
+    await expect(page.locator('#asmEditor')).toHaveValue(source);
+    await expect(page.locator('#langSelector')).toHaveValue('cloomc');
+    expect(writes.filter(path=>/compile|lumps|namespace|portability|boot|wukong/.test(path))).toEqual([]);
+});
