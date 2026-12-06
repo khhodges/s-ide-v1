@@ -5,6 +5,19 @@ description: Security boundary between portable unresolved artifacts and destina
 
 ## Simulator binding lifecycle
 
+Portability qualification must use small, separately reviewable changes with
+evidence visible in the IDE. Ordinary test LUMPs must follow the portable
+artifact contract; a destination-specific diagnostic is not equivalent evidence.
+
+**Why:** The owner rejected a combined rebuild, relocation and Lazy-expansion
+task as too many changes to control, after a bare diagnostic omitted metadata
+that normal IDE compilation includes.
+
+**How to apply:** Preserve the reference and portable inputs, show exactly what
+changed and what was observed, and stop at each agreed review boundary. Keep
+reproducibility, independent later destination binding, and Lazy execution as
+distinct claims; change residency for only one further object per trial.
+
 Only the user's explicit BIND action may materialize destination-local GTs,
 including SELF. Compile produces a portable LUMP; selecting or adding a local
 slot records placement without binding its C-list. BIND creates a separate
