@@ -40,7 +40,7 @@
         const ready = state && !state.pending && state.privateReady === true;
         host.hidden = !state || ready || dismissedNotice === noticeKey(state);
         if (!state || ready) return;
-        const libraryOnly = state.reason === 'namespace-unassigned';
+        const libraryOnly = ['namespace-unassigned','namespace-reference-retained'].includes(state.reason);
         host.setAttribute('data-state', restoredNotice ? 'previous' : state.pending ? 'pending' : libraryOnly ? 'saved-library' : 'error');
         host.style.borderColor = state.pending || libraryOnly ? '#93c5fd' : '#e0a055';
         host.style.background = '#29344c';
@@ -61,6 +61,7 @@
         }
         host.append(document.createTextNode(message+' '));
         if (!state.pending && retryInput && state.reason !== 'namespace-unassigned' &&
+                state.reason !== 'namespace-reference-retained' &&
                 state.reason !== 'peer-namespace-unsupported') {
             const button=document.createElement('button');
             button.textContent='Retry simulation preparation';
@@ -209,6 +210,23 @@
             let advanced = false;
             if (design && design.state.active) {
                 if (!design.state.document) await design.load();
+                if (design.state.inspection) {
+                    const assigned = design.state.document.rows.filter(row => row.kind === 'lump' &&
+                        row.name === artifact.abstraction);
+                    if (assigned.length) {
+                        // This is an immutable image assignment, not a missing
+                        // library revision and never a destination for Save.
+                        root._lumpLibraryBrowsing = true;
+                        barrier({pending:false,reason:'namespace-reference-retained',
+                            message:`LUMP saved to the library as revision ${artifact.lump_version ?? 'unknown'}. ` +
+                            `${design.state.inspection.name} slot ${assigned.map(row=>row.slot).join(', ')} remains assigned to ${artifact.abstraction} in the exact historical image. ` +
+                            'The saved candidate has not replaced or bound that assignment. Review byte differences in Namespace inspection; simulation and hardware were not changed.'});
+                        return artifact;
+                    }
+                    const error = Error(unassignedMessage);
+                    error.code = 'namespace-unassigned';
+                    throw error;
+                }
                 const result = replacementRows(design.state.document.rows,artifact,metadata,true);
                 if (result.slots.length) {
                     await design.advanceSavedRevision(result.rows);

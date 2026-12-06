@@ -253,6 +253,8 @@ def frozen_catalog_entry():
 
 
 def register(app, backend):
+    from server.portability_evidence import register as register_portability_evidence
+    register_portability_evidence(app, backend)
     from server.development_build_review import register as register_private_build_review
     register_private_build_review(app, backend)
 

@@ -407,7 +407,8 @@
                     <td>${symbolic?'—':row.sequence}</td>
                     <td>${symbolic?'—':hex(row.rawWords[2])}</td>
                     <td class="ns-entry-actions"><span class="ns-fixed-policy" data-testid="ns-load-policy" style="color:${row.policy==='Lazy'?'#f0a040':'#4ec9b0'}">${esc(row.policy==='Lazy'?'Lazy-load':row.policy)}${row.kind==='lump'?` · ${row.sizeBytes} bytes`:''}</span>
-                    <small style="display:block;white-space:normal;max-width:24rem;color:#aaa">${esc(row.residency)}</small></td></tr>`;
+                    <small style="display:block;white-space:normal;max-width:24rem;color:#aaa">${esc(row.residency)}</small>
+                    ${row.kind==='lump'?`<button type="button" onclick="NamespaceDesignV1.portability(${row.slot})">Compare LUMP bytes</button>`:''}</td></tr>`;
                 }).join('')}</tbody></table></div>
                 ${view.warnings.map(w=>`<p>${esc(w)}</p>`).join('')}
                 <details><summary>Exact image identity and Namespace header</summary>
@@ -643,6 +644,89 @@
         document.body.appendChild(overlay);
         overlay.querySelector('#nsDraftClose').onclick=()=>overlay.remove();
         return overlay;
+    }
+    async function portability(slot) {
+        const view=state.inspection, owner=state.document;
+        if(!view || !owner.rows.some(row=>row.slot===slot && row.kind==='lump')) return;
+        const url=`/api/namespace/diagnostic/${encodeURIComponent(view.id)}/slot/${slot}/portability`;
+        const overlay=dialog(`${view.name} slot ${slot} · LUMP portability evidence`,
+            '<p role="status">Loading exact byte evidence…</p>');
+        overlay.querySelector('section').style.maxWidth='1000px';
+        const content=document.createElement('div');
+        overlay.querySelector('section').insertBefore(content,overlay.querySelector('#nsDraftClose'));
+        overlay.querySelector('[role=status]').remove();
+        let report, records=[], epoch=0;
+        const accepts=()=>overlay.isConnected && state.document===owner;
+        async function read(suffix='', options) {
+            const response=await fetch(url+suffix,{cache:'no-store',...options});
+            const data=await response.json();
+            if(!response.ok || !data.ok) throw Error(data.error || 'Comparison unavailable');
+            return data.evidence;
+        }
+        const formatWord=value=>value==null?'—':hex(value);
+        const sectionLabel=name=>({allocation:'Allocation',header:'Header',instructions:'Instructions',
+            embeddedAPI:'Embedded API frame',embeddedSource:'Embedded source',clist:'C-list',padding:'Padding'}[name] || name);
+        function paint(retained=false) {
+            const r=report;
+            content.innerHTML=`<p role="status">Assigned: <strong>${esc(r.assignment)}</strong> · ${esc(r.namespaceName)} slot ${r.slot}. Library revisions do not replace this historical assignment.</p>
+                <p>Inspection only · not live RAM · no binding, image generation or hardware operations.</p>
+                <label>Saved library candidate <select id="portabilityCandidate"><option value="">Choose an exact saved revision</option>
+                ${r.candidateOptions.map(item=>`<option value="${esc(item.filename)}"${r.candidate?.filename===item.filename?' selected':''}>${esc(item.filename)} · revision ${esc(item.revision ?? 'unavailable')}</option>`).join('')}</select></label>
+                ${!r.candidateOptions.length?'<p>Candidate unavailable: no saved library revision for this abstraction.</p>':''}
+                <p id="portabilityError" role="alert"></p>
+                ${['reference','candidate'].map(key=>{
+                    const item=r[key];
+                    return `<details${key==='reference'?' open':''}><summary>${key==='reference'?'Reference · assigned historical bytes':'Candidate · saved revision, not adopted'}</summary>${item?`
+                        <p style="overflow-wrap:anywhere">${esc(item.filename)}<br>SHA-256: <code>${esc(item.sha256)}</code><br>${esc(item.provenance)}<br>${esc(item.byteOrder)}</p>
+                        ${item.layoutError?`<p>Layout unavailable: ${esc(item.layoutError)}</p>`:''}
+                        <pre style="white-space:pre-wrap">${esc(JSON.stringify(item.layout?{header:item.layout.header,embeddedAPI:item.layout.embeddedAPI,embeddedSource:item.layout.embeddedSource}:null,null,2))}</pre>`:'<p>unavailable · choose a candidate; no substitution was made.</p>'}</details>`;
+                }).join('')}
+                <table class="ns-table" data-testid="portability-summary"><thead><tr><th>Byte section</th><th>Evidence</th><th>Reference words</th><th>Candidate words</th><th>Matching words</th></tr></thead><tbody>
+                ${r.comparisons.map(c=>`<tr><td>${esc(sectionLabel(c.name))}</td><td>${esc(c.state)}</td><td>${c.referenceWords ?? '—'}</td><td>${c.candidateWords ?? '—'}</td><td>${c.matchingWords ?? '—'}</td></tr>`).join('')}</tbody></table>
+                ${r.comparisons.filter(c=>c.differences).map(c=>`<details><summary>${esc(sectionLabel(c.name))} · ${c.differences.length} word differences</summary><pre style="max-height:18rem;overflow:auto">${c.differences.length?esc('Reference word : value → Candidate word : value\n'+c.differences.map(d=>`${d.referenceWord ?? '—'} : ${formatWord(d.reference)} → ${d.candidateWord ?? '—'} : ${formatWord(d.candidate)}`).join('\n')):'Every section word matches.'}</pre></details>`).join('')}
+                <details><summary>All exact words and offsets</summary>${['reference','candidate'].map(key=>`<h4>${key}</h4><pre style="max-height:18rem;overflow:auto">${esc((r[key]?.words || []).map((w,i)=>`${i}: ${hex(w)}`).join('\n'))}</pre>`).join('')}</details>
+                <h4>Evidence boundaries</h4>${r.representations.map(e=>`<p><strong>${esc(e.name)} · ${esc(e.state)}</strong> — ${esc(e.reason)}</p>`).join('')}
+                <p>Saved candidate bytes are not by themselves proof of portable packaging or successful destination binding.</p>
+                <h4>${retained?'Retained review · '+esc(r.recordedAt):'Retain this comparison'}</h4>
+                <p>Retaining creates a new immutable receipt with exact input words. It never overwrites a baseline or runs a trial. Notes are reviewer statements, not measured board results.</p>
+                ${['allowedChanges','results','untestedClaims'].map(key=>`<label style="display:block">${esc({allowedChanges:'Allowed changes',results:'Reviewer results',untestedClaims:'Untested claims'}[key])} <textarea data-note="${key}" style="display:block;width:100%" ${retained?'readonly':''}>${esc(r[key].join('\n'))}</textarea></label>`).join('')}
+                <button id="retainPortability" type="button" ${!r.candidate || retained?'disabled':''}>Retain new review</button>
+                <p id="portabilitySaved" role="status">${retained?'Retained evidence only; no current-state recheck.':''}</p>
+                <label>Retained reviews <select id="retainedPortability"><option value="">Current comparison</option>${records.map((item,i)=>`<option value="${i}"${retained && item.id===r.id?' selected':''}>${esc(item.recordedAt)} · ${esc(item.candidate.filename)} · ${esc(item.id)}</option>`).join('')}</select></label>`;
+            content.querySelector('#portabilityCandidate').onchange=async event=>{
+                const ticket=++epoch;
+                try {
+                    const next=await read(event.target.value?'?filename='+encodeURIComponent(event.target.value):'');
+                    if(accepts() && ticket===epoch) { report=next;paint(); }
+                } catch(error) { showError(error); }
+            };
+            content.querySelector('#retainedPortability').onchange=async event=>{
+                ++epoch;
+                if(event.target.value!=='') { report=records[Number(event.target.value)];paint(true); }
+                else { try { report=await read();if(accepts())paint(); }catch(error){showError(error);} }
+            };
+            content.querySelector('#retainPortability').onclick=async event=>{
+                const button=event.target, frozen=report, ticket=++epoch;
+                const notes=Object.fromEntries(Array.from(content.querySelectorAll('[data-note]')).map(input=>[input.dataset.note,input.value.split('\n').filter(Boolean)]));
+                button.disabled=true;
+                try {
+                    const saved=await read('',{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'NamespaceDesign'},
+                        body:JSON.stringify({filename:frozen.candidate.filename,sha256:frozen.candidate.sha256,...notes})});
+                    if(!accepts()) return;
+                    records.unshift(saved);
+                    if(ticket===epoch) { report=saved;paint(true); }
+                }catch(error){showError(error);button.disabled=false;}
+            };
+        }
+        function showError(error) {
+            if(!accepts()) return;
+            const host=content.querySelector('#portabilityError') || content;
+            host.textContent='Evidence request failed: '+error.message+' No executable, assignment or hardware data was changed. Reopen the comparison to retry.';
+        }
+        try {
+            [report,records]=await Promise.all([read(),read('?reviews=1')]);
+            if(accepts()) paint();
+        }catch(error){showError(error);}
     }
     function inspect(slot) {
         ++sourceRequest;
@@ -1204,7 +1288,7 @@
             render();
         }
     }
-    root.NamespaceDesignV1={state,render,refreshHeader,load,reloadSaved,save,edit,inspect,source,assigned,authoring,thread,threadSize,setThread,clear,setProfile,snapshot,renderRows,policy,boot,addFromOriginal,identity,capacity,advanceSavedRevision,newSelfTestRevision,bindingPreview,preview,selectCopy,duplicateNamespace,designQuery,prepareLoad,openObjectEditor,setMmio,showInformation,peerReference,setPeerReference,refreshLibrary};
+    root.NamespaceDesignV1={state,render,refreshHeader,load,reloadSaved,save,edit,inspect,source,assigned,authoring,thread,threadSize,setThread,clear,setProfile,snapshot,renderRows,policy,boot,addFromOriginal,identity,capacity,advanceSavedRevision,newSelfTestRevision,bindingPreview,preview,selectCopy,duplicateNamespace,designQuery,prepareLoad,openObjectEditor,setMmio,showInformation,peerReference,setPeerReference,refreshLibrary,portability};
     if(typeof document!=='undefined') {
         root.NamespaceDesignV1.selectShared=selectShared;
         root.NamespaceDesignV1.selectionKey=selectionKey;

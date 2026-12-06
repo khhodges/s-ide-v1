@@ -203,5 +203,19 @@ function harness(fail, records=[artifact]) {
     assert.match(design.context._savedLumpRealignment.message,/Admission does not certify complete C-list binding/);
     assert.match(design.context._savedLumpRealignment.message,/Run and Step do not bind/);
     assert(!design.calls.includes('activate'),'legacy simulation must remain separate');
+    const inspection=harness();
+    const assignedRows=[{slot:10,name:artifact.abstraction,kind:'lump',
+        diagnosticArtifact:{binary_hash:'old-image-hash'}}];
+    inspection.context.NamespaceDesignV1={state:{active:true,inspection:{name:'NamespaceOne'},
+        document:{rows:assignedRows}},
+        advanceSavedRevision:async()=>{throw Error('Must never advance a diagnostic assignment');}};
+    inspection.context.DesignSimulation={invalidate(){},prepare(){throw Error('Must not prepare a trial');}};
+    const originalAssignment=JSON.stringify(assignedRows);
+    await inspection.api.realign(response,{});
+    assert.equal(JSON.stringify(assignedRows),originalAssignment);
+    assert.equal(inspection.context._savedLumpRealignment.reason,'namespace-reference-retained');
+    assert.match(inspection.context._savedLumpRealignment.message,/NamespaceOne slot 10 remains assigned/);
+    assert(!/not assigned|unassigned/.test(inspection.context._savedLumpRealignment.message));
+    assert(!inspection.calls.includes('/api/namespace/save-table'));
     console.log('PASS save realignment: exact revision, history, Namespace preservation, ordered activation, failure barrier, and design boundary');
 })().catch(e=>{console.error(e);process.exitCode=1;});
