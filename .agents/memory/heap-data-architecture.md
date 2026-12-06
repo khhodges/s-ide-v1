@@ -106,15 +106,18 @@ value ABI and lowering remain design work, not proven compiler/runtime support.
 The owner requested a fixed ten-significant-digit decimal representation with
 type and error protection sharing the eight spare bits of two words, and Hard
 Fault on detected corruption. Two words may have other meanings, such as strings.
-The allocation is not agreed: the owner raised four type bits plus four check
-bits for discussion, not eight ECC bits with an external type.
+For R1 the owner selected eight types: three type bits plus five error-detection
+bits, leaving 56 payload bits. Exact type codes and check algorithm remain to
+be agreed.
 
-**Why:** The owner corrected the premature all-eight-bits ECC assumption and
-explicitly required agreement on the type/protection split first.
+**Why:** The owner corrected the premature all-eight-bits ECC assumption,
+required agreement on the split first, and then selected eight types with
+five error-detection bits as sufficient for R1.
 
-**How to apply:** Agree the bit allocation and its detection guarantees before
-revising the numeric contract or implementing it. Include the type bits in the
-protected data. Do not claim four check bits provide SECDED across a 64-bit
-value. Reject detected corruption without correction/retry; disclose finite
+**How to apply:** Use the agreed 3+5 allocation in subsequent R1 design work;
+agree type codes and verify the selected code's detection guarantees before
+implementation. Include the type bits in the protected data. Do not claim five
+check bits provide SECDED across a 64-bit value or detect all double-bit errors.
+Reject detected corruption without correction/retry; disclose finite
 coverage and distinguish it from authentication. A codec, native fault path and
 compiler lowering remain unproven. No ISA or FPGA change is authorized.
