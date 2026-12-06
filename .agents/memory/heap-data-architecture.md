@@ -86,3 +86,14 @@ not expansion into possible future tests.
 **How to apply:** Change the current source and saved revision together; retain
 immutable history as clearly historical. Do not broaden the implementation or
 add speculative options without review.
+
+The owner's calculator direction is to move SlideRule state to CR5, include
+Counter as a feature, and design Pocket from the HP35 example with its display
+and registers represented as pet-named heap variables.
+
+**Why:** The owner requested these concrete calculator abstractions rather
+than additional diagnostic helpers or unrelated demonstration programs.
+
+**How to apply:** Distinguish native calculator state from the browser
+examples' JavaScript state. Specify the actual numeric and display storage
+representations; naming variables does not by itself implement heap storage.
