@@ -38,20 +38,20 @@ re-entrant independent stacks and concurrent multiword updates are not promised.
 
 | Private field | Intended type | Fresh-session value |
 |---|---|---|
-| X, Y, Z, T | Decimal10ECC | canonical ECC-protected zero |
+| X, Y, Z, T | Decimal10 | canonical tagged/check-protected zero |
 | Entry | bounded DigitBuffer | empty |
 | Entering | Bool | false |
 | LiftOnEntry | Bool | true |
 | Count | U32 | zero |
 
-The source's `private tuples`, Decimal10ECC, DigitBuffer and Text are intended
-language/type support, not claims about the current compiler. Decimal10ECC
+The source's `private tuples`, Decimal10, DigitBuffer and Text are intended
+language/type support, not claims about the current compiler. Decimal10
 selects a fixed ten-significant-digit decimal representation in two words:
-56 payload bits plus eight ECC bits. See
-[the numeric contract](decimal10-ecc-v1.md) for packing, fault policy and limits.
+three type bits, five check bits and 56 payload bits. See
+[R1 typed values](r1-typed-values.md) for packing, CRC-5, types, Escape and limits.
 Other two-word types may mean strings or other data; width alone is not a type.
 The numeric storage is 32 bytes for X/Y/Z/T; the full reservation and offsets
-cannot be certified before all layouts and the ECC mapping are finalized.
+cannot be certified before entry/scratch layouts and lowering are finalized.
 There are no independently resident application DATA objects or per-field RW GTs.
 
 ## Public interface and transitions
@@ -89,7 +89,7 @@ Inspection must not change any field; Advance changes only Count.
 
 ## Arithmetic and failure boundary
 
-Pocket is **stateful**, not a pure value service. The local Decimal10ECC arithmetic
+Pocket is **stateful**, not a pure value service. The local Decimal10 arithmetic
 algorithms are unimplemented. Ellipses deliberately mark missing bodies; they
 are not executable methods and no numeric operator is presented as an algorithm.
 
@@ -98,14 +98,17 @@ or helper dependency. Arithmetic implementation belongs inside Pocket; its
 constants belong in immutable artifact material, not mutable application state.
 There is no host Math fallback or compiler-provided decimal arithmetic claim.
 
-The precision is now fixed at ten significant decimal digits with eight ECC
-bits; the numeric contract proposes the exact payload packing and range.
-Before lowering, freeze and verify the ECC mapping, arithmetic rounding/error
-policies, entry/display capacity and return convention. DR1 is zero on success.
-Detected ECC or malformed-encoding errors must enter native Hard Fault with
-no correction, retry or ordinary status fallback. Input/domain errors such as
-division by zero are a separate policy still requiring review; the corruption
-rule does not silently settle their exact statuses or fault behavior.
+The precision is fixed at ten significant decimal digits. R1 assigns three
+type bits, five check bits and 56 payload bits. The isolated reference codec
+validates packing and CRC-5 but does not execute inside the Church Machine.
+The check detects every single-bit error but misses 35 of 2,016 double-bit
+patterns. Escape preserves unknown meanings without interpreting them.
+Before lowering, implement native validation/fault branches and arithmetic,
+entry/display capacity and return conventions. DR1 is zero on success.
+Detected check/type/encoding failures must enter native Hard Fault with
+no correction, retry or ordinary status fallback. Round-to-nearest ties-to-even
+and nonzero DR1 with unchanged state on division-by-zero/overflow/underflow
+are the arithmetic direction; exact status codes remain unspecified.
 Do not silently adopt JavaScript Number semantics or promise HP35 conformance.
 
 Expected input/numeric service errors are detected in scratch before changing

@@ -1,5 +1,10 @@
 # Decimal10ECC: intended v1 numeric type
 
+> **SUPERSEDED — historical proposal only. Do not implement the layout below.**
+> The owner selected three type bits plus five error-detection bits, including
+> an Escape type. The current specification is [R1 typed values](r1-typed-values.md).
+> This earlier eight-ECC-bit design is retained only to explain the decision.
+
 **Design contract, not an implemented codec or machine feature.** The owner
 requested a fixed ten-significant-digit decimal type with ECC in the eight
 previously unused bits, Hard Fault on detected errors, and other meanings for

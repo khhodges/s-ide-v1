@@ -16,21 +16,22 @@
 // CALL does not switch CR5. Calls on this Pocket instance must be serialized;
 // independent recursive or concurrent use of its registers is not specified.
 //
-// Decimal10ECC is a declared type, not the meaning of every two-word value:
-// fixed ten-significant-digit decimal, 56 payload bits plus eight ECC bits.
-// Use a shortened extended-Hamming SECDED code, detection-only: every detected
-// ECC or malformed numeric-encoding error must Hard Fault, never correct/retry.
-// Eight ECC bits cannot detect every possible corruption pattern.
-// Other declared two-word types may represent strings with a different layout.
-// Type selection is outside the codeword, not hidden in its eight ECC bits.
-// See docs/reviews/decimal10-ecc-v1.md. Parity equations, numeric error/rounding
-// policy, entry capacity and result ABI still need definition/verification.
-// Arithmetic bodies must supply local digit algorithms; Decimal10ECC "+", "-", "*"
+// R1 typed values use 3 type bits, 5 check bits and 56 payload bits.
+// Decimal10 selects fixed ten-significant-digit decimal; it is not fixed point.
+// CRC-5 protects type plus payload. Every detected check/type/encoding error
+// must Hard Fault, never correct/retry. Five bits cannot detect all corruption:
+// 64/64 single-bit and 1,981/2,016 double-bit patterns are detected by the check.
+// Binary56, A-Z Key, String and opaque Escape are other two-word types.
+// Unknown Escape payloads may be preserved, not interpreted as another type.
+// See docs/reviews/r1-typed-values.md. The offline reference codec does not
+// implement native checked loads, compiler lowering or calculator execution.
+// Entry capacity, numeric status codes and result ABI still need definition.
+// Arithmetic bodies must supply local digit algorithms; Decimal10 "+", "-", "*"
 // and "/" are NOT assumed to provide the very arithmetic being defined here.
 //
 // Intended status: DR1 = 0 on success; defined nonzero numeric/input status
 // before changing state on a service failure. Exact codes remain unspecified.
-// ECC/encoding faults are not ordinary service statuses. Capability faults
+// Check/type/encoding faults are not ordinary service statuses. Capability faults
 // remain faults. Multiword heap commits can tear on
 // interruption or a fault: no atomicity, rollback or recovery is promised.
 
@@ -38,10 +39,11 @@ abstraction Pocket {
     capabilities { SELF E }
 
     private tuples {
-        X: Decimal10ECC = 0;
-        Y: Decimal10ECC = 0;
-        Z: Decimal10ECC = 0;
-        T: Decimal10ECC = 0;
+        X: Decimal10 = 0;
+        Y: Decimal10 = 0;
+        Z: Decimal10 = 0;
+        T: Decimal10 = 0;
+        // Typed zero must encode tag/check; it is NOT two zero machine words.
         Entry: DigitBuffer = empty;
         Entering: Bool = false;
         LiftOnEntry: Bool = true;
@@ -62,7 +64,7 @@ abstraction Pocket {
     }
 
     method Enter() {
-        // Convert Entry to a valid ECC-protected X if entering.
+        // Convert Entry to a valid tagged/check-protected X if entering.
         // Then T=Z, Z=Y, Y=X; retain X and suppress the next entry's lift.
         ...
     }

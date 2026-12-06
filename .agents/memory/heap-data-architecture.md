@@ -107,8 +107,9 @@ The owner requested a fixed ten-significant-digit decimal representation with
 type and error protection sharing the eight spare bits of two words, and Hard
 Fault on detected corruption. Two words may have other meanings, such as strings.
 For R1 the owner selected eight types: three type bits plus five error-detection
-bits, leaving 56 payload bits. Exact type codes and check algorithm remain to
-be agreed.
+bits, leaving 56 payload bits. The owner subsequently approved proceeding with
+the proposed format, including Escape, as a bounded specification/outline and
+isolated reference-codec step, not live calculator or hardware integration.
 The owner also requires binary and A–Z typewriter keys among the R1 types.
 An Escape type is also required for meanings not yet defined; its detailed
 extension encoding remains open.
@@ -121,8 +122,9 @@ five error-detection bits as sufficient for R1. The owner explicitly requested
 an escape type to accommodate something as yet unknown.
 
 **How to apply:** Use the agreed 3+5 allocation in subsequent R1 design work;
-agree type codes and verify the selected code's detection guarantees before
-implementation. Include the type bits in the protected data. Do not claim five
+keep reference-codec evidence separate from native validation, compiler
+lowering and calculator execution. Include the type bits in the protected data.
+Do not claim five
 check bits provide SECDED across a 64-bit value or detect all double-bit errors.
 Reject detected corruption without correction/retry; disclose finite
 coverage and distinguish it from authentication. A codec, native fault path and
