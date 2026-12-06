@@ -87,13 +87,18 @@ not expansion into possible future tests.
 immutable history as clearly historical. Do not broaden the implementation or
 add speculative options without review.
 
-The owner's calculator direction is to move SlideRule state to CR5, include
-Counter as a feature, and design Pocket from the HP35 example with its display
-and registers represented as pet-named heap variables.
+The owner narrowed the calculator direction to one simple v1 abstraction for
+everyday needs, rather than separate SlideRule and Pocket implementations.
+In Set(name, value), name is a user pet name, not a fixed Calculator-owned
+X/Y/Z/T field. Many caller/stack levels can share the Calculator abstraction
+while remaining responsible for their own variables in the Thread's CR5 heap.
 
-**Why:** The owner requested these concrete calculator abstractions rather
-than additional diagnostic helpers or unrelated demonstration programs.
+**Why:** The owner rejected unnecessary complexity, proposed Set(name, value)
+instead of keys and ENTER, then explicitly corrected the fixed-register
+interpretation. HP35 is reference material, not a required RPN storage model.
 
-**How to apply:** Distinguish native calculator state from the browser
-examples' JavaScript state. Specify the actual numeric and display storage
-representations; naming variables does not by itself implement heap storage.
+**How to apply:** Separate shared calculator code from caller-owned named data.
+Specify explicit caller/frame bindings and storage lifetime; do not invent
+automatic CR5 switching, global mutable registers, a runtime name registry,
+or same-Thread security isolation. Numeric representation remains a design
+question, not an approved decimal implementation.
