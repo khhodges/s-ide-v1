@@ -50,3 +50,14 @@ earlier first-test-only scope.
 or revised VST/VTS work. The bounded diagnostic example is not a universal ABI.
 Scope adoption does not rewrite historical artifacts or provide operational
 authorization.
+
+The owner clarified the Counter naming contract: use `heap.counter`, with
+`heap` resolved at runtime to the active Thread's CR5 context.
+
+**Why:** A fixed global Counter/data identity would lose the contextual heap
+meaning the owner explicitly requires for the portable abstraction.
+
+**How to apply:** Follow the contextual-name clarification in the final design.
+Keep relative-offset preparation separate from runtime CR5 context; do not
+infer same-Thread instance selection from this name or claim compiler support
+without verifying it.

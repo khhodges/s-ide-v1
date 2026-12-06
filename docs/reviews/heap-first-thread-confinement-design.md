@@ -93,10 +93,28 @@ Invocation order, callbacks and re-entry can still change behavior.
 
 ### State identity
 
+**Owner clarification:** The Counter's dot-name is `heap.counter`.
+Here `heap` denotes the active Thread's CR5 Heap context, resolved at runtime;
+it is not a globally fixed Namespace, RAM address or separately granted RW
+data object. Preserve that contextual meaning in source, API and IDE labels.
+Do not silently replace the requested name with a fixed global Counter name.
+
+Distinguish runtime context from destination preparation: preparation may
+resolve a scalar access to a reviewed CR5-relative offset, but the access
+uses the actual Thread CR5 context at execution. This does not require a
+runtime string-name lookup, a new GT, or CR5 switching on ordinary CALL/RETURN.
+Support for this exact contextual dot-name in the normal compiler/API/IDE path
+must be verified, not assumed. If that path only accepts globally owned
+dot-names, report the mismatch rather than reinterpret `heap` as a global owner.
+
 A local instance is an explicitly named state context of an exact saved
 abstraction, reserved within one specified Thread context and reviewed layout.
 Multiple local instances of the same abstraction may exist in one Thread.
 An abstraction/Thread pair alone does not distinguish them.
+
+The reference `heap.counter` alone does not distinguish two counter instances
+inside the same Thread. The Left/Right instance selections below remain
+explicit and must not be inferred by changing CR5 or by name alone.
 
 ### Existing localization mechanism
 

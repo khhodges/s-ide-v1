@@ -57,6 +57,14 @@ not architecturally frozen, but still needs its own approval and evidence.
 This is the only newly proposed implementation task; work has not started.
 
 Use a new abstraction identity, never overwrite the historical Requester.
+The owner-selected Counter dot-name is `heap.counter`: `heap` resolves at
+runtime to the active Thread's CR5 context, not a globally fixed data object.
+Preparation may localize offsets within that context; it must not freeze the
+portable abstraction to a particular Thread, address or GT. Verify this exact
+contextual naming through the ordinary compiler/API/IDE path, and report any
+unsupported mechanism rather than substituting a global name. Multiple instances
+in one Thread still require explicit instance selection.
+
 Specify one named scalar heap state initialized to zero for a fresh session,
 an Advance method returning the next value, and the reviewed helper call
 contract. Preserve DR1 for status and DR2 for the returned scalar under the
