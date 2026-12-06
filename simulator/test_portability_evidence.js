@@ -12,6 +12,7 @@ from server.named_diagnostic_namespaces import identifier
 print(json.dumps(compare('server/lumps',identifier(0),10,'test.Requester.1.6c0c2562.lump')))
 `],{encoding:'utf8'}));
 const clone=x=>JSON.parse(JSON.stringify(x));
+const trial=JSON.parse(fs.readFileSync('server/namespace-inspections/requester-portable-trial.json','utf8'));
 const dom=new JSDOM('<body><div id="namespaceTable"></div></body>',{
     url:'https://example.test/simulator/',runScripts:'outside-only'});
 const w=dom.window, requests=[], receipts=[];
@@ -24,7 +25,7 @@ w.fetch=async(url,options={})=>{
         receipts.unshift(receipt);
         return {ok:true,json:async()=>({ok:true,evidence:receipt})};
     }
-    return {ok:true,json:async()=>({ok:true,evidence:url.includes('reviews=1')?clone(receipts):
+    return {ok:true,json:async()=>({ok:true,evidence:url.includes('trial=1')?clone(trial):url.includes('reviews=1')?clone(receipts):
         url.includes('?filename=')?clone(report):{...clone(report),candidate:null,comparisons:[]}})};
 };
 // This isolated component test does not start the IDE's catalog boot sequence.
@@ -41,6 +42,11 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
     await api.portability(10);
     assert.match(w.document.body.textContent,/Assigned: test.Requester/);
     assert.match(w.document.body.textContent,/unavailable · choose a candidate/);
+    const offline=w.document.querySelector('[data-testid=requester-offline-trial]');
+    assert.match(offline.textContent,/One-LUMP offline trial · blocked/);
+    assert.match(offline.textContent,/test.Installed, test.SystemThread, test.Progress, test.Setup/);
+    assert.match(offline.textContent,/Overlaps test.Worker at slot 11/);
+    assert.match(offline.textContent,/Execution: not tested/);
     const select=w.document.querySelector('#portabilityCandidate');
     select.value=report.candidate.filename;
     select.dispatchEvent(new w.Event('change'));

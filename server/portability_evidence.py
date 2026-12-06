@@ -143,6 +143,31 @@ def review_root(state_path):
     return Path(state_path).parent / "portability-reviews"
 
 
+def requester_trial(namespace, slot):
+    """Read retained offline evidence; never compile, bind or prepare on GET."""
+    if namespace != diagnostic.identifier(0) or slot != 10:
+        return None
+    path = Path(__file__).parent / "namespace-inspections" / "requester-portable-trial.json"
+    if not path.exists():
+        return None
+    result = json.loads(path.read_text())
+    if (result.get("format") != "church.requester-portable-trial/v1"
+            or result.get("frozenReferenceImage") != diagnostic.IMAGE_HASH
+            or result.get("namespace") != namespace or result.get("slot") != slot):
+        raise ValueError("Offline trial evidence has a different reference")
+    for side, order in (("reference", "<"), ("candidate", ">")):
+        item = result[side]
+        raw = struct.pack(f"{order}{len(item['words'])}I", *item["words"])
+        if digest(raw) != item["sha256"]:
+            raise ValueError("Offline trial artifact integrity failed")
+    bound = result.get("binding", {})
+    if bound.get("boundWords"):
+        words = bound["boundWords"]
+        if digest(struct.pack(f">{len(words)}I", *words)) != bound["derivativeHash"]:
+            raise ValueError("Offline trial derivative integrity failed")
+    return result
+
+
 def retain(directory, state_path, namespace, slot, payload):
     report = compare(directory, namespace, slot, payload.get("filename"), payload.get("sha256"))
     if not report["candidate"] or payload.get("sha256") != report["candidate"]["sha256"]:
@@ -199,6 +224,8 @@ def register(app, backend):
                 if not isinstance(payload, dict):
                     raise ValueError("Expected exact comparison inputs and review notes")
                 result = retain(backend.LUMPS_DIR, backend.NS_STATE_PATH, identifier, slot, payload)
+            elif request.args.get("trial") == "1":
+                result = requester_trial(identifier, slot)
             elif request.args.get("reviews") == "1":
                 result = reviews(backend.NS_STATE_PATH, identifier, slot)
             else:

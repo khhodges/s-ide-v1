@@ -655,7 +655,7 @@
         const content=document.createElement('div');
         overlay.querySelector('section').insertBefore(content,overlay.querySelector('#nsDraftClose'));
         overlay.querySelector('[role=status]').remove();
-        let report, records=[], epoch=0;
+        let report, records=[], offlineTrial=null, epoch=0;
         const accepts=()=>overlay.isConnected && state.document===owner;
         async function read(suffix='', options) {
             const response=await fetch(url+suffix,{cache:'no-store',...options});
@@ -686,6 +686,27 @@
                 ${r.comparisons.filter(c=>c.differences).map(c=>`<details><summary>${esc(sectionLabel(c.name))} · ${c.differences.length} word differences</summary><pre style="max-height:18rem;overflow:auto">${c.differences.length?esc('Reference word : value → Candidate word : value\n'+c.differences.map(d=>`${d.referenceWord ?? '—'} : ${formatWord(d.reference)} → ${d.candidateWord ?? '—'} : ${formatWord(d.candidate)}`).join('\n')):'Every section word matches.'}</pre></details>`).join('')}
                 <details><summary>All exact words and offsets</summary>${['reference','candidate'].map(key=>`<h4>${key}</h4><pre style="max-height:18rem;overflow:auto">${esc((r[key]?.words || []).map((w,i)=>`${i}: ${hex(w)}`).join('\n'))}</pre>`).join('')}</details>
                 <h4>Evidence boundaries</h4>${r.representations.map(e=>`<p><strong>${esc(e.name)} · ${esc(e.state)}</strong> — ${esc(e.reason)}</p>`).join('')}
+                ${offlineTrial?`<section data-testid="requester-offline-trial">
+                    <h4>One-LUMP offline trial · ${esc(offlineTrial.state)}</h4>
+                    <p>Retained offline measurement, not a new run. No board commands or live Namespace changes.</p>
+                    <p><strong>Normal compile and save: ${esc(offlineTrial.compileSave.state)}</strong>.
+                    Portable original unchanged: ${offlineTrial.portableOriginalUnchanged?'yes':'no'}.</p>
+                    <p role="status">${esc(offlineTrial.firstIncompatibility || 'No binding incompatibility reported.')}</p>
+                    <p>Candidate: ${esc(offlineTrial.candidate.filename)} · ${offlineTrial.candidate.words.length*4} bytes.
+                    This is the retained trial input, independent of the library candidate selected above.</p>
+                    <p>Placement: ${esc(offlineTrial.placement.state)}.
+                    ${offlineTrial.placement.overlaps.map(o=>`Overlaps ${esc(o.name)} at slot ${o.slot}.`).join(' ')}</p>
+                    <p>Execution: ${esc(offlineTrial.execution.state)} — ${esc(offlineTrial.execution.reason)}</p>
+                    <details><summary>Portable API, explicit binding and exact bound words</summary>
+                    <pre style="white-space:pre-wrap;max-height:22rem;overflow:auto">${esc(JSON.stringify({
+                        sourceSha256:offlineTrial.compileSave.sourceSha256,
+                        portableHash:offlineTrial.candidate.sha256,
+                        embeddedAPI:offlineTrial.candidate.layout?.embeddedAPI,
+                        binding:offlineTrial.binding,
+                        placement:offlineTrial.placement,
+                        otherBindings:offlineTrial.otherBindings,
+                        untestedClaims:offlineTrial.untestedClaims},null,2))}</pre></details>
+                </section>`:''}
                 <p>Saved candidate bytes are not by themselves proof of portable packaging or successful destination binding.</p>
                 <h4>${retained?'Retained review · '+esc(r.recordedAt):'Retain this comparison'}</h4>
                 <p>Retaining creates a new immutable receipt with exact input words. It never overwrites a baseline or runs a trial. Notes are reviewer statements, not measured board results.</p>
@@ -724,7 +745,7 @@
             host.textContent='Evidence request failed: '+error.message+' No executable, assignment or hardware data was changed. Reopen the comparison to retry.';
         }
         try {
-            [report,records]=await Promise.all([read(),read('?reviews=1')]);
+            [report,records,offlineTrial]=await Promise.all([read(),read('?reviews=1'),read('?trial=1')]);
             if(accepts()) paint();
         }catch(error){showError(error);}
     }

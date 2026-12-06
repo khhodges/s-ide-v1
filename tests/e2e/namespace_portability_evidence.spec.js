@@ -17,6 +17,12 @@ test('Namespace inspection compares exact bytes without adopting or executing a 
     await row.getByRole('button',{name:'Compare LUMP bytes'}).click();
     const dialog=page.locator('#namespaceDesignDialog');
     await expect(dialog).toContainText('Assigned: test.Requester');
+    const offline=dialog.getByTestId('requester-offline-trial');
+    await expect(offline).toContainText('One-LUMP offline trial · blocked');
+    await expect(offline).toContainText('Normal compile and save: passed');
+    await expect(offline).toContainText('test.Installed, test.SystemThread, test.Progress, test.Setup');
+    await expect(offline).toContainText('Overlaps test.Worker at slot 11');
+    await expect(offline).toContainText('Execution: not tested');
     await expect(dialog).toContainText('unavailable · choose a candidate');
     await dialog.locator('#portabilityCandidate').selectOption('test.Requester.1.6c0c2562.lump');
     const summary=dialog.getByTestId('portability-summary');
