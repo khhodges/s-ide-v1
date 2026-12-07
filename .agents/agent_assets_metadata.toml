@@ -3454,3 +3454,17 @@ mtime_ms = 1796660778481
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/1a24007d-472c-4d45-8aba-a0f7379dcb2d/b7ad63b1-305e-49cf-a5c0-e6c11e93ad9c"
 storage_version_token = "1796660887063966"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "G8xsHZWT30w9fVewLdLcY"
+uri = "file://docs/reviews/pocket-caller-preservation-spec.md"
+type = "text"
+title = "Pocket — explicit caller-preservation specification"
+description = "Specification only: caller-owned CR5 homes, nested-expression liveness, seven-word Text staging, errors, placement and acceptance checks. No compiler or runtime changes."
+logical_id = "18bf445d-cb8a-47bc-b5e7-5e177ae2eed9"
+content_hash = "sha256:f8a68e73f8a505e0f27101932adf211124f88062d8bd85977db583e21ed7612a"
+size = 11818
+mtime_ms = 1796662698345
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/18bf445d-cb8a-47bc-b5e7-5e177ae2eed9/32570a4b-14f2-4dce-a16a-0483b0f8ecfc"
+storage_version_token = "1796662729412286"
+content_type = "text/markdown"

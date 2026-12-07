@@ -90,20 +90,28 @@ Use the agreed [R1 encoding](r1-typed-values.md), logical word 0 before word 1:
 | Text length | DR8: raw unsigned character count |
 | Other working DRs | DR9/DR10, plus explicit heap scratch |
 
-**Implementation blocker discovered during compiler qualification:** the current
-simulator RETURN carries only DR1–DR3 from callee to caller and restores DR4–DR15.
-Consequently the Text result/length rows above are an unimplemented, incompatible
-software ABI assumption, not demonstrated transport. The same applies to outward
-Text returns from the caller abstraction. See the
+**Implementation blocker, now measured:** the current simulator restores
+DR4–DR15 when its diagnostic caller snapshot is present. The
+[bounded comparison](pocket-return-comparison-results.md) observed RTL retaining
+callee DR1–DR10 with the same target instruction words; the
+[qualification checks](pocket-return-qualification-results.md) reproduced
+snapshot-dependent simulator results and legacy caller-preservation assumptions.
+The Text rows above remain the reviewed design, not qualified end-to-end
+transport. This also applies to outward Text returns from the caller abstraction.
+Keep this API; neither an engine correction nor a replacement transport is
+authorized by these findings. See the
 [compiler checkpoint](pocket-compiler-review-checkpoint.md).
-Do not change ISA/RETURN behavior or silently replace this API; review an
-existing-ISA-compatible transport before claiming the full example works.
 
 DR0 remains architectural zero. DR1–DR10 and NZCV are caller-clobbered.
 Before each call, save any live values needed afterward in compiler-owned
 caller CR5 temporaries. Check DR1 immediately after normal return, before
 consuming results or evaluating the next operand. On success, validate returned
 typed values and framing before use or assignment.
+
+The [explicit caller-preservation specification](pocket-caller-preservation-spec.md)
+defines the proposed workspace, liveness, error and Text-staging implementation
+rules. It clarifies this obligation without claiming a working engine correction
+or changing the public API.
 
 Display is unary only on input, not in its clobber set. Its Text result
 overwrites DR2–DR7 and its length overwrites DR8, including DR4/DR5 where a
