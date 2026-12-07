@@ -182,3 +182,15 @@ approved SELF binding for a later row. A temporary frozen-graph replay restored
 the intended actor flow without changing saved artifacts or creating bindings.
 **How to apply:** Separate original binding-lookup inputs from mutable image
 output rows; test mixed portable/symbolic selections across multiple rows.
+
+Lossless metadata compaction is an approved storage choice, not permission to
+discard source locations, relocation evidence or declarations, or to widen
+unrelated source-input and allocation limits.
+
+**Why:** The owner approved compaction specifically to retain portability
+through place and time. Clearing a metadata frame limit does not establish a
+normal saved-artifact workflow or approve a different limit.
+
+**How to apply:** Expand to the exact original semantic contract before normal
+validation; retain old artifacts and unsupported original extensions. Report
+input, source-retention, execution allocation and image readiness separately.

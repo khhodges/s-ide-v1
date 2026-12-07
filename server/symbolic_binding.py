@@ -12,6 +12,10 @@ NAME = re.compile(r"^[A-Za-z_][\w-]*(?:\.[\w-]+)+$")
 
 def validate(contract, cc=None, words=None):
     from server.portable_binding import _rights
+    if (isinstance(contract, dict) and isinstance(contract.get("tuples"), dict)
+            and "encoding" in contract["tuples"]):
+        from server.lump_api import binding_view
+        contract = binding_view({"symbolic_binding": contract}, words or [0])["symbolic_binding"]
     if not isinstance(contract, dict) or contract.get("schema") != SCHEMA:
         raise ValueError("Invalid symbolic binding schema")
     out = copy.deepcopy(contract)

@@ -1,5 +1,9 @@
 # Pocket v1 — native implementation and packaging checkpoint
 
+**Later result:** [lossless metadata compaction](pocket-metadata-compaction-results.md)
+cleared the API packaging limit below. The next measured boundaries are IDE
+source input and source-companion retention; no complete FPGA image is ready.
+
 ## Result
 
 The complete example compiles through the public compiler and executes using

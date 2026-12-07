@@ -3496,3 +3496,17 @@ mtime_ms = 1796668714865
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/aabf5b5a-b1f6-4797-8cfd-1dced5aa6916/cb554ea7-4ae9-4ad0-a2f3-ea3999e15020"
 storage_version_token = "1796668888930910"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "9Gpx6f4JkNA4bzit28XRC"
+uri = "file://docs/reviews/pocket-metadata-compaction-results.md"
+type = "text"
+title = "Pocket — lossless metadata compaction results"
+description = "Verified size reductions, exact preservation of all binding records, passing tests, and the separate source-input and source-retention limits."
+logical_id = "2eb07287-dc84-4095-86c4-ea399d4608e3"
+content_hash = "sha256:bdcca7b6ff9f0edee574d653626f4e04b79c96aea264bf7e47dd8a4c5613fff8"
+size = 6168
+mtime_ms = 1796670171585
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/2eb07287-dc84-4095-86c4-ea399d4608e3/f2b9f237-3d0a-465e-bbea-89018d4b1235"
+storage_version_token = "1796670181878700"
+content_type = "text/markdown"

@@ -54,8 +54,7 @@ for (const mutate of [
 ]) {
     const x = compile(); mutate(x);
     const b = B.buildLump(x.result);
-    const words = B.embedSelfDefinition(b.words,x.api,source,2);
-    assert.throws(()=>G.validate(words));
+    assert.throws(()=>G.validate(B.embedSelfDefinition(b.words,x.api,source,2)));
 }
 const TT=require('./thread-tuple-design');
 // The separately reviewed root-Amoeba dialect stays intact without creating a

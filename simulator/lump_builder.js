@@ -409,7 +409,8 @@ function embedSelfDefinition(words, api, source, tier, sourceLanguage) {
     const cc     = header & 0xFF;
     const typ    = (header >>> 8) & 0x03;
 
-    const apiPacked = packBEWords(JSON.stringify(api || { name: '', methods: [] }));
+    const storedApi = require('./lump-api-codec').packBindings(api || { name: '', methods: [] });
+    const apiPacked = packBEWords(JSON.stringify(storedApi));
     if (apiPacked.byteLength === 0 || apiPacked.byteLength > 0xFFFF) {
         throw new Error(`API definition size out of range: ${apiPacked.byteLength} bytes`);
     }

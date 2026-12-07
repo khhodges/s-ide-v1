@@ -7,7 +7,77 @@
     const contract = node ? require('./lump-api-contract') : root.LumpApiContract;
     const clone = value => JSON.parse(JSON.stringify(value));
     const compact = api => !!api && !!api.methods && !Array.isArray(api.methods);
+    const TUPLE_ENCODING = 'church.tuple-rows/v1';
+    const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
+    const exact = (o,keys) => o && !Array.isArray(o) && typeof o === 'object' &&
+        Object.keys(o).length === keys.length && keys.every(k => own(o,k));
+    function tupleValidator() {
+        const tuples = node ? require('./named-tuples') : root.NamedTuples;
+        if (!tuples) throw new Error('Named tuple validator unavailable');
+        return tuples;
+    }
+    function expandTuples(input) {
+        if (!input || !own(input,'encoding')) return clone(input);
+        if (input.encoding !== TUPLE_ENCODING ||
+                !exact(input,['version','encoding','requirements','accesses']) ||
+                input.version !== 1 || !Array.isArray(input.requirements) ||
+                input.requirements.length < 1 || input.requirements.length > 64 ||
+                !Array.isArray(input.accesses) || input.accesses.length > 8191)
+            throw new Error('Invalid compact tuple metadata');
+        const names = [];
+        const requirements = input.requirements.map(t => {
+            if (!Array.isArray(t) || t.length !== 3 || typeof t[1] !== 'boolean' ||
+                    !Array.isArray(t[2]) || !t[2].length || t[2].length > 64)
+                throw new Error('Invalid compact tuple requirement');
+            return {name:t[0],scalar:t[1],fields:t[2].map(f => {
+                if (!Array.isArray(f) || f.length !== 3 || ![0,1].includes(f[1]))
+                    throw new Error('Invalid compact tuple field');
+                names.push(t[1] ? t[0] : `${t[0]}.${f[0]}`);
+                return {name:f[0],type:f[1] ? 'int32' : 'uint32',size:1,initial:f[2]};
+            })};
+        });
+        const accesses = input.accesses.map(row => {
+            if (!Array.isArray(row) || row.length !== 6 ||
+                    row.some(n => !Number.isSafeInteger(n)) ||
+                    row[0] < 0 || row[0] >= names.length || ![0,1].includes(row[1]))
+                throw new Error('Invalid compact tuple access');
+            return {name:names[row[0]],operation:row[1] ? 'DWRITE' : 'DREAD',
+                register:row[2],condition:row[3],source_line:row[4],word_offset:row[5]};
+        });
+        const out = {version:1,requirements,accesses};
+        // The codec reconstructs data, never replaces the original validator.
+        tupleValidator().validate(out,8191);
+        return out;
+    }
+    function packTuples(input) {
+        const original = expandTuples(input);
+        // Preserve extensions verbatim rather than silently losing fields.
+        if (!exact(original,['version','requirements','accesses']) ||
+                !Array.isArray(original.requirements) || !Array.isArray(original.accesses) ||
+                original.requirements.some(t => !exact(t,['name','scalar','fields']) ||
+                    !Array.isArray(t.fields) || t.fields.some(f => !exact(f,['name','type','size','initial']))) ||
+                original.accesses.some(s => !exact(s,['name','operation','register','condition','source_line','word_offset'])))
+            return original;
+        const names = [...tupleValidator().validate(original,8191).keys()];
+        const indexes = new Map(names.map((name,i) => [name,i]));
+        const out = {version:1,encoding:TUPLE_ENCODING,
+            requirements:original.requirements.map(t => [t.name,t.scalar,
+                t.fields.map(f => [f.name,f.type === 'int32' ? 1 : 0,f.initial])]),
+            accesses:original.accesses.map(s => [indexes.get(s.name),
+                s.operation === 'DWRITE' ? 1 : 0,s.register,s.condition,s.source_line,s.word_offset])};
+        if (out.accesses.some(row => row.some(n => !Number.isSafeInteger(n))))
+            return original;
+        return JSON.stringify(out).length < JSON.stringify(original).length ? out : original;
+    }
+    function bindingView(api, pack = false) {
+        if (api === undefined) return api;
+        const result = clone(api);
+        if (result && result.symbolic_binding && result.symbolic_binding.tuples)
+            result.symbolic_binding.tuples = (pack ? packTuples : expandTuples)(result.symbolic_binding.tuples);
+        return result;
+    }
     function encode(api, header) {
+        api = bindingView(api);
         if (compact(api)) return JSON.parse(contract.serialize(api, header));
         if (api && Object.prototype.hasOwnProperty.call(api, 'passkey'))
             throw new Error('Serialize the canonical typed ABI, not its expanded inspection view');
@@ -77,6 +147,7 @@
         return JSON.parse(contract.serialize(out, header));
     }
     function expand(api, words) {
+        api = bindingView(api);
         if (!compact(api)) return clone(api);
         const header = {cw:(words[0] >>> 10) & 8191, cc:words[0] & 255};
         contract.validate(api, header);
@@ -147,7 +218,9 @@
             }))
         };
     }
-    const exported = {isCompact:compact,encode,expand};
+    const exported = {isCompact:compact,encode,expand,
+        packBindings:api => bindingView(api,true),expandBindings:bindingView,
+        expandTuples,TUPLE_ENCODING};
     if (node) module.exports = exported;
     else root.LumpApiCodec = exported;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

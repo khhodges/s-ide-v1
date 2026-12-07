@@ -1,5 +1,19 @@
 # Church Machine IDE — Release History
 
+## Added lossless portable tuple metadata encoding
+
+- Added the optional `church.tuple-rows/v1` storage form, with exact reconstruction
+  before the existing compiler/browser/server binding checks. Old object-form
+  artifacts remain readable; unsupported original extensions are preserved.
+- Pocket API metadata now occupies 16,376 bytes instead of 79,678, preserving
+  all 656 tuple relocation sites. API-only Pocket and caller allocations are
+  8,192 and 2,048 words respectively.
+- The real IDE compile route still rejects Pocket's 102,238-byte source at its
+  existing 64 KiB input limit. Full/compact source companions also exceed the
+  existing uncompressed frame allocation. Neither limit was changed.
+- No saved library artifact, live Namespace, FPGA image or hardware was changed.
+  See `docs/reviews/pocket-metadata-compaction-results.md`.
+
 ## Removed Counter's unreviewed helper dependency (2026-12-06)
 
 - Saved `heap.counter` v2 with only SELF E. `Advance()` reads and increments

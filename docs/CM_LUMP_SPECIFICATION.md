@@ -1,7 +1,36 @@
 # Church Machine — Lump Specification
 
-**v1.3 — 2026-08-18**
+**v1.3.1 — lossless portable tuple metadata extension**
 **CONFIDENTIAL**
+
+### Portable tuple metadata encoding
+
+The existing V1.3 content frame and its limits are unchanged. New writers may
+store `symbolic_binding.tuples` using `encoding: "church.tuple-rows/v1"`.
+The enclosing symbolic binding retains its existing schema and meaning.
+Readers must still accept the original object-based tuple representation.
+
+The encoded object has exactly `version`, `encoding`, `requirements`, and
+`accesses`; `version` is 1. Each requirement is
+`[name, scalarBoolean, fields]`; each field is `[name, type, initial]`.
+Type 0 means `uint32`, type 1 means `int32`, and size reconstructs to exactly
+one word. Enumeration of requirements and then their fields creates the symbol
+index: a scalar uses its tuple name, otherwise `tuple.field`.
+Each access is `[symbolIndex, operation, register, condition, sourceLine, wordOffset]`;
+operation 0 means DREAD and operation 1 means DWRITE. No location, condition,
+source position, initial value, or declaration ordering is discarded.
+
+Expansion must precede ordinary binding validation, with the same bounds,
+duplicate-site, placeholder-word, permission, identity and destination checks.
+Unknown encodings, extra encoded fields, invalid indexes and malformed rows
+must fail closed. An original object containing extensions that the encoder
+cannot represent is retained verbatim, not compacted by deleting its fields.
+Writers use the row form only when it is smaller.
+
+The exact stored bytes remain integrity and compiler-attestation evidence.
+An expanded inspection view is not a substitute binary or a second identity.
+Existing immutable artifacts are not rewritten. This encoding changes neither
+the ISA/RTL nor GTs, residency, grants, allocation limits or runtime behavior.
 
 ## Overview
 

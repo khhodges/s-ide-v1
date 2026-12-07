@@ -208,6 +208,12 @@ async function lumpFrameDeflateRaw(bytes) {
  *                  0x07 Tier 2 full deflate-raw source
  */
 async function lumpBuildContentFrame(apiObj, srcText, options) {
+    const bindingCodec = typeof module !== 'undefined' && module.exports
+        ? require('./lump-api-codec') : globalThis.LumpApiCodec;
+    if (apiObj && apiObj.symbolic_binding && apiObj.symbolic_binding.tuples) {
+        if (!bindingCodec) throw new Error('Portable binding metadata codec unavailable');
+        apiObj = bindingCodec.packBindings(apiObj);
+    }
     var _apiBytes = lumpFrameUtf8Bytes(JSON.stringify(apiObj));
     var _apiWds   = lumpFramePackBE(_apiBytes);
     if (_apiBytes.length > 0xFFFF) {
@@ -288,12 +294,19 @@ function lumpDecodeContentFrameApi(serverWords) {
                         (_word >>> 8) & 0xFF, _word & 0xFF);
         }
         const text = new TextDecoder().decode(new Uint8Array(_bytes.slice(0, _byteLength)));
-        const api = JSON.parse(text);
+        let api = JSON.parse(text);
         if (api && api.methods && !Array.isArray(api.methods)) {
             const contract = typeof module !== 'undefined' && module.exports
                 ? require('./lump-api-contract') : globalThis.LumpApiContract;
             if (!contract) throw new Error('Canonical API validator is unavailable');
-            return contract.parse(text, {cw:(serverWords[0] >>> 10) & 8191,cc:serverWords[0] & 255});
+            api = contract.parse(text, {cw:(serverWords[0] >>> 10) & 8191,cc:serverWords[0] & 255});
+        }
+        if (api && api.symbolic_binding && api.symbolic_binding.tuples &&
+                api.symbolic_binding.tuples.encoding) {
+            const codec = typeof module !== 'undefined' && module.exports
+                ? require('./lump-api-codec') : globalThis.LumpApiCodec;
+            if (!codec) throw new Error('Portable binding metadata codec unavailable');
+            api = codec.expandBindings(api);
         }
         return api;
     } catch (_e) { return null; }

@@ -1,8 +1,8 @@
 // Language: cloomc
-// Pocket v1 — native-execution example; portable service packaging BLOCKED.
+// Pocket v1 — native-execution example; API-only packaging passes.
 // Public compilation and private-RAM execution through the native calculator
 // now pass. This caller does not itself implement Decimal10 arithmetic.
-// The calculator's portable API exceeds the existing frame-size limit:
+// Saved-IDE flow is blocked by source-input and source-retention limits:
 // no complete saved calculator or FPGA image is certified by this source.
 //
 // Open in the IDE source catalog: search pocket_v1_named_values.

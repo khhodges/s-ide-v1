@@ -6,6 +6,7 @@ const path=require('node:path');
 const crypto=require('node:crypto');
 const Compiler=require('../simulator/cloomc_compiler');
 const Builder=require('../simulator/lump_builder');
+const Codec=require('../simulator/lump-api-codec');
 const {buildSource}=require('./pocket_native_source');
 const sha=data=>crypto.createHash('sha256').update(data).digest('hex');
 function build({output=null}={}) {
@@ -21,20 +22,24 @@ function build({output=null}={}) {
         const compiled=new Compiler().compile(source,[]);
         if(compiled.errors.length)throw new Error(JSON.stringify(compiled.errors));
         const lump=Builder.buildLump(compiled),api=Builder.buildApiDefinition(compiled,lump.words);
-        const json=JSON.stringify(api);
+        const json=JSON.stringify(api),stored=JSON.stringify(Codec.packBindings(api));
         const entry={name:compiled.abstractionName,sourceSha256:sha(source),
             apiSha256:sha(json),sourceBytes:Buffer.byteLength(source),apiBytes:Buffer.byteLength(json),
+            storedApiBytes:Buffer.byteLength(stored),storedApiSha256:sha(stored),
             executableWords:lump.cw,executableCeiling:ceiling,
             namedHeapWords:compiled.tupleRequirements.reduce((s,t)=>s+t.fields.length,0),
             relocationSites:api.symbolic_binding.tuples.accesses.length,
-            packagedWords:null,packagingError:null};
+            packagedWords:null,packagingError:null,sourceProfiles:{}};
         if(lump.cw>ceiling)throw new Error(`${key} executable ceiling exceeded`);
         try {
             const words=Builder.embedSelfDefinition(lump.words,api,'',0);
             entry.packagedWords=words.length;
             // Still unbound portable words, not an installed executable.
             const bytes=Buffer.alloc(words.length*4);
-            words.forEach((w,i)=>bytes.writeUInt32LE(w>>>0,i*4));
+            // Canonical library LUMPs are big-endian. Little-endian conversion
+            // belongs to a later, explicit destination image/transport step.
+            words.forEach((w,i)=>bytes.writeUInt32BE(w>>>0,i*4));
+            entry.byteOrder='big-endian';
             entry.portableSha256=sha(bytes);
             files.push([`${key}.portable.lump`,bytes]);
         }catch(error){
@@ -43,9 +48,21 @@ function build({output=null}={}) {
                 reason:error.message,requiredBytes:entry.apiBytes,maximumBytes:65535});
         }
         files.push([`${key}.cloomc`,source],[`${key}.api.json`,json+'\n']);
+        for(const [profile,tier] of [['compact',1],['full',2]]) {
+            try {
+                entry.sourceProfiles[profile]={words:Builder.embedSelfDefinition(lump.words,api,source,tier).length};
+            }catch(error){
+                entry.sourceProfiles[profile]={error:error.message};
+                report.blockers.push({stage:'source-retention-profile',name:entry.name,
+                    profile,reason:error.message});
+            }
+        }
         report.candidates.push(entry);
     }
     // Successful framing alone would not certify saving, binding or an image.
+    report.portablePackagingReady=report.candidates.every(c=>c.packagedWords!==null);
+    report.sourceRetentionReady=report.candidates.every(c=>
+        Object.values(c.sourceProfiles).every(p=>!p.error));
     if(!report.blockers.length)report.status='portable-framing-only';
     if(output) {
         const root=path.resolve(__dirname,'..','generated-artifacts');

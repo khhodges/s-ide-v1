@@ -42,7 +42,10 @@ def reject_duplicate_keys(pairs):
 
 
 def binding_view(api, words):
-    if not isinstance(api.get("methods"), dict):
+    binding = api.get("symbolic_binding")
+    tuples = binding.get("tuples") if isinstance(binding, dict) else None
+    if not isinstance(api.get("methods"), dict) and not (
+            isinstance(tuples, dict) and "encoding" in tuples):
         return api
     cw = (words[0] >> 10) & 8191
     payload = json.dumps({"api": api, "words": words[:cw + 1]}, sort_keys=True)

@@ -316,7 +316,10 @@
         if (b.tuples) {
             const tuples = typeof module !== 'undefined' && module.exports
                 ? require('./named-tuples') : root.NamedTuples;
-            tuples.validate(b.tuples, header.cw, null, offsets);
+            const codec = b.tuples.encoding ? (typeof module !== 'undefined' && module.exports
+                ? require('./lump-api-codec') : root.LumpApiCodec) : null;
+            if (b.tuples.encoding && !codec) fail('compact tuple decoder unavailable');
+            tuples.validate(codec ? codec.expandTuples(b.tuples) : b.tuples, header.cw, null, offsets);
         }
         for (const c of b.calls) {
             keys(c, ['word_offset','full_name','row','source_line','condition'], ['word_offset','full_name','row','source_line','condition'], 'symbolic call');

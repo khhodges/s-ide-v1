@@ -27,6 +27,9 @@
     }
     function embedded(words) {
         const api = decodeApi(words);
+        const start = 1 + ((words[0] >>> 10) & 8191);
+        if (!api && start < words.length && (words[start] >>> 24) === 0xAB)
+            throw new Error('Invalid or undecodable embedded API; symbolic authority was not inferred');
         return api && api.symbolic_binding ? api.symbolic_binding : null;
     }
     // Returns {symbolic:false} for non-symbolic artifacts, else throws on any

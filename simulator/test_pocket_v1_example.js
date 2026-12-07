@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, 'cloomc/pocket_v1_named_values.cloomc'), 'utf8');
 const body = source.replace(/\/\/[^\n]*/g, '');
-assert.match(source, /native-execution example; portable service packaging BLOCKED/);
+assert.match(source, /native-execution example; API-only packaging passes/);
 assert.match(body, /abstraction example\.PocketV1\s*\{/);
 assert.match(body, /method Calculate\(\) -> Text/);
 for (const name of ['Set', 'Get', 'Add', 'Subtract', 'Multiply', 'Divide', 'Negate', 'Display'])
