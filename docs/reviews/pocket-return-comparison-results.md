@@ -146,6 +146,11 @@ No correction is implemented or approved by this report. The canonical Pocket
 dependency and remaining compiler/arithmetic integration remain separate
 blockers. The existing 426-word driver measurement is unchanged.
 
+The follow-on [correction scope review](pocket-return-correction-scope.md)
+identifies compiler preservation assumptions and an explicit old-behavior test.
+It recommends qualification before deleting the restoration block, rather than
+treating the small code edit as a low-impact change.
+
 ## Reproduce
 
 ```sh

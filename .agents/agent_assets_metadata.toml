@@ -3426,3 +3426,17 @@ mtime_ms = 1796659875217
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/a9d2770b-eb59-4dfe-8efc-73427fa8a797/5a9f2b82-14ea-481f-b5b7-f963d781c55e"
 storage_version_token = "1796659917356934"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "idbGfWeIPBs0kJdwGETDF"
+uri = "file://docs/reviews/pocket-return-correction-scope.md"
+type = "text"
+title = "RETURN correction — scope and compatibility review"
+description = "Identifies the PetName compiler preservation assumption, an old-behavior test, and qualification needed before any engine change."
+logical_id = "61ca47ba-03d8-486b-9e38-fa923c78d0d8"
+content_hash = "sha256:f6f7df187a73e6c393768e51f24ff3943db611b599d69b8d1f219d5db166b552"
+size = 7434
+mtime_ms = 1796660182749
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/61ca47ba-03d8-486b-9e38-fa923c78d0d8/ddfd942c-1e08-4c4f-bb52-0a912c81cf7c"
+storage_version_token = "1796660213571265"
+content_type = "text/markdown"
