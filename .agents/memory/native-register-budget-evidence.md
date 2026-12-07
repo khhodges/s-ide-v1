@@ -29,3 +29,16 @@ Calling that a successful IDE compile would conceal the actual blockers.
 **How to apply:** Test the public compiler independently, retain its diagnostics,
 and label any lower-level fixture entry and localization explicitly. Never
 remove public checks merely to make a frontend execution demonstration pass.
+
+A software result ABI must be checked across the actual return boundary, not
+only at the callee's last instruction. A declared clobber set is not a result
+transport guarantee.
+
+**Why:** Pocket's reviewed multi-register Text convention assumed that all its
+output words survived RETURN. Isolated framing checks worked, but a real CALL
+showed that protected caller restoration discarded part of the result.
+
+**How to apply:** Observe both pre-RETURN outputs and post-RETURN caller values.
+Keep inline unit fixtures explicitly separate from service transport evidence.
+Resolve an ABI conflict by architectural review, never a hidden simulator bypass
+or an unapproved change to machine return semantics.

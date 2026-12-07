@@ -156,12 +156,17 @@
             const load = (reg, symbol) => put(`DREAD DR${reg}, ${symbol}`);
             const store = (reg, symbol) => put(`DWRITE DR${reg}, ${symbol}`);
             function constant(reg, value) {
-                // Build an exact U32 without DR15 or inline executable data.
-                put(`IADD DR${reg}, DR0, #${value >>> 24}`);
-                for (const shift of [16, 8, 0])
-                    put(`BFINS DR${reg}, DR${reg}, #8, #24`,
-                        `BFINS DR${reg}, DR0, #0, #8`,
-                        `IADD DR${reg}, DR${reg}, #${(value >>> shift) & 255}`);
+                // Ten high bits plus two eleven-bit chunks: every immediate
+                // is positive/in range, with no DR15 or inline executable data.
+                if (value <= 16383) put(`IADD DR${reg}, DR0, #${value}`);
+                else {
+                    put(`IADD DR${reg}, DR0, #${value >>> 22}`);
+                    for (const shift of [11, 0]) {
+                        put(`SHL DR${reg}, DR${reg}, #11`);
+                        const chunk = (value >>> shift) & 2047;
+                        if (chunk) put(`IADD DR${reg}, DR${reg}, #${chunk}`);
+                    }
+                }
             }
             function validate(type) {
                 const id = ++serial, continuation = `${prefix}_continue${id}`;
@@ -211,23 +216,18 @@
                 put('CALL Pocket.Display', 'MCMP DR1, DR0', `BRANCHNE ${prefix}_error`);
                 // Preserve all overlapping Text output before any validation.
                 for (let reg = 2; reg <= 8; reg++) store(reg, word(reg));
-                for (let chunk = 0; chunk < 3; chunk++) {
-                    load(2, word(2 + chunk * 2)); load(3, word(3 + chunk * 2)); validate(4);
-                    // Exact length determines every non-padding byte. Native
-                    // String validation separately enforces printable ASCII.
-                    load(8, word(8));
-                    for (const [index, [reg, bit]] of [[2,16],[2,8],[2,0],[3,24],[3,16],[3,8],[3,0]].entries()) {
-                        const p = chunk * 7 + index, unused = `${prefix}_padding${p}`, next = `${prefix}_byte${p}`;
-                        put(`ISUB DR0, DR8, #${p}`, `BRANCHLS ${unused}`,
-                            `BFEXT DR4, DR${reg}, #${bit}, #8`, 'MCMP DR4, DR0',
-                            `BRANCHEQ ${prefix}_textfault`, `BRANCH ${next}`, `${unused}:`,
-                            `BFEXT DR4, DR${reg}, #${bit}, #8`, 'MCMP DR4, DR0',
-                            `BRANCHNE ${prefix}_textfault`, `${next}:`);
-                    }
-                }
-                load(8, word(8));
                 put('ISUB DR0, DR8, #1', `BRANCHLO ${prefix}_textfault`,
                     'ISUB DR0, DR8, #16', `BRANCHHI ${prefix}_textfault`);
+                for (let chunk = 0; chunk < 3; chunk++) {
+                    load(2, word(2 + chunk * 2)); load(3, word(3 + chunk * 2)); validate(4);
+                    // The native String check reports its canonical printable
+                    // length in DR6. Match it to clamp(total - chunk*7, 0, 7).
+                    // This checks all padding without repeating 21 byte checks.
+                    load(8, word(8));
+                    if (chunk) put(`ISUB DR8, DR8, #${chunk * 7}`, 'IADDLO DR8, DR0, #0');
+                    put('ISUB DR0, DR8, #7', 'IADDHI DR8, DR0, #7',
+                        'MCMP DR6, DR8', `BRANCHNE ${prefix}_textfault`);
+                }
                 for (let reg = 2; reg <= 8; reg++) load(reg, word(reg));
                 peak = Math.max(peak, 9);
             } else value(method.value);

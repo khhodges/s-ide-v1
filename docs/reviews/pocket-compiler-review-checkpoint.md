@@ -1,7 +1,91 @@
 # Pocket named-value compiler — review checkpoint
 
-2026-12-07. **Started, not complete. No working calculator or saved candidate
-is claimed. Implementation is paused at the approved resource-review boundary.**
+2026-12-07. **Compaction completed within the unchanged 512-word ceiling.
+The compiler milestone remains incomplete: canonical dependency identity and
+an incompatible Text RETURN convention still block a working candidate.**
+
+## Latest result: approved compaction pass
+
+The owner chose optimization within 512 words, not a larger planning limit.
+The unchanged source example now measures:
+
+| Driver measure | Words |
+|---|---:|
+| Executable body | 425 |
+| Method dispatch | 1 |
+| **Executable/dispatch total** | **426** |
+| Unused part of approved 512-word ceiling | **86** |
+| Header, excluded from this ceiling | 1 |
+
+This is 409 fewer executable/dispatch words than the first pass, about 49%.
+Named storage remains fourteen words and caller workspace remains nine words.
+This is **not** the total saved/installed footprint: C-list, API/source frames,
+alignment, Thread frames and arithmetic implementation remain separate.
+
+The changes use existing instructions only:
+
+- One bounded CRC loop over the same protected type/payload bits and appended zeros.
+- One seven-byte String loop, retaining printable-ASCII and canonical-padding
+  checks and reporting the checked non-padding length in scratch DR6.
+- Text framing compares each checked chunk length against its expected share
+  of the total length, instead of emitting another 21 byte checks.
+- Exact literal construction uses positive, in-range immediate chunks.
+
+No required check was removed. No helper LUMP, resident DATA object, new grant,
+DR11–DR15 scratch use, ISA change or hardware change was introduced.
+The ceiling guard still rejects an intentionally oversized driver.
+
+### Verification
+
+- `node simulator/test_r1_native.js`: **650 native trials passed**:
+  109 normal returns and 541 native Hard Faults. The five check bits still miss
+  the previously disclosed 35 double-bit patterns; no stronger coverage is claimed.
+- `node simulator/test_pocket_values_compiler.js`: **13 groups passed**, with
+  40 native fixture runs, including exact literals, collective assignment,
+  error propagation, corruption rejection and register/CR5 checks.
+- Within those runs, **28 inline native Text-framing unit fixtures** cover
+  all lengths 1–16 and twelve malformed outputs. They explicitly bypass the
+  Display service CALL to isolate framing, and capture output before RETURN.
+  They are **not** evidence of working Text transport.
+- One separate **real Display CALL** reproduces the incompatible return ABI
+  and asserts that the driver faults rather than reporting a successful result.
+- Named-tuple compiler, Pocket source-contract, historical outline and offline
+  R1 codec regressions pass. No broad-suite success is claimed.
+- The restarted IDE loaded in Chromium without script exceptions. Invoking its
+  public compiler measured the same 426 words, no size error, and the unchanged
+  canonical-dependency error. This is not a Compile/Save/Prepare button workflow.
+
+### Newly exposed blocker: Text cannot cross the current RETURN boundary
+
+The reviewed contract places three checked String pairs in DR2–DR7 and the
+length in DR8. Actual simulator CALL/RETURN preserves callee results in DR1–DR3,
+but restores DR4–DR15 from the caller's protected frame. Therefore Display's
+DR4–DR8 outputs disappear on RETURN. The same conflict affects an outward
+Text return from the caller abstraction.
+
+A concrete real-CALL fixture generates a valid checked Text result. After
+RETURN, the caller sees its old DR4–DR8, including an old zero length; framing
+then Hard Faults. A method writing a scratch register before RETURN does not
+prove that the caller observes that write.
+
+**This contradicts the earlier software ABI assumption. Compaction does not
+resolve it.** Do not change RETURN, add hidden simulator transport, substitute
+a pointer/mailbox interface, or claim a working Display without reviewing an
+existing-ISA-compatible return convention. This finding concerns the current
+simulator; it does not independently qualify physical FPGA return behavior.
+
+The other blocker is unchanged: bare `Pocket E` lacks an explicit canonical
+dot-name dependency identity. Public compilation still fails; the compiler's
+lower-level method output is not an admitted or saved executable candidate.
+
+The next controlled step is to review the Text transport mismatch and canonical
+dependency mapping before resuming full compiler integration. No saved LUMP,
+Namespace binding, live image or hardware state was changed.
+
+## Historical checkpoint before compaction
+
+The sections below record the earlier 835-word first pass and its tests. Their
+size failure and pending size decision are superseded by the result above.
 
 ## What the first pass established
 
