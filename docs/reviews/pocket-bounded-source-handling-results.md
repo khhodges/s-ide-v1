@@ -1,5 +1,9 @@
 # Pocket — bounded source handling and isolated save results
 
+**Later publication:** [approved library revisions](pocket-library-publication-results.md)
+are now visible in the development IDE picker and reopen with exact source.
+Both remain unassigned; no Namespace preparation or FPGA action is implied.
+
 ## Result
 
 The approved source-handling changes are implemented. **Pocket and its caller

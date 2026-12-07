@@ -3524,3 +3524,31 @@ mtime_ms = 1796671736969
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/fc3c714c-e8a1-478e-b4ce-e5b3dcb790a7/2d05cfc6-1295-4456-b4dc-a402c5c9e1b7"
 storage_version_token = "1796671824896079"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "MFCV99V3A4Pww7E1kUIaT"
+uri = "file://generated-artifacts/pocket-library-publication/picker.png"
+type = "image"
+title = "Both Pocket v1 revisions in the IDE picker"
+description = "The new unassigned revisions appear first when sorted by Latest compile date. Both were opened and their exact source verified."
+logical_id = "ed15b54b-b9d1-4924-bdc8-863284b3a121"
+content_hash = "sha256:7db7fbf68e2262f17644df3b1e43bcd30091d19bc9b54fd310a1196177fbdc59"
+size = 148396
+mtime_ms = 1796673740412
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/ed15b54b-b9d1-4924-bdc8-863284b3a121/54f76135-2b6d-42f6-8435-c34d1f5d4f1e"
+storage_version_token = "1796674095008960"
+content_type = "image/png"
+
+[[outputs]]
+id = "l9LGOXq1PjGV__hb2kVQj"
+uri = "file://docs/reviews/pocket-library-publication-results.md"
+type = "text"
+title = "Pocket library publication results"
+description = "Exact saved identities, retained profiles, browser verification, unchanged Namespace state and remaining qualification boundary."
+logical_id = "e69b081f-4b9b-47a8-902b-fcf3ae70df9f"
+content_hash = "sha256:e85e4a04db7b23b856843c6415dfc1b4205315e144541015d14e88f78fa510f6"
+size = 3797
+mtime_ms = 1796674082012
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/e69b081f-4b9b-47a8-902b-fcf3ae70df9f/87c40a83-e3ff-46e4-999d-2cd073806075"
+storage_version_token = "1796674095498369"
+content_type = "text/markdown"

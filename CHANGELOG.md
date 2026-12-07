@@ -1,5 +1,18 @@
 # Church Machine IDE — Release History
 
+## Added the two approved unassigned Pocket library revisions
+
+- Added `calculator.Pocket` v1 and `example.PocketV1` v1 through the ordinary
+  signed compiler, save-plan, approval-intent and protected-save HTTP routes.
+- Retained API-only primaries and linked Full/Compact profiles. A real browser
+  selected both entries in Open saved LUMP and recovered their exact source,
+  with all write requests blocked during inspection.
+- Both entries are approved and unassigned. Existing manifest entries,
+  Namespace designs, boot configuration and boot-image bytes were preserved.
+- Library consistency gained 16 passing cases with the same seven baseline
+  failures; no image preparation, binding, execution or hardware action occurred.
+- Evidence: `docs/reviews/pocket-library-publication-results.md`.
+
 ## Cleared Pocket's bounded source-input and source-retention limits
 
 - Raised the compile endpoint's UTF-8 source bound from 64 to 128 KiB, with

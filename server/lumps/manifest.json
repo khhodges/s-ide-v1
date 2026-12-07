@@ -8410,5 +8410,702 @@
     "lump_version": 2,
     "compiled_at": 1796572712.992046,
     "operation_id": "819698781d61466ca8a4254ec97bd5aa"
+  },
+  {
+    "token": "cddf744b",
+    "abstraction": "calculator.Pocket",
+    "filename": "calculator.Pocket.1.cb5251ef.lump",
+    "lump_version": 1,
+    "compiled_at": 1796673502.2584543,
+    "operation_id": "bb98ac554624418aa75912ae20ae9b22",
+    "output_variants": {
+      "api": {
+        "sha256": "a575c4067088a80691730080f0ca933c6e3bb3f1ae086a89bd52dc207d08b544",
+        "bytes": 32768,
+        "file_bytes": 7494,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/580a15c064defad3ee30b10fd0c441e5cab47152caaba4ccb78f9fb635748152/api?compressed=1"
+      },
+      "compact": {
+        "sha256": "b876821165fef46f753acc1517de78523f149fec24faf4729401603fd15498f7",
+        "bytes": 65536,
+        "file_bytes": 17282,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/580a15c064defad3ee30b10fd0c441e5cab47152caaba4ccb78f9fb635748152/compact?compressed=1"
+      },
+      "full": {
+        "sha256": "52d9e11927683c5a134138dab9b87dbdea2adbc711562480a132876413911fba",
+        "bytes": 65536,
+        "file_bytes": 17314,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/580a15c064defad3ee30b10fd0c441e5cab47152caaba4ccb78f9fb635748152/full?compressed=1"
+      }
+    },
+    "variant_primary_hash": "a575c4067088a80691730080f0ca933c6e3bb3f1ae086a89bd52dc207d08b544",
+    "variant_bundle_id": "580a15c064defad3ee30b10fd0c441e5cab47152caaba4ccb78f9fb635748152",
+    "variant_compiler_record": {
+      "binary_hash": "a575c4067088a80691730080f0ca933c6e3bb3f1ae086a89bd52dc207d08b544",
+      "source_hash": "e9493d577c879bb13b145fbd8fa4b5e56433d3c6dce67948adb52f359b9314f8",
+      "language": "javascript",
+      "compiler_identity": "Trusted Home IDE compiler",
+      "compiler_version": "server-compile-v1",
+      "compact_compile_context": {
+        "compiler_sha256": "72a2c9a501aedf257e79e8ae81606d2eae68d924b46bd06e1640d4cbebaa058e",
+        "inputs": {
+          "_ide_hierarchy": {
+            "aliases": {
+              "Boot.Thread": "ide.BootThread",
+              "Thread.2": "ide.Thread2",
+              "Thread.3": "ide.Thread3",
+              "ide.Thread.2": "ide.Thread2",
+              "ide.Thread.3": "ide.Thread3"
+            },
+            "definitions": {
+              "Boot.Services": []
+            },
+            "node": "ide"
+          },
+          "_resolved_call_api_authorities": {},
+          "language": "javascript"
+        }
+      },
+      "hardfault_sites": [
+        {
+          "explanation": "R1_CHECK",
+          "method": "Add",
+          "offset": 113,
+          "reason": "R1_CHECK",
+          "sourceLine": 198
+        },
+        {
+          "explanation": "R1_TYPE",
+          "method": "Add",
+          "offset": 114,
+          "reason": "R1_TYPE",
+          "sourceLine": 200
+        },
+        {
+          "explanation": "R1_ENCODING",
+          "method": "Add",
+          "offset": 115,
+          "reason": "R1_ENCODING",
+          "sourceLine": 202
+        },
+        {
+          "explanation": "R1_CHECK",
+          "method": "Add",
+          "offset": 215,
+          "reason": "R1_CHECK",
+          "sourceLine": 310
+        },
+        {
+          "explanation": "R1_TYPE",
+          "method": "Add",
+          "offset": 216,
+          "reason": "R1_TYPE",
+          "sourceLine": 312
+        },
+        {
+          "explanation": "R1_ENCODING",
+          "method": "Add",
+          "offset": 217,
+          "reason": "R1_ENCODING",
+          "sourceLine": 314
+        },
+        {
+          "explanation": "R1_CHECK",
+          "method": "Add",
+          "offset": 635,
+          "reason": "R1_CHECK",
+          "sourceLine": 773
+        },
+        {
+          "explanation": "R1_TYPE",
+          "method": "Add",
+          "offset": 636,
+          "reason": "R1_TYPE",
+          "sourceLine": 775
+        },
+        {
+          "explanation": "R1_ENCODING",
+          "method": "Add",
+          "offset": 637,
+          "reason": "R1_ENCODING",
+          "sourceLine": 777
+        },
+        {
+          "explanation": "POCKET_WORKSPACE_ACTIVE",
+          "method": "Add",
+          "offset": 648,
+          "reason": "POCKET_WORKSPACE_ACTIVE",
+          "sourceLine": 795
+        },
+        {
+          "explanation": "POCKET_CONTINUATION",
+          "method": "Add",
+          "offset": 677,
+          "reason": "POCKET_CONTINUATION",
+          "sourceLine": 831
+        },
+        {
+          "explanation": "POCKET_CONTINUATION",
+          "method": "Add",
+          "offset": 706,
+          "reason": "POCKET_CONTINUATION",
+          "sourceLine": 863
+        },
+        {
+          "explanation": "R1_CHECK",
+          "method": "Subtract",
+          "offset": 814,
+          "reason": "R1_CHECK",
+          "sourceLine": 979
+        },
+        {
+          "explanation": "R1_TYPE",
+          "method": "Subtract",
+          "offset": 815,
+          "reason": "R1_TYPE",
+          "sourceLine": 981
+        },
+        {
+          "explanation": "R1_ENCODING",
+          "method": "Subtract",
+          "offset": 816,
+          "reason": "R1_ENCODING",
+          "sourceLine": 983
+        },
+        {
+          "explanation": "R1_CHECK",
+          "method": "Subtract",
+          "offset": 916,
+          "reason": "R1_CHECK",
+          "sourceLine": 1091
+        },
+        {
+          "explanation": "R1_TYPE",
+          "method": "Subtract",
+          "offset": 917,
+          "reason": "R1_TYPE",
+          "sourceLine": 1093
+        },
+        {
+          "explanation": "R1_ENCODING",
+          "method": "Subtract",
+          "offset": 918,
+          "reason": "R1_ENCODING",
+          "sourceLine": 1095
+        },
+        {
+          "explanation": "R1_CHECK",
+          "method": "Subtract",
+          "offset": 1340,
+          "reason": "R1_CHECK",
+          "sourceLine": 1558
+        },
+        {
+          "explanation": "R1_TYPE",
+          "method": "Subtract",
+          "offset": 1341,
+          "reason": "R1_TYPE",
+          "sourceLine": 1560
+        },
+        {
+          "explanation": "R1_ENCODING",
+          "method": "Subtract",
+          "offset": 1342,
+          "reason": "R1_ENCODING",
+          "sourceLine": 1562
+        },
+        {
+          "explanation": "POCKET_WORKSPACE_ACTIVE",
+          "method": "Subtract",
+          "offset": 1353,
+          "reason": "POCKET_WORKSPACE_ACTIVE",
+          "sourceLine": 1580
+        },
+        {
+          "explanation": "POCKET_CONTINUATION",
+          "method": "Subtract",
+          "offset": 1382,
+          "reason": "POCKET_CONTINUATION",
+          "sourceLine": 1616
+        },
+        {
+          "explanation": "POCKET_CONTINUATION",
+          "method": "Subtract",
+          "offset": 1411,
+          "reason": "POCKET_CONTINUATION",
+          "sourceLine": 1648
+        },
+        {
+          "explanation": "R1_CHECK",
+          "method": "Multiply",
+          "offset": 1519,
+          "reason": "R1_CHECK",
+          "sourceLine": 1764
+        },
+        {
+          "explanation": "R1_TYPE",
+          "method": "Multiply",
+          "offset": 1520,
+          "reason": "R1_TYPE",
+          "sourceLine": 1766
+        },
+        {
+          "explanation": "R1_ENCODING",
+          "method": "Multiply",
+          "offset": 1521,
+          "reason": "R1_ENCODING",
+          "sourceLine": 1768
+        },
+        {
+          "explanation": "R1_CHECK",
+          "method": "Multiply",
+          "offset": 1621,
+          "reason": "R1_CHECK",
+          "sourceLine": 1876
+        },
+        {
+          "explanation": "R1_TYPE",
+          "method": "Multiply",
+          "offset": 1622,
+          "reason": "R1_TYPE",
+          "sourceLine": 1878
+        },
+        {
+          "explanation": "R1_ENCODING",
+          "method": "Multiply",
+          "offset": 1623,
+          "reason": "R1_ENCODING",
+          "sourceLine": 1880
+        },
+        {
+          "explanation": "R1_CHECK",
+          "method": "Multiply",
+          "offset": 1991,
+          "reason": "R1_CHECK",
+          "sourceLine": 2288
+        },
+        {
+          "explanation": "R1_TYPE",
+          "method": "Multiply",
+          "offset": 1992,
+          "reason": "R1_TYPE",
+          "sourceLine": 2290
+        },
+        {
+          "explanation": "R1_ENCODING",
+          "method": "Multiply",
+          "offset": 1993,
+          "reason": "R1_ENCODING",
+          "sourceLine": 2292
+        },
+        {
+          "explanation": "POCKET_WORKSPACE_ACTIVE",
+          "method": "Multiply",
+          "offset": 2004,
+          "reason": "POCKET_WORKSPACE_ACTIVE",
+          "sourceLine": 2310
+        },
+        {
+          "explanation": "POCKET_CONTINUATION",
+          "method": "Multiply",
+          "offset": 2033,
+          "reason": "POCKET_CONTINUATION",
+          "sourceLine": 2346
+        },
+        {
+          "explanation": "POCKET_CONTINUATION",
+          "method": "Multiply",
+          "offset": 2062,
+          "reason": "POCKET_CONTINUATION",
+          "sourceLine": 2378
+        },
+        {
+          "explanation": "R1_CHECK",
+          "method": "Divide",
+          "offset": 2170,
+          "reason": "R1_CHECK",
+          "sourceLine": 2494
+        },
+        {
+          "explanation": "R1_TYPE",
+          "method": "Divide",
+          "offset": 2171,
+          "reason": "R1_TYPE",
+          "sourceLine": 2496
+        },
+        {
+          "explanation": "R1_ENCODING",
+          "method": "Divide",
+          "offset": 2172,
+          "reason": "R1_ENCODING",
+          "sourceLine": 2498
+        },
+        {
+          "explanation": "R1_CHECK",
+          "method": "Divide",
+          "offset": 2272,
+          "reason": "R1_CHECK",
+          "sourceLine": 2606
+        },
+        {
+          "explanation": "R1_TYPE",
+          "method": "Divide",
+          "offset": 2273,
+          "reason": "R1_TYPE",
+          "sourceLine": 2608
+        },
+        {
+          "explanation": "R1_ENCODING",
+          "method": "Divide",
+          "offset": 2274,
+          "reason": "R1_ENCODING",
+          "sourceLine": 2610
+        },
+        {
+          "explanation": "R1_CHECK",
+          "method": "Divide",
+          "offset": 2722,
+          "reason": "R1_CHECK",
+          "sourceLine": 3102
+        },
+        {
+          "explanation": "R1_TYPE",
+          "method": "Divide",
+          "offset": 2723,
+          "reason": "R1_TYPE",
+          "sourceLine": 3104
+        },
+        {
+          "explanation": "R1_ENCODING",
+          "method": "Divide",
+          "offset": 2724,
+          "reason": "R1_ENCODING",
+          "sourceLine": 3106
+        },
+        {
+          "explanation": "POCKET_WORKSPACE_ACTIVE",
+          "method": "Divide",
+          "offset": 2735,
+          "reason": "POCKET_WORKSPACE_ACTIVE",
+          "sourceLine": 3124
+        },
+        {
+          "explanation": "POCKET_CONTINUATION",
+          "method": "Divide",
+          "offset": 2764,
+          "reason": "POCKET_CONTINUATION",
+          "sourceLine": 3160
+        },
+        {
+          "explanation": "POCKET_CONTINUATION",
+          "method": "Divide",
+          "offset": 2792,
+          "reason": "POCKET_CONTINUATION",
+          "sourceLine": 3191
+        },
+        {
+          "explanation": "R1_CHECK",
+          "method": "Negate",
+          "offset": 2900,
+          "reason": "R1_CHECK",
+          "sourceLine": 3307
+        },
+        {
+          "explanation": "R1_TYPE",
+          "method": "Negate",
+          "offset": 2901,
+          "reason": "R1_TYPE",
+          "sourceLine": 3309
+        },
+        {
+          "explanation": "R1_ENCODING",
+          "method": "Negate",
+          "offset": 2902,
+          "reason": "R1_ENCODING",
+          "sourceLine": 3311
+        },
+        {
+          "explanation": "R1_CHECK",
+          "method": "Negate",
+          "offset": 3040,
+          "reason": "R1_CHECK",
+          "sourceLine": 3461
+        },
+        {
+          "explanation": "R1_TYPE",
+          "method": "Negate",
+          "offset": 3041,
+          "reason": "R1_TYPE",
+          "sourceLine": 3463
+        },
+        {
+          "explanation": "R1_ENCODING",
+          "method": "Negate",
+          "offset": 3042,
+          "reason": "R1_ENCODING",
+          "sourceLine": 3465
+        },
+        {
+          "explanation": "POCKET_WORKSPACE_ACTIVE",
+          "method": "Negate",
+          "offset": 3053,
+          "reason": "POCKET_WORKSPACE_ACTIVE",
+          "sourceLine": 3483
+        },
+        {
+          "explanation": "R1_CHECK",
+          "method": "Display",
+          "offset": 3161,
+          "reason": "R1_CHECK",
+          "sourceLine": 3599
+        },
+        {
+          "explanation": "R1_TYPE",
+          "method": "Display",
+          "offset": 3162,
+          "reason": "R1_TYPE",
+          "sourceLine": 3601
+        },
+        {
+          "explanation": "R1_ENCODING",
+          "method": "Display",
+          "offset": 3163,
+          "reason": "R1_ENCODING",
+          "sourceLine": 3603
+        },
+        {
+          "explanation": "R1_CHECK",
+          "method": "Display",
+          "offset": 3477,
+          "reason": "R1_CHECK",
+          "sourceLine": 3962
+        },
+        {
+          "explanation": "R1_TYPE",
+          "method": "Display",
+          "offset": 3478,
+          "reason": "R1_TYPE",
+          "sourceLine": 3964
+        },
+        {
+          "explanation": "R1_ENCODING",
+          "method": "Display",
+          "offset": 3479,
+          "reason": "R1_ENCODING",
+          "sourceLine": 3966
+        },
+        {
+          "explanation": "R1_CHECK",
+          "method": "Display",
+          "offset": 3569,
+          "reason": "R1_CHECK",
+          "sourceLine": 4066
+        },
+        {
+          "explanation": "R1_TYPE",
+          "method": "Display",
+          "offset": 3570,
+          "reason": "R1_TYPE",
+          "sourceLine": 4068
+        },
+        {
+          "explanation": "R1_ENCODING",
+          "method": "Display",
+          "offset": 3571,
+          "reason": "R1_ENCODING",
+          "sourceLine": 4070
+        },
+        {
+          "explanation": "R1_CHECK",
+          "method": "Display",
+          "offset": 3661,
+          "reason": "R1_CHECK",
+          "sourceLine": 4170
+        },
+        {
+          "explanation": "R1_TYPE",
+          "method": "Display",
+          "offset": 3662,
+          "reason": "R1_TYPE",
+          "sourceLine": 4172
+        },
+        {
+          "explanation": "R1_ENCODING",
+          "method": "Display",
+          "offset": 3663,
+          "reason": "R1_ENCODING",
+          "sourceLine": 4174
+        },
+        {
+          "explanation": "POCKET_TEXT_CAPACITY",
+          "method": "Display",
+          "offset": 3708,
+          "reason": "POCKET_TEXT_CAPACITY",
+          "sourceLine": 4221
+        },
+        {
+          "explanation": "POCKET_CONTINUATION",
+          "method": "Display",
+          "offset": 3789,
+          "reason": "POCKET_CONTINUATION",
+          "sourceLine": 4319
+        },
+        {
+          "explanation": "POCKET_WORKSPACE_ACTIVE",
+          "method": "Display",
+          "offset": 3799,
+          "reason": "POCKET_WORKSPACE_ACTIVE",
+          "sourceLine": 4335
+        },
+        {
+          "explanation": "POCKET_CONTINUATION",
+          "method": "Display",
+          "offset": 3832,
+          "reason": "POCKET_CONTINUATION",
+          "sourceLine": 4375
+        }
+      ],
+      "signing_scheme": "church-compiler-hmac-sha256/v2",
+      "signing_key_id": "compiler-signing-secret/v1",
+      "signature": "5a2ea898323ed8cfbe5ff2a6684a62faf3c3f5a0e3f850ce43ab90a0ed5d8217"
+    }
+  },
+  {
+    "token": "ce71ef8d",
+    "abstraction": "example.PocketV1",
+    "filename": "example.PocketV1.1.dca1d286.lump",
+    "lump_version": 1,
+    "compiled_at": 1796673506.0056024,
+    "operation_id": "ea6a537293fc492d9737dea68c202c86",
+    "output_variants": {
+      "api": {
+        "sha256": "89d179d9c2b56809a579ae80a95d9e6d54d7d2f37535c27ad20457227f758b36",
+        "bytes": 8192,
+        "file_bytes": 2038,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/bce31719ea47130b8548591d8baa5092b1d47ad076ab7ad03bd4559262b2ac1f/api?compressed=1"
+      },
+      "compact": {
+        "sha256": "4f4845b0db61f3a894f2872e615f7e45329c3864c518acd314ce67d017969f8b",
+        "bytes": 8192,
+        "file_bytes": 2294,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/bce31719ea47130b8548591d8baa5092b1d47ad076ab7ad03bd4559262b2ac1f/compact?compressed=1"
+      },
+      "full": {
+        "sha256": "0440c3f7d35f62c82e19d11e854c619eef342f9329b8fcb8d24ad3c3eb09ffd3",
+        "bytes": 16384,
+        "file_bytes": 3854,
+        "encoding": "gzip",
+        "url": "/api/lump-variants/bce31719ea47130b8548591d8baa5092b1d47ad076ab7ad03bd4559262b2ac1f/full?compressed=1"
+      }
+    },
+    "variant_primary_hash": "89d179d9c2b56809a579ae80a95d9e6d54d7d2f37535c27ad20457227f758b36",
+    "variant_bundle_id": "bce31719ea47130b8548591d8baa5092b1d47ad076ab7ad03bd4559262b2ac1f",
+    "variant_compiler_record": {
+      "binary_hash": "89d179d9c2b56809a579ae80a95d9e6d54d7d2f37535c27ad20457227f758b36",
+      "source_hash": "a09d986b0dbc2d0627c3097477e3d6aaac89fb8afb2f03dc5d0f00671b3219b8",
+      "language": "javascript",
+      "compiler_identity": "Trusted Home IDE compiler",
+      "compiler_version": "server-compile-v1",
+      "compact_compile_context": {
+        "compiler_sha256": "72a2c9a501aedf257e79e8ae81606d2eae68d924b46bd06e1640d4cbebaa058e",
+        "inputs": {
+          "_ide_hierarchy": {
+            "aliases": {
+              "Boot.Thread": "ide.BootThread",
+              "Thread.2": "ide.Thread2",
+              "Thread.3": "ide.Thread3",
+              "ide.Thread.2": "ide.Thread2",
+              "ide.Thread.3": "ide.Thread3"
+            },
+            "definitions": {
+              "Boot.Services": []
+            },
+            "node": "ide"
+          },
+          "_resolved_call_api_authorities": {},
+          "language": "javascript"
+        }
+      },
+      "hardfault_sites": [
+        {
+          "explanation": "R1_WORKSPACE_ACTIVE",
+          "method": "Calculate",
+          "offset": 224,
+          "reason": "R1_WORKSPACE_ACTIVE",
+          "sourceLine": 256
+        },
+        {
+          "explanation": "R1_TEXT",
+          "method": "Calculate",
+          "offset": 225,
+          "reason": "R1_TEXT",
+          "sourceLine": 258
+        },
+        {
+          "explanation": "R1_CHECK",
+          "method": "Calculate",
+          "offset": 323,
+          "reason": "R1_CHECK",
+          "sourceLine": 364
+        },
+        {
+          "explanation": "R1_TYPE",
+          "method": "Calculate",
+          "offset": 324,
+          "reason": "R1_TYPE",
+          "sourceLine": 366
+        },
+        {
+          "explanation": "R1_ENCODING",
+          "method": "Calculate",
+          "offset": 325,
+          "reason": "R1_ENCODING",
+          "sourceLine": 368
+        },
+        {
+          "explanation": "R1_CONTINUATION",
+          "method": "Calculate",
+          "offset": 353,
+          "reason": "R1_CONTINUATION",
+          "sourceLine": 397
+        },
+        {
+          "explanation": "R1_CHECK",
+          "method": "Calculate",
+          "offset": 422,
+          "reason": "R1_CHECK",
+          "sourceLine": 476
+        },
+        {
+          "explanation": "R1_TYPE",
+          "method": "Calculate",
+          "offset": 423,
+          "reason": "R1_TYPE",
+          "sourceLine": 478
+        },
+        {
+          "explanation": "R1_ENCODING",
+          "method": "Calculate",
+          "offset": 424,
+          "reason": "R1_ENCODING",
+          "sourceLine": 480
+        },
+        {
+          "explanation": "R1_CONTINUATION",
+          "method": "Calculate",
+          "offset": 432,
+          "reason": "R1_CONTINUATION",
+          "sourceLine": 489
+        }
+      ],
+      "signing_scheme": "church-compiler-hmac-sha256/v2",
+      "signing_key_id": "compiler-signing-secret/v1",
+      "signature": "522741b7db6aa6a3b9fca14b026b1f17804be89c9609062edfe3b998b06d3553"
+    }
   }
 ]
