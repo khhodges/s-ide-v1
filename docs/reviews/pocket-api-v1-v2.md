@@ -31,19 +31,22 @@ error, not a missing ninth function.
 | Function | Result / effect |
 |---|---|
 | `Set(name, value)` | Assign one user-named Decimal10 value |
-| `Set({name: value, …})` | Assign several user-named Decimal10 values together |
+| `Set({name: value, …})` | Evaluate and validate all results before assigning the named values |
 | `Get(name) → Decimal10` | Return the named value |
 | `Add(a, b) → Decimal10` | Return a + b |
 | `Subtract(a, b) → Decimal10` | Return a − b |
 | `Multiply(a, b) → Decimal10` | Return a × b |
-| `Divide(a, b) → Decimal10` | Return a ÷ b |
+| `Divide(a, b) → Decimal10` | Return a ÷ b; a zero divisor returns an ordinary numeric error |
 | `Negate(value) → Decimal10` | Return the value with its sign reversed |
 | `Display(name) → Text` | Return formatted text for a named value |
 
-This is five mathematical functions plus three input/output function names.
+This is five mathematical functions plus three assignment/read/formatting names;
+none of these functions emits output to a device.
 Operands can be numeric literals, caller-resolved named values or function
-results. Get is explicit reading; a named operand can be resolved directly by
-the source interface without requiring a written Get around every operand.
+results. A bare name in operand position and Get(name) have the same read
+semantics: `Add(price, quantity)` reads the same values as
+`Add(Get(price), Get(quantity))`. Get is the explicit spelling of that read,
+not a separate lookup mechanism or a requirement around every named operand.
 Set/Get name user variables, never private implementation registers.
 
 ### Example — proposed source notation
@@ -66,17 +69,68 @@ The braces describe collective input, not an implemented runtime dictionary.
 Display returns Text; rendering or sending that text is a separate, explicitly
 bound output effect, not an implicit device capability.
 
+### Assignment and failure semantics
+
+For an individual Set, evaluate and validate the input before assigning it.
+A failed calculation must not replace the destination's previous value.
+
+For collective Set, **evaluate first, assign second**. Read right-hand-side
+named operands from the pre-assignment state and validate every computed result
+before changing any destination. No assignment from that Set is visible to
+another right-hand side in the same Set.
+
+For example, in `Set({a: f(), b: g()})`, if g returns an ordinary numeric
+error, neither a nor b is assigned by the Set. This notation illustrates the
+evaluation rule; it does not add f or g to the v1 API or authorize arbitrary
+effectful expressions.
+
+This is an evaluation-before-assignment guarantee, **not a transactional
+multiword write guarantee**. A native Hard Fault during the later writes may
+interrupt an assignment after some words or destinations have changed. No
+rollback or atomic commit is promised, and execution must not continue by
+treating an interrupted write as a successful Set. A stronger guarantee would
+require a separately reviewed mechanism. The same distinction applies to
+aggregate heap data: preparing valid results is not atomic publication.
+
+Exact evaluation scheduling, duplicate-destination handling, scratch storage
+and lowering remain implementation-contract work before coding; they must
+preserve the rules above.
+
+### Numeric errors versus integrity faults
+
+Division by zero is an **ordinary numeric error**, not a native Hard Fault.
+Return a nonzero status and no usable numeric result. Nested expressions must
+propagate the error instead of continuing with a missing, stale or invalid
+result. An enclosing individual Set leaves its destination unchanged; a
+collective Set performs no assignments if evaluation returns such an error.
+Successful API returns use status zero; exact nonzero codes and their
+source-level presentation remain implementation-contract work.
+
+Detected check/type/encoding violations remain native Hard Faults, not ordinary
+numeric statuses. Neither this distinction nor the source interface authorizes
+host arithmetic fallback, correction or retry.
+
+### Display reads and formats; it does not emit
+
+Display(name) reads the named Decimal10 value and returns its formatted Text.
+It does not modify named values, change calculator state, render a screen or
+send data to a device. Formatting a supplied value is pure computation;
+Display(name) also depends on the mutable named value at the time of its read.
+It is therefore a read-and-format operation with no output effect, not a
+promise that a name always produces the same Text.
+
+Only a separately and explicitly bound output operation may emit that Text.
+No output-device authority is implied by calling Display.
+
 ### Boundaries retained
 
 - Decimal10 uses ten significant decimal digits, ties-to-even and the agreed
   type/check encoding. See the R1 specification for range and finite CRC coverage.
 - Ordinary numeric errors are distinct from native Hard Fault on detected
   check/type/encoding failures. No host arithmetic fallback is implied.
-- Exact lowering, numeric status propagation, declaration/lifetime rules,
-  collective Set evaluation order and failure behavior require a revised
-  implementation contract before coding. No hardware atomicity is promised.
-- A single Set must not replace its destination with a failed calculation.
-  Collective input does not by itself promise a transactional multiword commit.
+- Exact lowering, numeric status propagation and declaration/lifetime rules
+  require a revised implementation contract before coding, consistent with
+  the assignment and error semantics above. No hardware atomicity is promised.
 - Digit/ENTER/stack-control methods and Counter Advance are not part of this
   simplified public API. This does not delete or change standalone heap.counter.
 - No public access to internal registers, runtime name registry, new ISA,
@@ -104,13 +158,21 @@ Set(total, Add(price, Percent(price, taxRate)))
 ```
 
 In that example Percent(price, taxRate) means price × taxRate / 100; it is not
-a finalized rounding contract. Collections mean explicit value inputs, not
+a finalized rounding contract. Before implementation, specify the rounding
+point and precision, including whether rounding applies to the percentage
+amount, the final total or both, and how ties are handled. Ten significant
+digits alone do not specify monetary rounding to cents.
+Collections mean explicit value inputs, not
 enumeration of a runtime name registry. Count would count collection elements,
 not mutate the earlier private Counter.
 
 **Recommended order:** everyday calculations, then powers and roots.
-Scientific and trigonometric functions follow only after their accuracy,
-rounding, domain errors and angle units are specified and tested. Round needs
+Those groups can be a useful stopping point; v1 alone already demonstrates
+the functional interface. Scientific and trigonometric functions are a
+**separate numerical-accuracy project**, not an automatic continuation or
+delivery commitment because they appear in this list. Undertake them only
+for a demonstrated user or demonstration need, with accuracy, rounding,
+domain errors and angle units specified and tested. Round needs
 an explicit precision parameter contract; comparisons need a defined result
 type; collections need a bounded value-passing convention. No new R1 type
 assignment or unknown Escape interpretation is authorized by this list.
