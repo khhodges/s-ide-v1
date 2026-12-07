@@ -54,6 +54,11 @@ private callable declarations inserted into the table:
 Internal arithmetic helpers are local native branches, not public services or
 extra method-table entries. The compiler/LUMP builder emits the canonical
 dispatch prefix. Index zero is the first method, **not wire selector zero**.
+The CALL encoder (or deferred binding fixup) emits **wire selector = selected
+public API index + 1**, exactly once. The LUMP builder places each method-body
+offset at that selector's dispatch-table word; the prefix does not add one to
+an already encoded CALL. Assert both the selected API index and emitted wire
+selector in compiler tests.
 At binding, verify names, signatures and indices against the exact selected
 candidate API; never guess a selector from a catalog name or substitute a newer
 revision. An incompatible selected API must prevent preparation.
@@ -84,6 +89,14 @@ Before each call, save any live values needed afterward in compiler-owned
 caller CR5 temporaries. Check DR1 immediately after normal return, before
 consuming results or evaluating the next operand. On success, validate returned
 typed values and framing before use or assignment.
+
+Display is unary only on input, not in its clobber set. Its Text result
+overwrites DR2–DR7 and its length overwrites DR8, including DR4/DR5 where a
+binary call would receive its second operand. Save every live caller value
+from these registers before Display, just as for any DR1–DR10-clobbering call.
+Consume or stage the complete validated Text result before reusing overlapping
+registers; restoring a saved operand must not overwrite a still-live Text chunk.
+Do not infer preserved registers from a method's input arity.
 
 Pocket-generated instructions must not use DR11–DR15 as general scratch.
 DR11–DR13 have architectural M-window roles; no application value may rely on
@@ -140,6 +153,13 @@ rounding for an entire expression.
 
 Codes 1, 2 and 6 are unassigned here, not hidden keyboard or Counter statuses.
 These are service-local statuses, not machine fault codes or a new R1 type.
+Conforming Pocket methods must not originate unassigned status codes. If a
+caller nevertheless receives any unassigned nonzero DR1, it treats that return
+as an error: consume no result, stop the enclosing expression, discard pending
+Set staging and propagate the exact nonzero status unchanged. Record an
+unexpected-status contract violation in test evidence, not an automatic runtime
+output effect. Do not turn it into success, map it to a guessed known code or
+invent a Hard Fault solely because the status is unknown.
 On nonzero status no result register is usable. Inputs and caller named fields
 remain unchanged, except earlier successful, separate Set statements.
 Scratch and NZCV may change. The enclosing method propagates the status and
@@ -150,6 +170,13 @@ No NaN, infinity, subnormal, saturation or silent flush to zero. Check final
 exponent after rounding: E above +99 overflows, E below -99 underflows, while
 exact cancellation to zero succeeds. Negate(zero) returns canonical zero.
 No ordinary numeric error is converted to Hard Fault.
+
+**Negate is total over valid canonical Decimal10 inputs:** it returns status 0
+and the sign-reversed value (canonical zero for zero). It cannot originate
+division-by-zero, overflow, underflow or any other ordinary nonzero status.
+Invalid typed input still takes the integrity Hard Fault path. Keep the uniform
+post-call DR1 check in caller lowering; mathematical totality is not permission
+to skip ABI validation or ignore an unexpected nonzero return.
 
 At every typed consumption boundary: verify CRC first, then supported tag,
 expected type and canonical payload. Detected check/type/encoding failures
@@ -183,8 +210,17 @@ Deterministic formatting:
 Formatted Decimal10 is 1–16 printable ASCII characters. The longest example
 `-9.999999999E+99` is 16. Text transport is three checked R1 String pairs plus
 raw DR8 length, not a pointer or new R1 tag. Its generic ceiling is 21 characters;
-this method must return at most 16. Nonfinal used chunks are full seven-character
-chunks; all unused chunks are canonical checked empty Strings. Validate each
+this method must return at most 16. Used chunks occupy consecutive slots from
+the first. **Every used chunk before the last-used chunk contains exactly seven
+characters; the last-used chunk contains the remaining one to seven.** All
+later, unused slots are canonical checked empty Strings. Thus `386.5` has one
+last-used chunk of five characters, not a short chunk preceding another used
+chunk. A seven-character multiple ends with a full last-used chunk; no extra
+used empty chunk is needed. For length L > 0, used count is ceil(L/7) and
+last-used length is L - 7 × (used count - 1). Generic zero-length Text has three
+empty chunks, but Display never returns zero-length Text.
+
+Validate each
 chunk's CRC/type/canonical padding, then total lengths, packing and method bound.
 Detected malformed Text framing Hard Faults; do not truncate or return a numeric
 status for malformed returned encoding.
@@ -231,8 +267,33 @@ automatic per-instance heap selection or a hidden runtime offset registry.
 | Native digit arrays, controls, validation and formatting scratch | 691 |
 | Total, before allocator alignment and Thread frames | 743 (2,972 bytes) |
 
-The conservative native ceiling includes three 209-word digit arrays and 64
-other working words; it reuses arithmetic analysis, not the old stack lifecycle.
+### Why 209 digits, and what is not yet proven
+
+The selected exact-alignment algorithm represents a nonzero value as a
+ten-digit integer M times 10^q, where q = E - 9. With E in [-99, +99],
+q lies in [-108, +90], a maximum difference of 198. Aligning two coefficients
+to the smaller q therefore needs at most 10 + 198 = 208 digit positions.
+Allowing one extra carry position gives a conservative **209-digit capacity**.
+The two operand arrays and result array each reserve that capacity, one digit
+per U32: 3 × 209 = 627 words. This avoids early digit loss during cancellation;
+209 is an algorithmic upper bound, not a claim that all results need 209 digits.
+
+This capacity is driven by exact Add/Subtract alignment, not Display or an
+attempt to retain 209 quotient digits. Multiply needs at most 20 exact product
+digits; Divide retains ten digits plus a guard digit and an exact remainder
+for sticky rounding. Their implementation must separately demonstrate that
+their chosen intermediate representations fit the reserved arrays.
+
+The additional **64 words are an unproven planning allowance**, not a derived
+or measured bound for controls, CRC, packing and formatting. Thus
+627 + 64 = 691 native words and the 743-word combined budget remain proposed
+resource ceilings, **not proof that the complete implementation fits**.
+The 32 caller-temporary words likewise require emitted liveness evidence.
+An implementation needing a 210th digit must identify the intermediate and
+justify or correct its algorithm; it must not silently exceed a reservation.
+Any necessary increase to these review ceilings stops for owner review.
+This reuses arithmetic analysis, not the old stack lifecycle.
+
 The compiler must emit a reservation map and maximum-live-temporary report,
 prove no overlap with unrelated Thread state, and fail preparation if it cannot
 provide the declared capacity. No runtime allocation or borrowed GT is assumed.
@@ -277,9 +338,12 @@ does not prove native arithmetic, compiler support or execution.
 | Duplicate destination | Two entries resolving to one field fail compilation |
 | Individual failure | Divide by zero in Set returns 3 and preserves destination |
 | Collective failure | Set({goodsOnly: 7, halfTotal: Divide(total, 0)}) returns 3; neither field changes |
+| Unknown status | An isolated callee fixture returns 1, 2, 6 or another unassigned nonzero code: caller consumes no result, preserves pending Set destinations and propagates that exact status; fixture is not a conforming Pocket method |
 | Short-circuit | A later expression is not executed after an earlier numeric error |
 | Nested liveness | Multiply result survives evaluation/call of enclosing Add |
+| Display clobbers | Live operands initially in DR4/DR5 survive through compiler-generated saves while all three returned Text chunks remain intact |
 | Cancellation | Subtract(a, a) and Negate(0) produce checked canonical zero |
+| Negate totality | Valid zero, both signs and exponent/mantissa boundaries return status 0; malformed inputs still execute native integrity faults |
 | Division rounding | Divide(1, 3) gives 0.3333333333 |
 | Even tie | Add(1, 0.0000000005) gives 1 |
 | Odd tie | Add(1.000000001, 0.0000000005) gives 1.000000002 |
@@ -287,8 +351,12 @@ does not prove native arithmetic, compiler support or execution.
 | Underflow | Divide(1E-99, 10) returns 5, no usable result |
 | Formatting | Zero; fixed/scientific boundary exponents -5/-4 and 9/10; signs; 7/8/14/15/16 character results |
 | Text validation | Wrong tag/CRC, noncanonical padding, nonfull early chunk or inconsistent length Hard Faults |
+| Text packing | Lengths 1, 5, 7, 8, 14, 15 and 16 obey the last-used-chunk rule; reject gaps and extra nonempty chunks |
 | Integrity | All single-bit flips and canonical/type rejection execute actual native fault branches; disclose CRC misses |
 | CALL/RETURN | Real frame/continuation, software-preserved live values and derived capability keep bits |
+| Dispatch encoding | Public indices 0–5 become wire selectors 1–6 exactly once and enter the intended bodies through the canonical table |
+| Interrupted writes | Fault injection during a destination write reports no successful completion; do not require clean state or add rollback |
+| Workspace bounds | Instrument exact-alignment extremes and other native paths; verify array indices and emitted non-array/caller liveness use against the proposed ceilings |
 | Lifetime | Second invocation does not reset unrelated heap fields or reuse another Thread's workspace |
 
 The IDE must distinguish source, compiler diagnostics, exact saved words,
