@@ -122,6 +122,19 @@ Set(name, value), then requested documentation showing v1 and v2.
 Reconcile lowering before implementation; do not automatically inherit the old
 key-method state machine or claim source/compiler support already exists.
 
+The owner approved the latest Pocket native execution design, including all
+six review clarifications, on 2026-12-07.
+
+**Why:** After reviewing the clarified contract, the owner instructed proceeding
+with that latest design. Do not reopen the earlier keyboard-only direction or
+mistake adoption of the design for working calculator or hardware evidence.
+
+**How to apply:** Use the approved
+[execution contract](../../docs/reviews/pocket-v1-execution-contract.md) as the
+implementation baseline. Its resource ceilings are planning limits, not measured
+fit; maintain the separate implementation, saved-artifact and physical-operation
+approval/evidence boundaries.
+
 The owner requested a fixed ten-significant-digit decimal representation with
 type and error protection sharing the eight spare bits of two words, and Hard
 Fault on detected corruption. Two words may have other meanings, such as strings.

@@ -7,7 +7,7 @@
 > caller-owned named values and collective Set need reconciled lowering before
 > this register convention can be treated as an implementation contract.
 
-> **Replacement contract for review:**
+> **Approved replacement contract:**
 > [Pocket v1 native execution contract](pocket-v1-execution-contract.md) now
 > reconciles those points for the named-value API. The remainder of this file
 > is historical analysis, not an additional current contract.

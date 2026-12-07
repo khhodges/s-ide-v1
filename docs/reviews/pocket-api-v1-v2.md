@@ -5,11 +5,12 @@ an executable Pocket LUMP.** This supersedes the keyboard-driven public API in
 the earlier Pocket design and source outline. Numeric representation remains
 the agreed [R1 Decimal10 format](r1-typed-values.md).
 
-**Implementation contract for review:**
+**Approved implementation design:**
 [Pocket v1 native execution contract](pocket-v1-execution-contract.md) specifies
-the proposed ABI, compiler routing, evaluation order, statuses, Text framing,
-heap/workspace budgets and acceptance vectors. It is design only and awaits
-owner review before implementation.
+the ABI, compiler routing, evaluation order, statuses, Text framing,
+heap/workspace budgets and acceptance vectors. The owner approved the design
+including all six review clarifications on 2026-12-07. Implementation and
+execution remain separate, unproven work.
 
 ## Principle
 

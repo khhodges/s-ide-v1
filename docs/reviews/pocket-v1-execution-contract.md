@@ -1,11 +1,12 @@
 # Pocket v1 — native execution contract
 
-**Final proposed direction for owner review, 2026-12-07. Design only.**
+**Owner-approved design baseline, 2026-12-07, including all six review
+clarifications. Design only; implementation and execution remain unproven.**
 This specifies how to implement the reviewed [v1 source API](pocket-api-v1-v2.md)
 without changing the ISA. It supersedes the keyboard calling conventions,
 private stack lifecycle and status table in the historical Pocket documents.
 It does not implement a compiler, calculator, saved LUMP or FPGA trial.
-Implementation must wait for owner review of this contract.
+Use this version as the basis for the separately scoped implementation tasks.
 
 ## 1. Public interface and compiler routing
 
@@ -366,8 +367,13 @@ Do not replace physical observation with a transport acknowledgment.
 
 ## 8. Approval and evidence boundary
 
-Owner review must approve this contract's ABI, six-method mapping, evaluation,
-Text spelling/framing and resource ceilings before downstream implementation.
+The owner approved this contract, including its ABI, six-method mapping,
+evaluation, Text spelling/framing and planning resource ceilings, with all six
+clarifications incorporated. Approval of a planning ceiling does not prove
+the emitted implementation fits it: working-storage allowances still require
+the specified liveness and bounds evidence.
+Design approval is not a claim that implementation is complete and does not
+authorize saved-artifact replacement, live rebinding or physical board commands.
 The values of destination slot, base address, concrete saved identity, output
 transport and measured code size remain **deployment selections/evidence**,
 not unspecified arithmetic semantics or permission to guess bindings.

@@ -4,7 +4,7 @@
 Use that document for the public interface: Set individually or collectively,
 Get, five arithmetic functions and Display.
 
-**Implementation design for review:**
+**Approved implementation design:**
 [v1 native execution contract](pocket-v1-execution-contract.md). This fixes
 the proposed native boundary and acceptance criteria, not compiler support.
 

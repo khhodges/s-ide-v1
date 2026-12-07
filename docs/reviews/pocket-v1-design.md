@@ -1,7 +1,8 @@
 # Pocket — historical keyboard/private-stack design
 
 > The replacement [v1 native execution contract](pocket-v1-execution-contract.md)
-> specifies the named-value implementation direction for owner review.
+> specifies the owner-approved named-value implementation direction, including
+> all six review clarifications.
 > Do not inherit the historical public stack API, lifecycle or status assignments.
 
 > **Superseded public API.** The current direction is
