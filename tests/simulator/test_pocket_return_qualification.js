@@ -1,6 +1,7 @@
 'use strict';
 
-// Characterization only: expected differences are NOT parity or qualification.
+// RETURN shadow independence plus retained legacy caller-convention risks.
+// Deliberately clobbering stand-ins are NOT saved-service qualification.
 // No production method overrides, saved artifacts, server imports or board I/O.
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -95,14 +96,14 @@ function execute(body, calleeWords, removeShadow) {
     throw new Error('finite observation budget exhausted');
 }
 
-test('protected RETURN result depends on diagnostic shadow presence', () => {
+test('protected RETURN result is independent of diagnostic shadow presence', () => {
     const present = execute(program.caller, program.callee, false);
     const absent = execute(program.caller, program.callee, true);
     assert.deepEqual(present.beforeReturns[0], absent.beforeReturns[0],
         'same complete RAM and architectural state immediately before RETURN');
     assert.deepEqual(present.executed, absent.executed);
     assert.deepEqual(present.after.dr.slice(1, 11),
-        [201, 202, 203, 104, 105, 106, 107, 108, 109, 110]);
+        Array.from({length: 10}, (_, i) => 201 + i));
     assert.deepEqual(absent.after.dr.slice(1, 11),
         Array.from({length: 10}, (_, i) => 201 + i));
     // Apart from the DR result/write-through homes, the continuation and its
@@ -152,9 +153,11 @@ for (const item of cases) {
             assert(entry, `missing compiled register for ${name}`);
             return Number(entry[0]);
         };
-        assert.equal(present.after.dr[regFor(item.retained)], item.expectedRetained);
-        assert.equal(present.after.dr[3], item.expectedRetained);
-        assert.equal(present.after.dr[regFor('answer')], item.expectedAnswer);
+        // The deliberately incompatible legacy caller/callee convention is
+        // still exposed, but never concealed by diagnostic host restoration.
+        assert.equal(present.after.dr[regFor(item.retained)], 705);
+        assert.equal(present.after.dr[3], 705);
+        assert.equal(present.after.dr[regFor('answer')], item.absentAnswer);
         assert.equal(absent.after.dr[regFor(item.retained)], 705);
         assert.equal(absent.after.dr[3], 705);
         assert.equal(absent.after.dr[regFor('answer')], item.absentAnswer);

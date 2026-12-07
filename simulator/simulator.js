@@ -8652,15 +8652,11 @@ class ChurchSimulator {
         // clears every M bit, then RETURN explicitly grants CR6.M.
         if (isCallReturn) this.cr[6].m = 1;
 
-        if (isCallReturn && frame.savedDRs) {
-            // DR1–DR3 are caller-saved argument/return registers.  Preserve the
-            // callee's values across RETURN; restore DR4–DR15 from the caller.
-            // DR0 remains hardwired zero through _writeDR.
-            this._writeDR(0, 0);
-            for (let di = 4; di < 16; di++) {
-                this._writeDR(di, frame.savedDRs[di]);
-            }
-        }
+        // Ordinary RETURN has no data-register snapshot in its protected
+        // frame. Callee-written DRs remain live; software owns preservation.
+        // Diagnostic shadow presence must not change machine results. Keep
+        // the M-window writeback above and suspended-context restore paths
+        // separate: neither is an ordinary caller-register replay.
         // FLAGS/NIA/SZ/STO are packed in the protected frame.  Do not replace
         // them with a stale JavaScript mirror after reading the Thread image.
         if (protectedFrame.frame && protectedFrame.frame.flags) {

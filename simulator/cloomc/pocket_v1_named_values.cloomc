@@ -1,8 +1,9 @@
 // Language: cloomc
-// Pocket v1 — PROPOSED SOURCE EXAMPLE, NOT EXECUTABLE WITH TODAY'S COMPILER.
-// Demonstrates the reviewed API; it does not implement Decimal10 arithmetic.
-// Named Set/Get, nested value calls, Text and return-expression lowering
-// require intended compiler support. Do not compile/save this as a working LUMP.
+// Pocket v1 — native-execution example; portable service packaging BLOCKED.
+// Public compilation and private-RAM execution through the native calculator
+// now pass. This caller does not itself implement Decimal10 arithmetic.
+// The calculator's portable API exceeds the existing frame-size limit:
+// no complete saved calculator or FPGA image is certified by this source.
 //
 // Open in the IDE source catalog: search pocket_v1_named_values.
 // Contract: docs/reviews/pocket-api-v1-v2.md.
@@ -27,10 +28,10 @@
 // violations Hard Fault; the five check bits do not detect every corruption.
 // Ordinary numeric errors propagate a nonzero status and no usable result.
 // Do not continue a nested expression or assign a failed result.
-// Source spelling/register lowering of status propagation is still proposed.
+// Source spelling/register lowering propagates ordinary nonzero status.
 
 abstraction example.PocketV1 {
-    capabilities { SELF E, Pocket E }
+    capabilities { SELF E, calculator.Pocket E }
 
     tuples {
         price: Decimal10 = 0;
@@ -76,6 +77,6 @@ abstraction example.PocketV1 {
 // Division by zero is an ordinary numeric error: neither destination changes.
 // A later native Hard Fault during actual writes has no rollback guarantee.
 //
-// Evidence limit: source notation and expected results only. No compilation,
-// saved LUMP, concrete allocation, simulator execution, cross-FPGA portability
-// or hardware behavior has been established by this example.
+// Evidence: public compilation and explicit private-RAM localization/execution
+// are tested. Saved-LUMP workflow, installed Namespace bindings, an FPGA image,
+// cross-FPGA portability and physical execution remain unqualified.

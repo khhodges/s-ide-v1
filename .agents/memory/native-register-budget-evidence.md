@@ -69,3 +69,15 @@ the diagnostic-only intervention, and assert post-return live values as well as
 the final answer. A deliberately clobbering stand-in establishes a caller
 assumption, not a defect in an untested saved service or its software ABI.
 Keep passing characterization tests explicitly distinct from qualification.
+
+Consume condition flags before any intervening arithmetic, including a
+conditional instruction that itself updates NZCV. Prefer an explicit branch
+when several writes must share one comparison.
+
+**Why:** Native decimal code generation initially reused a condition after
+assigning a Boolean or carry register; that assignment had already changed the
+flags, selecting the wrong operation despite an otherwise correct algorithm.
+
+**How to apply:** Audit generated sequences, not only source-level conditions.
+Exercise mixed signs, carries, borrows and signed exponents with independent
+exact-reference vectors. This does not authorize changing machine flag rules.

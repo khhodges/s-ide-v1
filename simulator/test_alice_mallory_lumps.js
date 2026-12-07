@@ -104,15 +104,10 @@ function stepUntilReturned(sim, maxSteps = 20) {
     throw new Error(`RETURN ABI check faulted: ${JSON.stringify(sim.faultLog)}`);
   }
   if (sim.dr[0] !== 0) throw new Error(`RETURN restored nonzero DR0: 0x${sim.dr[0].toString(16)}`);
-  for (let i = 1; i <= 3; i++) {
+  for (let i = 1; i < 16; i++) {
     if ((sim.dr[i] >>> 0) !== calleeDRs[i]) {
-      throw new Error(`RETURN did not preserve caller-saved DR${i}`);
+      throw new Error(`RETURN replayed diagnostic data over callee DR${i}`);
     }
   }
-  for (let i = 4; i < 16; i++) {
-    if ((sim.dr[i] >>> 0) !== savedDRs[i]) {
-      throw new Error(`RETURN did not restore callee-saved DR${i}`);
-    }
-  }
-  console.log('[PASS] RETURN preserves DR1–DR3 and restores DR4–DR15');
+  console.log('[PASS] RETURN does not replay diagnostic DR1–DR15 snapshots');
 })();

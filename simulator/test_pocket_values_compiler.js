@@ -65,7 +65,7 @@ test('compacted example fits while oversized drivers and missing identities stil
     assert(result.pocketContract.executableWords <= 512);
     assert.equal(result.pocketContract.headerWords, 1);
     assert(!result.errors.some(e => e.code === 'POCKET_REVIEW_CEILING'));
-    assert(result.errors.some(e => /canonical dot-name/.test(e.message)));
+    assert.deepEqual(result.errors, [], 'canonical service declaration is admitted without inventing a binding');
     const oversized = new Compiler().compile(example.replace('Set(price, 125.50)',
         Array(25).fill('Set(price, 125.50)').join('\n')), []);
     assert(oversized.errors.some(e => e.code === 'POCKET_REVIEW_CEILING'));
@@ -158,7 +158,7 @@ IADD DR3, DR0, #0`).concat(stub(failure));
     if (inlineText) {
         assert.notEqual(inlineSite, null);
         // Explicit native framing UNIT fixture, NOT a Display CALL/RETURN.
-        // Real RETURN cannot carry the reviewed DR4..8 Text output today.
+        // This isolates framing; a separate real CALL test covers transport.
         const patch = asm([
             ...Array(inlineSite).fill('NOP'), 'BRANCH text_fixture',
             'text_resume:', ...Array(code.length - inlineSite - 1).fill('NOP'),
@@ -297,7 +297,7 @@ test('isolated inline native Text framing accepts every length before RETURN', (
         assert.deepEqual(returnValues, [...text.words, text.length]);
     }
 });
-test('staged Text and unrelated named values coexist before the blocked outward RETURN', () => {
+test('staged Text and unrelated named values coexist before outward RETURN', () => {
     const text = textResult('ABCDEFGHIJKLMNOP');
     const out = privateRun('Set(a,37) Set(b,Add(2,3)) return Display(a)',
         {text,inlineText:true,addCases:true});
@@ -323,11 +323,12 @@ test('isolated inline native Text framing faults on malformed outputs before RET
         assert.equal(returns, 0, 'rejected driver cannot return');
     }
 });
-test('real Display CALL exposes incompatible Text return ABI rather than claiming success', () => {
+test('real Display CALL and outward RETURN transport all seven Text words', () => {
     const {sim, returns, returnValues} = privateRun('return Display(a)', {text:textResult('ABCDE')});
-    assert.equal(sim.faultLog.at(-1)?.type, 'INVALID_OP');
-    assert.equal(returns, 1, 'Display returned but its DR4..8 were restored from the caller');
-    assert.equal(returnValues, null, 'no successful driver Text return');
+    assert.equal(sim.faultLog.length, 0);
+    assert.equal(returns, 2, 'Display and driver both returned');
+    assert.deepEqual(returnValues, [...textResult('ABCDE').words,5]);
+    assert.deepEqual(Array.from(sim.dr.slice(2,9)), returnValues);
 });
 test('browser modules load in served order and expose the same diagnostics', () => {
     const context = vm.createContext({console});
@@ -339,4 +340,4 @@ test('browser modules load in served order and expose the same diagnostics', () 
     assert(html.indexOf('src="pocket-values.js?') < html.indexOf('src="cloomc_compiler.js?'));
     assert(context.PocketValues.lower(source('return a'),context.R1Native).source.includes('HARDFAULT R1_CHECK'));
 });
-console.log(`${checks} checks passed. Driver fits 512 words; compiler milestone INCOMPLETE: canonical identity and Text RETURN ABI blockers. Inline Text fixtures are NOT service transport, calculator arithmetic or FPGA qualification.`);
+console.log(`${checks} checks passed. Driver fits 512 words. Native fixture Text transport passes; service packaging and FPGA remain separate.`);

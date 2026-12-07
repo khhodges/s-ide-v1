@@ -1,5 +1,9 @@
 # Pocket named-value compiler — review checkpoint
 
+**Current result:** [native implementation and packaging report](pocket-native-implementation-results.md).
+Real native execution now returns the example's expected Text. The new blocker
+is portable API metadata size, not the previous simulator Text-return failure.
+
 **Later bounded implementation:** [caller-preservation results](pocket-caller-preservation-results.md)
 now measure 433 executable/dispatch words after adding the active-workspace
 check and release. The 426-word measurement below records the earlier

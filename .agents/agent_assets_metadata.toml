@@ -3482,3 +3482,17 @@ mtime_ms = 1796665976149
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/d33c53a1-14b0-4e7d-bf59-bb4e07dcb55f/d5c52493-f725-4653-aeeb-ed5369b81a37"
 storage_version_token = "1796666053332427"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "XrR4H-xJvBrlTZ7mLGT_5"
+uri = "file://docs/reviews/pocket-native-implementation-results.md"
+type = "text"
+title = "Pocket v1 — native execution and packaging results"
+description = "Native calculator returns 386.5. Includes passing checks, exact size measurements, existing regression limits and the portable metadata packaging blocker."
+logical_id = "aabf5b5a-b1f6-4797-8cfd-1dced5aa6916"
+content_hash = "sha256:8151d9056341c99fd8a4e6b125e7aa1061babf45df5a7d100339032d3d831289"
+size = 7192
+mtime_ms = 1796668714865
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/aabf5b5a-b1f6-4797-8cfd-1dced5aa6916/cb554ea7-4ae9-4ad0-a2f3-ea3999e15020"
+storage_version_token = "1796668888930910"
+content_type = "text/markdown"

@@ -1,5 +1,10 @@
 # Pocket caller preservation — bounded implementation results
 
+**Historical checkpoint:** the subsequent
+[native implementation report](pocket-native-implementation-results.md) records
+the authorized RETURN correction, actual calculator execution and new packaging
+limit. The outstanding-blocker statements below describe this earlier pass.
+
 ## Scope
 
 Built the caller-preservation portion of the reviewed

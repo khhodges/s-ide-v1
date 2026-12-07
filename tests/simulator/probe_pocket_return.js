@@ -66,7 +66,7 @@ function run() {
             assert.deepEqual(result.snapshots.before_return.dr,
                 Array.from({length:10},(_,i)=>201+i));
             assert.deepEqual(result.snapshots.after_return.dr,
-                [201,202,203,104,105,106,107,108,109,110]);
+                Array.from({length:10},(_,i)=>201+i));
             assert.deepEqual(result.snapshots.after_return.cr5,result.snapshots.before_call.cr5);
             assert.deepEqual(result.snapshots.after_return.cr6,result.snapshots.before_call.cr6);
             assert.deepEqual(result.snapshots.after_return.cr14.slice(1),

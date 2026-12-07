@@ -90,16 +90,17 @@ Use the agreed [R1 encoding](r1-typed-values.md), logical word 0 before word 1:
 | Text length | DR8: raw unsigned character count |
 | Other working DRs | DR9/DR10, plus explicit heap scratch |
 
-**Implementation blocker, now measured:** the current simulator restores
+**Historical blocker, since corrected:** before the bounded correction, the simulator restored
 DR4–DR15 when its diagnostic caller snapshot is present. The
 [bounded comparison](pocket-return-comparison-results.md) observed RTL retaining
 callee DR1–DR10 with the same target instruction words; the
 [qualification checks](pocket-return-qualification-results.md) reproduced
 snapshot-dependent simulator results and legacy caller-preservation assumptions.
 The Text rows above remain the reviewed design, not qualified end-to-end
-transport. This also applies to outward Text returns from the caller abstraction.
-Keep this API; neither an engine correction nor a replacement transport is
-authorized by these findings. See the
+transport by themselves. The subsequent authorized implementation now passes
+native service and caller Text returns; see the
+[latest implementation and packaging results](pocket-native-implementation-results.md).
+No replacement transport was introduced. See also the historical
 [compiler checkpoint](pocket-compiler-review-checkpoint.md).
 
 DR0 remains architectural zero. DR1–DR10 and NZCV are caller-clobbered.

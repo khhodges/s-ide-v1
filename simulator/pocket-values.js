@@ -57,9 +57,10 @@
             if (peek() !== '}') take(',');
         }
         take('}');
-        if (caps.length !== 2 || !caps.some(c => c[0] === 'SELF' && c[1] === 'E') ||
-                !caps.some(c => c[0] === 'Pocket' && c[1] === 'E'))
-            fail('Pocket values require exactly explicit SELF E and Pocket E dependencies.');
+        const service = caps.find(c => c[1] === 'E' &&
+            (c[0] === 'Pocket' || /^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*\.Pocket$/.test(c[0])));
+        if (caps.length !== 2 || !caps.some(c => c[0] === 'SELF' && c[1] === 'E') || !service)
+            fail('Pocket values require SELF E and one explicit Pocket E dependency with its canonical dot-name.');
         take('tuples'); take('{');
         const fields = [];
         while (peek() !== '}') {
@@ -135,7 +136,7 @@
         }
         take('}');
         if (at !== tokens.length || !methods.length) fail('Unexpected source outside Pocket methods.');
-        return {owner, fields, methods};
+        return {owner, fields, methods, service:service[0]};
     }
     function lower(source, native) {
         const tree = parse(source);
@@ -204,7 +205,7 @@
                         put('IADD DR4, DR2, #0', 'IADD DR5, DR3, #0');
                         load(2, word(saved)); load(3, word(saved + 1)); live = saved;
                     }
-                    put(`CALL Pocket.${node.name}`, 'MCMP DR1, DR0', `BRANCHNE ${prefix}_error`);
+                    put(`CALL ${tree.service}.${node.name}`, 'MCMP DR1, DR0', `BRANCHNE ${prefix}_error`);
                     validate(1);
                 } else throw new Error('Text is allowed only as the method return.');
             }
@@ -225,7 +226,7 @@
             }
             if (method.value.kind === 'display') {
                 read(method.value.field);
-                put('CALL Pocket.Display', 'MCMP DR1, DR0', `BRANCHNE ${prefix}_error`);
+                put(`CALL ${tree.service}.Display`, 'MCMP DR1, DR0', `BRANCHNE ${prefix}_error`);
                 // Preserve all overlapping Text output before any validation.
                 for (let reg = 2; reg <= 8; reg++) store(reg, word(reg));
                 put('ISUB DR0, DR8, #1', `BRANCHLO ${prefix}_textfault`,
@@ -265,8 +266,9 @@
         }
         const workspace = Math.max(...contracts.map(c => c.temporaryWords));
         declarations.push(`pvwork { ${Array.from({length:workspace}, (_,i) => `w${i}: U32 = 0;`).join(' ')} }`);
-        return {source:`abstraction ${tree.owner} {\ncapabilities { SELF E, Pocket E }\ntuples {\n${declarations.join('\n')}\n}\n${body.join('\n')}\n}`,
+        return {source:`abstraction ${tree.owner} {\ncapabilities { SELF E, ${tree.service} E }\ntuples {\n${declarations.join('\n')}\n}\n${body.join('\n')}\n}`,
             contract:{version:1, fields:tree.fields, methods:contracts, workspaceWords:workspace,
+                service:tree.service,
                 preservation:'caller-owned CR5 logical values; no diagnostic register snapshots',
                 workspaceStateWords:1, reentrancy:'non-reentrant per localized workspace; native active-use fault',
                 textTransport:'blocked pending separate simulator RETURN correction',

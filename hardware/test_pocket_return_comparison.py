@@ -130,8 +130,8 @@ def test_observe_pocket_return_register_difference():
     assert after["cr14"][1] == caller_base + 4  # RTL executable view excludes header.
     mismatches = [i+1 for i,(a,b) in enumerate(zip(
         js["snapshots"]["after_return"]["dr"],after["dr"])) if a != b]
-    assert mismatches == list(range(4,11))
-    print("\nRETURN COMPARISON: DIFFERENT, not parity acceptance")
+    assert mismatches == []
+    print("\nRETURN COMPARISON: matching tested DR results, not full engine parity")
     print(json.dumps({"program_sha256":program["sha256"],
         "rtl_private_image_sha256":initial_digest,
         "simulator":js["snapshots"], "rtl":observations,
