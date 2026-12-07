@@ -3552,3 +3552,45 @@ mtime_ms = 1796674082012
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/e69b081f-4b9b-47a8-902b-fcf3ae70df9f/87c40a83-e3ff-46e4-999d-2cd073806075"
 storage_version_token = "1796674095498369"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "iZ_gU-aunqtZQw4gdcLnT"
+uri = "file://generated-artifacts/pocketlab/namespace.png"
+type = "image"
+title = "PocketLab in the Namespace Designer"
+description = "Exact saved v1 selections, entry Thread and placements. Use Inspect saved bindings to examine unresolved heap requirements."
+logical_id = "d562bf9e-ebdb-4895-b89e-1d58ab9016b5"
+content_hash = "sha256:e015cdcd9caf9dccdef50924c8002b17e6185a64c493ba5dc5e3b11c3d572a6b"
+size = 191582
+mtime_ms = 1796678230174
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/d562bf9e-ebdb-4895-b89e-1d58ab9016b5/8f0d141c-5de8-4177-8d0c-9acb71e2dda7"
+storage_version_token = "1796678288543851"
+content_type = "image/png"
+
+[[outputs]]
+id = "hHWiVcmJalC6QylS_rF6v"
+uri = "file://generated-artifacts/pocketlab/memory-glass.png"
+type = "image"
+title = "PocketLab memory layout"
+description = "The selected design is visible in the memory viewer. This is a proposed layout, not proof of a working FPGA image."
+logical_id = "c3b9c7b9-ab24-4ea5-9292-40c612006b8f"
+content_hash = "sha256:6ffbf0406000eb02ca924f60951ebe35109a1acce1fb417b1c7bc301ab256456"
+size = 172331
+mtime_ms = 1796678233566
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/c3b9c7b9-ab24-4ea5-9292-40c612006b8f/c68b0d6c-3cbd-4d91-aafa-67b69ca1b7d1"
+storage_version_token = "1796678289052063"
+content_type = "image/png"
+
+[[outputs]]
+id = "wxUzCGTKDCKV7Mf_yTipX"
+uri = "file://docs/reviews/pocketlab-ide-qualification.md"
+type = "text"
+title = "PocketLab qualification and the first execution blocker"
+description = "Exact input hashes, private image replay, source-correlated first fault, unchanged original state and the next bounded implementation."
+logical_id = "42551de3-ac2c-4c0c-803b-242e696a7bd6"
+content_hash = "sha256:4d8581e789ec9b8d4452cb81688207b8478b6f605f7c8c414cb50f755926a084"
+size = 6977
+mtime_ms = 1796677831978
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/42551de3-ac2c-4c0c-803b-242e696a7bd6/3a25ec5f-4cfc-4868-a04c-d19738c1bb78"
+storage_version_token = "1796678289500678"
+content_type = "text/markdown"

@@ -64,6 +64,23 @@
         var b=el('div','nsbw-body');
         if(list.filename) b.appendChild(el('p','nsbw-meta','File: '+list.filename));
         if(list.reason) b.appendChild(el('p','nsbw-reason',list.reason));
+        if(list.tuples){
+            var heap=el('section','nsbw-heap'); heap.setAttribute('aria-label','CR5 heap binding');
+            heap.appendChild(el('h3',null,'CR5 Heap — '+(list.tuples.status||'unresolved')));
+            heap.appendChild(el('p','nsbw-reason',
+                list.tuples.requiredWords+' private words ('+(list.tuples.requiredWords*4)+
+                ' bytes); '+list.tuples.accessCount+' tuple accesses. '+
+                (list.tuples.reason||'Explicit Thread/local-instance preparation is required.')));
+            if(Array.isArray(list.tuples.requirements)){
+                var declarations=el('details');declarations.appendChild(el('summary',null,'Declared private schema'));
+                declarations.appendChild(el('p','nsbw-meta',
+                    'Compiler-private field names below are not allocated addresses. '+
+                    'Inspect the saved source for the application’s named values.'));
+                declarations.appendChild(el('pre','nsbw-meta',JSON.stringify(list.tuples.requirements,null,2)));
+                heap.appendChild(declarations);
+            }
+            b.appendChild(heap);
+        }
         if(Array.isArray(list.boundWords) && typeof root._openBoundLumpInspection==='function'){
             var inspect=el('button','nsbw-btn','Inspect exact bound / original LUMP');
             inspect.type='button';

@@ -154,6 +154,22 @@ def binding_report(document, directory, fingerprint, *, bind_now=True, progress=
                             reason=("All references bound for this selected design. Not activated."
                                     if report["status"] == "bound" else
                                     "Binding snapshot saved; unresolved references HardFault only if executed. Not activated."))
+                if report.get("tuples"):
+                    # Keep heap evidence visible even when every C-list and
+                    # named CALL row is bound. That is not tuple preparation.
+                    from server.symbolic_binding import validate as validate_symbolic
+                    contract = validate_symbolic(binding["portableBinding"],
+                                                 words=item["sourceWords"])["tuples"]
+                    requirements = contract["requirements"]
+                    words_needed = sum(field["size"] for requirement in requirements
+                                       for field in requirement["fields"])
+                    item["tuples"] = dict(report["tuples"], requiredWords=words_needed,
+                        accessCount=len(contract["accesses"]), requirements=requirements)
+                    item["reason"] = (
+                        f"CR5 heap reservations are {report['tuples']['status']}: "
+                        f"{words_needed} private words and {len(contract['accesses'])} tuple accesses. "
+                        "C-list/method binding is not heap preparation or execution qualification. "
+                        "No running session was changed.")
         except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
             item["reason"] = str(exc)
         if progress:

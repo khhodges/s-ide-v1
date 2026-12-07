@@ -1,5 +1,9 @@
 # Pocket — approved library publication
 
+**Later selection:** [PocketLab](pocketlab-ide-qualification.md) now references
+these exact revisions. “Unassigned” below describes the publication step, not
+their current membership in saved Namespace designs. No FPGA installation is implied.
+
 ## Result
 
 The owner-approved revisions are now in this development IDE's live library:

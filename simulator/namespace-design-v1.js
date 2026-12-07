@@ -546,6 +546,20 @@
         saveButton.textContent=state.saving?(state.bindingNow?'Binding…':'Saving…'):'Bind Namespace Design';
         saveButton.title='Save this design and show fresh C-list binding results. Does not activate or change a running image.';
         saveButton.disabled=state.saving;
+        let inspectButton=host.querySelector('#nsInspectBindingsBtn');
+        if(!inspectButton && typeof saveButton.after==='function'){
+            inspectButton=document.createElement('button');
+            inspectButton.id='nsInspectBindingsBtn';
+            inspectButton.type='button';
+            inspectButton.className='btn';
+            inspectButton.textContent='Inspect saved bindings';
+            inspectButton.title='Read saved C-list, method and CR5 heap binding evidence without binding or changing the design.';
+            saveButton.after(inspectButton);
+        }
+        if(inspectButton){
+            inspectButton.onclick=inspectSavedBindings;
+            inspectButton.disabled=state.saving || state.loading;
+        }
         if(state.dirty) saveButton.textContent+=' *';
         if(typeof root._namespaceHeaderIcon === 'function' && typeof saveButton.insertAdjacentHTML === 'function')
             saveButton.insertAdjacentHTML('beforeend',root._namespaceHeaderIcon('arrow'));
@@ -1364,7 +1378,26 @@
             render();
         }
     }
-    root.NamespaceDesignV1={state,render,refreshHeader,load,reloadSaved,save,edit,inspect,source,assigned,authoring,thread,threadSize,setThread,clear,setProfile,snapshot,renderRows,policy,boot,addFromOriginal,identity,capacity,advanceSavedRevision,newSelfTestRevision,bindingPreview,preview,selectCopy,duplicateNamespace,designQuery,prepareLoad,openObjectEditor,setMmio,showInformation,peerReference,setPeerReference,refreshLibrary,portability,heapCounterReview};
+    async function inspectSavedBindings(){
+        if(state.dirty || state.saving || state.loading){
+            state.error='Inspection uses the saved design. Save or discard your draft before inspecting; no draft was changed.';
+            render();return;
+        }
+        const key=selectionKey(),fingerprint=state.fingerprint;
+        try{
+            const response=await fetch(endpoint+'?binding_preview=1&profile='+state.profile+designQuery(),{cache:'no-store'});
+            const result=await response.json();
+            if(!response.ok || !result.ok)throw Error(result.error||'Saved bindings are unavailable');
+            if(key!==selectionKey() || fingerprint!==state.fingerprint || result.fingerprint!==fingerprint)
+                throw Error('Namespace selection changed. Reload the saved design and retry inspection');
+            if(!result.bindingReport)throw Error('No saved binding report is available. Bind this design explicitly first');
+            root.NamespaceBindingWindows.show(result.bindingReport);
+        }catch(error){
+            state.error='Binding inspection failed: '+error.message+'. No saved design or runtime was changed.';
+            render();
+        }
+    }
+    root.NamespaceDesignV1={state,render,refreshHeader,load,reloadSaved,save,edit,inspect,source,assigned,authoring,thread,threadSize,setThread,clear,setProfile,snapshot,renderRows,policy,boot,addFromOriginal,identity,capacity,advanceSavedRevision,newSelfTestRevision,bindingPreview,preview,selectCopy,duplicateNamespace,designQuery,prepareLoad,openObjectEditor,setMmio,showInformation,peerReference,setPeerReference,refreshLibrary,portability,heapCounterReview,inspectSavedBindings};
     if(typeof document!=='undefined') {
         root.NamespaceDesignV1.selectShared=selectShared;
         root.NamespaceDesignV1.selectionKey=selectionKey;

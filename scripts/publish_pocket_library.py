@@ -38,14 +38,16 @@ class Client:
         self.opener = urllib.request.build_opener(
             urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
-    def request(self, path, payload=None, confirmation=None):
+    def request(self, path, payload=None, confirmation=None, method=None):
+        # Like the existing CLI design publisher, this is a non-browser API
+        # client, not an invented browser Origin (proxy ports can differ).
         headers = {"Content-Type": "application/json",
-                   "X-Requested-With": "NamespaceDesign",
-                   "Origin": self.base, "Referer": self.base + "/simulator/"}
+                   "X-Requested-With": "NamespaceDesign"}
         if confirmation:
             headers["X-Change-Confirmation"] = confirmation
         request = urllib.request.Request(self.base + path, headers=headers,
-            data=json.dumps(payload).encode() if payload is not None else None)
+            data=json.dumps(payload).encode() if payload is not None else None,
+            method=method)
         try:
             with self.opener.open(request, timeout=120) as response:
                 body = json.load(response)
@@ -58,7 +60,7 @@ class Client:
             # This is the ordinary pre-commit review challenge, not retrying a
             # committed or uncertain write. Keep its session cookie in memory.
             if exc.code == 428 and not confirmation:
-                return self.request(path, payload, body["change_confirmation"]["id"])
+                return self.request(path, payload, body["change_confirmation"]["id"], method=method)
             raise RuntimeError(f"{path}: HTTP {exc.code}: {body.get('error', 'request rejected')}") from None
         if isinstance(body, dict) and body.get("ok") is False:
             raise RuntimeError(f"{path}: {body.get('error', 'request rejected')}")

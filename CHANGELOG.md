@@ -1,5 +1,20 @@
 # Church Machine IDE — Release History
 
+## Exposed PocketLab selections and the real-image heap qualification gap
+
+- Created the separate PocketLab Namespace through normal copy/save/bind routes,
+  selecting the exact approved v1 caller and calculator without recompilation.
+- Added read-only **Inspect saved bindings** to the Namespace Designer. Binding
+  windows now distinguish CR5 tuple readiness from C-list/method relocation and
+  expose required private words, access counts and source schemas.
+- Verified the Namespace table, assigned-source opening and heap inspection in a
+  real browser with mutation requests blocked during inspection.
+- Normal private simulation admission retained all exact saved inputs. Replay
+  reached the first unresolved caller tuple and HardFaulted; this is failed image
+  qualification, not FPGA readiness. No physical image was released or uploaded.
+- Existing Namespace documents, library bytes and installed boot image remain
+  unchanged. Details: `docs/reviews/pocketlab-ide-qualification.md`.
+
 ## Added the two approved unassigned Pocket library revisions
 
 - Added `calculator.Pocket` v1 and `example.PocketV1` v1 through the ordinary

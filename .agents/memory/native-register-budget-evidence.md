@@ -81,3 +81,15 @@ flags, selecting the wrong operation despite an otherwise correct algorithm.
 **How to apply:** Audit generated sequences, not only source-level conditions.
 Exercise mixed signs, carries, borrows and signed exponents with independent
 exact-reference vectors. This does not authorize changing machine flag rules.
+
+Qualify tuple localization through the normal destination-image workflow, not
+only native fixtures or successful C-list/method binding.
+
+**Why:** Native calculator fixtures explicitly localized CR5 fields, while the
+first normally prepared saved Namespace image still trapped on its entry tuple
+access. Correct services and resolved calls did not prove usable Thread storage.
+
+**How to apply:** Inspect the exact destination's reservations, initialization and
+emitted tuple accesses, then execute that unchanged image. Keep immutable inputs,
+local derivatives and actual execution evidence distinct. Never patch relocation
+traps inside the qualifier or describe a failing image as FPGA-ready.
