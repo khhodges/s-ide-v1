@@ -3468,3 +3468,17 @@ mtime_ms = 1796662698345
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/18bf445d-cb8a-47bc-b5e7-5e177ae2eed9/32570a4b-14f2-4dce-a16a-0483b0f8ecfc"
 storage_version_token = "1796662729412286"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "Q-Zj5WL888zNTKoqOQsx2"
+uri = "file://docs/reviews/pocket-caller-preservation-results.md"
+type = "text"
+title = "Pocket caller-preservation implementation results"
+description = "Passing bounded caller-liveness checks, 433-word budget, re-entry rejection, and the separate unresolved Text RETURN blocker."
+logical_id = "d33c53a1-14b0-4e7d-bf59-bb4e07dcb55f"
+content_hash = "sha256:69bac9667462e609cd2be6a11afd6fa048fc6cd24759e489fbf8a7c8c2b83cc7"
+size = 6081
+mtime_ms = 1796665976149
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/d33c53a1-14b0-4e7d-bf59-bb4e07dcb55f/d5c52493-f725-4653-aeeb-ed5369b81a37"
+storage_version_token = "1796666053332427"
+content_type = "text/markdown"

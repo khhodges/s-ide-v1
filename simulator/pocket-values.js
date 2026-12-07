@@ -141,6 +141,9 @@
         const tree = parse(source);
         if (!native) throw new Error('Native R1 compiler component unavailable; reload the IDE.');
         const declarations = tree.fields.map(f => `${f.symbol} { hi: U32 = 838860800; lo: U32 = 0; }`);
+        // A Thread-local misuse check, not a lock or an isolation boundary.
+        // Leave it set on Hard Fault: recovery must not reuse a live workspace.
+        declarations.push('pvstate { active: U32 = 0; }');
         const body = [], contracts = [];
         for (const [mi, method] of tree.methods.entries()) {
             const lines = [], guards = new Map(), continuations = new Map();
@@ -155,6 +158,10 @@
             };
             const load = (reg, symbol) => put(`DREAD DR${reg}, ${symbol}`);
             const store = (reg, symbol) => put(`DWRITE DR${reg}, ${symbol}`);
+            load(10, 'pvstate.active');
+            put('MCMP DR10, DR0', `BRANCHNE ${prefix}_activefault`,
+                'IADD DR10, DR0, #1');
+            store(10, 'pvstate.active');
             function constant(reg, value) {
                 // Ten high bits plus two eleven-bit chunks: every immediate
                 // is positive/in range, with no DR15 or inline executable data.
@@ -170,6 +177,11 @@
             }
             function validate(type) {
                 const id = ++serial, continuation = `${prefix}_continue${id}`;
+                const fragment = native.emitR1Validation({expectedType:type, prefix:`${prefix}_r1_${type}`});
+                // Decimal results need no extra staging only because this
+                // exact validator preserves BOTH input registers.
+                if (fragment.clobbers.some(reg => reg === 2 || reg === 3))
+                    throw new Error('Pocket R1 validator overlaps Decimal10 result registers; review result staging before compiling.');
                 guards.set(type, true);
                 if (!continuations.has(type)) continuations.set(type, []);
                 continuations.get(type).push({id, continuation});
@@ -231,10 +243,13 @@
                 for (let reg = 2; reg <= 8; reg++) load(reg, word(reg));
                 peak = Math.max(peak, 9);
             } else value(method.value);
-            // Restore the caller's CR1 from its protected frame. No generated
-            // instruction writes CR5 or introduces another capability grant.
+            // Release on success OR ordinary error without overwriting DR1 or
+            // any result. The capability keep mask is not a DR restore rule.
             put('IADD DR1, DR0, #0', `BRANCH ${prefix}_return`,
-                `${prefix}_error:`, `${prefix}_return:`, 'RETURNAL #4094',
+                `${prefix}_error:`, `${prefix}_return:`);
+            store(0, 'pvstate.active');
+            put('RETURNAL #4094',
+                `${prefix}_activefault:`, 'HARDFAULT R1_WORKSPACE_ACTIVE',
                 `${prefix}_textfault:`, 'HARDFAULT R1_TEXT');
             for (const type of guards.keys()) {
                 put(`${prefix}_check${type}:`,
@@ -252,6 +267,9 @@
         declarations.push(`pvwork { ${Array.from({length:workspace}, (_,i) => `w${i}: U32 = 0;`).join(' ')} }`);
         return {source:`abstraction ${tree.owner} {\ncapabilities { SELF E, Pocket E }\ntuples {\n${declarations.join('\n')}\n}\n${body.join('\n')}\n}`,
             contract:{version:1, fields:tree.fields, methods:contracts, workspaceWords:workspace,
+                preservation:'caller-owned CR5 logical values; no diagnostic register snapshots',
+                workspaceStateWords:1, reentrancy:'non-reentrant per localized workspace; native active-use fault',
+                textTransport:'blocked pending separate simulator RETURN correction',
                 initialization:'fresh-context-only', localization:'symbolic named-tuples; no destination offsets',
                 methodIndices:{Add:0, Subtract:1, Multiply:2, Divide:3, Negate:4, Display:5}}};
     }

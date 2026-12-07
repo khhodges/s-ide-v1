@@ -61,7 +61,7 @@ test('source diagnostics reject duplicates, undeclared names and incompatible ty
 test('compacted example fits while oversized drivers and missing identities still fail', () => {
     const example = fs.readFileSync('simulator/cloomc/pocket_v1_named_values.cloomc','utf8');
     const result = new Compiler().compile(example, []);
-    assert.equal(result.pocketContract.executableWords, 426);
+    assert.equal(result.pocketContract.executableWords, 433);
     assert(result.pocketContract.executableWords <= 512);
     assert.equal(result.pocketContract.headerWords, 1);
     assert(!result.errors.some(e => e.code === 'POCKET_REVIEW_CEILING'));
@@ -73,7 +73,8 @@ test('compacted example fits while oversized drivers and missing identities stil
     // A public compile of even a small program still requires real identity.
     assert(new Compiler().compile(source('return a'),[]).errors.some(e => /canonical dot-name/.test(e.message)));
 });
-function privateRun(body, {failure = 0, corrupt = false, text = null, inlineText = false} = {}) {
+function privateRun(body, {failure = 0, corrupt = false, text = null, inlineText = false,
+        removeShadow = false, addCases = false, reenter = false} = {}) {
     const result = frontend(text ? source(body).replace('-> Decimal10', '-> Text') : source(body));
     const method = result.methods[0], code = method.code.slice();
     const {sim, install, compile, activate} = fixture(true);
@@ -104,7 +105,28 @@ IADD DR3, DR0, #0`).concat(stub(failure));
         ]),
     ]).concat(['IADD DR1, DR0, #0']).join('\n') : '';
     const display = text ? asm(displaySource + '\nRETURNAL #4095') : stub(0);
-    const services = install(32, assembleLump([stub(0),stub(0),stub(0),stub(0),negate,display]).buf.slice(1));
+    const constant = (reg, value) => [
+        `IADD DR${reg}, DR0, #${value >>> 24}`,
+        ...[16,8,0].flatMap(shift => [`SHL DR${reg}, DR${reg}, #8`,
+            `IADD DR${reg}, DR${reg}, #${(value >>> shift) & 255}`]),
+    ];
+    // Fixed vectors only, NOT native arithmetic implementation. Match BOTH
+    // input pairs before returning an independently encoded expected answer.
+    const vectors = [[2,3,5],[7,11,18],[5,18,23]];
+    const add = addCases ? asm(vectors.flatMap(([a,b,sum], i) => {
+        const compare = [a,b].flatMap((n, index) =>
+            Pocket.literal(String(n)).flatMap((word, j) => [
+                ...constant(9, word), `MCMP DR${2 + index * 2 + j}, DR9`,
+                `BRANCHNE vector${i + 1}`,
+            ]));
+        return [`vector${i}:`, ...compare,
+            ...Pocket.literal(String(sum)).flatMap((word, j) => constant(j + 2, word)),
+            ...Array.from({length:7}, (_,j) => `IADD DR${j+4}, DR0, #${704+j}`),
+            'IADD DR1, DR0, #0', 'RETURNAL #4095'];
+    }).concat([`vector${vectors.length}:`, 'HARDFAULT BAD_FIXTURE_INPUT']).join('\n')) :
+        reenter ? asm('LOAD CR1, CR6, #1\nCALL CR1, #0\nRETURNAL #4095') : stub(0);
+    const services = install(32, assembleLump([add,stub(0),stub(0),stub(0),negate,display]).buf.slice(1),
+        reenter ? [0] : []);
     const offsets = new Map();
     let offset = 0;
     // Disposable explicit test layout, independently initialized once. This
@@ -146,24 +168,38 @@ IADD DR3, DR0, #0`).concat(stub(failure));
         code.push(...patch.slice(code.length));
     }
     const callee = install(31, [2,...code], [services.gt]);
+    // Explicit localization in disposable RAM only, never a saved artifact.
+    if (reenter) sim.memory[services.clistBase + 1] = callee.gt;
     const caller = compile(30, 'LOAD CR1, CR6, #1\nCALL CR1, #0\nHALT', [callee.gt]);
     activate(caller); sim.pc = 1; sim.fault = Sim.prototype.fault;
     for (let reg = 11; reg <= 15; reg++) sim.dr[reg] = 0x12340000 + reg;
     const sentinels = Array.from(sim.dr.slice(11)), heapGT = sim.cr[5].word0;
-    let steps = 0, returns = 0, returnValues = null; const calls = [];
+    let steps = 0, returns = 0, removed = 0, returnValues = null; const calls = [], driverEntries = [];
     while (!sim.halted && steps++ < 20000) {
+        if (sim.cr[14].word1 === callee.base) {
+            if (sim.pc === 1) driverEntries.push([]);
+            driverEntries.at(-1)?.push(sim.memory[callee.base + 1 + sim.pc] >>> 0);
+        }
         if ((sim.memory[sim.cr[14].word1 + 1 + sim.pc] >>> 27) === 2)
             calls.push(Array.from(sim.dr.slice(2,6)));
         const opcode = sim.memory[sim.cr[14].word1 + 1 + sim.pc] >>> 27;
         if (opcode === 3 && sim.cr[14].word1 === callee.base)
             returnValues = Array.from(sim.dr.slice(2,9));
+        if (opcode === 3 && removeShadow) {
+            const index = sim.callStack.findIndex(f =>
+                !f.sentinel && f.sz === 1 && f.frameAddress === sim.sto + 2);
+            assert(index >= 0, 'remove only the matching diagnostic shadow');
+            sim.callStack.splice(index, 1);
+            removed++;
+        }
         const step = sim.step();
         if (step?.instr?.opcode === 3) returns++;
     }
     assert(sim.halted, 'finite test watchdog');
     assert.deepEqual(Array.from(sim.dr.slice(11)), sentinels, 'no DR11..15 scratch, including on fault');
     assert.equal(sim.cr[5].word0, heapGT, 'caller CR5 authority unchanged');
-    return {sim, fields: Array.from(sim.memory.slice(base,base+4)), calls, returns, returnValues};
+    return {sim, fields: Array.from(sim.memory.slice(base,base+4)), calls, returns, returnValues,
+        removed, driverEntries, code, active:sim.memory[base + offsets.get('pvstate.active')]};
 }
 test('native literal writes, collective swap and read return', () => {
     const {sim, fields} = privateRun('Set(a,125.5) Set(b,3) Set({a:b,b:a}) return Get(b)');
@@ -183,11 +219,64 @@ test('nested call liveness survives scratch clobbering fixtures', () => {
     assert.equal(sim.dr[1], 0);
     assert.deepEqual(Array.from(sim.dr.slice(2,4)), Pocket.literal('125.5'));
 });
+test('caller heap preserves named values, earlier results and both nested operands without shadows', () => {
+    for (const removeShadow of [false,true]) {
+        for (const [body, expected, fields, count] of [
+            ['Set(a,37) return Add(2,3)', '5', ['37','0'], 1],
+            ['Set(a,Add(2,3)) Set(b,Add(7,11)) return a', '5', ['5','18'], 2],
+            ['Set(a,37) Set(b,Add(Add(2,3),Add(7,11))) return b', '23', ['37','23'], 3],
+        ]) {
+            const out = privateRun(body, {removeShadow, addCases:true});
+            assert.equal(out.sim.faultLog.length, 0);
+            assert.deepEqual(Array.from(out.sim.dr.slice(2,4)), Pocket.literal(expected));
+            assert.deepEqual(out.fields, fields.flatMap(Pocket.literal));
+            assert.equal(out.calls.length, count + 1, 'driver plus vector service calls');
+            assert.equal(out.removed, removeShadow ? count + 1 : 0);
+            assert.equal(out.active, 0, 'successful epilogue releases workspace');
+        }
+    }
+});
+test('actual service callback rejects active workspace re-entry before modifying named values', () => {
+    const out = privateRun('Set(a,37) return Add(2,3)', {reenter:true, removeShadow:true});
+    assert.equal(out.calls.length, 3, 'caller -> driver -> service -> same driver');
+    assert.equal(out.driverEntries.length, 2, 'callback actually entered the same driver');
+    assert.deepEqual(out.driverEntries[1], [...out.code.slice(0,3), 0xf7000000],
+        're-entry executes only the active test and rejection, not the method body');
+    assert.equal(out.sim.faultLog.at(-1)?.type, 'INVALID_OP');
+    assert.equal(out.returns, 0, 're-entry cannot reach an outward return');
+    assert.equal(out.active, 1, 'fault does not falsely release the original invocation');
+    assert.deepEqual(out.fields, [...Pocket.literal('37'),...Pocket.literal('0')]);
+});
+test('workspace overflow and incompatible validator clobbers reject lowering', () => {
+    const fields = Array.from({length:17}, (_,i) => `n${i}: Decimal10 = 0;`).join(' ');
+    const assignments = Array.from({length:17}, (_,i) => `n${i}:1`).join(',');
+    assert.throws(() => Pocket.lower(source(`Set({${assignments}}) return n0`)
+        .replace('a: Decimal10 = 0; b: Decimal10 = 0;', fields), Native), /temporaries exceed/);
+    assert.throws(() => Pocket.lower(source('return a'), {
+        emitR1Validation: options => ({...Native.emitR1Validation(options), clobbers:[2,3]}),
+    }), /overlaps Decimal10 result/);
+});
 test('ordinary and unexpected statuses abort collective assignment unchanged', () => {
     for (const failure of [3,4,5,29]) {
-        const {sim, fields} = privateRun('Set(a,9) Set({a:1,b:Negate(a)}) return Add(a,b)', {failure});
+        const {sim, fields, calls, active} = privateRun(
+            'Set(a,9) Set({a:1,b:Negate(a)}) return Add(a,b)', {failure,removeShadow:true});
         assert.equal(sim.dr[1], failure);
         assert.deepEqual(fields, [...Pocket.literal('9'),...Pocket.literal('0')]);
+        assert.equal(calls.length, 2, 'error prevents later Add evaluation');
+        assert.equal(active, 0, 'ordinary error releases workspace without replacing status');
+    }
+});
+test('first failed entry or operand prevents later calls and leaves prior Sets intact', () => {
+    for (const body of [
+        'Set(a,37) Set({a:Negate(a),b:Add(2,3)}) return b',
+        'Set(a,37) return Add(Negate(a),Add(2,3))',
+    ]) {
+        const out = privateRun(body, {failure:29,removeShadow:true,addCases:true});
+        assert.equal(out.sim.faultLog.length, 0);
+        assert.equal(out.sim.dr[1], 29);
+        assert.equal(out.calls.length, 2, 'driver and failing Negate only');
+        assert.equal(out.active, 0);
+        assert.deepEqual(out.fields, [...Pocket.literal('37'),...Pocket.literal('0')]);
     }
 });
 test('detected corruption executes native fault without successful return', () => {
@@ -207,6 +296,17 @@ test('isolated inline native Text framing accepts every length before RETURN', (
         assert.equal(returns, 1);
         assert.deepEqual(returnValues, [...text.words, text.length]);
     }
+});
+test('staged Text and unrelated named values coexist before the blocked outward RETURN', () => {
+    const text = textResult('ABCDEFGHIJKLMNOP');
+    const out = privateRun('Set(a,37) Set(b,Add(2,3)) return Display(a)',
+        {text,inlineText:true,addCases:true});
+    assert.equal(out.sim.faultLog.length, 0);
+    assert.deepEqual(out.returnValues, [...text.words,text.length]);
+    assert.deepEqual(out.fields, [...Pocket.literal('37'),...Pocket.literal('5')]);
+    assert.equal(out.active, 0);
+    // Deliberately NOT a Text transport pass: only the pre-RETURN output
+    // is checked, and inline Display is not a real service CALL.
 });
 test('isolated inline native Text framing faults on malformed outputs before RETURN', () => {
     const badCheck = textResult('ABCDE'); badCheck.words[1] ^= 1;

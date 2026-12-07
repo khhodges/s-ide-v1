@@ -2,8 +2,11 @@
 
 ## Status and purpose
 
-**Specification only. No compiler, engine, binding or artifact changes are
-authorized by this document.**
+**Caller-preservation implementation built for review.** The owner authorized
+the bounded compiler work after reviewing this specification. See the
+[implementation results](pocket-caller-preservation-results.md) for passing
+checks and remaining blockers. No engine, saved artifact, binding or hardware
+change was made.
 
 This makes explicit the preservation already required by the
 [Pocket v1 execution contract](pocket-v1-execution-contract.md). It does not
@@ -91,6 +94,10 @@ them; they are not protection against hostile code holding the same CR5.
 6. On success, stage overlapping result words before any validation or later
    operation that can clobber them. Validate the staged value before use,
    assignment or return. Reload other live values from their homes when needed.
+   Overlap means the result register belongs to that exact validator/helper's
+   clobber set. The current Decimal10 validator preserves DR2/DR3; lowering
+   rejects a replacement validator that no longer does. Text staging is
+   conservative: keep all seven raw words before any validation.
 7. On nonzero status, consume no result, stop the enclosing expression, abandon
    the pending Set staging and propagate that exact status. Do not reload an old
    DR1 over the error. Do not evaluate later arguments or Set entries.
@@ -127,6 +134,11 @@ method result is needed later, its home must likewise survive the later call.
 Moving either value to a supposedly “safe” higher DR is not sufficient.
 
 ## 5. Text results and outward returns
+
+**Ordering:** caller-liveness work can be tested now. Text staging and the
+epilogue can be built and checked before RETURN, but outward Text acceptance is
+blocked on the separately reviewed engine correction. Do not mark transport
+complete from these checks.
 
 After successful `Pocket.Display`:
 
@@ -165,6 +177,8 @@ collective commit. Do not claim atomicity or successful completion in that case.
   visible named fields.
 - Start with conservative preservation if necessary. Optimize only when exact
   liveness, validation and error-path evidence proves that reuse is safe.
+  Successful call outputs are live results, not slots available for restoring
+  old register images; retain this hazard in any future reuse optimization.
 - Use the exact selected service's reviewed calling convention. Do not infer a
   preserved register range from legacy names, a diagnostic snapshot or input
   arity. Missing required ABI information is a diagnostic, not a guessed grant
@@ -183,7 +197,7 @@ collective commit. Do not claim atomicity or successful completion in that case.
 No existing frontend is silently migrated by this specification. Any correction
 to the legacy PetName preservation strategy requires separately scoped work.
 
-## 8. Required future acceptance evidence
+## 8. Acceptance requirements
 
 | Case | Required observation |
 |---|---|
@@ -201,6 +215,7 @@ admission separately from a lower-level fixture; use stand-ins only when clearly
 labelled and do not call them saved-service qualification. Demonstrate result
 transport without host restoration and without relying on diagnostic shadows.
 
-These are future acceptance requirements, **not passing claims**. Simulator
+This table defines requirements, **not blanket passing claims**. The linked
+implementation results distinguish measured passes from blocked work. Simulator
 correction, native arithmetic, canonical dependency admission, saved IDE flow
 and physical portability remain separate uncompleted work.

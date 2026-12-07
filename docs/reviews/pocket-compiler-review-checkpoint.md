@@ -1,5 +1,10 @@
 # Pocket named-value compiler — review checkpoint
 
+**Later bounded implementation:** [caller-preservation results](pocket-caller-preservation-results.md)
+now measure 433 executable/dispatch words after adding the active-workspace
+check and release. The 426-word measurement below records the earlier
+compaction pass. Canonical dependency admission and Text RETURN remain blocked.
+
 2026-12-07. **Compaction completed within the unchanged 512-word ceiling.
 The compiler milestone remains incomplete: canonical dependency identity and
 a simulator Text RETURN mismatch still block a working candidate.**
