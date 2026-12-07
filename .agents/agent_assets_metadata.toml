@@ -3440,3 +3440,17 @@ mtime_ms = 1796660182749
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/61ca47ba-03d8-486b-9e38-fa923c78d0d8/ddfd942c-1e08-4c4f-bb52-0a912c81cf7c"
 storage_version_token = "1796660213571265"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "AAWUKdKCi3wSpTJ9mN1Sa"
+uri = "file://docs/reviews/pocket-return-qualification-results.md"
+type = "text"
+title = "RETURN qualification — confirmed dependencies"
+description = "Four characterization checks reproduced snapshot-dependent returns and live-value loss, including 722 instead of 23 in a nested expression. No engine, saved-LUMP or FPGA changes."
+logical_id = "1a24007d-472c-4d45-8aba-a0f7379dcb2d"
+content_hash = "sha256:b8e483ef71403f95fda67c5971eedb0176786c34a21cb11ee9e29474cdced98d"
+size = 6760
+mtime_ms = 1796660778481
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/1a24007d-472c-4d45-8aba-a0f7379dcb2d/b7ad63b1-305e-49cf-a5c0-e6c11e93ad9c"
+storage_version_token = "1796660887063966"
+content_type = "text/markdown"

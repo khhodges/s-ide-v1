@@ -1,5 +1,11 @@
 # Ordinary RETURN correction — scope review
 
+**Qualification update:** the subsequent
+[tests-only results](pocket-return-qualification-results.md) reproduced the
+snapshot dependence and caller-preservation risk, including a wrong nested
+expression result. The stated stop condition was reached; no engine correction
+followed. The scope review below remains the pre-test recommendation.
+
 ## Decision recommended
 
 **Do not apply a one-line global deletion yet.** Retain the reviewed Pocket

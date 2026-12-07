@@ -55,3 +55,17 @@ constraint.
 **How to apply:** Label evidence by execution engine. First resolve intended
 return semantics with a bounded comparison; do not silently select an authority,
 alter the ISA, or replace a reviewed value API merely to accommodate one engine.
+
+Qualify preservation changes with both live named values and intermediate
+expression results, and vary diagnostic-shadow presence without changing the
+protected machine state or executed instruction words.
+
+**Why:** A return qualification reproduced different results from identical
+architectural state, while diagnostic restoration concealed a nested-expression
+liveness problem. Simple arithmetic-result checks alone missed the dependency.
+
+**How to apply:** Match full pre-return RAM/register/control snapshots, isolate
+the diagnostic-only intervention, and assert post-return live values as well as
+the final answer. A deliberately clobbering stand-in establishes a caller
+assumption, not a defect in an untested saved service or its software ABI.
+Keep passing characterization tests explicitly distinct from qualification.
