@@ -830,6 +830,20 @@ class CLOOMCCompiler {
     }
 
     compileJS(source, capabilities, options) {
+        const pocketValues = typeof module !== 'undefined' && module.exports
+            ? require('./pocket-values') : globalThis.PocketValues;
+        let pocketSource;
+        if (pocketValues && pocketValues.active(source)) {
+            try {
+                const native = typeof module !== 'undefined' && module.exports
+                    ? require('./r1_native') : globalThis.R1Native;
+                pocketSource = pocketValues.lower(source, native);
+                source = pocketSource.source;
+            } catch (error) {
+                return {methods:[], errors:[{line:error.line || 1, message:error.message}],
+                    capabilities:[], manifest:[], language:'javascript', source_parse_failed:true};
+            }
+        }
         // Retain the separately reviewed native root-Amoeba startup dialect.
         // A source uses one tuple contract, never two competing schemas.
         const dialectSource = source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|^\s*;[^\n]*/gm, '');
@@ -945,7 +959,21 @@ class CLOOMCCompiler {
             ...(parsed.tupleContract ? {tupleContract: parsed.tupleContract,
                 warnings: parsed.tupleWarnings || []} : {}),
             ...(compactAbi && errors.length === 0 ? {compactAbi} : {}) };
-        return tuples ? tuples.attach(compiled, tupleSource) : compiled;
+        const attached = tuples ? tuples.attach(compiled, tupleSource) : compiled;
+        if (pocketSource && !attached.errors.length) {
+            attached.pocketContract = pocketSource.contract;
+            const executableWords = attached.methods.length +
+                attached.methods.reduce((sum, method) => sum + method.code.length, 0);
+            attached.pocketContract.executableWords = executableWords;
+            attached.pocketContract.headerWords = 1;
+            attached.pocketContract.driverCeilingWords = 512;
+            if (executableWords > 512) {
+                attached.errors.push({line:1, code:'POCKET_REVIEW_CEILING',
+                    message:`Pocket caller requires ${executableWords} executable words, above the approved 512-word driver ceiling. Stop for owner review; no saved LUMP or destination state was changed.`});
+                attached.methods = [];
+            }
+        }
+        return attached;
     }
 
     // Names describe portable requirements, never an implicit reservation at

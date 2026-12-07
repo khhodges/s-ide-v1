@@ -2,7 +2,7 @@
 
 // Native instruction emitter, not a runtime value decoder or host arithmetic
 // implementation. The generated fragment executes through ordinary CM fetch.
-// Not yet wired into the source compiler: Pocket integration is a later task.
+// Shared with the source compiler; arithmetic implementation remains separate.
 const R1_TYPES = Object.freeze({Decimal10: 1, Binary56: 2, Key: 3, String: 4, Escape: 5});
 
 function emit({expectedType, prefix = 'r1', encode = false} = {}) {
@@ -127,8 +127,10 @@ function emit({expectedType, prefix = 'r1', encode = false} = {}) {
     }
 }
 
-module.exports = Object.freeze({
+const R1Native = Object.freeze({
     R1_TYPES,
     emitR1Validation: options => emit({...options, encode: false}),
     emitR1Encoding: options => emit({...options, encode: true}),
 });
+if (typeof module !== 'undefined' && module.exports) module.exports = R1Native;
+else globalThis.R1Native = R1Native;

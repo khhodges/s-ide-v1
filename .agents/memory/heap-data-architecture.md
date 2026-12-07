@@ -159,5 +159,7 @@ lowering and calculator execution. Include the type bits in the protected data.
 Do not claim five
 check bits provide SECDED across a 64-bit value or detect all double-bit errors.
 Reject detected corruption without correction/retry; disclose finite
-coverage and distinguish it from authentication. A codec, native fault path and
-compiler lowering remain unproven. No ISA or FPGA change is authorized.
+coverage and distinguish it from authentication. Isolated codec or native
+simulator evidence must not be presented as public compiler acceptance,
+calculator execution or physical FPGA qualification. No ISA or FPGA change
+is authorized.

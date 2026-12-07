@@ -17,3 +17,15 @@ actual fetch/CALL/fault paths, and inspect the rejected-state snapshot before
 any return or host restoration. Keep the normal-return convention test too;
 the two observations establish different properties. Do not modify ISA behavior
 to make a convenience pseudo-instruction satisfy a software register budget.
+
+Keep lower-level frontend execution evidence separate from public compiler
+acceptance. A disposable fixture may deliberately resolve symbolic references
+to test emitted instructions without satisfying production identity/admission.
+
+**Why:** A named-value frontend could emit and execute instructions while the
+public compiler correctly rejected the dependency identity and review budget.
+Calling that a successful IDE compile would conceal the actual blockers.
+
+**How to apply:** Test the public compiler independently, retain its diagnostics,
+and label any lower-level fixture entry and localization explicitly. Never
+remove public checks merely to make a frontend execution demonstration pass.

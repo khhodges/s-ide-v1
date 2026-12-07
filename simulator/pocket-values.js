@@ -1,0 +1,261 @@
+'use strict';
+// Source lowering only: no runtime arithmetic or name registry.
+(function(root) {
+    const mask = source => source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
+        s => s.replace(/[^\n]/g, ' '));
+    const active = source => /\b[A-Za-z_]\w*\s*:\s*Decimal10\b/.test(mask(source));
+    function literal(text) {
+        const m = /^([+-]?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(text);
+        if (!m) throw new Error('Use an exact decimal literal.');
+        const all = m[2] + (m[3] || ''), first = all.search(/[1-9]/);
+        let payload = 0n;
+        if (first >= 0) {
+            let exponent = m[2].length - first - 1 + Number(m[4] || 0);
+            if (!Number.isSafeInteger(exponent)) throw new Error('Decimal10 literal exponent is out of range.');
+            const digits = all.slice(first);
+            let mantissa = BigInt(digits.slice(0, 10).padEnd(10, '0'));
+            const rest = digits.slice(10);
+            if (rest && (rest[0] > '5' || (rest[0] === '5' &&
+                    (/[1-9]/.test(rest.slice(1)) || mantissa % 2n === 1n)))) mantissa++;
+            if (mantissa === 10000000000n) { mantissa = 1000000000n; exponent++; }
+            if (exponent < -99 || exponent > 99) throw new Error('Decimal10 literal overflows or underflows after rounding.');
+            const bcd = digits => BigInt('0x' + digits);
+            payload = (BigInt(m[1] === '-') << 52n) |
+                (BigInt(exponent < 0) << 48n) |
+                (bcd(String(Math.abs(exponent)).padStart(2, '0')) << 40n) |
+                bcd(mantissa.toString());
+        }
+        let check = ((1n << 56n) | payload) << 5n;
+        for (let bit = 63n; bit >= 5n; bit--)
+            if (check & (1n << bit)) check ^= 0x25n << (bit - 5n);
+        return [Number((1n << 29n) | (check << 24n) | (payload >> 32n)),
+            Number(payload & 0xffffffffn)];
+    }
+    function parse(source) {
+        const clean = mask(source), tokens = [];
+        const re = /\s+|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*|[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|->|[{}(),:;=]|\S/g;
+        let match;
+        while ((match = re.exec(clean))) if (!/^\s/.test(match[0]))
+            tokens.push({text:match[0], line:clean.slice(0, match.index).split('\n').length});
+        let at = 0;
+        const peek = () => tokens[at]?.text;
+        const fail = message => { const e = new Error(message); e.line = tokens[at]?.line || tokens.at(-1)?.line || 1; throw e; };
+        const take = expected => {
+            if (expected && peek() !== expected) fail(`Expected ${expected}, found ${peek() || 'end of source'}.`);
+            if (!tokens[at]) fail('Unexpected end of Pocket source.');
+            return tokens[at++].text;
+        };
+        const name = () => {
+            if (!/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$/.test(peek() || '')) fail('Expected a declared pet name.');
+            return take();
+        };
+        take('abstraction'); const owner = name(); take('{');
+        take('capabilities'); take('{');
+        const caps = [];
+        while (peek() !== '}') {
+            caps.push([name(), take()]);
+            if (peek() !== '}') take(',');
+        }
+        take('}');
+        if (caps.length !== 2 || !caps.some(c => c[0] === 'SELF' && c[1] === 'E') ||
+                !caps.some(c => c[0] === 'Pocket' && c[1] === 'E'))
+            fail('Pocket values require exactly explicit SELF E and Pocket E dependencies.');
+        take('tuples'); take('{');
+        const fields = [];
+        while (peek() !== '}') {
+            const field = name();
+            if (fields.some(f => f.name === field)) fail(`Duplicate name ${field}.`);
+            take(':'); take('Decimal10'); take('=');
+            const value = take();
+            if (!/^[+-]?0+(?:\.0+)?$/.test(value)) fail('Fresh-context Decimal10 declarations must initialize to typed zero.');
+            take(';'); fields.push({name:field, symbol:`pv${fields.length}`});
+        }
+        take('}');
+        if (!fields.length || fields.length > 32) fail('Declare 1..32 Decimal10 values.');
+        const lookup = value => {
+            const field = fields.find(f => f.name === value);
+            if (!field) fail(`Unknown declared Decimal10 name ${value}.`);
+            return field;
+        };
+        const arities = {Add:2, Subtract:2, Multiply:2, Divide:2, Negate:1};
+        function expression(depth = 0) {
+            if (depth > 16) fail('Pocket expression nesting exceeds 16.');
+            if (/^[+-]?\d/.test(peek() || '')) {
+                const text = take();
+                try { return {kind:'literal', words:literal(text)}; }
+                catch (e) { fail(e.message); }
+            }
+            const id = name();
+            if (peek() !== '(') return {kind:'read', field:lookup(id)};
+            take('(');
+            if (id === 'Get' || id === 'Display') {
+                const field = lookup(name()); take(')');
+                return {kind:id === 'Get' ? 'read' : 'display', field};
+            }
+            if (!Object.hasOwn(arities, id)) fail(`Unsupported Pocket value function ${id}.`);
+            const args = [expression(depth + 1)];
+            if (arities[id] === 2) { take(','); args.push(expression(depth + 1)); }
+            take(')');
+            if (args.some(a => a.kind === 'display')) fail('Display returns Text, not a Decimal10 operand.');
+            return {kind:'call', name:id, args};
+        }
+        const methods = [];
+        while (peek() !== '}') {
+            take('method'); const method = name();
+            if (methods.some(m => m.name === method)) fail(`Duplicate method ${method}.`);
+            take('('); take(')'); take('->'); const result = take();
+            if (!['Text','Decimal10'].includes(result)) fail('Return Decimal10 or Text explicitly.');
+            take('{'); const statements = [];
+            while (peek() !== '}' && peek() !== 'return') {
+                const line = tokens[at]?.line;
+                take('Set'); take('(');
+                const entries = [];
+                if (peek() === '{') {
+                    take('{');
+                    do {
+                        const field = lookup(name()); take(':');
+                        entries.push({field, value:expression()});
+                        if (peek() !== ',') break;
+                        take(',');
+                    } while (peek() !== '}');
+                    take('}');
+                } else {
+                    const field = lookup(name()); take(',');
+                    entries.push({field, value:expression()});
+                }
+                if (new Set(entries.map(e => e.field.name)).size !== entries.length) fail('Duplicate Set destination.');
+                if (entries.some(e => e.value.kind === 'display')) fail('Set requires Decimal10, not Text.');
+                take(')'); if (peek() === ';') take(';');
+                statements.push({entries, line});
+            }
+            take('return'); const value = expression();
+            if ((value.kind === 'display') !== (result === 'Text')) fail(`Return expression must produce ${result}.`);
+            if (peek() === ';') take(';');
+            take('}'); methods.push({name:method, result, statements, value});
+        }
+        take('}');
+        if (at !== tokens.length || !methods.length) fail('Unexpected source outside Pocket methods.');
+        return {owner, fields, methods};
+    }
+    function lower(source, native) {
+        const tree = parse(source);
+        if (!native) throw new Error('Native R1 compiler component unavailable; reload the IDE.');
+        const declarations = tree.fields.map(f => `${f.symbol} { hi: U32 = 838860800; lo: U32 = 0; }`);
+        const body = [], contracts = [];
+        for (const [mi, method] of tree.methods.entries()) {
+            const lines = [], guards = new Map(), continuations = new Map();
+            let serial = 0, live = 1, peak = 1, maxStage = 0;
+            const prefix = `pv_m${mi}`;
+            const put = (...s) => lines.push(...s);
+            const word = n => `pvwork.w${n}`;
+            const alloc = n => {
+                const start = live; live += n; peak = Math.max(peak, live);
+                if (peak > 33) throw new Error('Pocket caller temporaries exceed the approved 32 words plus continuation slot.');
+                return start;
+            };
+            const load = (reg, symbol) => put(`DREAD DR${reg}, ${symbol}`);
+            const store = (reg, symbol) => put(`DWRITE DR${reg}, ${symbol}`);
+            function constant(reg, value) {
+                // Build an exact U32 without DR15 or inline executable data.
+                put(`IADD DR${reg}, DR0, #${value >>> 24}`);
+                for (const shift of [16, 8, 0])
+                    put(`BFINS DR${reg}, DR${reg}, #8, #24`,
+                        `BFINS DR${reg}, DR0, #0, #8`,
+                        `IADD DR${reg}, DR${reg}, #${(value >>> shift) & 255}`);
+            }
+            function validate(type) {
+                const id = ++serial, continuation = `${prefix}_continue${id}`;
+                guards.set(type, true);
+                if (!continuations.has(type)) continuations.set(type, []);
+                continuations.get(type).push({id, continuation});
+                put(`IADD DR10, DR0, #${id}`);
+                store(10, word(0)); put(`BRANCH ${prefix}_check${type}`, `${continuation}:`);
+            }
+            function read(field) {
+                load(2, `${field.symbol}.hi`); load(3, `${field.symbol}.lo`); validate(1);
+            }
+            function value(node) {
+                if (node.kind === 'literal') {
+                    constant(2, node.words[0]); constant(3, node.words[1]);
+                } else if (node.kind === 'read') read(node.field);
+                else if (node.kind === 'call') {
+                    value(node.args[0]);
+                    if (node.args.length === 2) {
+                        const saved = alloc(2);
+                        store(2, word(saved)); store(3, word(saved + 1));
+                        value(node.args[1]);
+                        put('IADD DR4, DR2, #0', 'IADD DR5, DR3, #0');
+                        load(2, word(saved)); load(3, word(saved + 1)); live = saved;
+                    }
+                    put(`CALL Pocket.${node.name}`, 'MCMP DR1, DR0', `BRANCHNE ${prefix}_error`);
+                    validate(1);
+                } else throw new Error('Text is allowed only as the method return.');
+            }
+            for (const statement of method.statements) {
+                const baseline = live;
+                maxStage = Math.max(maxStage, statement.entries.length * 2);
+                // Reserve the whole staging block before recursive expression scratch.
+                const staged = alloc(statement.entries.length * 2);
+                for (const [index, entry] of statement.entries.entries()) {
+                    value(entry.value);
+                    store(2, word(staged + index * 2)); store(3, word(staged + index * 2 + 1));
+                }
+                for (const [index, entry] of statement.entries.entries()) {
+                    load(2, word(staged + index * 2)); load(3, word(staged + index * 2 + 1));
+                    store(2, `${entry.field.symbol}.hi`); store(3, `${entry.field.symbol}.lo`);
+                }
+                live = baseline;
+            }
+            if (method.value.kind === 'display') {
+                read(method.value.field);
+                put('CALL Pocket.Display', 'MCMP DR1, DR0', `BRANCHNE ${prefix}_error`);
+                // Preserve all overlapping Text output before any validation.
+                for (let reg = 2; reg <= 8; reg++) store(reg, word(reg));
+                for (let chunk = 0; chunk < 3; chunk++) {
+                    load(2, word(2 + chunk * 2)); load(3, word(3 + chunk * 2)); validate(4);
+                    // Exact length determines every non-padding byte. Native
+                    // String validation separately enforces printable ASCII.
+                    load(8, word(8));
+                    for (const [index, [reg, bit]] of [[2,16],[2,8],[2,0],[3,24],[3,16],[3,8],[3,0]].entries()) {
+                        const p = chunk * 7 + index, unused = `${prefix}_padding${p}`, next = `${prefix}_byte${p}`;
+                        put(`ISUB DR0, DR8, #${p}`, `BRANCHLS ${unused}`,
+                            `BFEXT DR4, DR${reg}, #${bit}, #8`, 'MCMP DR4, DR0',
+                            `BRANCHEQ ${prefix}_textfault`, `BRANCH ${next}`, `${unused}:`,
+                            `BFEXT DR4, DR${reg}, #${bit}, #8`, 'MCMP DR4, DR0',
+                            `BRANCHNE ${prefix}_textfault`, `${next}:`);
+                    }
+                }
+                load(8, word(8));
+                put('ISUB DR0, DR8, #1', `BRANCHLO ${prefix}_textfault`,
+                    'ISUB DR0, DR8, #16', `BRANCHHI ${prefix}_textfault`);
+                for (let reg = 2; reg <= 8; reg++) load(reg, word(reg));
+                peak = Math.max(peak, 9);
+            } else value(method.value);
+            // Restore the caller's CR1 from its protected frame. No generated
+            // instruction writes CR5 or introduces another capability grant.
+            put('IADD DR1, DR0, #0', `BRANCH ${prefix}_return`,
+                `${prefix}_error:`, `${prefix}_return:`, 'RETURNAL #4094',
+                `${prefix}_textfault:`, 'HARDFAULT R1_TEXT');
+            for (const type of guards.keys()) {
+                put(`${prefix}_check${type}:`,
+                    native.emitR1Validation({expectedType:type, prefix:`${prefix}_r1_${type}`}).source);
+                load(10, word(0));
+                for (const {id, continuation} of continuations.get(type))
+                    put(`ISUB DR0, DR10, #${id}`, `BRANCHEQ ${continuation}`);
+                put('HARDFAULT R1_CONTINUATION');
+            }
+            body.push(`method ${method.name}() {\n${lines.join('\n')}\n}`);
+            contracts.push({name:method.name, result:method.result, temporaryWords:peak,
+                stageWords:maxStage, clobbers:'DR1–DR10 and NZCV', arithmeticImplemented:false});
+        }
+        const workspace = Math.max(...contracts.map(c => c.temporaryWords));
+        declarations.push(`pvwork { ${Array.from({length:workspace}, (_,i) => `w${i}: U32 = 0;`).join(' ')} }`);
+        return {source:`abstraction ${tree.owner} {\ncapabilities { SELF E, Pocket E }\ntuples {\n${declarations.join('\n')}\n}\n${body.join('\n')}\n}`,
+            contract:{version:1, fields:tree.fields, methods:contracts, workspaceWords:workspace,
+                initialization:'fresh-context-only', localization:'symbolic named-tuples; no destination offsets',
+                methodIndices:{Add:0, Subtract:1, Multiply:2, Divide:3, Negate:4, Display:5}}};
+    }
+    const api = Object.freeze({active, literal, parse, lower});
+    if (typeof module !== 'undefined' && module.exports) module.exports = api;
+    else root.PocketValues = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
