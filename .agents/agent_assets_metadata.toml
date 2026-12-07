@@ -3328,3 +3328,17 @@ mtime_ms = 1796562313440
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/4bee3b92-87b4-4697-9254-9eab95cc2c23/9120c356-6f5e-4acd-bbef-151e89961d3e"
 storage_version_token = "1796562329897813"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "gN7wV2Z92YqcdWGIcX33_"
+uri = "file://docs/reviews/pocket-v1-design.md"
+type = "text"
+title = "Pocket v1 — design for review"
+description = "Completed private-state design, decimal algorithms, entry/display limits, status codes and acceptance matrix. Design only; not an executable Pocket LUMP."
+logical_id = "ab09d088-1703-4e4c-ae72-4210fea6ca6d"
+content_hash = "sha256:3765430ad887e30b939cb1409140430d89ce642f0d6745ff606bb15c67b7cd49"
+size = 18511
+mtime_ms = 1796647452446
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/ab09d088-1703-4e4c-ae72-4210fea6ca6d/8ea74d6f-2de9-4509-8977-497827c19c68"
+storage_version_token = "1796647577097960"
+content_type = "text/markdown"

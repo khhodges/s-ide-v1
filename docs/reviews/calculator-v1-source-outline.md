@@ -1,5 +1,9 @@
 # Pocket v1: private-state CLOOMC outline
 
+**Consolidated design:** [Pocket v1 design for review](pocket-v1-design.md)
+now resolves entry capacity, formatting, state transitions, arithmetic algorithms,
+statuses and compiler prerequisites. This page is the short source-outline guide.
+
 **Decision:** Pocket owns its private registers; user pet names remain possible
 in a compiler source interface that resolves names at the caller and passes
 values. These are complementary layers. The former runtime by-reference
@@ -17,8 +21,8 @@ explicitly prepared CR5 heap reservation. These are internal pet-named variables
 not public registers the caller can address through Set/Get.
 
 The compiler must enforce source visibility and localize private heap accesses.
-The source facade and numeric value calling convention still need a defined
-lowering; this outline does not claim those features already work or permit the
+The source facade and numeric value calling convention have a proposed design
+in the consolidated contract; this outline does not claim those features work or permit the
 facade to bypass private state access.
 No PetName parameter, runtime name lookup, caller-offset validation status or
 forwarded frame-identity mechanism is required by this interface.
@@ -50,8 +54,9 @@ selects a fixed ten-significant-digit decimal representation in two words:
 three type bits, five check bits and 56 payload bits. See
 [R1 typed values](r1-typed-values.md) for packing, CRC-5, types, Escape and limits.
 Other two-word types may mean strings or other data; width alone is not a type.
-The numeric storage is 32 bytes for X/Y/Z/T; the full reservation and offsets
-cannot be certified before entry/scratch layouts and lowering are finalized.
+The numeric storage is 32 bytes for X/Y/Z/T; the consolidated design specifies
+entry/scratch capacities. Concrete offsets and the full emitted reservation
+still require compiler layout and spill verification.
 There are no independently resident application DATA objects or per-field RW GTs.
 
 ## Public interface and transitions
@@ -108,12 +113,13 @@ type bits, five check bits and 56 payload bits. The isolated reference codec
 validates packing and CRC-5 but does not execute inside the Church Machine.
 The check detects every single-bit error but misses 35 of 2,016 double-bit
 patterns. Escape preserves unknown meanings without interpreting them.
-Before lowering, implement native validation/fault branches and arithmetic,
-entry/display capacity and return conventions. DR1 is zero on success.
+The consolidated design specifies entry/display capacity and return conventions;
+native validation/fault branches and arithmetic remain implementation prerequisites.
+DR1 is zero on success.
 Detected check/type/encoding failures must enter native Hard Fault with
 no correction, retry or ordinary status fallback. Round-to-nearest ties-to-even
 and nonzero DR1 with unchanged state on division-by-zero/overflow/underflow
-are the arithmetic direction; exact status codes remain unspecified.
+are specified with exact Pocket-local statuses in the consolidated design.
 Do not silently adopt JavaScript Number semantics or promise HP35 conformance.
 
 Expected input/numeric service errors are detected in scratch before changing

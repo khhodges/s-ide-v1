@@ -1,7 +1,8 @@
 # Pocket: native validation and value boundary
 
-**Working design for review, not compiler/runtime implementation.**
-This begins the next Pocket design stage using the agreed
+**Design for review, not compiler/runtime implementation.**
+Read with the completed [Pocket design](pocket-v1-design.md), which resolves
+entry, arithmetic, formatting and lifecycle. This boundary uses the agreed
 [R1 typed-value format](r1-typed-values.md). It does not change saved LUMPs,
 Namespace designs, bindings, initialization, simulator execution or hardware.
 
@@ -29,9 +30,10 @@ not call the JavaScript reference codec or simulator fault function as a
 shortcut. It is a test fixture, not a new public service or helper dependency.
 No such native fixture has been implemented by this document.
 
-## Candidate value-passing convention
+## Selected design value-passing convention
 
-This convention is proposed for compiler lowering; it is not an existing ABI.
+This convention is selected for the design under review; it is not an existing
+compiler ABI or an owner-approved implementation.
 
 | Purpose | Registers |
 |---|---|
@@ -53,6 +55,12 @@ M-window role. Do not casually overwrite them. No additional general-purpose
 capability is required. Never assume that using DR14/DR15 is harmless without
 checking the Thread/compiler conventions.
 
+For this design DR1–DR10 are caller-clobbered; result fields are meaningful only
+on success and only for the declared method. Pocket lowering must not modify
+DR11–DR15; register pressure spills into its reserved CR5 scratch instead.
+DR0 remains architectural zero. This is a software convention to implement and
+test, not a claim that CALL hardware preserves those registers.
+
 The caller resolves user pet names and passes values, not names, offsets or
 heap references. A successful typed result is validated before storing it under
 the caller's destination pet name. Input/result overlap in DR2/DR3 is deliberate:
@@ -71,7 +79,7 @@ One R1 String holds seven characters. A full Decimal10 display can require
 16, for example `-9.999999999E+99`. Returning one String would truncate valid
 results and is therefore not acceptable.
 
-Proposed bounded Text result:
+Selected bounded Text result:
 
 - Three individually checked R1 String chunks in DR2/DR3, DR4/DR5, DR6/DR7.
 - DR8 contains the total character count, at most 21.
@@ -82,12 +90,13 @@ Proposed bounded Text result:
   callback or implicit output-device authority.
 
 This is a Text value convention composed of existing String values, not a new
-three-bit type assignment. Exact Entry capacity, formatting rules and compiler
-support must be finalized before this convention is frozen.
+three-bit type assignment. Pocket's consolidated contract limits Entry to 20
+characters and formatted X to 16; 21 is the transport ceiling. Compiler support
+and native execution still require separate implementation and qualification.
 
 ## Failures and state changes
 
-Proposed normal statuses are local to Pocket, not new global machine fault codes:
+Selected design normal statuses are local to Pocket, not new global machine fault codes:
 
 | DR1 | Meaning |
 |---|---|
@@ -144,7 +153,8 @@ this convention and from the offline reference codec.
 
 ## Current boundary
 
-This document starts concrete native-boundary design; it does not close the
-whole Pocket design task. Digit arithmetic, bounded entry layout, exact display
-formatting, lifecycle acceptance and compiler implementation gaps still need
-their remaining design work. No runtime implementation is claimed.
+The consolidated design completes the design stage for review. Its explicit
+compiler/runtime prerequisites are not implemented by these documents. The
+public fourteen-method key interface has no Decimal10 argument or numeric-X
+accessor: the pair convention must not silently add Set/Get or name access.
+No runtime implementation is claimed.

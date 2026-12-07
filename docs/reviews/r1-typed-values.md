@@ -59,8 +59,9 @@ unnormalized nonzero mantissas, NaN and infinity are invalid.
 Canonical decimal zero is words **0x32000000, 0x00000000**, not two zero words.
 
 Round-to-nearest, ties-to-even is the selected arithmetic direction. Ordinary
-division-by-zero, overflow and underflow should return nonzero DR1 before state
-change; exact status codes and algorithms remain to be designed. No arithmetic,
+division-by-zero, overflow and underflow return nonzero DR1 before state
+change. [Pocket's consolidated design](pocket-v1-design.md) specifies its local
+statuses and algorithms; this format alone does not impose a global service ABI. No arithmetic,
 parsing of decimal text, rounding or calculator operation is implemented here.
 
 ## Exact five-bit check

@@ -4,6 +4,10 @@ const fs=require('node:fs');
 
 test('Pocket private-state outline opens from source catalog without compilation or publication',async({page,request})=>{
     const source=fs.readFileSync('simulator/cloomc/Pocket.cloomc','utf8');
+    const design=await request.get('/docs/reviews/pocket-v1-design.md');
+    expect(design.status()).toBe(200);
+    expect(await design.text()).toBe(fs.readFileSync(
+        'docs/reviews/pocket-v1-design.md','utf8'));
     const catalog=await request.get('/api/source-files');
     expect(catalog.status()).toBe(200);
     const files=(await catalog.json()).files;

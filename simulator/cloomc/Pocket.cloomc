@@ -25,12 +25,15 @@
 // Unknown Escape payloads may be preserved, not interpreted as another type.
 // See docs/reviews/r1-typed-values.md. The offline reference codec does not
 // implement native checked loads, compiler lowering or calculator execution.
-// Entry capacity, numeric status codes and result ABI still need definition.
+// Entry, statuses, ABI and algorithms: docs/reviews/pocket-v1-design.md.
+// Entry accepts 18 digit characters plus point/sign; Display returns three
+// checked String chunks by value, never a heap pointer. Bodies remain unimplemented.
 // Arithmetic bodies must supply local digit algorithms; Decimal10 "+", "-", "*"
 // and "/" are NOT assumed to provide the very arithmetic being defined here.
 //
 // Intended status: DR1 = 0 on success; defined nonzero numeric/input status
-// before changing state on a service failure. Exact codes remain unspecified.
+// before changing state on a service failure: 1 invalid digit, 2 entry full,
+// 3 divide by zero, 4 numeric overflow, 5 underflow, 6 counter overflow.
 // Check/type/encoding faults are not ordinary service statuses. Capability faults
 // remain faults. Multiword heap commits can tear on
 // interruption or a fault: no atomicity, rollback or recovery is promised.

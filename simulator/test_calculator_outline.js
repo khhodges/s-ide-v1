@@ -36,4 +36,12 @@ for (const text of ['56 payload bits','not a CM Hard Fault',
     'not an atomic 64-bit update','extension-specific validation',
     'three type bits','0xF7000000'])
     assert(numericContract.includes(text),text);
+const design = fs.readFileSync(
+    __dirname + '/../docs/reviews/pocket-v1-design.md', 'utf8');
+for (const text of ['18 digit characters','691 U32 words',
+    'ties-to-even','at most 209 result','11 quotient digits total',
+    '35 double patterns missed','Stop for review here',
+    'does **not** currently declare a','no atomicity, rollback',
+    'Eighteen / nineteenth digit','Read-only inspection'])
+    assert(design.includes(text), text);
 console.log('PASS Pocket outline structure only; no compiler, arithmetic or execution support claimed.');
