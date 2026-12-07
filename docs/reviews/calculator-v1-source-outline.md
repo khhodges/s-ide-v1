@@ -1,4 +1,13 @@
-# Pocket v1: private-state CLOOMC outline
+# Pocket: source-outline status and current API
+
+**Current direction:** [v1 named-value API and possible v2 functions](pocket-api-v1-v2.md).
+Use that document for the public interface: Set individually or collectively,
+Get, five arithmetic functions and Display.
+
+**Historical outline below:** the catalog's Pocket.cloomc still contains the
+earlier unimplemented keyboard/private-stack design. It has not been rewritten
+or compiled to implement the current API. Its Set/Get exclusion is superseded;
+source availability is not a claim of working support.
 
 **Consolidated design:** [Pocket v1 design for review](pocket-v1-design.md)
 now resolves entry capacity, formatting, state transitions, arithmetic algorithms,

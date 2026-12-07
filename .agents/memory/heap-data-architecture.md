@@ -109,6 +109,19 @@ Do not treat the fourteen-key-method outline as authority to drop the owner's
 named value input. Its precise lowering must be reconciled in the design rather
 than replaced with a keyboard-only interface.
 
+The owner's subsequent direction is a simplified functional named-value API:
+Set individually or collectively, Get, Add/Subtract/Multiply/Divide/Negate,
+and Display. V2 functions are possibilities, not approved implementation scope.
+The earlier keyboard-driven public interface is superseded; hidden registers
+must not determine what the user can express.
+
+**Why:** The owner requested the API first after the design incorrectly removed
+Set(name, value), then requested documentation showing v1 and v2.
+
+**How to apply:** Keep arithmetic value-in/value-out and names caller-resolved.
+Reconcile lowering before implementation; do not automatically inherit the old
+key-method state machine or claim source/compiler support already exists.
+
 The owner requested a fixed ten-significant-digit decimal representation with
 type and error protection sharing the eight spare bits of two words, and Hard
 Fault on detected corruption. Two words may have other meanings, such as strings.

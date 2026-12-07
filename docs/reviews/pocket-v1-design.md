@@ -1,4 +1,11 @@
-# Pocket v1 — completed design for review
+# Pocket — historical keyboard/private-stack design
+
+> **Superseded public API.** The current direction is
+> [Pocket v1 API and possible v2 extensions](pocket-api-v1-v2.md): named Set/Get,
+> value-returning arithmetic and Display. The keyboard/stack methods and the
+> prohibition on Set/Get below are historical, not current requirements.
+> Reusable Decimal10 algorithm analysis does not make the old state layout,
+> statuses or key transitions the new implementation contract.
 
 **Design only; not executable, compiled, saved, bound or initialized.**
 This is the consolidated Pocket contract. The

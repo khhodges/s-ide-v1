@@ -3342,3 +3342,17 @@ mtime_ms = 1796647452446
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/ab09d088-1703-4e4c-ae72-4210fea6ca6d/8ea74d6f-2de9-4509-8977-497827c19c68"
 storage_version_token = "1796647577097960"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "bF4lukbCI3HYjIqg3NNlf"
+uri = "file://docs/reviews/pocket-api-v1-v2.md"
+type = "text"
+title = "Pocket API — v1 and possible v2 functions"
+description = "Current named-value interface, examples, future function candidates, and clear implementation boundaries."
+logical_id = "0b595095-e902-4506-8a2e-151748172438"
+content_hash = "sha256:0e561d5504c7c1111cc629be81bb22429bf95e0fc945b23a15333dfff8700de1"
+size = 5987
+mtime_ms = 1796649291018
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/0b595095-e902-4506-8a2e-151748172438/3ff101a9-1526-4c5d-b8e4-e409d41a1369"
+storage_version_token = "1796649325143699"
+content_type = "text/markdown"

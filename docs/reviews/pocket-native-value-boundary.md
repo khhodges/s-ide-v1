@@ -1,5 +1,12 @@
 # Pocket: native validation and value boundary
 
+> **Historical calling-convention proposal.** Follow the current
+> [v1 named-value API and possible v2 functions](pocket-api-v1-v2.md).
+> The fourteen-key interface and its Set/Get exclusion below are superseded.
+> R1 validation principles remain relevant, but the current function signatures,
+> caller-owned named values and collective Set need reconciled lowering before
+> this register convention can be treated as an implementation contract.
+
 **Design for review, not compiler/runtime implementation.**
 Read with the completed [Pocket design](pocket-v1-design.md), which resolves
 entry, arithmetic, formatting and lifecycle. This boundary uses the agreed
