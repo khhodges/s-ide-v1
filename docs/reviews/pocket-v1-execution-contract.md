@@ -1,12 +1,17 @@
 # Pocket v1 — native execution contract
 
 **Owner-approved design baseline, 2026-12-07, including all six review
-clarifications. Design only; implementation and execution remain unproven.**
+clarifications. Calculator implementation and physical execution remain
+unproven; limited native component evidence is linked below.**
 This specifies how to implement the reviewed [v1 source API](pocket-api-v1-v2.md)
 without changing the ISA. It supersedes the keyboard calling conventions,
 private stack lifecycle and status table in the historical Pocket documents.
 It does not implement a compiler, calculator, saved LUMP or FPGA trial.
 Use this version as the basis for the separately scoped implementation tasks.
+
+**Component evidence:** [native R1 validation and canonical encoding](r1-native-validation-evidence.md)
+now execute successfully in the isolated simulator harness. This does not
+implement the source interface, arithmetic or physical FPGA trial.
 
 ## 1. Public interface and compiler routing
 

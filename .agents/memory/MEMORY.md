@@ -181,3 +181,4 @@
 - [Physical free-running Lazy qualification](free-running-lazy-qualification.md) — fixed-target CALL resumption and worker progress passed physically; fault paths and general loader policy remain separate.
 - [VTS design scope](vts-design-scope.md) — virtualize time and space is frontier work; backward compatibility with prior designs is not a fundamental requirement.
 - [Heap-first application data](heap-data-architecture.md) — ordinary data belongs in CR5 Heap, not standalone resident RW data GTs; diagnostic shortcuts must not define the architecture.
+- [Native register budgets](native-register-budget-evidence.md) — inspect pseudo expansions and test forbidden-register sentinels at rejection, not only after RETURN.

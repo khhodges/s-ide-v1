@@ -566,12 +566,18 @@ register_suite "check-book-chapters" \
 register_suite "check-ide-intro-base-path" \
     'node scripts/test_ide_intro_base_path.js'
 
+register_suite "r1-native-value-tests" \
+    'node scripts/test_r1_value_codec.js && node simulator/test_r1_native.js'
+
 # ---------------------------------------------------------------------------
 # Group registry — map a short group name to a list of suite names
 # ---------------------------------------------------------------------------
 # Keys are group names; values are space-separated suite name lists.
 
 declare -A ALL_GROUPS
+
+# Native R1 checks are an explicit, moderately expensive script-only suite.
+# Do not add them to the lightweight startup or physical FPGA release gates.
 
 # Explicit release only: expensive four-state RTL compilation is not a quick check.
 ALL_GROUPS["release"]="wukong-release-bundle genesis-production-tests genesis-lazy-load-tests direct-reception-custody-tests artix7-sd-tests"

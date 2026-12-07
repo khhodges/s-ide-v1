@@ -1,9 +1,17 @@
 # R1 typed two-word values
 
-**Agreed design; isolated reference codec implemented, not runtime support.**
+**Agreed design; offline codec and native instruction components implemented.
+No source-compiler, calculator or physical FPGA integration is claimed.**
 This supersedes the earlier eight-ECC-bit Decimal10ECC proposal. The owner
 selected three type bits, five error-detection bits and 56 payload bits, including
 binary, A–Z typewriter keys and Escape for meanings not yet defined.
+
+**Component implementation update, 2026-12-07:** native instruction emitters
+for validation and canonical encoding now pass isolated simulator execution
+tests, including real CALL/RETURN and native rejection branches. See
+[native R1 evidence and limits](r1-native-validation-evidence.md).
+They are not integrated into the source compiler, calculator or FPGA workflow.
+The offline codec remains separate and is not a runtime implementation.
 
 ## Layout and types
 
@@ -114,12 +122,15 @@ Inspection found an existing assembler `HARDFAULT reason` pseudo-instruction:
 it emits fixed word 0xF7000000, an intentionally non-executable inline data word,
 not a new opcode or misuse of a capability. The simulator's inline-data decode
 enters `fault('INVALID_OP', ...)`. Existing native-fault diagnostic tests exercise
-this mechanism. This identifies a candidate lowering route, not an implemented
-Decimal10 validation branch or physical FPGA qualification. Exact-artifact fault
+this mechanism. That identified the unchanged-ISA lowering route; the new
+native component evidence now tests actual validation branches, but does not
+establish physical FPGA qualification. Exact-artifact fault
 reason attribution remains distinct from the machine's INVALID_OP fault.
 
-Native typed-value validation, compiler lowering, register/value ABI and
-calculator bodies remain unimplemented. No ISA/RTL change is authorized.
+Native validation/encoding fragments are now implemented and tested as described
+in the component evidence above. Source-compiler integration and calculator
+bodies remain unimplemented; physical FPGA qualification remains unproven.
+No ISA/RTL change is authorized.
 
 ## Ownership, lifetime and limits
 
@@ -141,8 +152,12 @@ Reference checks:
     node scripts/test_r1_value_codec.js
     node simulator/test_calculator_outline.js
 
-These are offline evidence only. Native validation/fault and arithmetic
-execution require separate implementation and tests before any execution claim.
+These are offline/structural evidence only. The separate native component test is:
+
+    node simulator/test_r1_native.js
+
+That executes native instructions in private simulator RAM, not on physical
+hardware. Arithmetic still requires separate implementation and qualification.
 
 Verification for this reference implementation also ran
 `node simulator/test_hardfault_candidate.js`: the existing trap passed all

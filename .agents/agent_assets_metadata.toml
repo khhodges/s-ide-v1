@@ -3370,3 +3370,17 @@ mtime_ms = 1796655938217
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/0360958e-073c-4456-a4bd-b26b88735773/bdd62f32-e9a3-4ab0-978f-1c0e8f052e83"
 storage_version_token = "1796655963666835"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "f6MVn3D7ui35JTHVISBFN"
+uri = "file://docs/reviews/r1-native-validation-evidence.md"
+type = "text"
+title = "R1 native checks — implementation and test evidence"
+description = "650 native simulator trials, canonical encoding, executed rejection paths, measured code sizes and explicit CRC/FPGA limits."
+logical_id = "7ab47691-bae3-4a7f-93fe-18554931ec31"
+content_hash = "sha256:38873ffd79c3ac9d04e6af4f7f2456e918202c9d4eb5bacc1a5f20f141ecbcae"
+size = 8130
+mtime_ms = 1796656761585
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/7ab47691-bae3-4a7f-93fe-18554931ec31/9ef00002-d1ce-47c3-82fd-246961bf2631"
+storage_version_token = "1796656906645182"
+content_type = "text/markdown"
