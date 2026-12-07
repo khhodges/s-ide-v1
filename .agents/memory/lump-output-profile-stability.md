@@ -94,3 +94,17 @@ Use whole-file compression for newly packaged LUMPs; keep legacy raw and
 source-compressed files readable. Do not rewrite immutable history or change
 the machine's word-addressable runtime format. Canonical execution storage and
 hardware transport stay decoded. Keep file sizes distinct from runtime allocation.
+
+## Source-frame fit exception
+
+The owner approved using the existing inner source-compression format when an
+otherwise unrepresentable Full/Compact companion needs it. Preserve already
+fitting output and API-only execution bytes; do not rewrite historical artifacts.
+
+**Why:** Outer file compression reduces transfer/storage size but cannot make
+an oversized source frame fit its word-addressable LUMP allocation. The bounded
+fallback retains exact editing source without raising machine memory limits.
+
+**How to apply:** Treat this as a source-retention exception to the usual outer
+compression preference, not permission to recompress every selected artifact.
+Retain exact source recovery and frozen-input compact rebuild verification.

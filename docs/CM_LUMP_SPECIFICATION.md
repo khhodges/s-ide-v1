@@ -32,6 +32,15 @@ An expanded inspection view is not a substitute binary or a second identity.
 Existing immutable artifacts are not rewritten. This encoding changes neither
 the ISA/RTL nor GTs, residency, grants, allocation limits or runtime behavior.
 
+The synchronous builder retains existing uncompressed source output whenever
+it fits. If a source companion otherwise exceeds the supported allocation, it
+may use the already-supported raw-deflate source flags 0x05 (Compact) or 0x07
+(Full). The source length field then counts compressed bytes, as in the browser
+writer. Full source must recover exactly; Compact must recover the normal
+comment-stripped derivation and pass the existing frozen-input rebuild check.
+API-only bytes, executable words, C-list rows and allocation ceilings do not
+change. Outer whole-file storage compression is a separate layer.
+
 ## Overview
 
 **Phase 1 normative reconciliation — 2026-10-14:** The

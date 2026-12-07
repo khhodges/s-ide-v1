@@ -371,7 +371,7 @@ function buildSymbolicBinding(result) {
     };
 }
 
-/** UTF-8 string → array of big-endian packed words (zero-padded). */
+/** UTF-8 string or bytes → big-endian packed words (zero-padded). */
 function packBEWords(str) {
     const bytes = Buffer.from(str, 'utf-8');
     const out = [];
@@ -418,8 +418,22 @@ function embedSelfDefinition(words, api, source, tier, sourceLanguage) {
     if (tier >= 1) {
         srcPacked = packBEWords(tier === 1 ? stripComments(source, sourceLanguage || (api && api.language)) : source);
     }
-    const need = 1 + apiPacked.words.length +
+    let flags = TIER_FLAGS[tier];
+    let need = 1 + apiPacked.words.length +
                  (tier >= 1 ? 1 + srcPacked.words.length : 0);
+    // Preserve existing uncompressed output whenever it fits. The browser
+    // already writes flags 0x05/0x07: use that same raw-deflate source format
+    // only when a source companion would exceed the supported allocation.
+    if (tier >= 1 && need > (1 << N_MAX) - 1 - cw - cc) {
+        const sourceBytes = Buffer.from(tier === 1
+            ? stripComments(source, sourceLanguage || (api && api.language)) : source, 'utf-8');
+        const compressed = require('node:zlib').deflateRawSync(sourceBytes);
+        if (compressed.length < srcPacked.byteLength) {
+            srcPacked = packBEWords(compressed);
+            flags |= 0x04;
+            need = 2 + apiPacked.words.length + srcPacked.words.length;
+        }
+    }
 
     // The source-free canonical form is the tight build derivative. Full and
     // Compact retain their original allocation floors.
@@ -441,7 +455,7 @@ function embedSelfDefinition(words, api, source, tier, sourceLanguage) {
     }
 
     let pos = 1 + cw;
-    out[pos++] = ((CONTENT_MAGIC << 24) | (TIER_FLAGS[tier] << 16) |
+    out[pos++] = ((CONTENT_MAGIC << 24) | (flags << 16) |
                   (apiPacked.byteLength & 0xFFFF)) >>> 0;
     for (const w of apiPacked.words) out[pos++] = w;
     if (tier >= 1) {

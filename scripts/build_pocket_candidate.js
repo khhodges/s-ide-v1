@@ -50,7 +50,9 @@ function build({output=null}={}) {
         files.push([`${key}.cloomc`,source],[`${key}.api.json`,json+'\n']);
         for(const [profile,tier] of [['compact',1],['full',2]]) {
             try {
-                entry.sourceProfiles[profile]={words:Builder.embedSelfDefinition(lump.words,api,source,tier).length};
+                const companion=Builder.embedSelfDefinition(lump.words,api,source,tier);
+                entry.sourceProfiles[profile]={words:companion.length,
+                    flags:(companion[lump.cw+1]>>>16)&255};
             }catch(error){
                 entry.sourceProfiles[profile]={error:error.message};
                 report.blockers.push({stage:'source-retention-profile',name:entry.name,

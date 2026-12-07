@@ -1,8 +1,9 @@
 # Pocket named-value compiler — review checkpoint
 
-**Current result:** [lossless metadata compaction report](pocket-metadata-compaction-results.md).
-Native execution returns the expected Text and API-only packages now fit.
-IDE source-input and source-companion retention limits still block saving.
+**Current result:** [bounded source handling and isolated saves](pocket-bounded-source-handling-results.md).
+Native execution returns the expected Text. Both artifacts now retain source
+and pass signed compile/save/reopen routes in private storage. Live publication
+and interactive saved-design qualification remain separate.
 
 **Later bounded implementation:** [caller-preservation results](pocket-caller-preservation-results.md)
 now measure 433 executable/dispatch words after adding the active-workspace

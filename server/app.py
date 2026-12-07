@@ -22688,7 +22688,7 @@ def _compile_development_source(body):
     if not isinstance(source, str) or not source.strip():
         return jsonify({'error': '`source` is required and must be a non-empty string'}), 400
 
-    _MAX_SOURCE_BYTES = 64 * 1024  # 64 KB
+    _MAX_SOURCE_BYTES = 128 * 1024  # 128 KiB; UTF-8 bytes, not characters.
     if len(source.encode('utf-8')) > _MAX_SOURCE_BYTES:
         return jsonify({'error': f'`source` exceeds the maximum allowed size of {_MAX_SOURCE_BYTES // 1024} KB'}), 400
 

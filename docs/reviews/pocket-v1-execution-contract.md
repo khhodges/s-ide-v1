@@ -1,5 +1,10 @@
 # Pocket v1 — native execution contract
 
+**Current implementation evidence:** [bounded source handling and isolated saves](pocket-bounded-source-handling-results.md),
+with [native arithmetic and Text execution](pocket-native-implementation-results.md).
+The design below is unchanged; its original implementation-status wording is
+historical. Live publication and FPGA execution remain unqualified.
+
 **Owner-approved design baseline, 2026-12-07, including all six review
 clarifications. Calculator implementation and physical execution remain
 unproven; limited native component evidence is linked below.**

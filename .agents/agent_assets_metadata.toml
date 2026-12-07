@@ -3510,3 +3510,17 @@ mtime_ms = 1796670171585
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/2eb07287-dc84-4095-86c4-ea399d4608e3/f2b9f237-3d0a-465e-bbea-89018d4b1235"
 storage_version_token = "1796670181878700"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "FGxr_JOjtkZRRwEvYLbie"
+uri = "file://docs/reviews/pocket-bounded-source-handling-results.md"
+type = "text"
+title = "Pocket — bounded source handling and saved-artifact checks"
+description = "Source limits cleared; exact Full/Compact/API retention verified for Pocket and its caller through isolated signed save/reopen routes. Includes limits of evidence and the next library review boundary."
+logical_id = "fc3c714c-e8a1-478e-b4ce-e5b3dcb790a7"
+content_hash = "sha256:bf288f2ab7d941a1d0bb1bded5910cb5574a1afaa0694ac3c80fce2f92751118"
+size = 6037
+mtime_ms = 1796671736969
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/fc3c714c-e8a1-478e-b4ce-e5b3dcb790a7/2d05cfc6-1295-4456-b4dc-a402c5c9e1b7"
+storage_version_token = "1796671824896079"
+content_type = "text/markdown"

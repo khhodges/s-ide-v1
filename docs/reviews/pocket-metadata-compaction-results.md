@@ -1,5 +1,10 @@
 # Pocket — lossless portable metadata compaction
 
+**Later result:** [bounded source handling and isolated saves](pocket-bounded-source-handling-results.md)
+cleared the two source limits recorded below. Both source-retaining save flows
+now pass in private storage; live library publication and image qualification
+remain separate review steps.
+
 ## Result
 
 The approved metadata compaction is implemented. **Both API-only portable

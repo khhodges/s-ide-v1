@@ -80,6 +80,9 @@ async function run() {
         vm.runInContext(fs.readFileSync('simulator/'+file,'utf8'),browser);
     const fromBrowser=browser.LumpApiCodec.packBindings(api);
     assert.deepEqual(copy(fromBrowser),compact);
+    const canonicalHeader={cw:raw.cw,cc:raw.words[0]&255};
+    assert.deepEqual(copy(browser.LumpApiCodec.encode(api,canonicalHeader)),
+        Codec.encode(api,canonicalHeader),'oversized canonical serialization uses the same lossless encoding');
     const frame=await browser.lumpBuildContentFrame(api,'',{profile:'api'});
     assert.equal(frame.frameWords[0]&65535,sizes.stored);
     assert.deepEqual(copy(browser.lumpDecodeContentFrameApi(words)),api);

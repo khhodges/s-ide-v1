@@ -338,13 +338,20 @@
     }
     function serialize(api, header) {
         validate(api, header);
-        const text = JSON.stringify(own(api, 'passkey') ? {
+        const ordered = own(api, 'passkey') ? {
             name:api.name, passkey:api.passkey, methods:sort(api.methods),
             ...(api.imports ? {imports:sort(api.imports)} : {}),
             ...(api.contracts ? {contracts:sort(api.contracts)} : {}),
             ...(api.tuple_contract ? {tuple_contract:sort(api.tuple_contract)} : {}),
             ...(api.symbolic_binding ? {symbolic_binding:sort(api.symbolic_binding)} : {})
-        } : sort(api));
+        } : sort(api);
+        let text = JSON.stringify(ordered);
+        if (new TextEncoder().encode(text).length > 65535 && api.symbolic_binding?.tuples) {
+            const codec = typeof module !== 'undefined' && module.exports
+                ? require('./lump-api-codec') : root.LumpApiCodec;
+            if (!codec) fail('compact tuple encoder unavailable');
+            text = JSON.stringify(codec.packBindings(ordered));
+        }
         if (new TextEncoder().encode(text).length > 65535) fail('JSON exceeds frame length');
         return text;
     }

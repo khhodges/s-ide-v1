@@ -2,8 +2,8 @@
 // Pocket v1 — native-execution example; API-only packaging passes.
 // Public compilation and private-RAM execution through the native calculator
 // now pass. This caller does not itself implement Decimal10 arithmetic.
-// Saved-IDE flow is blocked by source-input and source-retention limits:
-// no complete saved calculator or FPGA image is certified by this source.
+// Signed compile/save/reopen passes in isolated storage only:
+// no production library release or FPGA image is certified by this source.
 //
 // Open in the IDE source catalog: search pocket_v1_named_values.
 // Contract: docs/reviews/pocket-api-v1-v2.md.

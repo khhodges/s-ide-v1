@@ -1,5 +1,20 @@
 # Church Machine IDE — Release History
 
+## Cleared Pocket's bounded source-input and source-retention limits
+
+- Raised the compile endpoint's UTF-8 source bound from 64 to 128 KiB, with
+  exact-boundary and over-limit ASCII/Unicode checks.
+- Added raw-deflate source fallback in the synchronous builder only when an
+  uncompressed source companion would exceed the existing allocation ceiling.
+  It uses the existing 0x05/0x07 frame flags and leaves fitting output unchanged.
+- Connected oversized canonical API serialization to the already-reviewed
+  lossless tuple encoding before its unchanged 65,535-byte frame check.
+- Both Pocket and its example passed signed compile/review/save/reopen routes
+  in isolated storage, retaining Full, Compact and API profiles with verified
+  source recovery and rebuild equivalence. No live artifacts were published,
+  Namespace bindings changed, or hardware operated.
+- Evidence: `docs/reviews/pocket-bounded-source-handling-results.md`.
+
 ## Added lossless portable tuple metadata encoding
 
 - Added the optional `church.tuple-rows/v1` storage form, with exact reconstruction
