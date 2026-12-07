@@ -74,6 +74,12 @@ a pointer/mailbox interface, or claim a working Display without reviewing an
 existing-ISA-compatible return convention. This finding concerns the current
 simulator; it does not independently qualify physical FPGA return behavior.
 
+**Subsequent review:** no corresponding DR4–DR15 restore path was identified in
+the inspected RTL RETURN wiring. Do not infer a hardware restriction or adopt
+a replacement transport from the simulator result alone. The
+[Text-return review](pocket-text-return-review.md) recommends establishing the
+intended return contract before changing the ABI.
+
 The other blocker is unchanged: bare `Pocket E` lacks an explicit canonical
 dot-name dependency identity. Public compilation still fails; the compiler's
 lower-level method output is not an admitted or saved executable candidate.

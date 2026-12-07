@@ -3398,3 +3398,17 @@ mtime_ms = 1796658913117
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/5a6181ff-5220-4401-b9b4-2d8fe22433fc/f193e906-c71a-4a8f-a361-5407248addda"
 storage_version_token = "1796658921727483"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "AF6r5qZVG7PPLIl-4LLMP"
+uri = "file://docs/reviews/pocket-text-return-review.md"
+type = "text"
+title = "Pocket Text return — review and recommendation"
+description = "Preserve the source API; establish the intended register-return contract before changing Text transport. Includes the CR5 alternative and its lifetime requirements."
+logical_id = "0aabd1fc-fca6-4d05-ac7b-4309aed73459"
+content_hash = "sha256:4420def9d307799ab0081942fa44d1d8d5a32877888aed1c32f3bae1d29c6ca1"
+size = 8952
+mtime_ms = 1796659118949
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/0aabd1fc-fca6-4d05-ac7b-4309aed73459/8e552528-d55b-4755-9071-e3a8e4939e5f"
+storage_version_token = "1796659165540737"
+content_type = "text/markdown"

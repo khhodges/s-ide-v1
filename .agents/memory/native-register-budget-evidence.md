@@ -42,3 +42,16 @@ showed that protected caller restoration discarded part of the result.
 Keep inline unit fixtures explicitly separate from service transport evidence.
 Resolve an ABI conflict by architectural review, never a hidden simulator bypass
 or an unapproved change to machine return semantics.
+
+A simulator-only return failure does not establish a hardware result-width
+limit. Compare the intended contract and applicable RTL before redesigning a
+public or private software ABI around that observation.
+
+**Why:** Reviewing Pocket's Text failure exposed an explicit simulator register
+restore without a corresponding restore path identified in the inspected RTL.
+The initial failure report risked treating that simulator behavior as a machine
+constraint.
+
+**How to apply:** Label evidence by execution engine. First resolve intended
+return semantics with a bounded comparison; do not silently select an authority,
+alter the ISA, or replace a reviewed value API merely to accommodate one engine.
