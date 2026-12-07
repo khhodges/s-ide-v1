@@ -2,6 +2,34 @@
 const {test,expect}=require('@playwright/test');
 const fs=require('node:fs');
 
+test('Pocket named-value v1 example opens from source catalog without compilation or publication',async({page,request})=>{
+    const sourcePath='simulator/cloomc/pocket_v1_named_values.cloomc';
+    const source=fs.readFileSync(sourcePath,'utf8');
+    const catalog=await request.get('/api/source-files');
+    expect(catalog.status()).toBe(200);
+    expect((await catalog.json()).files).toEqual(expect.arrayContaining([
+        expect.objectContaining({path:sourcePath,abstraction:'example.PocketV1'})
+    ]));
+    const writes=[];
+    page.on('request',r=>{
+        if(r.url().includes('/api/') && !['GET','HEAD','OPTIONS'].includes(r.method()))
+            writes.push(new URL(r.url()).pathname);
+    });
+    await page.goto('/simulator/?debug=1#editor');
+    await page.waitForFunction(()=>typeof showOpenFileDialog==='function');
+    await page.locator('#asmEditor').fill('');
+    await page.evaluate(()=>showOpenFileDialog());
+    const dialog=page.locator('#openFileDialog');
+    await expect(dialog).toBeVisible();
+    await page.locator('#openFileSearch').fill('pocket_v1_named_values');
+    await dialog.getByRole('button',{name:/Editable source · pocket_v1_named_values/}).click();
+    await page.getByRole('button',{name:'Confirm this change',exact:true}).click();
+    await expect(dialog).not.toBeVisible();
+    await expect(page.locator('#asmEditor')).toHaveValue(source);
+    await expect(page.locator('#langSelector')).toHaveValue('cloomc');
+    expect(writes.filter(path=>/compile|lumps|namespace|portability|boot|wukong/.test(path))).toEqual([]);
+});
+
 test('Pocket private-state outline opens from source catalog without compilation or publication',async({page,request})=>{
     const source=fs.readFileSync('simulator/cloomc/Pocket.cloomc','utf8');
     const design=await request.get('/docs/reviews/pocket-v1-design.md');

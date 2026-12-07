@@ -1,0 +1,81 @@
+// Language: cloomc
+// Pocket v1 — PROPOSED SOURCE EXAMPLE, NOT EXECUTABLE WITH TODAY'S COMPILER.
+// Demonstrates the reviewed API; it does not implement Decimal10 arithmetic.
+// Named Set/Get, nested value calls, Text and return-expression lowering
+// require intended compiler support. Do not compile/save this as a working LUMP.
+//
+// Open in the IDE source catalog: search pocket_v1_named_values.
+// Contract: docs/reviews/pocket-api-v1-v2.md.
+// Numeric representation: docs/reviews/r1-typed-values.md.
+//
+// Ownership: these named values belong to the caller Thread's CR5 Heap.
+// Fresh-context preparation initializes declared values once as valid typed
+// zeros, not zero machine words. Calculate explicitly sets its own inputs.
+// Values live for that prepared caller context; invocation does not allocate
+// independent storage. Serialize use of this example's named variables.
+// Names are compile-time selectors, never runtime strings or heap pointers.
+// CALL does not switch CR5; same-Thread code is in the same trust domain.
+//
+// Pocket is the intended arithmetic dependency. Its requested E reference
+// below grants nothing by itself: exact portable identity and destination
+// binding still require normal preparation. No binding is performed here.
+// No independent resident DATA object, per-value RW GT, output device,
+// helper service, host arithmetic fallback or new ISA operation is introduced.
+//
+// All numeric literals/results use checked R1 Decimal10, ten significant
+// digits and round-to-nearest ties-to-even. Detected check/type/encoding
+// violations Hard Fault; the five check bits do not detect every corruption.
+// Ordinary numeric errors propagate a nonzero status and no usable result.
+// Do not continue a nested expression or assign a failed result.
+// Source spelling/register lowering of status propagation is still proposed.
+
+abstraction example.PocketV1 {
+    capabilities { SELF E, Pocket E }
+
+    tuples {
+        price: Decimal10 = 0;
+        quantity: Decimal10 = 0;
+        delivery: Decimal10 = 0;
+        total: Decimal10 = 0;
+        goodsOnly: Decimal10 = 0;
+        halfTotal: Decimal10 = 0;
+        deliveryCredit: Decimal10 = 0;
+    }
+
+    method Calculate() -> Text {
+        // Set one input by its user pet name.
+        Set(price, 125.50)
+
+        // Set several inputs. Evaluate and validate all before assignment.
+        Set({
+            quantity: 3,
+            delivery: 10
+        })
+
+        // Compose value-returning functions; no X/Y/Z/T or ENTER.
+        // Expected on success: total = 386.5.
+        Set(total, Add(Multiply(price, quantity), delivery))
+
+        // All RHS reads see the state before this collective Set.
+        // Expected: goodsOnly=376.5, halfTotal=193.25, deliveryCredit=-10.
+        Set({
+            goodsOnly: Subtract(Get(total), delivery),
+            halfTotal: Divide(total, 2),
+            deliveryCredit: Negate(delivery)
+        })
+
+        // Get(total) and a bare total operand use the same read rule.
+        // Display reads and formats; expected Text is "386.5".
+        // Returning Text does not render or send it to a device.
+        return Display(total)
+    }
+}
+
+// Review-only failure case; NOT executed by Calculate:
+// Set({goodsOnly: 7, halfTotal: Divide(total, 0)})
+// Division by zero is an ordinary numeric error: neither destination changes.
+// A later native Hard Fault during actual writes has no rollback guarantee.
+//
+// Evidence limit: source notation and expected results only. No compilation,
+// saved LUMP, concrete allocation, simulator execution, cross-FPGA portability
+// or hardware behavior has been established by this example.

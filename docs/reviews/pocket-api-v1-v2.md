@@ -51,6 +51,13 @@ Set/Get name user variables, never private implementation registers.
 
 ### Example — proposed source notation
 
+The complete [v1 CLOOMC source example](../../simulator/cloomc/pocket_v1_named_values.cloomc)
+is available in the IDE's **Open File Catalog**: search
+**pocket_v1_named_values**. It demonstrates all eight function names, both Set
+forms and expected results, with caller-owned heap variables. It assumes
+intended compiler support; it is not an executable calculator implementation
+or a saved LUMP. The catalog's older Pocket source remains historical.
+
 ```text
 Set(price, 125.50)
 

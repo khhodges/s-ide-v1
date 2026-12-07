@@ -4,6 +4,13 @@
 Use that document for the public interface: Set individually or collectively,
 Get, five arithmetic functions and Display.
 
+**Current v1 usage example:** open **pocket_v1_named_values** in the IDE's
+**Open File Catalog**, or read the
+[CLOOMC source](../../simulator/cloomc/pocket_v1_named_values.cloomc).
+It demonstrates the named-value API with explicit ownership, expected results
+and failure boundaries. It assumes intended compiler support and is not
+executable or saved to the LUMP library.
+
 **Historical outline below:** the catalog's Pocket.cloomc still contains the
 earlier unimplemented keyboard/private-stack design. It has not been rewritten
 or compiled to implement the current API. Its Set/Get exclusion is superseded;
