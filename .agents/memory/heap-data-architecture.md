@@ -95,6 +95,9 @@ are complementary layers, not mutually exclusive calculator designs.
 names and confirmed the explanation that names are resolved at the caller,
 input values are passed to Pocket and returned results are stored by the caller.
 The earlier forced choice between names and hidden registers was too restrictive.
+The owner subsequently challenged the removal of `Set(name, value)` as input:
+retain that source-level requirement alongside hidden calculator registers.
+Removing runtime name lookup does not authorize removing the named input interface.
 
 **How to apply:** Keep one simple everyday calculator abstraction. Resolve
 user pet names at the call site, not through runtime PetName lookup or passed
@@ -102,6 +105,9 @@ heap references. Pocket's private CR5 state remains an implementation detail
 within an explicit Thread reservation/session lifetime. Source privacy is not
 same-Thread machine isolation; CALL does not switch CR5. Numeric representation,
 value ABI and lowering remain design work, not proven compiler/runtime support.
+Do not treat the fourteen-key-method outline as authority to drop the owner's
+named value input. Its precise lowering must be reconciled in the design rather
+than replaced with a keyboard-only interface.
 
 The owner requested a fixed ten-significant-digit decimal representation with
 type and error protection sharing the eight spare bits of two words, and Hard
