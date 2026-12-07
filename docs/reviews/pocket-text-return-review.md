@@ -1,5 +1,11 @@
 # Pocket Text return — review, not implementation
 
+**Follow-on bounded comparison completed:** see
+[the measured results](pocket-return-comparison-results.md).
+RTL preserved the callee's DR1–DR10, while the simulator restored DR4–DR10.
+No engine correction or replacement ABI was implemented. The review below
+records the rationale and alternatives considered before that comparison.
+
 ## Conclusion
 
 **Keep the reviewed source API, including `Display(name) → Text`. Do not change

@@ -3412,3 +3412,17 @@ mtime_ms = 1796659118949
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/0aabd1fc-fca6-4d05-ac7b-4309aed73459/8e552528-d55b-4755-9071-e3a8e4939e5f"
 storage_version_token = "1796659165540737"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "gajLLrCU6eUsX9AjIojS3"
+uri = "file://docs/reviews/pocket-return-comparison-results.md"
+type = "text"
+title = "CALL/RETURN comparison — measured simulator/RTL difference"
+description = "The same 24 instruction words completed in both engines. RTL retained all ten result registers; the simulator restored registers 4–10. No engine or FPGA changes."
+logical_id = "a9d2770b-eb59-4dfe-8efc-73427fa8a797"
+content_hash = "sha256:034ff083b4218130ce37dfa1168f82b5f9eba027f0d656d73a8455912f07a12e"
+size = 7212
+mtime_ms = 1796659875217
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/a9d2770b-eb59-4dfe-8efc-73427fa8a797/5a9f2b82-14ea-481f-b5b7-f963d781c55e"
+storage_version_token = "1796659917356934"
+content_type = "text/markdown"

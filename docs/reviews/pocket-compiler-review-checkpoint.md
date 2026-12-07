@@ -2,7 +2,12 @@
 
 2026-12-07. **Compaction completed within the unchanged 512-word ceiling.
 The compiler milestone remains incomplete: canonical dependency identity and
-an incompatible Text RETURN convention still block a working candidate.**
+a simulator Text RETURN mismatch still block a working candidate.**
+
+The subsequent [bounded CALL/RETURN comparison](pocket-return-comparison-results.md)
+reproduced the difference with the same target instruction words: RTL retains
+callee DR1–DR10; the simulator restores caller DR4–DR10. This is not physical
+FPGA evidence, engine parity or an approved engine correction.
 
 ## Latest result: approved compaction pass
 

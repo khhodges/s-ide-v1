@@ -44,3 +44,16 @@ actual run identities and missing evidence in the outcome. Keep the original
 exact candidate unverified unless its own evidence exists. Do not silently
 substitute candidates, infer independent register proof from UART text, or
 treat acceptance of a report as permission for another board operation.
+
+Establish that a comparison fixture reaches the intended instruction under a
+valid, explicit Boot binding and matching memory geometry before interpreting
+a reported fault as an engine difference.
+
+**Why:** A bounded return comparison initially rejected its bootstrap under an
+incomplete fixture profile. Using the applicable existing full-core reference
+profile reached the actual call and exposed a different, genuine return result.
+
+**How to apply:** Keep setup rejection separate from target execution evidence.
+Match image binding, address interpretation and memory aperture without changing
+the engine. Capture pre-instruction and committed continuation state before
+calling a source-level mismatch a runtime result.
