@@ -7,6 +7,11 @@
 > caller-owned named values and collective Set need reconciled lowering before
 > this register convention can be treated as an implementation contract.
 
+> **Replacement contract for review:**
+> [Pocket v1 native execution contract](pocket-v1-execution-contract.md) now
+> reconciles those points for the named-value API. The remainder of this file
+> is historical analysis, not an additional current contract.
+
 **Design for review, not compiler/runtime implementation.**
 Read with the completed [Pocket design](pocket-v1-design.md), which resolves
 entry, arithmetic, formatting and lifecycle. This boundary uses the agreed

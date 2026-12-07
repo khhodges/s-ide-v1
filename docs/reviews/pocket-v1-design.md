@@ -1,5 +1,9 @@
 # Pocket — historical keyboard/private-stack design
 
+> The replacement [v1 native execution contract](pocket-v1-execution-contract.md)
+> specifies the named-value implementation direction for owner review.
+> Do not inherit the historical public stack API, lifecycle or status assignments.
+
 > **Superseded public API.** The current direction is
 > [Pocket v1 API and possible v2 extensions](pocket-api-v1-v2.md): named Set/Get,
 > value-returning arithmetic and Display. The keyboard/stack methods and the

@@ -60,8 +60,10 @@ Canonical decimal zero is words **0x32000000, 0x00000000**, not two zero words.
 
 Round-to-nearest, ties-to-even is the selected arithmetic direction. Ordinary
 division-by-zero, overflow and underflow return nonzero DR1 before state
-change. [Pocket's consolidated design](pocket-v1-design.md) specifies its local
-statuses and algorithms; this format alone does not impose a global service ABI. No arithmetic,
+change. [Pocket's v1 execution contract](pocket-v1-execution-contract.md)
+specifies its proposed current local statuses and value boundary; the
+[historical design](pocket-v1-design.md) retains algorithm analysis.
+This format alone does not impose a global service ABI. No arithmetic,
 parsing of decimal text, rounding or calculator operation is implemented here.
 
 ## Exact five-bit check
@@ -122,11 +124,12 @@ calculator bodies remain unimplemented. No ISA/RTL change is authorized.
 ## Ownership, lifetime and limits
 
 Values belong in the Thread's CR5 Heap under explicit session/instance
-reservations, not independently resident RW DATA objects. Pocket's X/Y/Z/T
-remain private source names, eight words total for numeric registers. User pet
-names resolve at the caller, which passes values and stores results.
+reservations, not independently resident RW DATA objects. In the current
+Pocket direction, user pet names resolve at the caller, which passes values
+and stores results; no persistent X/Y/Z/T or Count is required. The historical
+keyboard design's register layout does not define R1 ownership.
 CALL does not switch CR5; shared-Thread code remains in one trust domain.
-The private U32 Count is not silently converted to this format.
+Existing U32 counters are not silently converted to this format.
 
 Checking at consumption boundaries is not continuous RAM monitoring. Two stores
 are not an atomic 64-bit update: mixed old/new values may pass the check.

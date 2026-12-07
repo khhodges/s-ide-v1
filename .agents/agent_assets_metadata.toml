@@ -3356,3 +3356,17 @@ mtime_ms = 1796651388862
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/0b595095-e902-4506-8a2e-151748172438/1b65428c-f70a-4904-91e6-dd81f91b9401"
 storage_version_token = "1796651407030932"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "mcOly6Fz20mBIhGGLrZoo"
+uri = "file://docs/reviews/pocket-v1-execution-contract.md"
+type = "text"
+title = "Pocket v1 — native execution contract for review"
+description = "Proposed source-to-native routing, six-method ABI, error rules, Text framing, caller-heap ownership, resource ceilings and exact acceptance vectors. Design only."
+logical_id = "0360958e-073c-4456-a4bd-b26b88735773"
+content_hash = "sha256:c959af42c1ad354aecd5d73d8c0a581a8c490aecd26441f5271916fc5145b01e"
+size = 17531
+mtime_ms = 1796654132730
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/0360958e-073c-4456-a4bd-b26b88735773/66925dea-c52b-4e04-b32e-c7d38b58479d"
+storage_version_token = "1796654173846155"
+content_type = "text/markdown"

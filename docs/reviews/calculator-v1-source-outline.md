@@ -4,6 +4,10 @@
 Use that document for the public interface: Set individually or collectively,
 Get, five arithmetic functions and Display.
 
+**Implementation design for review:**
+[v1 native execution contract](pocket-v1-execution-contract.md). This fixes
+the proposed native boundary and acceptance criteria, not compiler support.
+
 **Current v1 usage example:** open **pocket_v1_named_values** in the IDE's
 **Open File Catalog**, or read the
 [CLOOMC source](../../simulator/cloomc/pocket_v1_named_values.cloomc).
