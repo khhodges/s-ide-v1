@@ -25,8 +25,9 @@ This step does not implement decimal arithmetic, parsing, rounding or Display.
 
 The JavaScript emitter constructs instruction text only. It does not decode
 runtime inputs or compute runtime checks/results. There are no simulator
-callbacks for R1 validation and no host numeric fallback. The source compiler
-does not yet call the emitter; named-value source lowering is a later task.
+callbacks for R1 validation and no host numeric fallback. This document records
+isolated native component evidence only; source-compiler and calculator
+integration are covered by separate test suites and evidence.
 
 ## Reproduce and inspect
 
@@ -101,7 +102,7 @@ The completed native run reported:
 | Single-bit mutation coverage | Six fixtures × all 64 bit positions |
 | Double-bit check rejections executed natively | 64 distributed cases |
 | CRC-escaping double-bit cases executed natively | All 35 for the selected Binary56-zero fixture |
-| Largest observed instruction count | 1,160, including fixture CALL/continuation |
+| Largest observed instruction count | 1,092, including fixture CALL/continuation |
 | Native fragment execution watchdog | 4,096 instructions; not a proven tight bound |
 | Native heap scratch usage | 0 words |
 
@@ -124,11 +125,11 @@ alignment. They are **not complete saved LUMP or installed-image sizes**.
 
 | Expected type | Validation words | Canonical encoding words |
 |---|---|---|
-| Decimal10 | 165 | 166 |
-| Binary56 | 109 | 110 |
-| Key | 119 | 120 |
-| String | 187 | 188 |
-| Escape | 109 | 110 |
+| Decimal10 | 102 | 103 |
+| Binary56 | 46 | 47 |
+| Key | 56 | 57 |
+| String | 73 | 74 |
+| Escape | 46 | 47 |
 
 These component measurements do not prove that the full calculator fits its
 691-word native workspace or executable-code planning ceilings.
