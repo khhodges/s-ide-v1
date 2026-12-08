@@ -1522,129 +1522,140 @@ function updateCRDetail() {
                         contentEl.classList.add('crd-content-thread');
                         return;
                     }
-                    // CR14 pre-boot: show the complete suspended Thread image
-                    // (all CR0–CR11 capability homes, CR12/CR14/CR15 context,
-                    // CR5 heap summary + bound tuples when applicable, STO, Stack, DR0–DR15).
+                    // CR14 pre-boot: CR14 is a Code display — show the boot-entry LUMP's
+                    // disassembled code pointed to by the selected Thread's CR0 home
+                    // (not a Thread/Context-Register dump, which belongs on CR12 / CRs).
                     const threadLayout = typeof sim._threadLayoutAtBase === 'function'
                         ? sim._threadLayoutAtBase(threadBase) : null;
                     const _selectedThreadLabel = (sim.nsLabels && sim.nsLabels[_selectedThreadSlot])
                         || `Thread slot ${_selectedThreadSlot}`;
                     const _hex8 = (w) => '0x' + (w >>> 0).toString(16).toUpperCase().padStart(8, '0');
                     const _hex4 = (a) => '0x' + (a >>> 0).toString(16).toUpperCase().padStart(4, '0');
-                    const _renderGtRow = (crName, offStr, word, noteHtml) => {
-                        if (!word) {
-                            return `<tr><td class="abs-clist-idx">${crName}</td><td style="color:#6b7280;font-family:monospace;">${offStr}</td><td colspan="4" class="abs-clist-empty-slot">${noteHtml || '\u2014 (empty)'}</td></tr>`;
-                        }
-                        const parsed = sim.parseGT(word);
-                        const p = { ...parsed.permissions, F: parsed.type === 2 ? 1 : 0 };
-                        let permHtml = '';
-                        for (const bit of ['B','R','W','X','E','L','S','F']) {
-                            permHtml += `<span class="abs-perm-badge ${p[bit] ? 'perm-on' : 'perm-off'}">${bit}</span>`;
-                        }
-                        const nsIdx2 = parsed.index;
-                        const label2 = (sim.nsLabels && sim.nsLabels[nsIdx2]) || null;
-                        const isBootEntry = (crName === 'CR0' && p.E && nsIdx2 === bootEntrySlot);
-                        const nameStr = label2
-                            ? (isBootEntry
-                                ? `<span class="abs-nsdecoder-badge-boot">\u26a1</span> <strong>${_escHtml(label2)}</strong> <span style="color:#6b7280;font-size:0.8em;margin-left:4px;">NS[${nsIdx2}]</span>`
-                                : `<strong>${_escHtml(label2)}</strong> <span style="color:#6b7280;font-size:0.8em;margin-left:4px;">NS[${nsIdx2}]</span>`)
-                            : `NS[${nsIdx2}]`;
-                        const suffix = noteHtml ? ` <span style="color:#94a3b8;font-size:0.8em;">${noteHtml}</span>` : '';
-                        return `<tr><td class="abs-clist-idx">${crName}</td><td style="color:#6b7280;font-family:monospace;">${offStr}</td><td class="abs-clist-gt">${_hex8(word)}</td><td class="abs-clist-perms">${permHtml}</td><td class="abs-clist-type">${parsed.typeName}</td><td class="abs-clist-name">${nameStr}${suffix}</td></tr>`;
-                    };
+                    const cr0Word = (threadLayout && threadLayout.valid)
+                        ? (sim.memory[threadBase + threadLayout.capsStart] >>> 0) : 0;
+                    const cr0Parsed = cr0Word ? sim.parseGT(cr0Word) : null;
+                    const bootNsIdx = cr0Parsed ? cr0Parsed.index : null;
+                    const entryNSE = (bootNsIdx !== null && typeof sim.readNSEntry === 'function')
+                        ? sim.readNSEntry(bootNsIdx) : null;
+                    const entryBase = entryNSE ? (entryNSE.word0_location >>> 0) : null;
+                    const entryWord0 = (entryBase !== null && entryBase < sim.memory.length)
+                        ? (sim.memory[entryBase] >>> 0) : 0;
+                    const entryHdr = (entryBase !== null && entryBase < sim.memory.length)
+                        ? sim.parseLumpHeader(entryWord0) : { valid: false };
+                    const entryLabel = (bootNsIdx !== null && sim.nsLabels && sim.nsLabels[bootNsIdx])
+                        || (bootNsIdx !== null ? `NS[${bootNsIdx}]` : '(none)');
 
-                    let preBootHtml = '';
-                    preBootHtml += `<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;padding:0.75rem 1rem 0.25rem;">`;
-                    preBootHtml += `<div style="color:#f4b942;font-weight:600;font-size:0.85rem;letter-spacing:0.04em;">SUSPENDED THREAD IMAGE \u2014 ${formatThreadDisplayName(_selectedThreadLabel)} <span style="color:#94a3b8;font-weight:400;">(NS[${_selectedThreadSlot}] \u00b7 base ${_hex4(threadBase)}${threadLayout && threadLayout.valid ? ` \u00b7 ${threadLayout.lumpSize} words` : ''})</span></div>`;
-                    preBootHtml += `<button type="button" class="crd-tab crd-tab-zone" onclick="openCRDetail(12)" style="padding:0.25rem 0.6rem;">Open full 5-zone Thread Memory Layout (CR12)</button>`;
+                    const activeLabelEl = document.getElementById('crdMenuActiveLabel');
+                    if (activeLabelEl) {
+                        const lblText = `CR14 — Code Preview (pre-boot) · ${entryLabel}${bootNsIdx !== null ? ` (NS[${bootNsIdx}])` : ''}`;
+                        activeLabelEl.textContent = lblText;
+                        activeLabelEl.title = lblText;
+                    }
+
+                    let preBootHtml = '<div class="cr-detail-grid"><div class="cr-detail-section">';
+                    preBootHtml += `<div class="cr-detail-heading" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">`;
+                    preBootHtml += `<span>CR14 — Boot Entry Code Preview <span style="color:#94a3b8;font-weight:400;">(pre-boot · BOOT ${sim.bootStep}/3 · ${_escHtml(entryLabel)}${bootNsIdx !== null ? ` NS[${bootNsIdx}]` : ''} from ${formatThreadDisplayName(_selectedThreadLabel)}.CR0)</span></span>`;
+                    preBootHtml += `<button type="button" class="crd-tab crd-tab-zone" onclick="openCRDetail(12)" style="padding:0.2rem 0.55rem;">Thread Memory (CR12)</button>`;
                     preBootHtml += `</div>`;
-                    preBootHtml += `<div style="padding:0 1rem 0.6rem;color:var(--text-secondary);font-size:0.8rem;">CR14 is not live yet (BOOT ${sim.bootStep}/3). Showing the complete pre-boot state of the selected suspended Thread image:</div>`;
 
-                    // Disclose when a different Namespace design is open in the Namespace editor than what is loaded in the simulator.
                     const _activeDesignId = window.NamespaceDesignV1?.state?.designId || null;
                     const _activeDesignName = (document.getElementById('namespacePickerName')?.textContent || '').trim();
                     const _simDesignId = sim.simulationConfiguration?.designId || null;
-                    const _matchesActiveDesign = Boolean(_activeDesignId && _simDesignId && _activeDesignId === _simDesignId);
-                    if (_activeDesignId && !_matchesActiveDesign) {
+                    if (_activeDesignId && (!(_simDesignId && _activeDesignId === _simDesignId))) {
                         const _designLabel = _activeDesignName || _activeDesignId;
-                        preBootHtml += `<div style="margin:0 1rem 0.75rem;padding:0.5rem 0.75rem;border-left:3px solid #f59e0b;background:rgba(245,158,11,0.10);color:#fde68a;font-size:0.78rem;">` +
-                            `<strong>Loaded simulator image differs from selected Namespace:</strong> the Namespace editor has <strong>${_escHtml(_designLabel)}</strong> selected, but the simulator still holds the default/previous image. Use <b>Prepare</b> / <b>Load</b> in Namespace Design to load ${_escHtml(_designLabel)} into private simulation.` +
+                        preBootHtml += `<div style="margin:0.4rem 0 0.6rem;padding:0.45rem 0.7rem;border-left:3px solid #f59e0b;background:rgba(245,158,11,0.10);color:#fde68a;font-size:0.78rem;">` +
+                            `<strong>Loaded simulator image differs from selected Namespace:</strong> showing boot-entry code for the currently loaded image (<strong>${_escHtml(entryLabel)}</strong>), not <strong>${_escHtml(_designLabel)}</strong>. Use <b>Prepare / Load</b> in Namespace Design to load ${_escHtml(_designLabel)}.` +
                             `</div>`;
                     }
 
-                    // 1. All 16 Context Registers (CR0–CR11 capability homes + CR12–CR15 system registers)
-                    preBootHtml += `<div style="padding:0.25rem 1rem 0.25rem;color:#cbd5e1;font-weight:600;font-size:0.78rem;letter-spacing:0.03em;">CONTEXT REGISTERS &amp; THREAD CAPABILITY HOMES (CR0\u2013CR15)</div>`;
-                    preBootHtml += `<table class="abs-clist-table" style="margin:0 1rem 0.9rem;"><thead><tr><th>CR</th><th>Home</th><th>GT (HEX)</th><th>PERMS</th><th>TYPE</th><th>NAME / ROLE</th></tr></thead><tbody>`;
-                    const capsCount = (threadLayout && threadLayout.valid && threadLayout.capsWords) ? threadLayout.capsWords : 12;
-                    for (let ci = 0; ci < capsCount; ci++) {
-                        const off = (threadLayout && threadLayout.valid) ? (threadLayout.capsStart + ci) : null;
-                        const w = off != null ? (sim.memory[threadBase + off] >>> 0) : 0;
-                        const cr5Note = (ci === 5 && threadLayout && threadLayout.valid)
-                            ? `Heap +${threadLayout.heapStart}\u2026+${threadLayout.heapEnd} (${threadLayout.heapWords} words)`
-                            : '';
-                        preBootHtml += _renderGtRow(`CR${ci}`, off != null ? `+${off}` : '\u2014', w, cr5Note);
-                    }
-                    const cr12Word = (sim.cr[12] && sim.cr[12].word0) ? (sim.cr[12].word0 >>> 0) : 0;
-                    preBootHtml += _renderGtRow('CR12', 'Thread', cr12Word,
-                        cr12Word ? '(active Thread GT)' : `${formatThreadDisplayName(_selectedThreadLabel)} NS[${_selectedThreadSlot}] \u2014 loads on Boot`);
-                    preBootHtml += _renderGtRow('CR13', 'sys', (sim.cr[13] && sim.cr[13].word0) >>> 0, '\u2014 (reserved pre-boot)');
-                    const cr0Word = (threadLayout && threadLayout.valid) ? (sim.memory[threadBase + threadLayout.capsStart] >>> 0) : 0;
-                    const cr0Target = cr0Word ? `loads from CR0 (${_hex8(cr0Word)}) on Boot` : 'loads from CR0 on Boot';
-                    preBootHtml += _renderGtRow('CR14', 'Code', 0, `Not live yet \u2014 ${cr0Target}`);
-                    const cr15Word = (sim.cr[15] && sim.cr[15].word0) ? (sim.cr[15].word0 >>> 0) : 0;
-                    preBootHtml += _renderGtRow('CR15', 'NS root', cr15Word, cr15Word ? '(Namespace Table root)' : 'Boot.NS NS[1] \u2014 Namespace Table root');
-                    preBootHtml += `</tbody></table>`;
-
-                    // 2. CR5 Heap summary (+ named tuples by CR5 offset when bound for the loaded image)
-                    if (threadLayout && threadLayout.valid) {
-                        let heapNonZero = 0;
-                        for (let hi = 0; hi < threadLayout.heapWords; hi++) {
-                            if (sim.memory[threadBase + threadLayout.heapStart + hi]) heapNonZero++;
+                    if (entryBase !== null && entryHdr.valid && entryHdr.cw > 0) {
+                        const asm = new ChurchAssembler();
+                        const codeStart = entryBase + 1;
+                        const codeWords = [];
+                        for (let w = 0; w < entryHdr.cw; w++) {
+                            const a = codeStart + w;
+                            if (a >= sim.memory.length) break;
+                            codeWords.push(sim.memory[a] >>> 0);
                         }
-                        const nsbw = window.NamespaceBindingWindows;
-                        const heapRanges = (_matchesActiveDesign && nsbw && typeof nsbw.getThreadHeapRanges === 'function')
-                            ? nsbw.getThreadHeapRanges(_selectedThreadSlot) : [];
-                        preBootHtml += `<div style="padding:0.25rem 1rem 0.25rem;color:#4ade80;font-weight:600;font-size:0.78rem;letter-spacing:0.03em;">CR5 HEAP \u00b7 +${threadLayout.heapStart}\u2026+${threadLayout.heapEnd} (${threadLayout.heapWords} words \u00b7 ${heapNonZero} non-zero${heapRanges.length ? ` \u00b7 ${heapRanges.length} named tuples` : ''})</div>`;
-                        if (heapRanges.length) {
-                            preBootHtml += `<table class="abs-clist-table" style="margin:0 1rem 0.9rem;"><thead><tr><th>CR5 Offset</th><th>Abstraction.Tuple</th><th>Words</th><th>First word</th></tr></thead><tbody>`;
-                            for (const r of heapRanges) {
-                                const span = r.words > 1 ? `+${r.offset}..+${r.offset + r.words - 1}` : `+${r.offset}`;
-                                const firstWord = sim.memory[threadBase + threadLayout.heapStart + r.offset] >>> 0;
-                                preBootHtml += `<tr><td style="color:#22c55e;font-family:monospace;">${span}</td><td style="font-family:monospace;">${_escHtml(r.qualifiedName)}</td><td>${r.words}</td><td style="font-family:monospace;color:#cbd5e1;">${_hex8(firstWord)}</td></tr>`;
+                        const cloomcMethods = (typeof _lumpManifests !== 'undefined' &&
+                            _lumpManifests[bootNsIdx] && Array.isArray(_lumpManifests[bootNsIdx]._methods))
+                            ? _lumpManifests[bootNsIdx]._methods : [];
+                        const methodEntries = _codeViewMethodEntries(codeWords, cloomcMethods);
+                        const methodTableCount = methodEntries.length;
+                        const methodStartMap = new Map();
+                        for (const me of methodEntries) {
+                            if (me.kind !== 'private' && me.method && typeof me.targetIndex === 'number') {
+                                methodStartMap.set(me.targetIndex, me.method);
                             }
-                            preBootHtml += `</tbody></table>`;
-                        } else {
-                            preBootHtml += `<div style="padding:0 1rem 0.75rem;color:#94a3b8;font-size:0.78rem;">${heapNonZero ? `${heapNonZero} non-zero word(s) in CR5 heap.` : 'Heap is currently zero-initialized.'} Open <b>CR12</b> for the word-by-word Zone \u2463 Heap table.</div>`;
+                        }
+                        const brArrows = _computeBranchArrows(codeWords);
+                        const clistBase = entryHdr.cc > 0 ? (entryBase + entryHdr.lumpSize - entryHdr.cc) : 0;
+                        const callCtx = _codeViewCallContext(entryBase, entryHdr);
+                        const crPets = {};
+
+                        preBootHtml += '<table class="cr-table code-view-table"><thead><tr>';
+                        preBootHtml += '<th>Addr</th><th>Hex</th><th>Instruction</th>';
+                        if (brArrows.hasBranches) preBootHtml += '<th class="br-arrow-hdr"></th>';
+                        preBootHtml += '<th class="code-decompiled-hdr" title="Symbolic meaning, not recorded execution">Static meaning</th>';
+                        preBootHtml += '</tr></thead><tbody>';
+
+                        const bootPreamble = [
+                            { addr: 'B:00', desc: 'LOAD CR15',   decomp: 'Boot ROM: establishes Boot.NS in CR15.' },
+                            { addr: 'B:01', desc: 'CHANGE CR12', decomp: `Boot ROM: restores ${formatThreadDisplayName(_selectedThreadLabel)} (NS[${_selectedThreadSlot}]), including its CR0 home (${_hex8(cr0Word)}).` },
+                            { addr: 'B:02', desc: 'CALL CR0, #1', decomp: `Simulator Boot: loads CR14 from CR0 and enters ${_escHtml(entryLabel)} (NS[${bootNsIdx}]) method #1.` },
+                        ];
+                        const arrowTd = brArrows.hasBranches ? '<td class="br-arrow-col"></td>' : '';
+                        for (const bp of bootPreamble) {
+                            preBootHtml += `<tr class="code-row-infra"><td class="cr-idx">${bp.addr}</td><td class="cr-gt">\u2014</td><td class="code-disasm">${bp.desc}</td>${arrowTd}<td class="code-decompiled code-decompiled-infra">${bp.decomp}</td></tr>`;
                         }
 
-                        // 3. Protected STO + Stack summary
-                        const stoOff = threadLayout.protectedStoOffset;
-                        const stoWord = sim.memory[threadBase + stoOff] >>> 0;
-                        const stoValue = stoWord & 0xFFF;
-                        const stoSize = (stoWord >>> 12) & 1;
-                        const stoFlags = (stoWord >>> 28) & 0xF;
-                        let stackUsed = 0;
-                        for (let si = threadLayout.stackStart; si <= threadLayout.stackEnd; si++) {
-                            if (sim.memory[threadBase + si]) stackUsed++;
+                        const typNames = ['code', 'namespace', 'thread', '?'];
+                        const hdrDisasm = `.header ${typNames[entryHdr.typ] || entryHdr.typ} n\u22126=${entryHdr.n_minus_6}\u2192${entryHdr.lumpSize}w cw=${entryHdr.cw} cc=${entryHdr.cc}`;
+                        preBootHtml += `<tr class="code-row-infra"><td class="cr-idx">${_hex4(entryBase)}</td><td class="cr-gt">${_hex8(entryWord0)}</td><td class="code-disasm">${hdrDisasm}</td>${arrowTd}<td class="code-decompiled code-decompiled-infra">header \u00b7 <span style="color:#4ec9b0;font-weight:600;">${_escHtml(entryLabel)}</span></td></tr>`;
+
+                        for (let w = 0; w < codeWords.length; w++) {
+                            const addr = codeStart + w;
+                            const word = codeWords[w];
+                            if (w < methodTableCount) {
+                                const me = methodEntries[w];
+                                const mName = me.method && me.method.name ? ` \u00b7 ${_escHtml(me.method.name)}` : '';
+                                const targetStr = me.kind === 'private'
+                                    ? 'private entry \u2014 CALL rejected'
+                                    : `target ${_hex4(codeStart + me.targetIndex)} (LUMP word ${me.lumpWord})`;
+                                preBootHtml += `<tr class="code-row-infra"><td class="cr-idx">${_hex4(addr)}</td><td class="cr-gt">${_hex8(word)}</td><td class="code-disasm">.method_entry&nbsp;&nbsp;#${me.selector}${mName}</td>${arrowTd}<td class="code-decompiled code-decompiled-infra">${targetStr}</td></tr>`;
+                                continue;
+                            }
+                            if (methodStartMap.has(w)) {
+                                const ms = methodStartMap.get(w);
+                                const colspan = brArrows.hasBranches ? 5 : 4;
+                                preBootHtml += `<tr class="code-row-method-hdr"><td colspan="${colspan}" class="code-method-hdr-line">\u25c6\u00a0${_escHtml(ms.name)}</td></tr>`;
+                            }
+                            let decoded = word === 0
+                                ? 'NOP / HALT'
+                                : (typeof _highlightCLOOMCSource === 'function'
+                                    ? _highlightCLOOMCSource(asm.disassemble(word), 'assembly')
+                                    : asm.disassemble(word));
+                            if (clistBase > 0 && typeof _wrapCListHover === 'function') {
+                                decoded = _wrapCListHover(decoded, clistBase, entryHdr.cc || 0);
+                            }
+                            const decomp = _decompileWord(word, addr, bootNsIdx, clistBase, crPets, callCtx);
+                            const decompText = (decomp && decomp.html) ? decomp.html : '';
+                            const arrowCell = brArrows.hasBranches
+                                ? `<td class="br-arrow-col">${brArrows.cells[w] || ''}</td>` : '';
+                            preBootHtml += `<tr><td class="cr-idx">${_hex4(addr)}</td><td class="cr-gt">${_hex8(word)}</td><td class="code-disasm">${decoded}</td>${arrowCell}<td class="code-decompiled">${decompText}</td></tr>`;
                         }
-                        preBootHtml += `<div style="padding:0.25rem 1rem 0.25rem;color:#38bdf8;font-weight:600;font-size:0.78rem;letter-spacing:0.03em;">PROTECTED STO &amp; STACK</div>`;
-                        preBootHtml += `<div style="padding:0 1rem 0.75rem;color:#cbd5e1;font-size:0.78rem;font-family:monospace;">` +
-                            `STO (+${stoOff}): ${_hex8(stoWord)} (FLAGS=${stoFlags.toString(2).padStart(4,'0')}, SZ=${stoSize}, STO=${stoValue}) \u00b7 ` +
-                            `Stack (+${threadLayout.stackStart}\u2026+${threadLayout.stackEnd}): ${stackUsed} / ${threadLayout.stackWords} words non-zero` +
+                        preBootHtml += '</tbody></table>';
+                    } else {
+                        preBootHtml += `<div style="padding:0.75rem 0;color:var(--text-secondary);font-size:0.82rem;">` +
+                            `CR14 is not live yet (BOOT ${sim.bootStep}/3). ` +
+                            (cr0Word
+                                ? `Boot entry CR0 (${_hex8(cr0Word)} \u2192 ${_escHtml(entryLabel)}) has no resident code words to preview yet.`
+                                : `Selected ${formatThreadDisplayName(_selectedThreadLabel)} CR0 home is empty.`) +
+                            ` Click <b>Boot</b> to load CR14.` +
                             `</div>`;
-
-                        // 4. Data Registers (DR0–DR15)
-                        preBootHtml += `<div style="padding:0.25rem 1rem 0.25rem;color:#c084fc;font-weight:600;font-size:0.78rem;letter-spacing:0.03em;">DATA REGISTERS (DR0\u2013DR15 \u00b7 +${threadLayout.drStart}\u2026+${threadLayout.drStart + threadLayout.drWords - 1})</div>`;
-                        preBootHtml += `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0.35rem;padding:0 1rem 0.85rem;font-family:monospace;font-size:0.76rem;">`;
-                        for (let di = 0; di < threadLayout.drWords; di++) {
-                            const dw = sim.memory[threadBase + threadLayout.drStart + di] >>> 0;
-                            const dim = dw ? 'color:#e9d5ff;background:rgba(168,85,247,0.14);' : 'color:#64748b;background:rgba(15,23,42,0.45);';
-                            preBootHtml += `<div style="padding:0.25rem 0.45rem;border-radius:4px;${dim}"><span style="color:#a855f7;">DR${di}</span> ${_hex8(dw)}</div>`;
-                        }
-                        preBootHtml += `</div>`;
                     }
 
-                    preBootHtml += `<div style="padding:0 1rem 1rem;color:#94a3b8;font-size:0.78rem;">Click <b style="color:var(--text-primary);">Boot</b> to run the 3-step boot sequence and activate these registers.</div>`;
+                    preBootHtml += '</div></div>';
                     contentEl.innerHTML = preBootHtml;
                     contentEl.classList.remove('crd-content-thread');
                     return;
