@@ -1,0 +1,4377 @@
+// Generated native CLOOMC, no host runtime arithmetic.
+abstraction calculator.Pocket {
+capabilities { SELF E }
+tuples {
+native0 { active: U32 = 0;
+a0: U32 = 0;
+a1: U32 = 0;
+b0: U32 = 0;
+b1: U32 = 0;
+ae: U32 = 0;
+as: U32 = 0;
+az: U32 = 0;
+be: U32 = 0;
+bs: U32 = 0;
+bz: U32 = 0;
+rollingHi: U32 = 0;
+rollingLo: U32 = 0;
+sticky: U32 = 0;
+resultHi: U32 = 0;
+resultLo: U32 = 0;
+resultSticky: U32 = 0;
+resultExponent: U32 = 0;
+reverse: U32 = 0;
+resultSign: U32 = 0;
+subtract: U32 = 0;
+minimumQ: U32 = 0;
+offsetA: U32 = 0;
+offsetB: U32 = 0;
+index: U32 = 0;
+carry: U32 = 0;
+positionA: U32 = 0;
+which: U32 = 0;
+digitPosition: U32 = 0;
+digitReturn: U32 = 0;
+digitA: U32 = 0;
+positionB: U32 = 0;
+digitB: U32 = 0;
+streamDigit: U32 = 0;
+positionExponent: U32 = 0;
+streamReturn: U32 = 0;
+roundedHi: U32 = 0;
+roundedLo: U32 = 0;
+exponentSign: U32 = 0;
+sum: U32 = 0;
+inner: U32 = 0;
+numeric: U32 = 0;
+convertIndex: U32 = 0;
+remLo: U32 = 0;
+remHi: U32 = 0;
+denLo: U32 = 0;
+denHi: U32 = 0;
+appendRemainderReturn: U32 = 0;
+quotientIndex: U32 = 0;
+quotientDigit: U32 = 0;
+length: U32 = 0;
+char0: U32 = 0;
+char1: U32 = 0;
+char2: U32 = 0;
+char3: U32 = 0;
+char4: U32 = 0;
+char5: U32 = 0;
+char6: U32 = 0;
+char7: U32 = 0;
+char8: U32 = 0;
+char9: U32 = 0;
+char10: U32 = 0;
+char11: U32 = 0;
+char12: U32 = 0; }
+native1 { char13: U32 = 0;
+char14: U32 = 0;
+char15: U32 = 0;
+characterReturn: U32 = 0;
+last: U32 = 0;
+zeroCount: U32 = 0;
+formatIndex: U32 = 0;
+text0: U32 = 0;
+text1: U32 = 0;
+text2: U32 = 0;
+text3: U32 = 0;
+text4: U32 = 0;
+text5: U32 = 0;
+characterValue: U32 = 0; }
+}
+method Add() {
+DREAD DR10, native0.active
+MCMP DR10, DR0
+BRANCHNE Add_activeFault
+IADD DR10, DR0, #1
+DWRITE DR10, native0.active
+DWRITE DR2, native0.a0
+DWRITE DR3, native0.a1
+DWRITE DR4, native0.b0
+DWRITE DR5, native0.b1
+BFEXT DR9, DR2, #29, #3
+BFEXT DR4, DR2, #0, #24
+SHL DR4, DR4, #8
+IADD DR10, DR0, #24
+IADD DR5, DR0, #0
+Add_validateA_crc_loop:
+BFEXT DR7, DR4, #31, #1
+SHL DR4, DR4, #1
+SHL DR9, DR9, #1
+IADD DR9, DR9, DR7
+BFEXT DR8, DR9, #5, #1
+MCMP DR8, DR0
+BRANCHEQ Add_validateA_crc_advance
+ISUB DR9, DR9, #32
+BFEXT DR8, DR9, #2, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #2, #1
+BFEXT DR8, DR9, #0, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #0, #1
+Add_validateA_crc_advance:
+ISUB DR10, DR10, #1
+BRANCHNE Add_validateA_crc_loop
+IADD DR5, DR5, #1
+ISUB DR0, DR5, #1
+BRANCHNE Add_validateA_crc_zeros
+IADD DR4, DR3, #0
+IADD DR10, DR0, #32
+BRANCH Add_validateA_crc_loop
+Add_validateA_crc_zeros:
+ISUB DR0, DR5, #2
+BRANCHNE Add_validateA_crc_done
+IADD DR4, DR0, #0
+IADD DR10, DR0, #5
+BRANCH Add_validateA_crc_loop
+Add_validateA_crc_done:
+BFEXT DR4, DR2, #24, #5
+MCMP DR9, DR4
+BRANCHNE Add_validateA_CHECK
+BFEXT DR4, DR2, #29, #3
+ISUB DR0, DR4, #1
+BRANCHNE Add_validateA_TYPE
+BFEXT DR4, DR2, #20, #4
+ISUB DR0, DR4, #1
+BRANCHHI Add_validateA_ENCODING
+BFEXT DR4, DR2, #16, #4
+ISUB DR0, DR4, #1
+BRANCHHI Add_validateA_ENCODING
+BFEXT DR4, DR2, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateA_ENCODING
+BFEXT DR4, DR2, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateA_ENCODING
+BFEXT DR4, DR2, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateA_ENCODING
+BFEXT DR4, DR2, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateA_ENCODING
+BFEXT DR4, DR3, #28, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateA_ENCODING
+BFEXT DR4, DR3, #24, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateA_ENCODING
+BFEXT DR4, DR3, #20, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateA_ENCODING
+BFEXT DR4, DR3, #16, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateA_ENCODING
+BFEXT DR4, DR3, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateA_ENCODING
+BFEXT DR4, DR3, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateA_ENCODING
+BFEXT DR4, DR3, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateA_ENCODING
+BFEXT DR4, DR3, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateA_ENCODING
+BFEXT DR4, DR2, #8, #8
+MCMP DR4, DR0
+BRANCHNE Add_validateA_exponent_ok
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+BRANCHNE Add_validateA_ENCODING
+Add_validateA_exponent_ok:
+BFEXT DR4, DR2, #4, #4
+MCMP DR4, DR0
+BRANCHNE Add_validateA_payload_ok
+BFEXT DR4, DR2, #0, #24
+MCMP DR4, DR0
+BRANCHNE Add_validateA_ENCODING
+MCMP DR3, DR0
+BRANCHNE Add_validateA_ENCODING
+Add_validateA_payload_ok:
+BRANCH Add_validateA_done
+Add_validateA_CHECK:
+HARDFAULT R1_CHECK
+Add_validateA_TYPE:
+HARDFAULT R1_TYPE
+Add_validateA_ENCODING:
+HARDFAULT R1_ENCODING
+Add_validateA_done:
+DREAD DR2, native0.b0
+DREAD DR3, native0.b1
+BFEXT DR9, DR2, #29, #3
+BFEXT DR4, DR2, #0, #24
+SHL DR4, DR4, #8
+IADD DR10, DR0, #24
+IADD DR5, DR0, #0
+Add_validateB_crc_loop:
+BFEXT DR7, DR4, #31, #1
+SHL DR4, DR4, #1
+SHL DR9, DR9, #1
+IADD DR9, DR9, DR7
+BFEXT DR8, DR9, #5, #1
+MCMP DR8, DR0
+BRANCHEQ Add_validateB_crc_advance
+ISUB DR9, DR9, #32
+BFEXT DR8, DR9, #2, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #2, #1
+BFEXT DR8, DR9, #0, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #0, #1
+Add_validateB_crc_advance:
+ISUB DR10, DR10, #1
+BRANCHNE Add_validateB_crc_loop
+IADD DR5, DR5, #1
+ISUB DR0, DR5, #1
+BRANCHNE Add_validateB_crc_zeros
+IADD DR4, DR3, #0
+IADD DR10, DR0, #32
+BRANCH Add_validateB_crc_loop
+Add_validateB_crc_zeros:
+ISUB DR0, DR5, #2
+BRANCHNE Add_validateB_crc_done
+IADD DR4, DR0, #0
+IADD DR10, DR0, #5
+BRANCH Add_validateB_crc_loop
+Add_validateB_crc_done:
+BFEXT DR4, DR2, #24, #5
+MCMP DR9, DR4
+BRANCHNE Add_validateB_CHECK
+BFEXT DR4, DR2, #29, #3
+ISUB DR0, DR4, #1
+BRANCHNE Add_validateB_TYPE
+BFEXT DR4, DR2, #20, #4
+ISUB DR0, DR4, #1
+BRANCHHI Add_validateB_ENCODING
+BFEXT DR4, DR2, #16, #4
+ISUB DR0, DR4, #1
+BRANCHHI Add_validateB_ENCODING
+BFEXT DR4, DR2, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateB_ENCODING
+BFEXT DR4, DR2, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateB_ENCODING
+BFEXT DR4, DR2, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateB_ENCODING
+BFEXT DR4, DR2, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateB_ENCODING
+BFEXT DR4, DR3, #28, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateB_ENCODING
+BFEXT DR4, DR3, #24, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateB_ENCODING
+BFEXT DR4, DR3, #20, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateB_ENCODING
+BFEXT DR4, DR3, #16, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateB_ENCODING
+BFEXT DR4, DR3, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateB_ENCODING
+BFEXT DR4, DR3, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateB_ENCODING
+BFEXT DR4, DR3, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateB_ENCODING
+BFEXT DR4, DR3, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_validateB_ENCODING
+BFEXT DR4, DR2, #8, #8
+MCMP DR4, DR0
+BRANCHNE Add_validateB_exponent_ok
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+BRANCHNE Add_validateB_ENCODING
+Add_validateB_exponent_ok:
+BFEXT DR4, DR2, #4, #4
+MCMP DR4, DR0
+BRANCHNE Add_validateB_payload_ok
+BFEXT DR4, DR2, #0, #24
+MCMP DR4, DR0
+BRANCHNE Add_validateB_ENCODING
+MCMP DR3, DR0
+BRANCHNE Add_validateB_ENCODING
+Add_validateB_payload_ok:
+BRANCH Add_validateB_done
+Add_validateB_CHECK:
+HARDFAULT R1_CHECK
+Add_validateB_TYPE:
+HARDFAULT R1_TYPE
+Add_validateB_ENCODING:
+HARDFAULT R1_ENCODING
+Add_validateB_done:
+DREAD DR2, native0.a0
+BFEXT DR3, DR2, #12, #4
+SHL DR4, DR3, #3
+SHL DR3, DR3, #1
+IADD DR3, DR3, DR4
+BFEXT DR4, DR2, #8, #4
+IADD DR3, DR3, DR4
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+ISUBNE DR3, DR0, DR3
+DWRITE DR3, native0.ae
+BFEXT DR3, DR2, #20, #1
+DWRITE DR3, native0.as
+DREAD DR2, native0.a0
+BFEXT DR2, DR2, #0, #8
+DREAD DR3, native0.a1
+MCMP DR2, DR0
+BRANCHNE Add_nonzero_1
+MCMP DR3, DR0
+BRANCHNE Add_nonzero_1
+IADD DR2, DR0, #1
+BRANCH Add_zero_done_2
+Add_nonzero_1:
+IADD DR2, DR0, #0
+Add_zero_done_2:
+DWRITE DR2, native0.az
+DREAD DR2, native0.b0
+BFEXT DR3, DR2, #12, #4
+SHL DR4, DR3, #3
+SHL DR3, DR3, #1
+IADD DR3, DR3, DR4
+BFEXT DR4, DR2, #8, #4
+IADD DR3, DR3, DR4
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+ISUBNE DR3, DR0, DR3
+DWRITE DR3, native0.be
+BFEXT DR3, DR2, #20, #1
+DWRITE DR3, native0.bs
+DREAD DR2, native0.b0
+BFEXT DR2, DR2, #0, #8
+DREAD DR3, native0.b1
+MCMP DR2, DR0
+BRANCHNE Add_nonzero_3
+MCMP DR3, DR0
+BRANCHNE Add_nonzero_3
+IADD DR2, DR0, #1
+BRANCH Add_zero_done_4
+Add_nonzero_3:
+IADD DR2, DR0, #0
+Add_zero_done_4:
+DWRITE DR2, native0.bz
+IADD DR2, DR0, #0
+DWRITE DR2, native0.rollingHi
+IADD DR2, DR0, #0
+DWRITE DR2, native0.rollingLo
+IADD DR2, DR0, #0
+DWRITE DR2, native0.sticky
+IADD DR2, DR0, #0
+DWRITE DR2, native0.resultHi
+IADD DR2, DR0, #0
+DWRITE DR2, native0.resultLo
+IADD DR2, DR0, #0
+DWRITE DR2, native0.resultSticky
+IADD DR2, DR0, #0
+DWRITE DR2, native0.resultExponent
+IADD DR2, DR0, #0
+DWRITE DR2, native0.reverse
+DREAD DR2, native0.az
+MCMP DR2, DR0
+BRANCHNE Add_bLarger
+DREAD DR2, native0.bz
+MCMP DR2, DR0
+BRANCHNE Add_magnitudeDone
+DREAD DR2, native0.ae
+DREAD DR3, native0.be
+MCMP DR2, DR3
+BRANCHLT Add_bLarger
+BRANCHGT Add_magnitudeDone
+DREAD DR2, native0.a0
+DREAD DR3, native0.b0
+BFEXT DR2, DR2, #0, #8
+BFEXT DR3, DR3, #0, #8
+MCMP DR2, DR3
+BRANCHLO Add_bLarger
+BRANCHHI Add_magnitudeDone
+DREAD DR2, native0.a1
+DREAD DR3, native0.b1
+MCMP DR2, DR3
+BRANCHHS Add_magnitudeDone
+Add_bLarger:
+IADD DR2, DR0, #1
+DWRITE DR2, native0.reverse
+Add_magnitudeDone:
+DREAD DR2, native0.as
+DWRITE DR2, native0.resultSign
+DREAD DR3, native0.bs
+IADD DR4, DR0, #0
+MCMP DR2, DR3
+IADDNE DR4, DR0, #1
+DWRITE DR4, native0.subtract
+DREAD DR4, native0.reverse
+MCMP DR4, DR0
+BRANCHEQ Add_signDone
+DWRITE DR3, native0.resultSign
+Add_signDone:
+DREAD DR2, native0.ae
+DREAD DR3, native0.be
+MCMP DR2, DR3
+IADDGT DR2, DR3, #0
+ISUB DR2, DR2, #9
+DWRITE DR2, native0.minimumQ
+DREAD DR3, native0.ae
+ISUB DR3, DR3, #9
+ISUB DR3, DR3, DR2
+DWRITE DR3, native0.offsetA
+DREAD DR3, native0.be
+ISUB DR3, DR3, #9
+ISUB DR3, DR3, DR2
+DWRITE DR3, native0.offsetB
+IADD DR2, DR0, #0
+DWRITE DR2, native0.index
+IADD DR2, DR0, #0
+DWRITE DR2, native0.carry
+Add_addLoop:
+DREAD DR2, native0.index
+DREAD DR3, native0.offsetA
+ISUB DR2, DR2, DR3
+DWRITE DR2, native0.positionA
+IADD DR2, DR0, #0
+DWRITE DR2, native0.which
+DREAD DR2, native0.positionA
+DWRITE DR2, native0.digitPosition
+IADD DR10, DR0, #1
+DWRITE DR10, native0.digitReturn
+BRANCH Add_digit
+Add_resume_5:
+DWRITE DR2, native0.digitA
+DREAD DR2, native0.index
+DREAD DR3, native0.offsetB
+ISUB DR2, DR2, DR3
+DWRITE DR2, native0.positionB
+IADD DR2, DR0, #1
+DWRITE DR2, native0.which
+DREAD DR2, native0.positionB
+DWRITE DR2, native0.digitPosition
+IADD DR10, DR0, #2
+DWRITE DR10, native0.digitReturn
+BRANCH Add_digit
+Add_resume_6:
+DWRITE DR2, native0.digitB
+DREAD DR2, native0.digitA
+DREAD DR3, native0.digitB
+DREAD DR4, native0.subtract
+MCMP DR4, DR0
+BRANCHNE Add_subtractDigit
+DREAD DR4, native0.carry
+IADD DR2, DR2, DR3
+IADD DR2, DR2, DR4
+IADD DR4, DR0, #0
+ISUB DR0, DR2, #10
+BRANCHLO Add_digitComputed
+IADD DR4, DR0, #1
+ISUB DR2, DR2, #10
+BRANCH Add_digitComputed
+Add_subtractDigit:
+DREAD DR4, native0.reverse
+MCMP DR4, DR0
+BRANCHEQ Add_reverse_done_7
+IADD DR5, DR2, #0
+IADD DR2, DR3, #0
+IADD DR3, DR5, #0
+Add_reverse_done_7:
+DREAD DR4, native0.carry
+ISUB DR2, DR2, DR3
+ISUB DR2, DR2, DR4
+IADD DR4, DR0, #0
+MCMP DR2, DR0
+BRANCHPL Add_digitComputed
+IADD DR4, DR0, #1
+IADD DR2, DR2, #10
+Add_digitComputed:
+DWRITE DR4, native0.carry
+DWRITE DR2, native0.streamDigit
+DREAD DR2, native0.minimumQ
+DREAD DR3, native0.index
+IADD DR2, DR2, DR3
+DWRITE DR2, native0.positionExponent
+IADD DR10, DR0, #1
+DWRITE DR10, native0.streamReturn
+BRANCH Add_stream
+Add_resume_8:
+DREAD DR2, native0.index
+IADD DR2, DR2, #1
+DWRITE DR2, native0.index
+DREAD DR2, native0.index
+ISUB DR0, DR2, #209
+BRANCHLO Add_addLoop
+BRANCH Add_round
+Add_round:
+DREAD DR2, native0.resultHi
+DREAD DR3, native0.resultLo
+BFEXT DR4, DR3, #0, #4
+SHR DR3, DR3, #4
+BFEXT DR5, DR2, #0, #4
+BFINS DR3, DR5, #28, #4
+SHR DR2, DR2, #4
+ISUB DR0, DR4, #5
+BRANCHLO Add_rounded
+BRANCHHI Add_increment
+DREAD DR5, native0.resultSticky
+MCMP DR5, DR0
+BRANCHNE Add_increment
+BFEXT DR5, DR3, #0, #1
+MCMP DR5, DR0
+BRANCHEQ Add_rounded
+Add_increment:
+BFEXT DR4, DR3, #0, #4
+ISUB DR0, DR4, #9
+BRANCHNE Add_increment0
+BFINS DR3, DR0, #0, #4
+BFEXT DR4, DR3, #4, #4
+ISUB DR0, DR4, #9
+BRANCHNE Add_increment1
+BFINS DR3, DR0, #4, #4
+BFEXT DR4, DR3, #8, #4
+ISUB DR0, DR4, #9
+BRANCHNE Add_increment2
+BFINS DR3, DR0, #8, #4
+BFEXT DR4, DR3, #12, #4
+ISUB DR0, DR4, #9
+BRANCHNE Add_increment3
+BFINS DR3, DR0, #12, #4
+BFEXT DR4, DR3, #16, #4
+ISUB DR0, DR4, #9
+BRANCHNE Add_increment4
+BFINS DR3, DR0, #16, #4
+BFEXT DR4, DR3, #20, #4
+ISUB DR0, DR4, #9
+BRANCHNE Add_increment5
+BFINS DR3, DR0, #20, #4
+BFEXT DR4, DR3, #24, #4
+ISUB DR0, DR4, #9
+BRANCHNE Add_increment6
+BFINS DR3, DR0, #24, #4
+BFEXT DR4, DR3, #28, #4
+ISUB DR0, DR4, #9
+BRANCHNE Add_increment7
+BFINS DR3, DR0, #28, #4
+BFEXT DR4, DR2, #0, #4
+ISUB DR0, DR4, #9
+BRANCHNE Add_increment8
+BFINS DR2, DR0, #0, #4
+BFEXT DR4, DR2, #4, #4
+ISUB DR0, DR4, #9
+BRANCHNE Add_increment9
+BFINS DR2, DR0, #4, #4
+IADD DR2, DR0, #16
+IADD DR3, DR0, #0
+DWRITE DR2, native0.roundedHi
+DWRITE DR3, native0.roundedLo
+DREAD DR2, native0.resultExponent
+IADD DR2, DR2, #1
+DWRITE DR2, native0.resultExponent
+DREAD DR2, native0.roundedHi
+DREAD DR3, native0.roundedLo
+BRANCH Add_rounded
+Add_increment0:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #0, #4
+BRANCH Add_rounded
+Add_increment1:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #4, #4
+BRANCH Add_rounded
+Add_increment2:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #8, #4
+BRANCH Add_rounded
+Add_increment3:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #12, #4
+BRANCH Add_rounded
+Add_increment4:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #16, #4
+BRANCH Add_rounded
+Add_increment5:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #20, #4
+BRANCH Add_rounded
+Add_increment6:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #24, #4
+BRANCH Add_rounded
+Add_increment7:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #28, #4
+BRANCH Add_rounded
+Add_increment8:
+IADD DR4, DR4, #1
+BFINS DR2, DR4, #0, #4
+BRANCH Add_rounded
+Add_increment9:
+IADD DR4, DR4, #1
+BFINS DR2, DR4, #4, #4
+BRANCH Add_rounded
+Add_rounded:
+DWRITE DR2, native0.roundedHi
+DWRITE DR3, native0.roundedLo
+MCMP DR2, DR0
+BRANCHNE Add_nonzeroResult
+MCMP DR3, DR0
+BRANCHEQ Add_zero
+Add_nonzeroResult:
+DREAD DR4, native0.resultExponent
+ISUB DR0, DR4, #99
+BRANCHGT Add_overflow
+ISUB DR5, DR0, #99
+MCMP DR4, DR5
+BRANCHLT Add_underflow
+IADD DR5, DR0, #0
+MCMP DR4, DR0
+BRANCHPL Add_positiveExponent
+IADD DR5, DR0, #1
+ISUB DR4, DR0, DR4
+Add_positiveExponent:
+DWRITE DR5, native0.exponentSign
+IADD DR6, DR0, #0
+Add_exponentDigits:
+ISUB DR0, DR4, #10
+BRANCHLO Add_pack
+ISUB DR4, DR4, #10
+IADD DR6, DR6, #1
+BRANCH Add_exponentDigits
+Add_pack:
+DREAD DR2, native0.roundedHi
+DREAD DR3, native0.roundedLo
+BFINS DR2, DR4, #8, #4
+BFINS DR2, DR6, #12, #4
+DREAD DR5, native0.exponentSign
+BFINS DR2, DR5, #16, #4
+DREAD DR5, native0.resultSign
+BFINS DR2, DR5, #20, #4
+BRANCH Add_encode
+Add_zero:
+IADD DR2, DR0, #0
+IADD DR3, DR0, #0
+Add_encode:
+BFINS DR2, DR0, #24, #5
+IADD DR4, DR0, #1
+BFINS DR2, DR4, #29, #3
+BFEXT DR4, DR2, #24, #5
+MCMP DR4, DR0
+BRANCHNE Add_encodeResult_ENCODING
+BFEXT DR4, DR2, #29, #3
+ISUB DR0, DR4, #1
+BRANCHNE Add_encodeResult_TYPE
+BFEXT DR4, DR2, #20, #4
+ISUB DR0, DR4, #1
+BRANCHHI Add_encodeResult_ENCODING
+BFEXT DR4, DR2, #16, #4
+ISUB DR0, DR4, #1
+BRANCHHI Add_encodeResult_ENCODING
+BFEXT DR4, DR2, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_encodeResult_ENCODING
+BFEXT DR4, DR2, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_encodeResult_ENCODING
+BFEXT DR4, DR2, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_encodeResult_ENCODING
+BFEXT DR4, DR2, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_encodeResult_ENCODING
+BFEXT DR4, DR3, #28, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_encodeResult_ENCODING
+BFEXT DR4, DR3, #24, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_encodeResult_ENCODING
+BFEXT DR4, DR3, #20, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_encodeResult_ENCODING
+BFEXT DR4, DR3, #16, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_encodeResult_ENCODING
+BFEXT DR4, DR3, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_encodeResult_ENCODING
+BFEXT DR4, DR3, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_encodeResult_ENCODING
+BFEXT DR4, DR3, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_encodeResult_ENCODING
+BFEXT DR4, DR3, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Add_encodeResult_ENCODING
+BFEXT DR4, DR2, #8, #8
+MCMP DR4, DR0
+BRANCHNE Add_encodeResult_exponent_ok
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+BRANCHNE Add_encodeResult_ENCODING
+Add_encodeResult_exponent_ok:
+BFEXT DR4, DR2, #4, #4
+MCMP DR4, DR0
+BRANCHNE Add_encodeResult_payload_ok
+BFEXT DR4, DR2, #0, #24
+MCMP DR4, DR0
+BRANCHNE Add_encodeResult_ENCODING
+MCMP DR3, DR0
+BRANCHNE Add_encodeResult_ENCODING
+Add_encodeResult_payload_ok:
+BFEXT DR9, DR2, #29, #3
+BFEXT DR4, DR2, #0, #24
+SHL DR4, DR4, #8
+IADD DR10, DR0, #24
+IADD DR5, DR0, #0
+Add_encodeResult_crc_loop:
+BFEXT DR7, DR4, #31, #1
+SHL DR4, DR4, #1
+SHL DR9, DR9, #1
+IADD DR9, DR9, DR7
+BFEXT DR8, DR9, #5, #1
+MCMP DR8, DR0
+BRANCHEQ Add_encodeResult_crc_advance
+ISUB DR9, DR9, #32
+BFEXT DR8, DR9, #2, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #2, #1
+BFEXT DR8, DR9, #0, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #0, #1
+Add_encodeResult_crc_advance:
+ISUB DR10, DR10, #1
+BRANCHNE Add_encodeResult_crc_loop
+IADD DR5, DR5, #1
+ISUB DR0, DR5, #1
+BRANCHNE Add_encodeResult_crc_zeros
+IADD DR4, DR3, #0
+IADD DR10, DR0, #32
+BRANCH Add_encodeResult_crc_loop
+Add_encodeResult_crc_zeros:
+ISUB DR0, DR5, #2
+BRANCHNE Add_encodeResult_crc_done
+IADD DR4, DR0, #0
+IADD DR10, DR0, #5
+BRANCH Add_encodeResult_crc_loop
+Add_encodeResult_crc_done:
+BFINS DR2, DR9, #24, #5
+BRANCH Add_encodeResult_done
+Add_encodeResult_CHECK:
+HARDFAULT R1_CHECK
+Add_encodeResult_TYPE:
+HARDFAULT R1_TYPE
+Add_encodeResult_ENCODING:
+HARDFAULT R1_ENCODING
+Add_encodeResult_done:
+BRANCH Add_success
+Add_overflow:
+IADD DR1, DR0, #4
+BRANCH Add_return
+Add_underflow:
+IADD DR1, DR0, #5
+BRANCH Add_return
+Add_divideZero:
+IADD DR1, DR0, #3
+BRANCH Add_return
+Add_success:
+IADD DR1, DR0, #0
+Add_return:
+DWRITE DR0, native0.active
+RETURNAL #4095
+Add_activeFault:
+HARDFAULT POCKET_WORKSPACE_ACTIVE
+Add_digit:
+DREAD DR4, native0.digitPosition
+ISUB DR0, DR4, #9
+BRANCHHI Add_digitZero
+DREAD DR5, native0.which
+MCMP DR5, DR0
+BRANCHNE Add_digitB
+DREAD DR2, native0.a1
+DREAD DR3, native0.a0
+BRANCH Add_digitSelect
+Add_digitB:
+DREAD DR2, native0.b1
+DREAD DR3, native0.b0
+Add_digitSelect:
+ISUB DR0, DR4, #8
+BRANCHLO Add_digitShift
+ISUB DR4, DR4, #8
+IADD DR2, DR3, #0
+Add_digitShift:
+MCMP DR4, DR0
+BRANCHEQ Add_digitMask
+SHR DR2, DR2, #4
+ISUB DR4, DR4, #1
+BRANCH Add_digitShift
+Add_digitMask:
+BFEXT DR2, DR2, #0, #4
+BRANCH Add_digitDone
+Add_digitZero:
+IADD DR2, DR0, #0
+Add_digitDone:
+DREAD DR10, native0.digitReturn
+ISUB DR0, DR10, #1
+BRANCHEQ Add_resume_5
+ISUB DR0, DR10, #2
+BRANCHEQ Add_resume_6
+HARDFAULT POCKET_CONTINUATION
+Add_stream:
+DREAD DR2, native0.rollingHi
+DREAD DR3, native0.rollingLo
+BFEXT DR4, DR3, #0, #4
+MCMP DR4, DR0
+BRANCHEQ Add_noSticky
+IADD DR2, DR0, #1
+DWRITE DR2, native0.sticky
+DREAD DR2, native0.rollingHi
+Add_noSticky:
+DREAD DR3, native0.rollingLo
+SHR DR3, DR3, #4
+BFEXT DR4, DR2, #0, #4
+BFINS DR3, DR4, #28, #4
+SHR DR2, DR2, #4
+DREAD DR4, native0.streamDigit
+BFINS DR2, DR4, #8, #4
+DWRITE DR2, native0.rollingHi
+DWRITE DR3, native0.rollingLo
+MCMP DR4, DR0
+BRANCHEQ Add_streamDone
+DWRITE DR2, native0.resultHi
+DWRITE DR3, native0.resultLo
+DREAD DR2, native0.sticky
+DWRITE DR2, native0.resultSticky
+DREAD DR2, native0.positionExponent
+DWRITE DR2, native0.resultExponent
+Add_streamDone:
+DREAD DR10, native0.streamReturn
+ISUB DR0, DR10, #1
+BRANCHEQ Add_resume_8
+HARDFAULT POCKET_CONTINUATION
+}
+method Subtract() {
+DREAD DR10, native0.active
+MCMP DR10, DR0
+BRANCHNE Subtract_activeFault
+IADD DR10, DR0, #1
+DWRITE DR10, native0.active
+DWRITE DR2, native0.a0
+DWRITE DR3, native0.a1
+DWRITE DR4, native0.b0
+DWRITE DR5, native0.b1
+BFEXT DR9, DR2, #29, #3
+BFEXT DR4, DR2, #0, #24
+SHL DR4, DR4, #8
+IADD DR10, DR0, #24
+IADD DR5, DR0, #0
+Subtract_validateA_crc_loop:
+BFEXT DR7, DR4, #31, #1
+SHL DR4, DR4, #1
+SHL DR9, DR9, #1
+IADD DR9, DR9, DR7
+BFEXT DR8, DR9, #5, #1
+MCMP DR8, DR0
+BRANCHEQ Subtract_validateA_crc_advance
+ISUB DR9, DR9, #32
+BFEXT DR8, DR9, #2, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #2, #1
+BFEXT DR8, DR9, #0, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #0, #1
+Subtract_validateA_crc_advance:
+ISUB DR10, DR10, #1
+BRANCHNE Subtract_validateA_crc_loop
+IADD DR5, DR5, #1
+ISUB DR0, DR5, #1
+BRANCHNE Subtract_validateA_crc_zeros
+IADD DR4, DR3, #0
+IADD DR10, DR0, #32
+BRANCH Subtract_validateA_crc_loop
+Subtract_validateA_crc_zeros:
+ISUB DR0, DR5, #2
+BRANCHNE Subtract_validateA_crc_done
+IADD DR4, DR0, #0
+IADD DR10, DR0, #5
+BRANCH Subtract_validateA_crc_loop
+Subtract_validateA_crc_done:
+BFEXT DR4, DR2, #24, #5
+MCMP DR9, DR4
+BRANCHNE Subtract_validateA_CHECK
+BFEXT DR4, DR2, #29, #3
+ISUB DR0, DR4, #1
+BRANCHNE Subtract_validateA_TYPE
+BFEXT DR4, DR2, #20, #4
+ISUB DR0, DR4, #1
+BRANCHHI Subtract_validateA_ENCODING
+BFEXT DR4, DR2, #16, #4
+ISUB DR0, DR4, #1
+BRANCHHI Subtract_validateA_ENCODING
+BFEXT DR4, DR2, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateA_ENCODING
+BFEXT DR4, DR2, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateA_ENCODING
+BFEXT DR4, DR2, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateA_ENCODING
+BFEXT DR4, DR2, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateA_ENCODING
+BFEXT DR4, DR3, #28, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateA_ENCODING
+BFEXT DR4, DR3, #24, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateA_ENCODING
+BFEXT DR4, DR3, #20, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateA_ENCODING
+BFEXT DR4, DR3, #16, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateA_ENCODING
+BFEXT DR4, DR3, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateA_ENCODING
+BFEXT DR4, DR3, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateA_ENCODING
+BFEXT DR4, DR3, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateA_ENCODING
+BFEXT DR4, DR3, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateA_ENCODING
+BFEXT DR4, DR2, #8, #8
+MCMP DR4, DR0
+BRANCHNE Subtract_validateA_exponent_ok
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+BRANCHNE Subtract_validateA_ENCODING
+Subtract_validateA_exponent_ok:
+BFEXT DR4, DR2, #4, #4
+MCMP DR4, DR0
+BRANCHNE Subtract_validateA_payload_ok
+BFEXT DR4, DR2, #0, #24
+MCMP DR4, DR0
+BRANCHNE Subtract_validateA_ENCODING
+MCMP DR3, DR0
+BRANCHNE Subtract_validateA_ENCODING
+Subtract_validateA_payload_ok:
+BRANCH Subtract_validateA_done
+Subtract_validateA_CHECK:
+HARDFAULT R1_CHECK
+Subtract_validateA_TYPE:
+HARDFAULT R1_TYPE
+Subtract_validateA_ENCODING:
+HARDFAULT R1_ENCODING
+Subtract_validateA_done:
+DREAD DR2, native0.b0
+DREAD DR3, native0.b1
+BFEXT DR9, DR2, #29, #3
+BFEXT DR4, DR2, #0, #24
+SHL DR4, DR4, #8
+IADD DR10, DR0, #24
+IADD DR5, DR0, #0
+Subtract_validateB_crc_loop:
+BFEXT DR7, DR4, #31, #1
+SHL DR4, DR4, #1
+SHL DR9, DR9, #1
+IADD DR9, DR9, DR7
+BFEXT DR8, DR9, #5, #1
+MCMP DR8, DR0
+BRANCHEQ Subtract_validateB_crc_advance
+ISUB DR9, DR9, #32
+BFEXT DR8, DR9, #2, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #2, #1
+BFEXT DR8, DR9, #0, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #0, #1
+Subtract_validateB_crc_advance:
+ISUB DR10, DR10, #1
+BRANCHNE Subtract_validateB_crc_loop
+IADD DR5, DR5, #1
+ISUB DR0, DR5, #1
+BRANCHNE Subtract_validateB_crc_zeros
+IADD DR4, DR3, #0
+IADD DR10, DR0, #32
+BRANCH Subtract_validateB_crc_loop
+Subtract_validateB_crc_zeros:
+ISUB DR0, DR5, #2
+BRANCHNE Subtract_validateB_crc_done
+IADD DR4, DR0, #0
+IADD DR10, DR0, #5
+BRANCH Subtract_validateB_crc_loop
+Subtract_validateB_crc_done:
+BFEXT DR4, DR2, #24, #5
+MCMP DR9, DR4
+BRANCHNE Subtract_validateB_CHECK
+BFEXT DR4, DR2, #29, #3
+ISUB DR0, DR4, #1
+BRANCHNE Subtract_validateB_TYPE
+BFEXT DR4, DR2, #20, #4
+ISUB DR0, DR4, #1
+BRANCHHI Subtract_validateB_ENCODING
+BFEXT DR4, DR2, #16, #4
+ISUB DR0, DR4, #1
+BRANCHHI Subtract_validateB_ENCODING
+BFEXT DR4, DR2, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateB_ENCODING
+BFEXT DR4, DR2, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateB_ENCODING
+BFEXT DR4, DR2, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateB_ENCODING
+BFEXT DR4, DR2, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateB_ENCODING
+BFEXT DR4, DR3, #28, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateB_ENCODING
+BFEXT DR4, DR3, #24, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateB_ENCODING
+BFEXT DR4, DR3, #20, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateB_ENCODING
+BFEXT DR4, DR3, #16, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateB_ENCODING
+BFEXT DR4, DR3, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateB_ENCODING
+BFEXT DR4, DR3, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateB_ENCODING
+BFEXT DR4, DR3, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateB_ENCODING
+BFEXT DR4, DR3, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_validateB_ENCODING
+BFEXT DR4, DR2, #8, #8
+MCMP DR4, DR0
+BRANCHNE Subtract_validateB_exponent_ok
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+BRANCHNE Subtract_validateB_ENCODING
+Subtract_validateB_exponent_ok:
+BFEXT DR4, DR2, #4, #4
+MCMP DR4, DR0
+BRANCHNE Subtract_validateB_payload_ok
+BFEXT DR4, DR2, #0, #24
+MCMP DR4, DR0
+BRANCHNE Subtract_validateB_ENCODING
+MCMP DR3, DR0
+BRANCHNE Subtract_validateB_ENCODING
+Subtract_validateB_payload_ok:
+BRANCH Subtract_validateB_done
+Subtract_validateB_CHECK:
+HARDFAULT R1_CHECK
+Subtract_validateB_TYPE:
+HARDFAULT R1_TYPE
+Subtract_validateB_ENCODING:
+HARDFAULT R1_ENCODING
+Subtract_validateB_done:
+DREAD DR2, native0.a0
+BFEXT DR3, DR2, #12, #4
+SHL DR4, DR3, #3
+SHL DR3, DR3, #1
+IADD DR3, DR3, DR4
+BFEXT DR4, DR2, #8, #4
+IADD DR3, DR3, DR4
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+ISUBNE DR3, DR0, DR3
+DWRITE DR3, native0.ae
+BFEXT DR3, DR2, #20, #1
+DWRITE DR3, native0.as
+DREAD DR2, native0.a0
+BFEXT DR2, DR2, #0, #8
+DREAD DR3, native0.a1
+MCMP DR2, DR0
+BRANCHNE Subtract_nonzero_1
+MCMP DR3, DR0
+BRANCHNE Subtract_nonzero_1
+IADD DR2, DR0, #1
+BRANCH Subtract_zero_done_2
+Subtract_nonzero_1:
+IADD DR2, DR0, #0
+Subtract_zero_done_2:
+DWRITE DR2, native0.az
+DREAD DR2, native0.b0
+BFEXT DR3, DR2, #12, #4
+SHL DR4, DR3, #3
+SHL DR3, DR3, #1
+IADD DR3, DR3, DR4
+BFEXT DR4, DR2, #8, #4
+IADD DR3, DR3, DR4
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+ISUBNE DR3, DR0, DR3
+DWRITE DR3, native0.be
+BFEXT DR3, DR2, #20, #1
+DWRITE DR3, native0.bs
+DREAD DR2, native0.b0
+BFEXT DR2, DR2, #0, #8
+DREAD DR3, native0.b1
+MCMP DR2, DR0
+BRANCHNE Subtract_nonzero_3
+MCMP DR3, DR0
+BRANCHNE Subtract_nonzero_3
+IADD DR2, DR0, #1
+BRANCH Subtract_zero_done_4
+Subtract_nonzero_3:
+IADD DR2, DR0, #0
+Subtract_zero_done_4:
+DWRITE DR2, native0.bz
+IADD DR2, DR0, #0
+DWRITE DR2, native0.rollingHi
+IADD DR2, DR0, #0
+DWRITE DR2, native0.rollingLo
+IADD DR2, DR0, #0
+DWRITE DR2, native0.sticky
+IADD DR2, DR0, #0
+DWRITE DR2, native0.resultHi
+IADD DR2, DR0, #0
+DWRITE DR2, native0.resultLo
+IADD DR2, DR0, #0
+DWRITE DR2, native0.resultSticky
+IADD DR2, DR0, #0
+DWRITE DR2, native0.resultExponent
+DREAD DR2, native0.bs
+IADD DR3, DR0, #1
+ISUB DR2, DR3, DR2
+DWRITE DR2, native0.bs
+IADD DR2, DR0, #0
+DWRITE DR2, native0.reverse
+DREAD DR2, native0.az
+MCMP DR2, DR0
+BRANCHNE Subtract_bLarger
+DREAD DR2, native0.bz
+MCMP DR2, DR0
+BRANCHNE Subtract_magnitudeDone
+DREAD DR2, native0.ae
+DREAD DR3, native0.be
+MCMP DR2, DR3
+BRANCHLT Subtract_bLarger
+BRANCHGT Subtract_magnitudeDone
+DREAD DR2, native0.a0
+DREAD DR3, native0.b0
+BFEXT DR2, DR2, #0, #8
+BFEXT DR3, DR3, #0, #8
+MCMP DR2, DR3
+BRANCHLO Subtract_bLarger
+BRANCHHI Subtract_magnitudeDone
+DREAD DR2, native0.a1
+DREAD DR3, native0.b1
+MCMP DR2, DR3
+BRANCHHS Subtract_magnitudeDone
+Subtract_bLarger:
+IADD DR2, DR0, #1
+DWRITE DR2, native0.reverse
+Subtract_magnitudeDone:
+DREAD DR2, native0.as
+DWRITE DR2, native0.resultSign
+DREAD DR3, native0.bs
+IADD DR4, DR0, #0
+MCMP DR2, DR3
+IADDNE DR4, DR0, #1
+DWRITE DR4, native0.subtract
+DREAD DR4, native0.reverse
+MCMP DR4, DR0
+BRANCHEQ Subtract_signDone
+DWRITE DR3, native0.resultSign
+Subtract_signDone:
+DREAD DR2, native0.ae
+DREAD DR3, native0.be
+MCMP DR2, DR3
+IADDGT DR2, DR3, #0
+ISUB DR2, DR2, #9
+DWRITE DR2, native0.minimumQ
+DREAD DR3, native0.ae
+ISUB DR3, DR3, #9
+ISUB DR3, DR3, DR2
+DWRITE DR3, native0.offsetA
+DREAD DR3, native0.be
+ISUB DR3, DR3, #9
+ISUB DR3, DR3, DR2
+DWRITE DR3, native0.offsetB
+IADD DR2, DR0, #0
+DWRITE DR2, native0.index
+IADD DR2, DR0, #0
+DWRITE DR2, native0.carry
+Subtract_addLoop:
+DREAD DR2, native0.index
+DREAD DR3, native0.offsetA
+ISUB DR2, DR2, DR3
+DWRITE DR2, native0.positionA
+IADD DR2, DR0, #0
+DWRITE DR2, native0.which
+DREAD DR2, native0.positionA
+DWRITE DR2, native0.digitPosition
+IADD DR10, DR0, #1
+DWRITE DR10, native0.digitReturn
+BRANCH Subtract_digit
+Subtract_resume_5:
+DWRITE DR2, native0.digitA
+DREAD DR2, native0.index
+DREAD DR3, native0.offsetB
+ISUB DR2, DR2, DR3
+DWRITE DR2, native0.positionB
+IADD DR2, DR0, #1
+DWRITE DR2, native0.which
+DREAD DR2, native0.positionB
+DWRITE DR2, native0.digitPosition
+IADD DR10, DR0, #2
+DWRITE DR10, native0.digitReturn
+BRANCH Subtract_digit
+Subtract_resume_6:
+DWRITE DR2, native0.digitB
+DREAD DR2, native0.digitA
+DREAD DR3, native0.digitB
+DREAD DR4, native0.subtract
+MCMP DR4, DR0
+BRANCHNE Subtract_subtractDigit
+DREAD DR4, native0.carry
+IADD DR2, DR2, DR3
+IADD DR2, DR2, DR4
+IADD DR4, DR0, #0
+ISUB DR0, DR2, #10
+BRANCHLO Subtract_digitComputed
+IADD DR4, DR0, #1
+ISUB DR2, DR2, #10
+BRANCH Subtract_digitComputed
+Subtract_subtractDigit:
+DREAD DR4, native0.reverse
+MCMP DR4, DR0
+BRANCHEQ Subtract_reverse_done_7
+IADD DR5, DR2, #0
+IADD DR2, DR3, #0
+IADD DR3, DR5, #0
+Subtract_reverse_done_7:
+DREAD DR4, native0.carry
+ISUB DR2, DR2, DR3
+ISUB DR2, DR2, DR4
+IADD DR4, DR0, #0
+MCMP DR2, DR0
+BRANCHPL Subtract_digitComputed
+IADD DR4, DR0, #1
+IADD DR2, DR2, #10
+Subtract_digitComputed:
+DWRITE DR4, native0.carry
+DWRITE DR2, native0.streamDigit
+DREAD DR2, native0.minimumQ
+DREAD DR3, native0.index
+IADD DR2, DR2, DR3
+DWRITE DR2, native0.positionExponent
+IADD DR10, DR0, #1
+DWRITE DR10, native0.streamReturn
+BRANCH Subtract_stream
+Subtract_resume_8:
+DREAD DR2, native0.index
+IADD DR2, DR2, #1
+DWRITE DR2, native0.index
+DREAD DR2, native0.index
+ISUB DR0, DR2, #209
+BRANCHLO Subtract_addLoop
+BRANCH Subtract_round
+Subtract_round:
+DREAD DR2, native0.resultHi
+DREAD DR3, native0.resultLo
+BFEXT DR4, DR3, #0, #4
+SHR DR3, DR3, #4
+BFEXT DR5, DR2, #0, #4
+BFINS DR3, DR5, #28, #4
+SHR DR2, DR2, #4
+ISUB DR0, DR4, #5
+BRANCHLO Subtract_rounded
+BRANCHHI Subtract_increment
+DREAD DR5, native0.resultSticky
+MCMP DR5, DR0
+BRANCHNE Subtract_increment
+BFEXT DR5, DR3, #0, #1
+MCMP DR5, DR0
+BRANCHEQ Subtract_rounded
+Subtract_increment:
+BFEXT DR4, DR3, #0, #4
+ISUB DR0, DR4, #9
+BRANCHNE Subtract_increment0
+BFINS DR3, DR0, #0, #4
+BFEXT DR4, DR3, #4, #4
+ISUB DR0, DR4, #9
+BRANCHNE Subtract_increment1
+BFINS DR3, DR0, #4, #4
+BFEXT DR4, DR3, #8, #4
+ISUB DR0, DR4, #9
+BRANCHNE Subtract_increment2
+BFINS DR3, DR0, #8, #4
+BFEXT DR4, DR3, #12, #4
+ISUB DR0, DR4, #9
+BRANCHNE Subtract_increment3
+BFINS DR3, DR0, #12, #4
+BFEXT DR4, DR3, #16, #4
+ISUB DR0, DR4, #9
+BRANCHNE Subtract_increment4
+BFINS DR3, DR0, #16, #4
+BFEXT DR4, DR3, #20, #4
+ISUB DR0, DR4, #9
+BRANCHNE Subtract_increment5
+BFINS DR3, DR0, #20, #4
+BFEXT DR4, DR3, #24, #4
+ISUB DR0, DR4, #9
+BRANCHNE Subtract_increment6
+BFINS DR3, DR0, #24, #4
+BFEXT DR4, DR3, #28, #4
+ISUB DR0, DR4, #9
+BRANCHNE Subtract_increment7
+BFINS DR3, DR0, #28, #4
+BFEXT DR4, DR2, #0, #4
+ISUB DR0, DR4, #9
+BRANCHNE Subtract_increment8
+BFINS DR2, DR0, #0, #4
+BFEXT DR4, DR2, #4, #4
+ISUB DR0, DR4, #9
+BRANCHNE Subtract_increment9
+BFINS DR2, DR0, #4, #4
+IADD DR2, DR0, #16
+IADD DR3, DR0, #0
+DWRITE DR2, native0.roundedHi
+DWRITE DR3, native0.roundedLo
+DREAD DR2, native0.resultExponent
+IADD DR2, DR2, #1
+DWRITE DR2, native0.resultExponent
+DREAD DR2, native0.roundedHi
+DREAD DR3, native0.roundedLo
+BRANCH Subtract_rounded
+Subtract_increment0:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #0, #4
+BRANCH Subtract_rounded
+Subtract_increment1:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #4, #4
+BRANCH Subtract_rounded
+Subtract_increment2:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #8, #4
+BRANCH Subtract_rounded
+Subtract_increment3:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #12, #4
+BRANCH Subtract_rounded
+Subtract_increment4:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #16, #4
+BRANCH Subtract_rounded
+Subtract_increment5:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #20, #4
+BRANCH Subtract_rounded
+Subtract_increment6:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #24, #4
+BRANCH Subtract_rounded
+Subtract_increment7:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #28, #4
+BRANCH Subtract_rounded
+Subtract_increment8:
+IADD DR4, DR4, #1
+BFINS DR2, DR4, #0, #4
+BRANCH Subtract_rounded
+Subtract_increment9:
+IADD DR4, DR4, #1
+BFINS DR2, DR4, #4, #4
+BRANCH Subtract_rounded
+Subtract_rounded:
+DWRITE DR2, native0.roundedHi
+DWRITE DR3, native0.roundedLo
+MCMP DR2, DR0
+BRANCHNE Subtract_nonzeroResult
+MCMP DR3, DR0
+BRANCHEQ Subtract_zero
+Subtract_nonzeroResult:
+DREAD DR4, native0.resultExponent
+ISUB DR0, DR4, #99
+BRANCHGT Subtract_overflow
+ISUB DR5, DR0, #99
+MCMP DR4, DR5
+BRANCHLT Subtract_underflow
+IADD DR5, DR0, #0
+MCMP DR4, DR0
+BRANCHPL Subtract_positiveExponent
+IADD DR5, DR0, #1
+ISUB DR4, DR0, DR4
+Subtract_positiveExponent:
+DWRITE DR5, native0.exponentSign
+IADD DR6, DR0, #0
+Subtract_exponentDigits:
+ISUB DR0, DR4, #10
+BRANCHLO Subtract_pack
+ISUB DR4, DR4, #10
+IADD DR6, DR6, #1
+BRANCH Subtract_exponentDigits
+Subtract_pack:
+DREAD DR2, native0.roundedHi
+DREAD DR3, native0.roundedLo
+BFINS DR2, DR4, #8, #4
+BFINS DR2, DR6, #12, #4
+DREAD DR5, native0.exponentSign
+BFINS DR2, DR5, #16, #4
+DREAD DR5, native0.resultSign
+BFINS DR2, DR5, #20, #4
+BRANCH Subtract_encode
+Subtract_zero:
+IADD DR2, DR0, #0
+IADD DR3, DR0, #0
+Subtract_encode:
+BFINS DR2, DR0, #24, #5
+IADD DR4, DR0, #1
+BFINS DR2, DR4, #29, #3
+BFEXT DR4, DR2, #24, #5
+MCMP DR4, DR0
+BRANCHNE Subtract_encodeResult_ENCODING
+BFEXT DR4, DR2, #29, #3
+ISUB DR0, DR4, #1
+BRANCHNE Subtract_encodeResult_TYPE
+BFEXT DR4, DR2, #20, #4
+ISUB DR0, DR4, #1
+BRANCHHI Subtract_encodeResult_ENCODING
+BFEXT DR4, DR2, #16, #4
+ISUB DR0, DR4, #1
+BRANCHHI Subtract_encodeResult_ENCODING
+BFEXT DR4, DR2, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_encodeResult_ENCODING
+BFEXT DR4, DR2, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_encodeResult_ENCODING
+BFEXT DR4, DR2, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_encodeResult_ENCODING
+BFEXT DR4, DR2, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_encodeResult_ENCODING
+BFEXT DR4, DR3, #28, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_encodeResult_ENCODING
+BFEXT DR4, DR3, #24, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_encodeResult_ENCODING
+BFEXT DR4, DR3, #20, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_encodeResult_ENCODING
+BFEXT DR4, DR3, #16, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_encodeResult_ENCODING
+BFEXT DR4, DR3, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_encodeResult_ENCODING
+BFEXT DR4, DR3, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_encodeResult_ENCODING
+BFEXT DR4, DR3, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_encodeResult_ENCODING
+BFEXT DR4, DR3, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_encodeResult_ENCODING
+BFEXT DR4, DR2, #8, #8
+MCMP DR4, DR0
+BRANCHNE Subtract_encodeResult_exponent_ok
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+BRANCHNE Subtract_encodeResult_ENCODING
+Subtract_encodeResult_exponent_ok:
+BFEXT DR4, DR2, #4, #4
+MCMP DR4, DR0
+BRANCHNE Subtract_encodeResult_payload_ok
+BFEXT DR4, DR2, #0, #24
+MCMP DR4, DR0
+BRANCHNE Subtract_encodeResult_ENCODING
+MCMP DR3, DR0
+BRANCHNE Subtract_encodeResult_ENCODING
+Subtract_encodeResult_payload_ok:
+BFEXT DR9, DR2, #29, #3
+BFEXT DR4, DR2, #0, #24
+SHL DR4, DR4, #8
+IADD DR10, DR0, #24
+IADD DR5, DR0, #0
+Subtract_encodeResult_crc_loop:
+BFEXT DR7, DR4, #31, #1
+SHL DR4, DR4, #1
+SHL DR9, DR9, #1
+IADD DR9, DR9, DR7
+BFEXT DR8, DR9, #5, #1
+MCMP DR8, DR0
+BRANCHEQ Subtract_encodeResult_crc_advance
+ISUB DR9, DR9, #32
+BFEXT DR8, DR9, #2, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #2, #1
+BFEXT DR8, DR9, #0, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #0, #1
+Subtract_encodeResult_crc_advance:
+ISUB DR10, DR10, #1
+BRANCHNE Subtract_encodeResult_crc_loop
+IADD DR5, DR5, #1
+ISUB DR0, DR5, #1
+BRANCHNE Subtract_encodeResult_crc_zeros
+IADD DR4, DR3, #0
+IADD DR10, DR0, #32
+BRANCH Subtract_encodeResult_crc_loop
+Subtract_encodeResult_crc_zeros:
+ISUB DR0, DR5, #2
+BRANCHNE Subtract_encodeResult_crc_done
+IADD DR4, DR0, #0
+IADD DR10, DR0, #5
+BRANCH Subtract_encodeResult_crc_loop
+Subtract_encodeResult_crc_done:
+BFINS DR2, DR9, #24, #5
+BRANCH Subtract_encodeResult_done
+Subtract_encodeResult_CHECK:
+HARDFAULT R1_CHECK
+Subtract_encodeResult_TYPE:
+HARDFAULT R1_TYPE
+Subtract_encodeResult_ENCODING:
+HARDFAULT R1_ENCODING
+Subtract_encodeResult_done:
+BRANCH Subtract_success
+Subtract_overflow:
+IADD DR1, DR0, #4
+BRANCH Subtract_return
+Subtract_underflow:
+IADD DR1, DR0, #5
+BRANCH Subtract_return
+Subtract_divideZero:
+IADD DR1, DR0, #3
+BRANCH Subtract_return
+Subtract_success:
+IADD DR1, DR0, #0
+Subtract_return:
+DWRITE DR0, native0.active
+RETURNAL #4095
+Subtract_activeFault:
+HARDFAULT POCKET_WORKSPACE_ACTIVE
+Subtract_digit:
+DREAD DR4, native0.digitPosition
+ISUB DR0, DR4, #9
+BRANCHHI Subtract_digitZero
+DREAD DR5, native0.which
+MCMP DR5, DR0
+BRANCHNE Subtract_digitB
+DREAD DR2, native0.a1
+DREAD DR3, native0.a0
+BRANCH Subtract_digitSelect
+Subtract_digitB:
+DREAD DR2, native0.b1
+DREAD DR3, native0.b0
+Subtract_digitSelect:
+ISUB DR0, DR4, #8
+BRANCHLO Subtract_digitShift
+ISUB DR4, DR4, #8
+IADD DR2, DR3, #0
+Subtract_digitShift:
+MCMP DR4, DR0
+BRANCHEQ Subtract_digitMask
+SHR DR2, DR2, #4
+ISUB DR4, DR4, #1
+BRANCH Subtract_digitShift
+Subtract_digitMask:
+BFEXT DR2, DR2, #0, #4
+BRANCH Subtract_digitDone
+Subtract_digitZero:
+IADD DR2, DR0, #0
+Subtract_digitDone:
+DREAD DR10, native0.digitReturn
+ISUB DR0, DR10, #1
+BRANCHEQ Subtract_resume_5
+ISUB DR0, DR10, #2
+BRANCHEQ Subtract_resume_6
+HARDFAULT POCKET_CONTINUATION
+Subtract_stream:
+DREAD DR2, native0.rollingHi
+DREAD DR3, native0.rollingLo
+BFEXT DR4, DR3, #0, #4
+MCMP DR4, DR0
+BRANCHEQ Subtract_noSticky
+IADD DR2, DR0, #1
+DWRITE DR2, native0.sticky
+DREAD DR2, native0.rollingHi
+Subtract_noSticky:
+DREAD DR3, native0.rollingLo
+SHR DR3, DR3, #4
+BFEXT DR4, DR2, #0, #4
+BFINS DR3, DR4, #28, #4
+SHR DR2, DR2, #4
+DREAD DR4, native0.streamDigit
+BFINS DR2, DR4, #8, #4
+DWRITE DR2, native0.rollingHi
+DWRITE DR3, native0.rollingLo
+MCMP DR4, DR0
+BRANCHEQ Subtract_streamDone
+DWRITE DR2, native0.resultHi
+DWRITE DR3, native0.resultLo
+DREAD DR2, native0.sticky
+DWRITE DR2, native0.resultSticky
+DREAD DR2, native0.positionExponent
+DWRITE DR2, native0.resultExponent
+Subtract_streamDone:
+DREAD DR10, native0.streamReturn
+ISUB DR0, DR10, #1
+BRANCHEQ Subtract_resume_8
+HARDFAULT POCKET_CONTINUATION
+}
+method Multiply() {
+DREAD DR10, native0.active
+MCMP DR10, DR0
+BRANCHNE Multiply_activeFault
+IADD DR10, DR0, #1
+DWRITE DR10, native0.active
+DWRITE DR2, native0.a0
+DWRITE DR3, native0.a1
+DWRITE DR4, native0.b0
+DWRITE DR5, native0.b1
+BFEXT DR9, DR2, #29, #3
+BFEXT DR4, DR2, #0, #24
+SHL DR4, DR4, #8
+IADD DR10, DR0, #24
+IADD DR5, DR0, #0
+Multiply_validateA_crc_loop:
+BFEXT DR7, DR4, #31, #1
+SHL DR4, DR4, #1
+SHL DR9, DR9, #1
+IADD DR9, DR9, DR7
+BFEXT DR8, DR9, #5, #1
+MCMP DR8, DR0
+BRANCHEQ Multiply_validateA_crc_advance
+ISUB DR9, DR9, #32
+BFEXT DR8, DR9, #2, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #2, #1
+BFEXT DR8, DR9, #0, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #0, #1
+Multiply_validateA_crc_advance:
+ISUB DR10, DR10, #1
+BRANCHNE Multiply_validateA_crc_loop
+IADD DR5, DR5, #1
+ISUB DR0, DR5, #1
+BRANCHNE Multiply_validateA_crc_zeros
+IADD DR4, DR3, #0
+IADD DR10, DR0, #32
+BRANCH Multiply_validateA_crc_loop
+Multiply_validateA_crc_zeros:
+ISUB DR0, DR5, #2
+BRANCHNE Multiply_validateA_crc_done
+IADD DR4, DR0, #0
+IADD DR10, DR0, #5
+BRANCH Multiply_validateA_crc_loop
+Multiply_validateA_crc_done:
+BFEXT DR4, DR2, #24, #5
+MCMP DR9, DR4
+BRANCHNE Multiply_validateA_CHECK
+BFEXT DR4, DR2, #29, #3
+ISUB DR0, DR4, #1
+BRANCHNE Multiply_validateA_TYPE
+BFEXT DR4, DR2, #20, #4
+ISUB DR0, DR4, #1
+BRANCHHI Multiply_validateA_ENCODING
+BFEXT DR4, DR2, #16, #4
+ISUB DR0, DR4, #1
+BRANCHHI Multiply_validateA_ENCODING
+BFEXT DR4, DR2, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateA_ENCODING
+BFEXT DR4, DR2, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateA_ENCODING
+BFEXT DR4, DR2, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateA_ENCODING
+BFEXT DR4, DR2, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateA_ENCODING
+BFEXT DR4, DR3, #28, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateA_ENCODING
+BFEXT DR4, DR3, #24, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateA_ENCODING
+BFEXT DR4, DR3, #20, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateA_ENCODING
+BFEXT DR4, DR3, #16, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateA_ENCODING
+BFEXT DR4, DR3, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateA_ENCODING
+BFEXT DR4, DR3, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateA_ENCODING
+BFEXT DR4, DR3, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateA_ENCODING
+BFEXT DR4, DR3, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateA_ENCODING
+BFEXT DR4, DR2, #8, #8
+MCMP DR4, DR0
+BRANCHNE Multiply_validateA_exponent_ok
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+BRANCHNE Multiply_validateA_ENCODING
+Multiply_validateA_exponent_ok:
+BFEXT DR4, DR2, #4, #4
+MCMP DR4, DR0
+BRANCHNE Multiply_validateA_payload_ok
+BFEXT DR4, DR2, #0, #24
+MCMP DR4, DR0
+BRANCHNE Multiply_validateA_ENCODING
+MCMP DR3, DR0
+BRANCHNE Multiply_validateA_ENCODING
+Multiply_validateA_payload_ok:
+BRANCH Multiply_validateA_done
+Multiply_validateA_CHECK:
+HARDFAULT R1_CHECK
+Multiply_validateA_TYPE:
+HARDFAULT R1_TYPE
+Multiply_validateA_ENCODING:
+HARDFAULT R1_ENCODING
+Multiply_validateA_done:
+DREAD DR2, native0.b0
+DREAD DR3, native0.b1
+BFEXT DR9, DR2, #29, #3
+BFEXT DR4, DR2, #0, #24
+SHL DR4, DR4, #8
+IADD DR10, DR0, #24
+IADD DR5, DR0, #0
+Multiply_validateB_crc_loop:
+BFEXT DR7, DR4, #31, #1
+SHL DR4, DR4, #1
+SHL DR9, DR9, #1
+IADD DR9, DR9, DR7
+BFEXT DR8, DR9, #5, #1
+MCMP DR8, DR0
+BRANCHEQ Multiply_validateB_crc_advance
+ISUB DR9, DR9, #32
+BFEXT DR8, DR9, #2, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #2, #1
+BFEXT DR8, DR9, #0, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #0, #1
+Multiply_validateB_crc_advance:
+ISUB DR10, DR10, #1
+BRANCHNE Multiply_validateB_crc_loop
+IADD DR5, DR5, #1
+ISUB DR0, DR5, #1
+BRANCHNE Multiply_validateB_crc_zeros
+IADD DR4, DR3, #0
+IADD DR10, DR0, #32
+BRANCH Multiply_validateB_crc_loop
+Multiply_validateB_crc_zeros:
+ISUB DR0, DR5, #2
+BRANCHNE Multiply_validateB_crc_done
+IADD DR4, DR0, #0
+IADD DR10, DR0, #5
+BRANCH Multiply_validateB_crc_loop
+Multiply_validateB_crc_done:
+BFEXT DR4, DR2, #24, #5
+MCMP DR9, DR4
+BRANCHNE Multiply_validateB_CHECK
+BFEXT DR4, DR2, #29, #3
+ISUB DR0, DR4, #1
+BRANCHNE Multiply_validateB_TYPE
+BFEXT DR4, DR2, #20, #4
+ISUB DR0, DR4, #1
+BRANCHHI Multiply_validateB_ENCODING
+BFEXT DR4, DR2, #16, #4
+ISUB DR0, DR4, #1
+BRANCHHI Multiply_validateB_ENCODING
+BFEXT DR4, DR2, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateB_ENCODING
+BFEXT DR4, DR2, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateB_ENCODING
+BFEXT DR4, DR2, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateB_ENCODING
+BFEXT DR4, DR2, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateB_ENCODING
+BFEXT DR4, DR3, #28, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateB_ENCODING
+BFEXT DR4, DR3, #24, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateB_ENCODING
+BFEXT DR4, DR3, #20, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateB_ENCODING
+BFEXT DR4, DR3, #16, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateB_ENCODING
+BFEXT DR4, DR3, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateB_ENCODING
+BFEXT DR4, DR3, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateB_ENCODING
+BFEXT DR4, DR3, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateB_ENCODING
+BFEXT DR4, DR3, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_validateB_ENCODING
+BFEXT DR4, DR2, #8, #8
+MCMP DR4, DR0
+BRANCHNE Multiply_validateB_exponent_ok
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+BRANCHNE Multiply_validateB_ENCODING
+Multiply_validateB_exponent_ok:
+BFEXT DR4, DR2, #4, #4
+MCMP DR4, DR0
+BRANCHNE Multiply_validateB_payload_ok
+BFEXT DR4, DR2, #0, #24
+MCMP DR4, DR0
+BRANCHNE Multiply_validateB_ENCODING
+MCMP DR3, DR0
+BRANCHNE Multiply_validateB_ENCODING
+Multiply_validateB_payload_ok:
+BRANCH Multiply_validateB_done
+Multiply_validateB_CHECK:
+HARDFAULT R1_CHECK
+Multiply_validateB_TYPE:
+HARDFAULT R1_TYPE
+Multiply_validateB_ENCODING:
+HARDFAULT R1_ENCODING
+Multiply_validateB_done:
+DREAD DR2, native0.a0
+BFEXT DR3, DR2, #12, #4
+SHL DR4, DR3, #3
+SHL DR3, DR3, #1
+IADD DR3, DR3, DR4
+BFEXT DR4, DR2, #8, #4
+IADD DR3, DR3, DR4
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+ISUBNE DR3, DR0, DR3
+DWRITE DR3, native0.ae
+BFEXT DR3, DR2, #20, #1
+DWRITE DR3, native0.as
+DREAD DR2, native0.a0
+BFEXT DR2, DR2, #0, #8
+DREAD DR3, native0.a1
+MCMP DR2, DR0
+BRANCHNE Multiply_nonzero_1
+MCMP DR3, DR0
+BRANCHNE Multiply_nonzero_1
+IADD DR2, DR0, #1
+BRANCH Multiply_zero_done_2
+Multiply_nonzero_1:
+IADD DR2, DR0, #0
+Multiply_zero_done_2:
+DWRITE DR2, native0.az
+DREAD DR2, native0.b0
+BFEXT DR3, DR2, #12, #4
+SHL DR4, DR3, #3
+SHL DR3, DR3, #1
+IADD DR3, DR3, DR4
+BFEXT DR4, DR2, #8, #4
+IADD DR3, DR3, DR4
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+ISUBNE DR3, DR0, DR3
+DWRITE DR3, native0.be
+BFEXT DR3, DR2, #20, #1
+DWRITE DR3, native0.bs
+DREAD DR2, native0.b0
+BFEXT DR2, DR2, #0, #8
+DREAD DR3, native0.b1
+MCMP DR2, DR0
+BRANCHNE Multiply_nonzero_3
+MCMP DR3, DR0
+BRANCHNE Multiply_nonzero_3
+IADD DR2, DR0, #1
+BRANCH Multiply_zero_done_4
+Multiply_nonzero_3:
+IADD DR2, DR0, #0
+Multiply_zero_done_4:
+DWRITE DR2, native0.bz
+IADD DR2, DR0, #0
+DWRITE DR2, native0.rollingHi
+IADD DR2, DR0, #0
+DWRITE DR2, native0.rollingLo
+IADD DR2, DR0, #0
+DWRITE DR2, native0.sticky
+IADD DR2, DR0, #0
+DWRITE DR2, native0.resultHi
+IADD DR2, DR0, #0
+DWRITE DR2, native0.resultLo
+IADD DR2, DR0, #0
+DWRITE DR2, native0.resultSticky
+IADD DR2, DR0, #0
+DWRITE DR2, native0.resultExponent
+DREAD DR2, native0.as
+DREAD DR3, native0.bs
+IADD DR4, DR0, #0
+MCMP DR2, DR3
+IADDNE DR4, DR0, #1
+DWRITE DR4, native0.resultSign
+IADD DR2, DR0, #0
+DWRITE DR2, native0.index
+IADD DR2, DR0, #0
+DWRITE DR2, native0.carry
+Multiply_multiplyLoop:
+DREAD DR2, native0.carry
+DWRITE DR2, native0.sum
+IADD DR2, DR0, #0
+DWRITE DR2, native0.inner
+Multiply_convolution:
+IADD DR2, DR0, #0
+DWRITE DR2, native0.which
+DREAD DR2, native0.inner
+DWRITE DR2, native0.digitPosition
+IADD DR10, DR0, #1
+DWRITE DR10, native0.digitReturn
+BRANCH Multiply_digit
+Multiply_resume_5:
+DWRITE DR2, native0.digitA
+DREAD DR2, native0.index
+DREAD DR3, native0.inner
+ISUB DR2, DR2, DR3
+DWRITE DR2, native0.positionB
+IADD DR2, DR0, #1
+DWRITE DR2, native0.which
+DREAD DR2, native0.positionB
+DWRITE DR2, native0.digitPosition
+IADD DR10, DR0, #2
+DWRITE DR10, native0.digitReturn
+BRANCH Multiply_digit
+Multiply_resume_6:
+DREAD DR3, native0.digitA
+DREAD DR4, native0.sum
+Multiply_smallProduct:
+MCMP DR2, DR0
+BRANCHEQ Multiply_productDone
+IADD DR4, DR4, DR3
+ISUB DR2, DR2, #1
+BRANCH Multiply_smallProduct
+Multiply_productDone:
+DWRITE DR4, native0.sum
+DREAD DR2, native0.inner
+IADD DR2, DR2, #1
+DWRITE DR2, native0.inner
+DREAD DR2, native0.inner
+ISUB DR0, DR2, #10
+BRANCHLO Multiply_convolution
+DREAD DR2, native0.sum
+IADD DR3, DR0, #0
+Multiply_productCarry:
+ISUB DR0, DR2, #10
+BRANCHLO Multiply_productDigit
+ISUB DR2, DR2, #10
+IADD DR3, DR3, #1
+BRANCH Multiply_productCarry
+Multiply_productDigit:
+DWRITE DR2, native0.streamDigit
+DWRITE DR3, native0.carry
+DREAD DR2, native0.ae
+DREAD DR3, native0.be
+IADD DR2, DR2, DR3
+ISUB DR2, DR2, #18
+DREAD DR3, native0.index
+IADD DR2, DR2, DR3
+DWRITE DR2, native0.positionExponent
+IADD DR10, DR0, #1
+DWRITE DR10, native0.streamReturn
+BRANCH Multiply_stream
+Multiply_resume_7:
+DREAD DR2, native0.index
+IADD DR2, DR2, #1
+DWRITE DR2, native0.index
+DREAD DR2, native0.index
+ISUB DR0, DR2, #20
+BRANCHLO Multiply_multiplyLoop
+BRANCH Multiply_round
+Multiply_round:
+DREAD DR2, native0.resultHi
+DREAD DR3, native0.resultLo
+BFEXT DR4, DR3, #0, #4
+SHR DR3, DR3, #4
+BFEXT DR5, DR2, #0, #4
+BFINS DR3, DR5, #28, #4
+SHR DR2, DR2, #4
+ISUB DR0, DR4, #5
+BRANCHLO Multiply_rounded
+BRANCHHI Multiply_increment
+DREAD DR5, native0.resultSticky
+MCMP DR5, DR0
+BRANCHNE Multiply_increment
+BFEXT DR5, DR3, #0, #1
+MCMP DR5, DR0
+BRANCHEQ Multiply_rounded
+Multiply_increment:
+BFEXT DR4, DR3, #0, #4
+ISUB DR0, DR4, #9
+BRANCHNE Multiply_increment0
+BFINS DR3, DR0, #0, #4
+BFEXT DR4, DR3, #4, #4
+ISUB DR0, DR4, #9
+BRANCHNE Multiply_increment1
+BFINS DR3, DR0, #4, #4
+BFEXT DR4, DR3, #8, #4
+ISUB DR0, DR4, #9
+BRANCHNE Multiply_increment2
+BFINS DR3, DR0, #8, #4
+BFEXT DR4, DR3, #12, #4
+ISUB DR0, DR4, #9
+BRANCHNE Multiply_increment3
+BFINS DR3, DR0, #12, #4
+BFEXT DR4, DR3, #16, #4
+ISUB DR0, DR4, #9
+BRANCHNE Multiply_increment4
+BFINS DR3, DR0, #16, #4
+BFEXT DR4, DR3, #20, #4
+ISUB DR0, DR4, #9
+BRANCHNE Multiply_increment5
+BFINS DR3, DR0, #20, #4
+BFEXT DR4, DR3, #24, #4
+ISUB DR0, DR4, #9
+BRANCHNE Multiply_increment6
+BFINS DR3, DR0, #24, #4
+BFEXT DR4, DR3, #28, #4
+ISUB DR0, DR4, #9
+BRANCHNE Multiply_increment7
+BFINS DR3, DR0, #28, #4
+BFEXT DR4, DR2, #0, #4
+ISUB DR0, DR4, #9
+BRANCHNE Multiply_increment8
+BFINS DR2, DR0, #0, #4
+BFEXT DR4, DR2, #4, #4
+ISUB DR0, DR4, #9
+BRANCHNE Multiply_increment9
+BFINS DR2, DR0, #4, #4
+IADD DR2, DR0, #16
+IADD DR3, DR0, #0
+DWRITE DR2, native0.roundedHi
+DWRITE DR3, native0.roundedLo
+DREAD DR2, native0.resultExponent
+IADD DR2, DR2, #1
+DWRITE DR2, native0.resultExponent
+DREAD DR2, native0.roundedHi
+DREAD DR3, native0.roundedLo
+BRANCH Multiply_rounded
+Multiply_increment0:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #0, #4
+BRANCH Multiply_rounded
+Multiply_increment1:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #4, #4
+BRANCH Multiply_rounded
+Multiply_increment2:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #8, #4
+BRANCH Multiply_rounded
+Multiply_increment3:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #12, #4
+BRANCH Multiply_rounded
+Multiply_increment4:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #16, #4
+BRANCH Multiply_rounded
+Multiply_increment5:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #20, #4
+BRANCH Multiply_rounded
+Multiply_increment6:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #24, #4
+BRANCH Multiply_rounded
+Multiply_increment7:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #28, #4
+BRANCH Multiply_rounded
+Multiply_increment8:
+IADD DR4, DR4, #1
+BFINS DR2, DR4, #0, #4
+BRANCH Multiply_rounded
+Multiply_increment9:
+IADD DR4, DR4, #1
+BFINS DR2, DR4, #4, #4
+BRANCH Multiply_rounded
+Multiply_rounded:
+DWRITE DR2, native0.roundedHi
+DWRITE DR3, native0.roundedLo
+MCMP DR2, DR0
+BRANCHNE Multiply_nonzeroResult
+MCMP DR3, DR0
+BRANCHEQ Multiply_zero
+Multiply_nonzeroResult:
+DREAD DR4, native0.resultExponent
+ISUB DR0, DR4, #99
+BRANCHGT Multiply_overflow
+ISUB DR5, DR0, #99
+MCMP DR4, DR5
+BRANCHLT Multiply_underflow
+IADD DR5, DR0, #0
+MCMP DR4, DR0
+BRANCHPL Multiply_positiveExponent
+IADD DR5, DR0, #1
+ISUB DR4, DR0, DR4
+Multiply_positiveExponent:
+DWRITE DR5, native0.exponentSign
+IADD DR6, DR0, #0
+Multiply_exponentDigits:
+ISUB DR0, DR4, #10
+BRANCHLO Multiply_pack
+ISUB DR4, DR4, #10
+IADD DR6, DR6, #1
+BRANCH Multiply_exponentDigits
+Multiply_pack:
+DREAD DR2, native0.roundedHi
+DREAD DR3, native0.roundedLo
+BFINS DR2, DR4, #8, #4
+BFINS DR2, DR6, #12, #4
+DREAD DR5, native0.exponentSign
+BFINS DR2, DR5, #16, #4
+DREAD DR5, native0.resultSign
+BFINS DR2, DR5, #20, #4
+BRANCH Multiply_encode
+Multiply_zero:
+IADD DR2, DR0, #0
+IADD DR3, DR0, #0
+Multiply_encode:
+BFINS DR2, DR0, #24, #5
+IADD DR4, DR0, #1
+BFINS DR2, DR4, #29, #3
+BFEXT DR4, DR2, #24, #5
+MCMP DR4, DR0
+BRANCHNE Multiply_encodeResult_ENCODING
+BFEXT DR4, DR2, #29, #3
+ISUB DR0, DR4, #1
+BRANCHNE Multiply_encodeResult_TYPE
+BFEXT DR4, DR2, #20, #4
+ISUB DR0, DR4, #1
+BRANCHHI Multiply_encodeResult_ENCODING
+BFEXT DR4, DR2, #16, #4
+ISUB DR0, DR4, #1
+BRANCHHI Multiply_encodeResult_ENCODING
+BFEXT DR4, DR2, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_encodeResult_ENCODING
+BFEXT DR4, DR2, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_encodeResult_ENCODING
+BFEXT DR4, DR2, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_encodeResult_ENCODING
+BFEXT DR4, DR2, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_encodeResult_ENCODING
+BFEXT DR4, DR3, #28, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_encodeResult_ENCODING
+BFEXT DR4, DR3, #24, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_encodeResult_ENCODING
+BFEXT DR4, DR3, #20, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_encodeResult_ENCODING
+BFEXT DR4, DR3, #16, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_encodeResult_ENCODING
+BFEXT DR4, DR3, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_encodeResult_ENCODING
+BFEXT DR4, DR3, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_encodeResult_ENCODING
+BFEXT DR4, DR3, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_encodeResult_ENCODING
+BFEXT DR4, DR3, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_encodeResult_ENCODING
+BFEXT DR4, DR2, #8, #8
+MCMP DR4, DR0
+BRANCHNE Multiply_encodeResult_exponent_ok
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+BRANCHNE Multiply_encodeResult_ENCODING
+Multiply_encodeResult_exponent_ok:
+BFEXT DR4, DR2, #4, #4
+MCMP DR4, DR0
+BRANCHNE Multiply_encodeResult_payload_ok
+BFEXT DR4, DR2, #0, #24
+MCMP DR4, DR0
+BRANCHNE Multiply_encodeResult_ENCODING
+MCMP DR3, DR0
+BRANCHNE Multiply_encodeResult_ENCODING
+Multiply_encodeResult_payload_ok:
+BFEXT DR9, DR2, #29, #3
+BFEXT DR4, DR2, #0, #24
+SHL DR4, DR4, #8
+IADD DR10, DR0, #24
+IADD DR5, DR0, #0
+Multiply_encodeResult_crc_loop:
+BFEXT DR7, DR4, #31, #1
+SHL DR4, DR4, #1
+SHL DR9, DR9, #1
+IADD DR9, DR9, DR7
+BFEXT DR8, DR9, #5, #1
+MCMP DR8, DR0
+BRANCHEQ Multiply_encodeResult_crc_advance
+ISUB DR9, DR9, #32
+BFEXT DR8, DR9, #2, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #2, #1
+BFEXT DR8, DR9, #0, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #0, #1
+Multiply_encodeResult_crc_advance:
+ISUB DR10, DR10, #1
+BRANCHNE Multiply_encodeResult_crc_loop
+IADD DR5, DR5, #1
+ISUB DR0, DR5, #1
+BRANCHNE Multiply_encodeResult_crc_zeros
+IADD DR4, DR3, #0
+IADD DR10, DR0, #32
+BRANCH Multiply_encodeResult_crc_loop
+Multiply_encodeResult_crc_zeros:
+ISUB DR0, DR5, #2
+BRANCHNE Multiply_encodeResult_crc_done
+IADD DR4, DR0, #0
+IADD DR10, DR0, #5
+BRANCH Multiply_encodeResult_crc_loop
+Multiply_encodeResult_crc_done:
+BFINS DR2, DR9, #24, #5
+BRANCH Multiply_encodeResult_done
+Multiply_encodeResult_CHECK:
+HARDFAULT R1_CHECK
+Multiply_encodeResult_TYPE:
+HARDFAULT R1_TYPE
+Multiply_encodeResult_ENCODING:
+HARDFAULT R1_ENCODING
+Multiply_encodeResult_done:
+BRANCH Multiply_success
+Multiply_overflow:
+IADD DR1, DR0, #4
+BRANCH Multiply_return
+Multiply_underflow:
+IADD DR1, DR0, #5
+BRANCH Multiply_return
+Multiply_divideZero:
+IADD DR1, DR0, #3
+BRANCH Multiply_return
+Multiply_success:
+IADD DR1, DR0, #0
+Multiply_return:
+DWRITE DR0, native0.active
+RETURNAL #4095
+Multiply_activeFault:
+HARDFAULT POCKET_WORKSPACE_ACTIVE
+Multiply_digit:
+DREAD DR4, native0.digitPosition
+ISUB DR0, DR4, #9
+BRANCHHI Multiply_digitZero
+DREAD DR5, native0.which
+MCMP DR5, DR0
+BRANCHNE Multiply_digitB
+DREAD DR2, native0.a1
+DREAD DR3, native0.a0
+BRANCH Multiply_digitSelect
+Multiply_digitB:
+DREAD DR2, native0.b1
+DREAD DR3, native0.b0
+Multiply_digitSelect:
+ISUB DR0, DR4, #8
+BRANCHLO Multiply_digitShift
+ISUB DR4, DR4, #8
+IADD DR2, DR3, #0
+Multiply_digitShift:
+MCMP DR4, DR0
+BRANCHEQ Multiply_digitMask
+SHR DR2, DR2, #4
+ISUB DR4, DR4, #1
+BRANCH Multiply_digitShift
+Multiply_digitMask:
+BFEXT DR2, DR2, #0, #4
+BRANCH Multiply_digitDone
+Multiply_digitZero:
+IADD DR2, DR0, #0
+Multiply_digitDone:
+DREAD DR10, native0.digitReturn
+ISUB DR0, DR10, #1
+BRANCHEQ Multiply_resume_5
+ISUB DR0, DR10, #2
+BRANCHEQ Multiply_resume_6
+HARDFAULT POCKET_CONTINUATION
+Multiply_stream:
+DREAD DR2, native0.rollingHi
+DREAD DR3, native0.rollingLo
+BFEXT DR4, DR3, #0, #4
+MCMP DR4, DR0
+BRANCHEQ Multiply_noSticky
+IADD DR2, DR0, #1
+DWRITE DR2, native0.sticky
+DREAD DR2, native0.rollingHi
+Multiply_noSticky:
+DREAD DR3, native0.rollingLo
+SHR DR3, DR3, #4
+BFEXT DR4, DR2, #0, #4
+BFINS DR3, DR4, #28, #4
+SHR DR2, DR2, #4
+DREAD DR4, native0.streamDigit
+BFINS DR2, DR4, #8, #4
+DWRITE DR2, native0.rollingHi
+DWRITE DR3, native0.rollingLo
+MCMP DR4, DR0
+BRANCHEQ Multiply_streamDone
+DWRITE DR2, native0.resultHi
+DWRITE DR3, native0.resultLo
+DREAD DR2, native0.sticky
+DWRITE DR2, native0.resultSticky
+DREAD DR2, native0.positionExponent
+DWRITE DR2, native0.resultExponent
+Multiply_streamDone:
+DREAD DR10, native0.streamReturn
+ISUB DR0, DR10, #1
+BRANCHEQ Multiply_resume_7
+HARDFAULT POCKET_CONTINUATION
+}
+method Divide() {
+DREAD DR10, native0.active
+MCMP DR10, DR0
+BRANCHNE Divide_activeFault
+IADD DR10, DR0, #1
+DWRITE DR10, native0.active
+DWRITE DR2, native0.a0
+DWRITE DR3, native0.a1
+DWRITE DR4, native0.b0
+DWRITE DR5, native0.b1
+BFEXT DR9, DR2, #29, #3
+BFEXT DR4, DR2, #0, #24
+SHL DR4, DR4, #8
+IADD DR10, DR0, #24
+IADD DR5, DR0, #0
+Divide_validateA_crc_loop:
+BFEXT DR7, DR4, #31, #1
+SHL DR4, DR4, #1
+SHL DR9, DR9, #1
+IADD DR9, DR9, DR7
+BFEXT DR8, DR9, #5, #1
+MCMP DR8, DR0
+BRANCHEQ Divide_validateA_crc_advance
+ISUB DR9, DR9, #32
+BFEXT DR8, DR9, #2, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #2, #1
+BFEXT DR8, DR9, #0, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #0, #1
+Divide_validateA_crc_advance:
+ISUB DR10, DR10, #1
+BRANCHNE Divide_validateA_crc_loop
+IADD DR5, DR5, #1
+ISUB DR0, DR5, #1
+BRANCHNE Divide_validateA_crc_zeros
+IADD DR4, DR3, #0
+IADD DR10, DR0, #32
+BRANCH Divide_validateA_crc_loop
+Divide_validateA_crc_zeros:
+ISUB DR0, DR5, #2
+BRANCHNE Divide_validateA_crc_done
+IADD DR4, DR0, #0
+IADD DR10, DR0, #5
+BRANCH Divide_validateA_crc_loop
+Divide_validateA_crc_done:
+BFEXT DR4, DR2, #24, #5
+MCMP DR9, DR4
+BRANCHNE Divide_validateA_CHECK
+BFEXT DR4, DR2, #29, #3
+ISUB DR0, DR4, #1
+BRANCHNE Divide_validateA_TYPE
+BFEXT DR4, DR2, #20, #4
+ISUB DR0, DR4, #1
+BRANCHHI Divide_validateA_ENCODING
+BFEXT DR4, DR2, #16, #4
+ISUB DR0, DR4, #1
+BRANCHHI Divide_validateA_ENCODING
+BFEXT DR4, DR2, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateA_ENCODING
+BFEXT DR4, DR2, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateA_ENCODING
+BFEXT DR4, DR2, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateA_ENCODING
+BFEXT DR4, DR2, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateA_ENCODING
+BFEXT DR4, DR3, #28, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateA_ENCODING
+BFEXT DR4, DR3, #24, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateA_ENCODING
+BFEXT DR4, DR3, #20, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateA_ENCODING
+BFEXT DR4, DR3, #16, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateA_ENCODING
+BFEXT DR4, DR3, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateA_ENCODING
+BFEXT DR4, DR3, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateA_ENCODING
+BFEXT DR4, DR3, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateA_ENCODING
+BFEXT DR4, DR3, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateA_ENCODING
+BFEXT DR4, DR2, #8, #8
+MCMP DR4, DR0
+BRANCHNE Divide_validateA_exponent_ok
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+BRANCHNE Divide_validateA_ENCODING
+Divide_validateA_exponent_ok:
+BFEXT DR4, DR2, #4, #4
+MCMP DR4, DR0
+BRANCHNE Divide_validateA_payload_ok
+BFEXT DR4, DR2, #0, #24
+MCMP DR4, DR0
+BRANCHNE Divide_validateA_ENCODING
+MCMP DR3, DR0
+BRANCHNE Divide_validateA_ENCODING
+Divide_validateA_payload_ok:
+BRANCH Divide_validateA_done
+Divide_validateA_CHECK:
+HARDFAULT R1_CHECK
+Divide_validateA_TYPE:
+HARDFAULT R1_TYPE
+Divide_validateA_ENCODING:
+HARDFAULT R1_ENCODING
+Divide_validateA_done:
+DREAD DR2, native0.b0
+DREAD DR3, native0.b1
+BFEXT DR9, DR2, #29, #3
+BFEXT DR4, DR2, #0, #24
+SHL DR4, DR4, #8
+IADD DR10, DR0, #24
+IADD DR5, DR0, #0
+Divide_validateB_crc_loop:
+BFEXT DR7, DR4, #31, #1
+SHL DR4, DR4, #1
+SHL DR9, DR9, #1
+IADD DR9, DR9, DR7
+BFEXT DR8, DR9, #5, #1
+MCMP DR8, DR0
+BRANCHEQ Divide_validateB_crc_advance
+ISUB DR9, DR9, #32
+BFEXT DR8, DR9, #2, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #2, #1
+BFEXT DR8, DR9, #0, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #0, #1
+Divide_validateB_crc_advance:
+ISUB DR10, DR10, #1
+BRANCHNE Divide_validateB_crc_loop
+IADD DR5, DR5, #1
+ISUB DR0, DR5, #1
+BRANCHNE Divide_validateB_crc_zeros
+IADD DR4, DR3, #0
+IADD DR10, DR0, #32
+BRANCH Divide_validateB_crc_loop
+Divide_validateB_crc_zeros:
+ISUB DR0, DR5, #2
+BRANCHNE Divide_validateB_crc_done
+IADD DR4, DR0, #0
+IADD DR10, DR0, #5
+BRANCH Divide_validateB_crc_loop
+Divide_validateB_crc_done:
+BFEXT DR4, DR2, #24, #5
+MCMP DR9, DR4
+BRANCHNE Divide_validateB_CHECK
+BFEXT DR4, DR2, #29, #3
+ISUB DR0, DR4, #1
+BRANCHNE Divide_validateB_TYPE
+BFEXT DR4, DR2, #20, #4
+ISUB DR0, DR4, #1
+BRANCHHI Divide_validateB_ENCODING
+BFEXT DR4, DR2, #16, #4
+ISUB DR0, DR4, #1
+BRANCHHI Divide_validateB_ENCODING
+BFEXT DR4, DR2, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateB_ENCODING
+BFEXT DR4, DR2, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateB_ENCODING
+BFEXT DR4, DR2, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateB_ENCODING
+BFEXT DR4, DR2, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateB_ENCODING
+BFEXT DR4, DR3, #28, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateB_ENCODING
+BFEXT DR4, DR3, #24, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateB_ENCODING
+BFEXT DR4, DR3, #20, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateB_ENCODING
+BFEXT DR4, DR3, #16, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateB_ENCODING
+BFEXT DR4, DR3, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateB_ENCODING
+BFEXT DR4, DR3, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateB_ENCODING
+BFEXT DR4, DR3, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateB_ENCODING
+BFEXT DR4, DR3, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_validateB_ENCODING
+BFEXT DR4, DR2, #8, #8
+MCMP DR4, DR0
+BRANCHNE Divide_validateB_exponent_ok
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+BRANCHNE Divide_validateB_ENCODING
+Divide_validateB_exponent_ok:
+BFEXT DR4, DR2, #4, #4
+MCMP DR4, DR0
+BRANCHNE Divide_validateB_payload_ok
+BFEXT DR4, DR2, #0, #24
+MCMP DR4, DR0
+BRANCHNE Divide_validateB_ENCODING
+MCMP DR3, DR0
+BRANCHNE Divide_validateB_ENCODING
+Divide_validateB_payload_ok:
+BRANCH Divide_validateB_done
+Divide_validateB_CHECK:
+HARDFAULT R1_CHECK
+Divide_validateB_TYPE:
+HARDFAULT R1_TYPE
+Divide_validateB_ENCODING:
+HARDFAULT R1_ENCODING
+Divide_validateB_done:
+DREAD DR2, native0.a0
+BFEXT DR3, DR2, #12, #4
+SHL DR4, DR3, #3
+SHL DR3, DR3, #1
+IADD DR3, DR3, DR4
+BFEXT DR4, DR2, #8, #4
+IADD DR3, DR3, DR4
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+ISUBNE DR3, DR0, DR3
+DWRITE DR3, native0.ae
+BFEXT DR3, DR2, #20, #1
+DWRITE DR3, native0.as
+DREAD DR2, native0.a0
+BFEXT DR2, DR2, #0, #8
+DREAD DR3, native0.a1
+MCMP DR2, DR0
+BRANCHNE Divide_nonzero_1
+MCMP DR3, DR0
+BRANCHNE Divide_nonzero_1
+IADD DR2, DR0, #1
+BRANCH Divide_zero_done_2
+Divide_nonzero_1:
+IADD DR2, DR0, #0
+Divide_zero_done_2:
+DWRITE DR2, native0.az
+DREAD DR2, native0.b0
+BFEXT DR3, DR2, #12, #4
+SHL DR4, DR3, #3
+SHL DR3, DR3, #1
+IADD DR3, DR3, DR4
+BFEXT DR4, DR2, #8, #4
+IADD DR3, DR3, DR4
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+ISUBNE DR3, DR0, DR3
+DWRITE DR3, native0.be
+BFEXT DR3, DR2, #20, #1
+DWRITE DR3, native0.bs
+DREAD DR2, native0.b0
+BFEXT DR2, DR2, #0, #8
+DREAD DR3, native0.b1
+MCMP DR2, DR0
+BRANCHNE Divide_nonzero_3
+MCMP DR3, DR0
+BRANCHNE Divide_nonzero_3
+IADD DR2, DR0, #1
+BRANCH Divide_zero_done_4
+Divide_nonzero_3:
+IADD DR2, DR0, #0
+Divide_zero_done_4:
+DWRITE DR2, native0.bz
+DREAD DR2, native0.bz
+MCMP DR2, DR0
+BRANCHNE Divide_divideZero
+DREAD DR2, native0.az
+MCMP DR2, DR0
+BRANCHNE Divide_zero
+DREAD DR2, native0.as
+DREAD DR3, native0.bs
+IADD DR4, DR0, #0
+MCMP DR2, DR3
+IADDNE DR4, DR0, #1
+DWRITE DR4, native0.resultSign
+DREAD DR2, native0.ae
+DREAD DR3, native0.be
+ISUB DR2, DR2, DR3
+DWRITE DR2, native0.resultExponent
+IADD DR2, DR0, #0
+DWRITE DR2, native0.numeric
+IADD DR2, DR0, #7
+DWRITE DR2, native0.convertIndex
+Divide_converta:
+IADD DR2, DR0, #0
+DWRITE DR2, native0.which
+DREAD DR2, native0.convertIndex
+DWRITE DR2, native0.digitPosition
+IADD DR10, DR0, #1
+DWRITE DR10, native0.digitReturn
+BRANCH Divide_digit
+Divide_resume_5:
+DREAD DR3, native0.numeric
+SHL DR4, DR3, #3
+SHL DR3, DR3, #1
+IADD DR3, DR3, DR4
+IADD DR2, DR2, DR3
+DWRITE DR2, native0.numeric
+DREAD DR2, native0.convertIndex
+ISUB DR2, DR2, #1
+DWRITE DR2, native0.convertIndex
+DREAD DR2, native0.convertIndex
+MCMP DR2, DR0
+BRANCHPL Divide_converta
+DREAD DR2, native0.numeric
+DWRITE DR2, native0.remLo
+DREAD DR2, native0.a0
+BFEXT DR3, DR2, #4, #4
+BFEXT DR2, DR2, #0, #4
+SHL DR4, DR3, #3
+SHL DR3, DR3, #1
+IADD DR3, DR3, DR4
+IADD DR2, DR2, DR3
+DWRITE DR2, native0.remHi
+IADD DR2, DR0, #0
+DWRITE DR2, native0.numeric
+IADD DR2, DR0, #7
+DWRITE DR2, native0.convertIndex
+Divide_convertb:
+IADD DR2, DR0, #1
+DWRITE DR2, native0.which
+DREAD DR2, native0.convertIndex
+DWRITE DR2, native0.digitPosition
+IADD DR10, DR0, #2
+DWRITE DR10, native0.digitReturn
+BRANCH Divide_digit
+Divide_resume_6:
+DREAD DR3, native0.numeric
+SHL DR4, DR3, #3
+SHL DR3, DR3, #1
+IADD DR3, DR3, DR4
+IADD DR2, DR2, DR3
+DWRITE DR2, native0.numeric
+DREAD DR2, native0.convertIndex
+ISUB DR2, DR2, #1
+DWRITE DR2, native0.convertIndex
+DREAD DR2, native0.convertIndex
+MCMP DR2, DR0
+BRANCHPL Divide_convertb
+DREAD DR2, native0.numeric
+DWRITE DR2, native0.denLo
+DREAD DR2, native0.b0
+BFEXT DR3, DR2, #4, #4
+BFEXT DR2, DR2, #0, #4
+SHL DR4, DR3, #3
+SHL DR3, DR3, #1
+IADD DR3, DR3, DR4
+IADD DR2, DR2, DR3
+DWRITE DR2, native0.denHi
+DREAD DR2, native0.remHi
+DREAD DR3, native0.denHi
+MCMP DR2, DR3
+BRANCHHI Divide_divideReady
+BRANCHLO Divide_scaleNumerator
+DREAD DR2, native0.remLo
+DREAD DR3, native0.denLo
+MCMP DR2, DR3
+BRANCHHS Divide_divideReady
+Divide_scaleNumerator:
+IADD DR10, DR0, #1
+DWRITE DR10, native0.appendRemainderReturn
+BRANCH Divide_appendRemainder
+Divide_resume_7:
+DREAD DR2, native0.resultExponent
+ISUB DR2, DR2, #1
+DWRITE DR2, native0.resultExponent
+Divide_divideReady:
+IADD DR2, DR0, #0
+DWRITE DR2, native0.resultHi
+IADD DR2, DR0, #0
+DWRITE DR2, native0.resultLo
+IADD DR2, DR0, #0
+DWRITE DR2, native0.quotientIndex
+Divide_quotientLoop:
+IADD DR2, DR0, #0
+DWRITE DR2, native0.quotientDigit
+Divide_trySubtract:
+DREAD DR2, native0.remHi
+DREAD DR3, native0.denHi
+MCMP DR2, DR3
+BRANCHHI Divide_subtractRemainder
+BRANCHLO Divide_quotientDigit
+DREAD DR2, native0.remLo
+DREAD DR3, native0.denLo
+MCMP DR2, DR3
+BRANCHLO Divide_quotientDigit
+Divide_subtractRemainder:
+DREAD DR2, native0.remLo
+DREAD DR3, native0.denLo
+IADD DR4, DR0, #0
+MCMP DR2, DR3
+IADDLO DR4, DR0, #1
+IADD DR5, DR0, #23
+SHL DR5, DR5, #11
+IADD DR5, DR5, #1724
+SHL DR5, DR5, #11
+IADD DR5, DR5, #256
+MCMP DR4, DR0
+IADDNE DR2, DR2, DR5
+ISUB DR2, DR2, DR3
+DWRITE DR2, native0.remLo
+DREAD DR2, native0.remHi
+DREAD DR3, native0.denHi
+ISUB DR2, DR2, DR3
+ISUB DR2, DR2, DR4
+DWRITE DR2, native0.remHi
+DREAD DR2, native0.quotientDigit
+IADD DR2, DR2, #1
+DWRITE DR2, native0.quotientDigit
+BRANCH Divide_trySubtract
+Divide_quotientDigit:
+DREAD DR2, native0.resultHi
+DREAD DR3, native0.resultLo
+BFEXT DR4, DR3, #28, #4
+SHL DR2, DR2, #4
+BFINS DR2, DR4, #0, #4
+SHL DR3, DR3, #4
+DREAD DR4, native0.quotientDigit
+BFINS DR3, DR4, #0, #4
+DWRITE DR2, native0.resultHi
+DWRITE DR3, native0.resultLo
+IADD DR10, DR0, #2
+DWRITE DR10, native0.appendRemainderReturn
+BRANCH Divide_appendRemainder
+Divide_resume_8:
+DREAD DR2, native0.quotientIndex
+IADD DR2, DR2, #1
+DWRITE DR2, native0.quotientIndex
+DREAD DR2, native0.quotientIndex
+ISUB DR0, DR2, #11
+BRANCHLO Divide_quotientLoop
+IADD DR2, DR0, #0
+DWRITE DR2, native0.resultSticky
+DREAD DR2, native0.remHi
+DREAD DR3, native0.remLo
+MCMP DR2, DR0
+BRANCHNE Divide_stickyDivide
+MCMP DR3, DR0
+BRANCHEQ Divide_round
+Divide_stickyDivide:
+IADD DR2, DR0, #1
+DWRITE DR2, native0.resultSticky
+BRANCH Divide_round
+Divide_round:
+DREAD DR2, native0.resultHi
+DREAD DR3, native0.resultLo
+BFEXT DR4, DR3, #0, #4
+SHR DR3, DR3, #4
+BFEXT DR5, DR2, #0, #4
+BFINS DR3, DR5, #28, #4
+SHR DR2, DR2, #4
+ISUB DR0, DR4, #5
+BRANCHLO Divide_rounded
+BRANCHHI Divide_increment
+DREAD DR5, native0.resultSticky
+MCMP DR5, DR0
+BRANCHNE Divide_increment
+BFEXT DR5, DR3, #0, #1
+MCMP DR5, DR0
+BRANCHEQ Divide_rounded
+Divide_increment:
+BFEXT DR4, DR3, #0, #4
+ISUB DR0, DR4, #9
+BRANCHNE Divide_increment0
+BFINS DR3, DR0, #0, #4
+BFEXT DR4, DR3, #4, #4
+ISUB DR0, DR4, #9
+BRANCHNE Divide_increment1
+BFINS DR3, DR0, #4, #4
+BFEXT DR4, DR3, #8, #4
+ISUB DR0, DR4, #9
+BRANCHNE Divide_increment2
+BFINS DR3, DR0, #8, #4
+BFEXT DR4, DR3, #12, #4
+ISUB DR0, DR4, #9
+BRANCHNE Divide_increment3
+BFINS DR3, DR0, #12, #4
+BFEXT DR4, DR3, #16, #4
+ISUB DR0, DR4, #9
+BRANCHNE Divide_increment4
+BFINS DR3, DR0, #16, #4
+BFEXT DR4, DR3, #20, #4
+ISUB DR0, DR4, #9
+BRANCHNE Divide_increment5
+BFINS DR3, DR0, #20, #4
+BFEXT DR4, DR3, #24, #4
+ISUB DR0, DR4, #9
+BRANCHNE Divide_increment6
+BFINS DR3, DR0, #24, #4
+BFEXT DR4, DR3, #28, #4
+ISUB DR0, DR4, #9
+BRANCHNE Divide_increment7
+BFINS DR3, DR0, #28, #4
+BFEXT DR4, DR2, #0, #4
+ISUB DR0, DR4, #9
+BRANCHNE Divide_increment8
+BFINS DR2, DR0, #0, #4
+BFEXT DR4, DR2, #4, #4
+ISUB DR0, DR4, #9
+BRANCHNE Divide_increment9
+BFINS DR2, DR0, #4, #4
+IADD DR2, DR0, #16
+IADD DR3, DR0, #0
+DWRITE DR2, native0.roundedHi
+DWRITE DR3, native0.roundedLo
+DREAD DR2, native0.resultExponent
+IADD DR2, DR2, #1
+DWRITE DR2, native0.resultExponent
+DREAD DR2, native0.roundedHi
+DREAD DR3, native0.roundedLo
+BRANCH Divide_rounded
+Divide_increment0:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #0, #4
+BRANCH Divide_rounded
+Divide_increment1:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #4, #4
+BRANCH Divide_rounded
+Divide_increment2:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #8, #4
+BRANCH Divide_rounded
+Divide_increment3:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #12, #4
+BRANCH Divide_rounded
+Divide_increment4:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #16, #4
+BRANCH Divide_rounded
+Divide_increment5:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #20, #4
+BRANCH Divide_rounded
+Divide_increment6:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #24, #4
+BRANCH Divide_rounded
+Divide_increment7:
+IADD DR4, DR4, #1
+BFINS DR3, DR4, #28, #4
+BRANCH Divide_rounded
+Divide_increment8:
+IADD DR4, DR4, #1
+BFINS DR2, DR4, #0, #4
+BRANCH Divide_rounded
+Divide_increment9:
+IADD DR4, DR4, #1
+BFINS DR2, DR4, #4, #4
+BRANCH Divide_rounded
+Divide_rounded:
+DWRITE DR2, native0.roundedHi
+DWRITE DR3, native0.roundedLo
+MCMP DR2, DR0
+BRANCHNE Divide_nonzeroResult
+MCMP DR3, DR0
+BRANCHEQ Divide_zero
+Divide_nonzeroResult:
+DREAD DR4, native0.resultExponent
+ISUB DR0, DR4, #99
+BRANCHGT Divide_overflow
+ISUB DR5, DR0, #99
+MCMP DR4, DR5
+BRANCHLT Divide_underflow
+IADD DR5, DR0, #0
+MCMP DR4, DR0
+BRANCHPL Divide_positiveExponent
+IADD DR5, DR0, #1
+ISUB DR4, DR0, DR4
+Divide_positiveExponent:
+DWRITE DR5, native0.exponentSign
+IADD DR6, DR0, #0
+Divide_exponentDigits:
+ISUB DR0, DR4, #10
+BRANCHLO Divide_pack
+ISUB DR4, DR4, #10
+IADD DR6, DR6, #1
+BRANCH Divide_exponentDigits
+Divide_pack:
+DREAD DR2, native0.roundedHi
+DREAD DR3, native0.roundedLo
+BFINS DR2, DR4, #8, #4
+BFINS DR2, DR6, #12, #4
+DREAD DR5, native0.exponentSign
+BFINS DR2, DR5, #16, #4
+DREAD DR5, native0.resultSign
+BFINS DR2, DR5, #20, #4
+BRANCH Divide_encode
+Divide_zero:
+IADD DR2, DR0, #0
+IADD DR3, DR0, #0
+Divide_encode:
+BFINS DR2, DR0, #24, #5
+IADD DR4, DR0, #1
+BFINS DR2, DR4, #29, #3
+BFEXT DR4, DR2, #24, #5
+MCMP DR4, DR0
+BRANCHNE Divide_encodeResult_ENCODING
+BFEXT DR4, DR2, #29, #3
+ISUB DR0, DR4, #1
+BRANCHNE Divide_encodeResult_TYPE
+BFEXT DR4, DR2, #20, #4
+ISUB DR0, DR4, #1
+BRANCHHI Divide_encodeResult_ENCODING
+BFEXT DR4, DR2, #16, #4
+ISUB DR0, DR4, #1
+BRANCHHI Divide_encodeResult_ENCODING
+BFEXT DR4, DR2, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_encodeResult_ENCODING
+BFEXT DR4, DR2, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_encodeResult_ENCODING
+BFEXT DR4, DR2, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_encodeResult_ENCODING
+BFEXT DR4, DR2, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_encodeResult_ENCODING
+BFEXT DR4, DR3, #28, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_encodeResult_ENCODING
+BFEXT DR4, DR3, #24, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_encodeResult_ENCODING
+BFEXT DR4, DR3, #20, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_encodeResult_ENCODING
+BFEXT DR4, DR3, #16, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_encodeResult_ENCODING
+BFEXT DR4, DR3, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_encodeResult_ENCODING
+BFEXT DR4, DR3, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_encodeResult_ENCODING
+BFEXT DR4, DR3, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_encodeResult_ENCODING
+BFEXT DR4, DR3, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Divide_encodeResult_ENCODING
+BFEXT DR4, DR2, #8, #8
+MCMP DR4, DR0
+BRANCHNE Divide_encodeResult_exponent_ok
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+BRANCHNE Divide_encodeResult_ENCODING
+Divide_encodeResult_exponent_ok:
+BFEXT DR4, DR2, #4, #4
+MCMP DR4, DR0
+BRANCHNE Divide_encodeResult_payload_ok
+BFEXT DR4, DR2, #0, #24
+MCMP DR4, DR0
+BRANCHNE Divide_encodeResult_ENCODING
+MCMP DR3, DR0
+BRANCHNE Divide_encodeResult_ENCODING
+Divide_encodeResult_payload_ok:
+BFEXT DR9, DR2, #29, #3
+BFEXT DR4, DR2, #0, #24
+SHL DR4, DR4, #8
+IADD DR10, DR0, #24
+IADD DR5, DR0, #0
+Divide_encodeResult_crc_loop:
+BFEXT DR7, DR4, #31, #1
+SHL DR4, DR4, #1
+SHL DR9, DR9, #1
+IADD DR9, DR9, DR7
+BFEXT DR8, DR9, #5, #1
+MCMP DR8, DR0
+BRANCHEQ Divide_encodeResult_crc_advance
+ISUB DR9, DR9, #32
+BFEXT DR8, DR9, #2, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #2, #1
+BFEXT DR8, DR9, #0, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #0, #1
+Divide_encodeResult_crc_advance:
+ISUB DR10, DR10, #1
+BRANCHNE Divide_encodeResult_crc_loop
+IADD DR5, DR5, #1
+ISUB DR0, DR5, #1
+BRANCHNE Divide_encodeResult_crc_zeros
+IADD DR4, DR3, #0
+IADD DR10, DR0, #32
+BRANCH Divide_encodeResult_crc_loop
+Divide_encodeResult_crc_zeros:
+ISUB DR0, DR5, #2
+BRANCHNE Divide_encodeResult_crc_done
+IADD DR4, DR0, #0
+IADD DR10, DR0, #5
+BRANCH Divide_encodeResult_crc_loop
+Divide_encodeResult_crc_done:
+BFINS DR2, DR9, #24, #5
+BRANCH Divide_encodeResult_done
+Divide_encodeResult_CHECK:
+HARDFAULT R1_CHECK
+Divide_encodeResult_TYPE:
+HARDFAULT R1_TYPE
+Divide_encodeResult_ENCODING:
+HARDFAULT R1_ENCODING
+Divide_encodeResult_done:
+BRANCH Divide_success
+Divide_overflow:
+IADD DR1, DR0, #4
+BRANCH Divide_return
+Divide_underflow:
+IADD DR1, DR0, #5
+BRANCH Divide_return
+Divide_divideZero:
+IADD DR1, DR0, #3
+BRANCH Divide_return
+Divide_success:
+IADD DR1, DR0, #0
+Divide_return:
+DWRITE DR0, native0.active
+RETURNAL #4095
+Divide_activeFault:
+HARDFAULT POCKET_WORKSPACE_ACTIVE
+Divide_digit:
+DREAD DR4, native0.digitPosition
+ISUB DR0, DR4, #9
+BRANCHHI Divide_digitZero
+DREAD DR5, native0.which
+MCMP DR5, DR0
+BRANCHNE Divide_digitB
+DREAD DR2, native0.a1
+DREAD DR3, native0.a0
+BRANCH Divide_digitSelect
+Divide_digitB:
+DREAD DR2, native0.b1
+DREAD DR3, native0.b0
+Divide_digitSelect:
+ISUB DR0, DR4, #8
+BRANCHLO Divide_digitShift
+ISUB DR4, DR4, #8
+IADD DR2, DR3, #0
+Divide_digitShift:
+MCMP DR4, DR0
+BRANCHEQ Divide_digitMask
+SHR DR2, DR2, #4
+ISUB DR4, DR4, #1
+BRANCH Divide_digitShift
+Divide_digitMask:
+BFEXT DR2, DR2, #0, #4
+BRANCH Divide_digitDone
+Divide_digitZero:
+IADD DR2, DR0, #0
+Divide_digitDone:
+DREAD DR10, native0.digitReturn
+ISUB DR0, DR10, #1
+BRANCHEQ Divide_resume_5
+ISUB DR0, DR10, #2
+BRANCHEQ Divide_resume_6
+HARDFAULT POCKET_CONTINUATION
+Divide_appendRemainder:
+DREAD DR2, native0.remLo
+SHL DR3, DR2, #3
+SHL DR2, DR2, #1
+IADD DR2, DR2, DR3
+IADD DR4, DR0, #23
+SHL DR4, DR4, #11
+IADD DR4, DR4, #1724
+SHL DR4, DR4, #11
+IADD DR4, DR4, #256
+IADD DR5, DR0, #0
+Divide_remainderCarry:
+MCMP DR2, DR4
+BRANCHLO Divide_remainderHigh
+ISUB DR2, DR2, DR4
+IADD DR5, DR5, #1
+BRANCH Divide_remainderCarry
+Divide_remainderHigh:
+DWRITE DR2, native0.remLo
+DREAD DR2, native0.remHi
+SHL DR3, DR2, #3
+SHL DR2, DR2, #1
+IADD DR2, DR2, DR3
+IADD DR2, DR2, DR5
+DWRITE DR2, native0.remHi
+DREAD DR10, native0.appendRemainderReturn
+ISUB DR0, DR10, #1
+BRANCHEQ Divide_resume_7
+ISUB DR0, DR10, #2
+BRANCHEQ Divide_resume_8
+HARDFAULT POCKET_CONTINUATION
+}
+method Negate() {
+DREAD DR10, native0.active
+MCMP DR10, DR0
+BRANCHNE Negate_activeFault
+IADD DR10, DR0, #1
+DWRITE DR10, native0.active
+DWRITE DR2, native0.a0
+DWRITE DR3, native0.a1
+DWRITE DR4, native0.b0
+DWRITE DR5, native0.b1
+BFEXT DR9, DR2, #29, #3
+BFEXT DR4, DR2, #0, #24
+SHL DR4, DR4, #8
+IADD DR10, DR0, #24
+IADD DR5, DR0, #0
+Negate_validateA_crc_loop:
+BFEXT DR7, DR4, #31, #1
+SHL DR4, DR4, #1
+SHL DR9, DR9, #1
+IADD DR9, DR9, DR7
+BFEXT DR8, DR9, #5, #1
+MCMP DR8, DR0
+BRANCHEQ Negate_validateA_crc_advance
+ISUB DR9, DR9, #32
+BFEXT DR8, DR9, #2, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #2, #1
+BFEXT DR8, DR9, #0, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #0, #1
+Negate_validateA_crc_advance:
+ISUB DR10, DR10, #1
+BRANCHNE Negate_validateA_crc_loop
+IADD DR5, DR5, #1
+ISUB DR0, DR5, #1
+BRANCHNE Negate_validateA_crc_zeros
+IADD DR4, DR3, #0
+IADD DR10, DR0, #32
+BRANCH Negate_validateA_crc_loop
+Negate_validateA_crc_zeros:
+ISUB DR0, DR5, #2
+BRANCHNE Negate_validateA_crc_done
+IADD DR4, DR0, #0
+IADD DR10, DR0, #5
+BRANCH Negate_validateA_crc_loop
+Negate_validateA_crc_done:
+BFEXT DR4, DR2, #24, #5
+MCMP DR9, DR4
+BRANCHNE Negate_validateA_CHECK
+BFEXT DR4, DR2, #29, #3
+ISUB DR0, DR4, #1
+BRANCHNE Negate_validateA_TYPE
+BFEXT DR4, DR2, #20, #4
+ISUB DR0, DR4, #1
+BRANCHHI Negate_validateA_ENCODING
+BFEXT DR4, DR2, #16, #4
+ISUB DR0, DR4, #1
+BRANCHHI Negate_validateA_ENCODING
+BFEXT DR4, DR2, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_validateA_ENCODING
+BFEXT DR4, DR2, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_validateA_ENCODING
+BFEXT DR4, DR2, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_validateA_ENCODING
+BFEXT DR4, DR2, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_validateA_ENCODING
+BFEXT DR4, DR3, #28, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_validateA_ENCODING
+BFEXT DR4, DR3, #24, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_validateA_ENCODING
+BFEXT DR4, DR3, #20, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_validateA_ENCODING
+BFEXT DR4, DR3, #16, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_validateA_ENCODING
+BFEXT DR4, DR3, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_validateA_ENCODING
+BFEXT DR4, DR3, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_validateA_ENCODING
+BFEXT DR4, DR3, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_validateA_ENCODING
+BFEXT DR4, DR3, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_validateA_ENCODING
+BFEXT DR4, DR2, #8, #8
+MCMP DR4, DR0
+BRANCHNE Negate_validateA_exponent_ok
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+BRANCHNE Negate_validateA_ENCODING
+Negate_validateA_exponent_ok:
+BFEXT DR4, DR2, #4, #4
+MCMP DR4, DR0
+BRANCHNE Negate_validateA_payload_ok
+BFEXT DR4, DR2, #0, #24
+MCMP DR4, DR0
+BRANCHNE Negate_validateA_ENCODING
+MCMP DR3, DR0
+BRANCHNE Negate_validateA_ENCODING
+Negate_validateA_payload_ok:
+BRANCH Negate_validateA_done
+Negate_validateA_CHECK:
+HARDFAULT R1_CHECK
+Negate_validateA_TYPE:
+HARDFAULT R1_TYPE
+Negate_validateA_ENCODING:
+HARDFAULT R1_ENCODING
+Negate_validateA_done:
+DREAD DR2, native0.a0
+BFEXT DR3, DR2, #12, #4
+SHL DR4, DR3, #3
+SHL DR3, DR3, #1
+IADD DR3, DR3, DR4
+BFEXT DR4, DR2, #8, #4
+IADD DR3, DR3, DR4
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+ISUBNE DR3, DR0, DR3
+DWRITE DR3, native0.ae
+BFEXT DR3, DR2, #20, #1
+DWRITE DR3, native0.as
+DREAD DR2, native0.a0
+BFEXT DR2, DR2, #0, #8
+DREAD DR3, native0.a1
+MCMP DR2, DR0
+BRANCHNE Negate_nonzero_1
+MCMP DR3, DR0
+BRANCHNE Negate_nonzero_1
+IADD DR2, DR0, #1
+BRANCH Negate_zero_done_2
+Negate_nonzero_1:
+IADD DR2, DR0, #0
+Negate_zero_done_2:
+DWRITE DR2, native0.az
+DREAD DR2, native0.a0
+DREAD DR3, native0.a1
+DREAD DR4, native0.az
+MCMP DR4, DR0
+BRANCHNE Negate_encode
+DREAD DR4, native0.as
+IADD DR5, DR0, #1
+ISUB DR4, DR5, DR4
+BFINS DR2, DR4, #20, #1
+BRANCH Negate_encode
+Negate_zero:
+IADD DR2, DR0, #0
+IADD DR3, DR0, #0
+Negate_encode:
+BFINS DR2, DR0, #24, #5
+IADD DR4, DR0, #1
+BFINS DR2, DR4, #29, #3
+BFEXT DR4, DR2, #24, #5
+MCMP DR4, DR0
+BRANCHNE Negate_encodeResult_ENCODING
+BFEXT DR4, DR2, #29, #3
+ISUB DR0, DR4, #1
+BRANCHNE Negate_encodeResult_TYPE
+BFEXT DR4, DR2, #20, #4
+ISUB DR0, DR4, #1
+BRANCHHI Negate_encodeResult_ENCODING
+BFEXT DR4, DR2, #16, #4
+ISUB DR0, DR4, #1
+BRANCHHI Negate_encodeResult_ENCODING
+BFEXT DR4, DR2, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_encodeResult_ENCODING
+BFEXT DR4, DR2, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_encodeResult_ENCODING
+BFEXT DR4, DR2, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_encodeResult_ENCODING
+BFEXT DR4, DR2, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_encodeResult_ENCODING
+BFEXT DR4, DR3, #28, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_encodeResult_ENCODING
+BFEXT DR4, DR3, #24, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_encodeResult_ENCODING
+BFEXT DR4, DR3, #20, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_encodeResult_ENCODING
+BFEXT DR4, DR3, #16, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_encodeResult_ENCODING
+BFEXT DR4, DR3, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_encodeResult_ENCODING
+BFEXT DR4, DR3, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_encodeResult_ENCODING
+BFEXT DR4, DR3, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_encodeResult_ENCODING
+BFEXT DR4, DR3, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Negate_encodeResult_ENCODING
+BFEXT DR4, DR2, #8, #8
+MCMP DR4, DR0
+BRANCHNE Negate_encodeResult_exponent_ok
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+BRANCHNE Negate_encodeResult_ENCODING
+Negate_encodeResult_exponent_ok:
+BFEXT DR4, DR2, #4, #4
+MCMP DR4, DR0
+BRANCHNE Negate_encodeResult_payload_ok
+BFEXT DR4, DR2, #0, #24
+MCMP DR4, DR0
+BRANCHNE Negate_encodeResult_ENCODING
+MCMP DR3, DR0
+BRANCHNE Negate_encodeResult_ENCODING
+Negate_encodeResult_payload_ok:
+BFEXT DR9, DR2, #29, #3
+BFEXT DR4, DR2, #0, #24
+SHL DR4, DR4, #8
+IADD DR10, DR0, #24
+IADD DR5, DR0, #0
+Negate_encodeResult_crc_loop:
+BFEXT DR7, DR4, #31, #1
+SHL DR4, DR4, #1
+SHL DR9, DR9, #1
+IADD DR9, DR9, DR7
+BFEXT DR8, DR9, #5, #1
+MCMP DR8, DR0
+BRANCHEQ Negate_encodeResult_crc_advance
+ISUB DR9, DR9, #32
+BFEXT DR8, DR9, #2, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #2, #1
+BFEXT DR8, DR9, #0, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #0, #1
+Negate_encodeResult_crc_advance:
+ISUB DR10, DR10, #1
+BRANCHNE Negate_encodeResult_crc_loop
+IADD DR5, DR5, #1
+ISUB DR0, DR5, #1
+BRANCHNE Negate_encodeResult_crc_zeros
+IADD DR4, DR3, #0
+IADD DR10, DR0, #32
+BRANCH Negate_encodeResult_crc_loop
+Negate_encodeResult_crc_zeros:
+ISUB DR0, DR5, #2
+BRANCHNE Negate_encodeResult_crc_done
+IADD DR4, DR0, #0
+IADD DR10, DR0, #5
+BRANCH Negate_encodeResult_crc_loop
+Negate_encodeResult_crc_done:
+BFINS DR2, DR9, #24, #5
+BRANCH Negate_encodeResult_done
+Negate_encodeResult_CHECK:
+HARDFAULT R1_CHECK
+Negate_encodeResult_TYPE:
+HARDFAULT R1_TYPE
+Negate_encodeResult_ENCODING:
+HARDFAULT R1_ENCODING
+Negate_encodeResult_done:
+BRANCH Negate_success
+Negate_overflow:
+IADD DR1, DR0, #4
+BRANCH Negate_return
+Negate_underflow:
+IADD DR1, DR0, #5
+BRANCH Negate_return
+Negate_divideZero:
+IADD DR1, DR0, #3
+BRANCH Negate_return
+Negate_success:
+IADD DR1, DR0, #0
+Negate_return:
+DWRITE DR0, native0.active
+RETURNAL #4095
+Negate_activeFault:
+HARDFAULT POCKET_WORKSPACE_ACTIVE
+}
+method Display() {
+DREAD DR10, native0.active
+MCMP DR10, DR0
+BRANCHNE Display_activeFault
+IADD DR10, DR0, #1
+DWRITE DR10, native0.active
+DWRITE DR2, native0.a0
+DWRITE DR3, native0.a1
+DWRITE DR4, native0.b0
+DWRITE DR5, native0.b1
+BFEXT DR9, DR2, #29, #3
+BFEXT DR4, DR2, #0, #24
+SHL DR4, DR4, #8
+IADD DR10, DR0, #24
+IADD DR5, DR0, #0
+Display_validateA_crc_loop:
+BFEXT DR7, DR4, #31, #1
+SHL DR4, DR4, #1
+SHL DR9, DR9, #1
+IADD DR9, DR9, DR7
+BFEXT DR8, DR9, #5, #1
+MCMP DR8, DR0
+BRANCHEQ Display_validateA_crc_advance
+ISUB DR9, DR9, #32
+BFEXT DR8, DR9, #2, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #2, #1
+BFEXT DR8, DR9, #0, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #0, #1
+Display_validateA_crc_advance:
+ISUB DR10, DR10, #1
+BRANCHNE Display_validateA_crc_loop
+IADD DR5, DR5, #1
+ISUB DR0, DR5, #1
+BRANCHNE Display_validateA_crc_zeros
+IADD DR4, DR3, #0
+IADD DR10, DR0, #32
+BRANCH Display_validateA_crc_loop
+Display_validateA_crc_zeros:
+ISUB DR0, DR5, #2
+BRANCHNE Display_validateA_crc_done
+IADD DR4, DR0, #0
+IADD DR10, DR0, #5
+BRANCH Display_validateA_crc_loop
+Display_validateA_crc_done:
+BFEXT DR4, DR2, #24, #5
+MCMP DR9, DR4
+BRANCHNE Display_validateA_CHECK
+BFEXT DR4, DR2, #29, #3
+ISUB DR0, DR4, #1
+BRANCHNE Display_validateA_TYPE
+BFEXT DR4, DR2, #20, #4
+ISUB DR0, DR4, #1
+BRANCHHI Display_validateA_ENCODING
+BFEXT DR4, DR2, #16, #4
+ISUB DR0, DR4, #1
+BRANCHHI Display_validateA_ENCODING
+BFEXT DR4, DR2, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Display_validateA_ENCODING
+BFEXT DR4, DR2, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Display_validateA_ENCODING
+BFEXT DR4, DR2, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Display_validateA_ENCODING
+BFEXT DR4, DR2, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Display_validateA_ENCODING
+BFEXT DR4, DR3, #28, #4
+ISUB DR0, DR4, #9
+BRANCHHI Display_validateA_ENCODING
+BFEXT DR4, DR3, #24, #4
+ISUB DR0, DR4, #9
+BRANCHHI Display_validateA_ENCODING
+BFEXT DR4, DR3, #20, #4
+ISUB DR0, DR4, #9
+BRANCHHI Display_validateA_ENCODING
+BFEXT DR4, DR3, #16, #4
+ISUB DR0, DR4, #9
+BRANCHHI Display_validateA_ENCODING
+BFEXT DR4, DR3, #12, #4
+ISUB DR0, DR4, #9
+BRANCHHI Display_validateA_ENCODING
+BFEXT DR4, DR3, #8, #4
+ISUB DR0, DR4, #9
+BRANCHHI Display_validateA_ENCODING
+BFEXT DR4, DR3, #4, #4
+ISUB DR0, DR4, #9
+BRANCHHI Display_validateA_ENCODING
+BFEXT DR4, DR3, #0, #4
+ISUB DR0, DR4, #9
+BRANCHHI Display_validateA_ENCODING
+BFEXT DR4, DR2, #8, #8
+MCMP DR4, DR0
+BRANCHNE Display_validateA_exponent_ok
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+BRANCHNE Display_validateA_ENCODING
+Display_validateA_exponent_ok:
+BFEXT DR4, DR2, #4, #4
+MCMP DR4, DR0
+BRANCHNE Display_validateA_payload_ok
+BFEXT DR4, DR2, #0, #24
+MCMP DR4, DR0
+BRANCHNE Display_validateA_ENCODING
+MCMP DR3, DR0
+BRANCHNE Display_validateA_ENCODING
+Display_validateA_payload_ok:
+BRANCH Display_validateA_done
+Display_validateA_CHECK:
+HARDFAULT R1_CHECK
+Display_validateA_TYPE:
+HARDFAULT R1_TYPE
+Display_validateA_ENCODING:
+HARDFAULT R1_ENCODING
+Display_validateA_done:
+DREAD DR2, native0.a0
+BFEXT DR3, DR2, #12, #4
+SHL DR4, DR3, #3
+SHL DR3, DR3, #1
+IADD DR3, DR3, DR4
+BFEXT DR4, DR2, #8, #4
+IADD DR3, DR3, DR4
+BFEXT DR4, DR2, #16, #4
+MCMP DR4, DR0
+ISUBNE DR3, DR0, DR3
+DWRITE DR3, native0.ae
+BFEXT DR3, DR2, #20, #1
+DWRITE DR3, native0.as
+DREAD DR2, native0.a0
+BFEXT DR2, DR2, #0, #8
+DREAD DR3, native0.a1
+MCMP DR2, DR0
+BRANCHNE Display_nonzero_1
+MCMP DR3, DR0
+BRANCHNE Display_nonzero_1
+IADD DR2, DR0, #1
+BRANCH Display_zero_done_2
+Display_nonzero_1:
+IADD DR2, DR0, #0
+Display_zero_done_2:
+DWRITE DR2, native0.az
+IADD DR2, DR0, #0
+DWRITE DR2, native0.length
+IADD DR2, DR0, #0
+DWRITE DR2, native0.char0
+IADD DR2, DR0, #0
+DWRITE DR2, native0.char1
+IADD DR2, DR0, #0
+DWRITE DR2, native0.char2
+IADD DR2, DR0, #0
+DWRITE DR2, native0.char3
+IADD DR2, DR0, #0
+DWRITE DR2, native0.char4
+IADD DR2, DR0, #0
+DWRITE DR2, native0.char5
+IADD DR2, DR0, #0
+DWRITE DR2, native0.char6
+IADD DR2, DR0, #0
+DWRITE DR2, native0.char7
+IADD DR2, DR0, #0
+DWRITE DR2, native0.char8
+IADD DR2, DR0, #0
+DWRITE DR2, native0.char9
+IADD DR2, DR0, #0
+DWRITE DR2, native0.char10
+IADD DR2, DR0, #0
+DWRITE DR2, native0.char11
+IADD DR2, DR0, #0
+DWRITE DR2, native0.char12
+IADD DR2, DR0, #0
+DWRITE DR2, native1.char13
+IADD DR2, DR0, #0
+DWRITE DR2, native1.char14
+IADD DR2, DR0, #0
+DWRITE DR2, native1.char15
+DREAD DR2, native0.az
+MCMP DR2, DR0
+BRANCHEQ Display_displayNonzero
+IADD DR2, DR0, #48
+IADD DR10, DR0, #1
+DWRITE DR10, native1.characterReturn
+BRANCH Display_character
+Display_resume_3:
+BRANCH Display_formatChunks
+Display_displayNonzero:
+DREAD DR2, native0.as
+MCMP DR2, DR0
+BRANCHEQ Display_displaySignDone
+IADD DR2, DR0, #45
+IADD DR10, DR0, #2
+DWRITE DR10, native1.characterReturn
+BRANCH Display_character
+Display_resume_4:
+Display_displaySignDone:
+IADD DR2, DR0, #0
+DWRITE DR2, native1.last
+Display_trimZero:
+IADD DR2, DR0, #0
+DWRITE DR2, native0.which
+DREAD DR2, native1.last
+DWRITE DR2, native0.digitPosition
+IADD DR10, DR0, #1
+DWRITE DR10, native0.digitReturn
+BRANCH Display_digit
+Display_resume_5:
+MCMP DR2, DR0
+BRANCHNE Display_trimDone
+DREAD DR2, native1.last
+IADD DR2, DR2, #1
+DWRITE DR2, native1.last
+BRANCH Display_trimZero
+Display_trimDone:
+DREAD DR2, native0.ae
+ISUB DR3, DR0, #4
+MCMP DR2, DR3
+BRANCHLT Display_scientific
+ISUB DR0, DR2, #9
+BRANCHGT Display_scientific
+DREAD DR2, native0.ae
+MCMP DR2, DR0
+BRANCHPL Display_fixedPositive
+IADD DR2, DR0, #48
+IADD DR10, DR0, #3
+DWRITE DR10, native1.characterReturn
+BRANCH Display_character
+Display_resume_6:
+IADD DR2, DR0, #46
+IADD DR10, DR0, #4
+DWRITE DR10, native1.characterReturn
+BRANCH Display_character
+Display_resume_7:
+DREAD DR2, native0.ae
+ISUB DR2, DR0, DR2
+ISUB DR2, DR2, #1
+DWRITE DR2, native1.zeroCount
+Display_leadingZero:
+DREAD DR2, native1.zeroCount
+MCMP DR2, DR0
+BRANCHEQ Display_fixedDigits
+IADD DR2, DR0, #48
+IADD DR10, DR0, #5
+DWRITE DR10, native1.characterReturn
+BRANCH Display_character
+Display_resume_8:
+DREAD DR2, native1.zeroCount
+ISUB DR2, DR2, #1
+DWRITE DR2, native1.zeroCount
+BRANCH Display_leadingZero
+Display_fixedPositive:
+Display_fixedDigits:
+IADD DR2, DR0, #9
+DWRITE DR2, native1.formatIndex
+Display_fixedLoop:
+IADD DR2, DR0, #0
+DWRITE DR2, native0.which
+DREAD DR2, native1.formatIndex
+DWRITE DR2, native0.digitPosition
+IADD DR10, DR0, #2
+DWRITE DR10, native0.digitReturn
+BRANCH Display_digit
+Display_resume_9:
+IADD DR2, DR2, #48
+IADD DR10, DR0, #6
+DWRITE DR10, native1.characterReturn
+BRANCH Display_character
+Display_resume_10:
+DREAD DR2, native1.formatIndex
+DREAD DR3, native1.last
+MCMP DR2, DR3
+BRANCHLS Display_fixedMaybeEnd
+BRANCH Display_fixedPoint
+Display_fixedMaybeEnd:
+DREAD DR3, native0.ae
+ISUB DR4, DR0, DR3
+IADD DR4, DR4, #9
+MCMP DR2, DR4
+BRANCHLE Display_formatChunks
+Display_fixedPoint:
+DREAD DR2, native1.formatIndex
+DREAD DR3, native0.ae
+IADD DR3, DR3, #1
+ISUB DR4, DR0, DR3
+IADD DR4, DR4, #10
+MCMP DR2, DR4
+BRANCHNE Display_fixedNext
+DREAD DR3, native1.last
+MCMP DR2, DR3
+BRANCHLS Display_fixedNext
+IADD DR2, DR0, #46
+IADD DR10, DR0, #7
+DWRITE DR10, native1.characterReturn
+BRANCH Display_character
+Display_resume_11:
+Display_fixedNext:
+DREAD DR2, native1.formatIndex
+ISUB DR2, DR2, #1
+DWRITE DR2, native1.formatIndex
+DREAD DR2, native1.formatIndex
+MCMP DR2, DR0
+BRANCHPL Display_fixedLoop
+BRANCH Display_formatChunks
+Display_scientific:
+IADD DR2, DR0, #0
+DWRITE DR2, native0.which
+IADD DR2, DR0, #9
+DWRITE DR2, native0.digitPosition
+IADD DR10, DR0, #3
+DWRITE DR10, native0.digitReturn
+BRANCH Display_digit
+Display_resume_12:
+IADD DR2, DR2, #48
+IADD DR10, DR0, #8
+DWRITE DR10, native1.characterReturn
+BRANCH Display_character
+Display_resume_13:
+DREAD DR2, native1.last
+ISUB DR0, DR2, #9
+BRANCHEQ Display_scientificExponent
+IADD DR2, DR0, #46
+IADD DR10, DR0, #9
+DWRITE DR10, native1.characterReturn
+BRANCH Display_character
+Display_resume_14:
+IADD DR2, DR0, #8
+DWRITE DR2, native1.formatIndex
+Display_scientificLoop:
+IADD DR2, DR0, #0
+DWRITE DR2, native0.which
+DREAD DR2, native1.formatIndex
+DWRITE DR2, native0.digitPosition
+IADD DR10, DR0, #4
+DWRITE DR10, native0.digitReturn
+BRANCH Display_digit
+Display_resume_15:
+IADD DR2, DR2, #48
+IADD DR10, DR0, #10
+DWRITE DR10, native1.characterReturn
+BRANCH Display_character
+Display_resume_16:
+DREAD DR2, native1.formatIndex
+DREAD DR3, native1.last
+MCMP DR2, DR3
+BRANCHEQ Display_scientificExponent
+DREAD DR2, native1.formatIndex
+ISUB DR2, DR2, #1
+DWRITE DR2, native1.formatIndex
+BRANCH Display_scientificLoop
+Display_scientificExponent:
+IADD DR2, DR0, #69
+IADD DR10, DR0, #11
+DWRITE DR10, native1.characterReturn
+BRANCH Display_character
+Display_resume_17:
+DREAD DR4, native0.ae
+IADD DR2, DR0, #43
+MCMP DR4, DR0
+IADDMI DR2, DR0, #45
+IADD DR10, DR0, #12
+DWRITE DR10, native1.characterReturn
+BRANCH Display_character
+Display_resume_18:
+DREAD DR2, native0.a0
+BFEXT DR2, DR2, #12, #4
+IADD DR2, DR2, #48
+IADD DR10, DR0, #13
+DWRITE DR10, native1.characterReturn
+BRANCH Display_character
+Display_resume_19:
+DREAD DR2, native0.a0
+BFEXT DR2, DR2, #8, #4
+IADD DR2, DR2, #48
+IADD DR10, DR0, #14
+DWRITE DR10, native1.characterReturn
+BRANCH Display_character
+Display_resume_20:
+Display_formatChunks:
+IADD DR2, DR0, #0
+IADD DR3, DR0, #0
+DREAD DR4, native0.char0
+BFINS DR2, DR4, #16, #8
+DREAD DR4, native0.char1
+BFINS DR2, DR4, #8, #8
+DREAD DR4, native0.char2
+BFINS DR2, DR4, #0, #8
+DREAD DR4, native0.char3
+BFINS DR3, DR4, #24, #8
+DREAD DR4, native0.char4
+BFINS DR3, DR4, #16, #8
+DREAD DR4, native0.char5
+BFINS DR3, DR4, #8, #8
+DREAD DR4, native0.char6
+BFINS DR3, DR4, #0, #8
+IADD DR4, DR0, #4
+BFINS DR2, DR4, #29, #3
+BFEXT DR4, DR2, #24, #5
+MCMP DR4, DR0
+BRANCHNE Display_string0_ENCODING
+BFEXT DR4, DR2, #29, #3
+ISUB DR0, DR4, #4
+BRANCHNE Display_string0_TYPE
+IADD DR5, DR0, #0
+IADD DR6, DR0, #0
+IADD DR8, DR0, #0
+BFEXT DR7, DR2, #0, #24
+SHL DR7, DR7, #8
+IADD DR10, DR0, #3
+Display_string0_char_loop:
+BFEXT DR4, DR7, #24, #8
+SHL DR7, DR7, #8
+MCMP DR4, DR0
+BRANCHNE Display_string0_char_nonzero
+IADD DR5, DR0, #1
+BRANCH Display_string0_char_next
+Display_string0_char_nonzero:
+MCMP DR5, DR0
+BRANCHNE Display_string0_ENCODING
+ISUB DR0, DR4, #32
+BRANCHLO Display_string0_ENCODING
+ISUB DR0, DR4, #126
+BRANCHHI Display_string0_ENCODING
+IADD DR6, DR6, #1
+Display_string0_char_next:
+ISUB DR10, DR10, #1
+BRANCHNE Display_string0_char_loop
+MCMP DR8, DR0
+BRANCHNE Display_string0_payload_ok
+IADD DR8, DR0, #1
+IADD DR7, DR3, #0
+IADD DR10, DR0, #4
+BRANCH Display_string0_char_loop
+Display_string0_payload_ok:
+BFEXT DR9, DR2, #29, #3
+BFEXT DR4, DR2, #0, #24
+SHL DR4, DR4, #8
+IADD DR10, DR0, #24
+IADD DR5, DR0, #0
+Display_string0_crc_loop:
+BFEXT DR7, DR4, #31, #1
+SHL DR4, DR4, #1
+SHL DR9, DR9, #1
+IADD DR9, DR9, DR7
+BFEXT DR8, DR9, #5, #1
+MCMP DR8, DR0
+BRANCHEQ Display_string0_crc_advance
+ISUB DR9, DR9, #32
+BFEXT DR8, DR9, #2, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #2, #1
+BFEXT DR8, DR9, #0, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #0, #1
+Display_string0_crc_advance:
+ISUB DR10, DR10, #1
+BRANCHNE Display_string0_crc_loop
+IADD DR5, DR5, #1
+ISUB DR0, DR5, #1
+BRANCHNE Display_string0_crc_zeros
+IADD DR4, DR3, #0
+IADD DR10, DR0, #32
+BRANCH Display_string0_crc_loop
+Display_string0_crc_zeros:
+ISUB DR0, DR5, #2
+BRANCHNE Display_string0_crc_done
+IADD DR4, DR0, #0
+IADD DR10, DR0, #5
+BRANCH Display_string0_crc_loop
+Display_string0_crc_done:
+BFINS DR2, DR9, #24, #5
+BRANCH Display_string0_done
+Display_string0_CHECK:
+HARDFAULT R1_CHECK
+Display_string0_TYPE:
+HARDFAULT R1_TYPE
+Display_string0_ENCODING:
+HARDFAULT R1_ENCODING
+Display_string0_done:
+DWRITE DR2, native1.text0
+DWRITE DR3, native1.text1
+IADD DR2, DR0, #0
+IADD DR3, DR0, #0
+DREAD DR4, native0.char7
+BFINS DR2, DR4, #16, #8
+DREAD DR4, native0.char8
+BFINS DR2, DR4, #8, #8
+DREAD DR4, native0.char9
+BFINS DR2, DR4, #0, #8
+DREAD DR4, native0.char10
+BFINS DR3, DR4, #24, #8
+DREAD DR4, native0.char11
+BFINS DR3, DR4, #16, #8
+DREAD DR4, native0.char12
+BFINS DR3, DR4, #8, #8
+DREAD DR4, native1.char13
+BFINS DR3, DR4, #0, #8
+IADD DR4, DR0, #4
+BFINS DR2, DR4, #29, #3
+BFEXT DR4, DR2, #24, #5
+MCMP DR4, DR0
+BRANCHNE Display_string1_ENCODING
+BFEXT DR4, DR2, #29, #3
+ISUB DR0, DR4, #4
+BRANCHNE Display_string1_TYPE
+IADD DR5, DR0, #0
+IADD DR6, DR0, #0
+IADD DR8, DR0, #0
+BFEXT DR7, DR2, #0, #24
+SHL DR7, DR7, #8
+IADD DR10, DR0, #3
+Display_string1_char_loop:
+BFEXT DR4, DR7, #24, #8
+SHL DR7, DR7, #8
+MCMP DR4, DR0
+BRANCHNE Display_string1_char_nonzero
+IADD DR5, DR0, #1
+BRANCH Display_string1_char_next
+Display_string1_char_nonzero:
+MCMP DR5, DR0
+BRANCHNE Display_string1_ENCODING
+ISUB DR0, DR4, #32
+BRANCHLO Display_string1_ENCODING
+ISUB DR0, DR4, #126
+BRANCHHI Display_string1_ENCODING
+IADD DR6, DR6, #1
+Display_string1_char_next:
+ISUB DR10, DR10, #1
+BRANCHNE Display_string1_char_loop
+MCMP DR8, DR0
+BRANCHNE Display_string1_payload_ok
+IADD DR8, DR0, #1
+IADD DR7, DR3, #0
+IADD DR10, DR0, #4
+BRANCH Display_string1_char_loop
+Display_string1_payload_ok:
+BFEXT DR9, DR2, #29, #3
+BFEXT DR4, DR2, #0, #24
+SHL DR4, DR4, #8
+IADD DR10, DR0, #24
+IADD DR5, DR0, #0
+Display_string1_crc_loop:
+BFEXT DR7, DR4, #31, #1
+SHL DR4, DR4, #1
+SHL DR9, DR9, #1
+IADD DR9, DR9, DR7
+BFEXT DR8, DR9, #5, #1
+MCMP DR8, DR0
+BRANCHEQ Display_string1_crc_advance
+ISUB DR9, DR9, #32
+BFEXT DR8, DR9, #2, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #2, #1
+BFEXT DR8, DR9, #0, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #0, #1
+Display_string1_crc_advance:
+ISUB DR10, DR10, #1
+BRANCHNE Display_string1_crc_loop
+IADD DR5, DR5, #1
+ISUB DR0, DR5, #1
+BRANCHNE Display_string1_crc_zeros
+IADD DR4, DR3, #0
+IADD DR10, DR0, #32
+BRANCH Display_string1_crc_loop
+Display_string1_crc_zeros:
+ISUB DR0, DR5, #2
+BRANCHNE Display_string1_crc_done
+IADD DR4, DR0, #0
+IADD DR10, DR0, #5
+BRANCH Display_string1_crc_loop
+Display_string1_crc_done:
+BFINS DR2, DR9, #24, #5
+BRANCH Display_string1_done
+Display_string1_CHECK:
+HARDFAULT R1_CHECK
+Display_string1_TYPE:
+HARDFAULT R1_TYPE
+Display_string1_ENCODING:
+HARDFAULT R1_ENCODING
+Display_string1_done:
+DWRITE DR2, native1.text2
+DWRITE DR3, native1.text3
+IADD DR2, DR0, #0
+IADD DR3, DR0, #0
+DREAD DR4, native1.char14
+BFINS DR2, DR4, #16, #8
+DREAD DR4, native1.char15
+BFINS DR2, DR4, #8, #8
+IADD DR4, DR0, #0
+BFINS DR2, DR4, #0, #8
+IADD DR4, DR0, #0
+BFINS DR3, DR4, #24, #8
+IADD DR4, DR0, #0
+BFINS DR3, DR4, #16, #8
+IADD DR4, DR0, #0
+BFINS DR3, DR4, #8, #8
+IADD DR4, DR0, #0
+BFINS DR3, DR4, #0, #8
+IADD DR4, DR0, #4
+BFINS DR2, DR4, #29, #3
+BFEXT DR4, DR2, #24, #5
+MCMP DR4, DR0
+BRANCHNE Display_string2_ENCODING
+BFEXT DR4, DR2, #29, #3
+ISUB DR0, DR4, #4
+BRANCHNE Display_string2_TYPE
+IADD DR5, DR0, #0
+IADD DR6, DR0, #0
+IADD DR8, DR0, #0
+BFEXT DR7, DR2, #0, #24
+SHL DR7, DR7, #8
+IADD DR10, DR0, #3
+Display_string2_char_loop:
+BFEXT DR4, DR7, #24, #8
+SHL DR7, DR7, #8
+MCMP DR4, DR0
+BRANCHNE Display_string2_char_nonzero
+IADD DR5, DR0, #1
+BRANCH Display_string2_char_next
+Display_string2_char_nonzero:
+MCMP DR5, DR0
+BRANCHNE Display_string2_ENCODING
+ISUB DR0, DR4, #32
+BRANCHLO Display_string2_ENCODING
+ISUB DR0, DR4, #126
+BRANCHHI Display_string2_ENCODING
+IADD DR6, DR6, #1
+Display_string2_char_next:
+ISUB DR10, DR10, #1
+BRANCHNE Display_string2_char_loop
+MCMP DR8, DR0
+BRANCHNE Display_string2_payload_ok
+IADD DR8, DR0, #1
+IADD DR7, DR3, #0
+IADD DR10, DR0, #4
+BRANCH Display_string2_char_loop
+Display_string2_payload_ok:
+BFEXT DR9, DR2, #29, #3
+BFEXT DR4, DR2, #0, #24
+SHL DR4, DR4, #8
+IADD DR10, DR0, #24
+IADD DR5, DR0, #0
+Display_string2_crc_loop:
+BFEXT DR7, DR4, #31, #1
+SHL DR4, DR4, #1
+SHL DR9, DR9, #1
+IADD DR9, DR9, DR7
+BFEXT DR8, DR9, #5, #1
+MCMP DR8, DR0
+BRANCHEQ Display_string2_crc_advance
+ISUB DR9, DR9, #32
+BFEXT DR8, DR9, #2, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #2, #1
+BFEXT DR8, DR9, #0, #1
+ISUB DR8, DR0, DR8
+IADD DR8, DR8, #1
+BFINS DR9, DR8, #0, #1
+Display_string2_crc_advance:
+ISUB DR10, DR10, #1
+BRANCHNE Display_string2_crc_loop
+IADD DR5, DR5, #1
+ISUB DR0, DR5, #1
+BRANCHNE Display_string2_crc_zeros
+IADD DR4, DR3, #0
+IADD DR10, DR0, #32
+BRANCH Display_string2_crc_loop
+Display_string2_crc_zeros:
+ISUB DR0, DR5, #2
+BRANCHNE Display_string2_crc_done
+IADD DR4, DR0, #0
+IADD DR10, DR0, #5
+BRANCH Display_string2_crc_loop
+Display_string2_crc_done:
+BFINS DR2, DR9, #24, #5
+BRANCH Display_string2_done
+Display_string2_CHECK:
+HARDFAULT R1_CHECK
+Display_string2_TYPE:
+HARDFAULT R1_TYPE
+Display_string2_ENCODING:
+HARDFAULT R1_ENCODING
+Display_string2_done:
+DWRITE DR2, native1.text4
+DWRITE DR3, native1.text5
+DREAD DR2, native1.text0
+DREAD DR3, native1.text1
+DREAD DR4, native1.text2
+DREAD DR5, native1.text3
+DREAD DR6, native1.text4
+DREAD DR7, native1.text5
+DREAD DR8, native0.length
+BRANCH Display_success
+Display_character:
+DWRITE DR2, native1.characterValue
+DREAD DR3, native0.length
+ISUB DR0, DR3, #0
+BRANCHEQ Display_character0
+ISUB DR0, DR3, #1
+BRANCHEQ Display_character1
+ISUB DR0, DR3, #2
+BRANCHEQ Display_character2
+ISUB DR0, DR3, #3
+BRANCHEQ Display_character3
+ISUB DR0, DR3, #4
+BRANCHEQ Display_character4
+ISUB DR0, DR3, #5
+BRANCHEQ Display_character5
+ISUB DR0, DR3, #6
+BRANCHEQ Display_character6
+ISUB DR0, DR3, #7
+BRANCHEQ Display_character7
+ISUB DR0, DR3, #8
+BRANCHEQ Display_character8
+ISUB DR0, DR3, #9
+BRANCHEQ Display_character9
+ISUB DR0, DR3, #10
+BRANCHEQ Display_character10
+ISUB DR0, DR3, #11
+BRANCHEQ Display_character11
+ISUB DR0, DR3, #12
+BRANCHEQ Display_character12
+ISUB DR0, DR3, #13
+BRANCHEQ Display_character13
+ISUB DR0, DR3, #14
+BRANCHEQ Display_character14
+ISUB DR0, DR3, #15
+BRANCHEQ Display_character15
+HARDFAULT POCKET_TEXT_CAPACITY
+Display_character0:
+DREAD DR2, native1.characterValue
+DWRITE DR2, native0.char0
+BRANCH Display_characterDone
+Display_character1:
+DREAD DR2, native1.characterValue
+DWRITE DR2, native0.char1
+BRANCH Display_characterDone
+Display_character2:
+DREAD DR2, native1.characterValue
+DWRITE DR2, native0.char2
+BRANCH Display_characterDone
+Display_character3:
+DREAD DR2, native1.characterValue
+DWRITE DR2, native0.char3
+BRANCH Display_characterDone
+Display_character4:
+DREAD DR2, native1.characterValue
+DWRITE DR2, native0.char4
+BRANCH Display_characterDone
+Display_character5:
+DREAD DR2, native1.characterValue
+DWRITE DR2, native0.char5
+BRANCH Display_characterDone
+Display_character6:
+DREAD DR2, native1.characterValue
+DWRITE DR2, native0.char6
+BRANCH Display_characterDone
+Display_character7:
+DREAD DR2, native1.characterValue
+DWRITE DR2, native0.char7
+BRANCH Display_characterDone
+Display_character8:
+DREAD DR2, native1.characterValue
+DWRITE DR2, native0.char8
+BRANCH Display_characterDone
+Display_character9:
+DREAD DR2, native1.characterValue
+DWRITE DR2, native0.char9
+BRANCH Display_characterDone
+Display_character10:
+DREAD DR2, native1.characterValue
+DWRITE DR2, native0.char10
+BRANCH Display_characterDone
+Display_character11:
+DREAD DR2, native1.characterValue
+DWRITE DR2, native0.char11
+BRANCH Display_characterDone
+Display_character12:
+DREAD DR2, native1.characterValue
+DWRITE DR2, native0.char12
+BRANCH Display_characterDone
+Display_character13:
+DREAD DR2, native1.characterValue
+DWRITE DR2, native1.char13
+BRANCH Display_characterDone
+Display_character14:
+DREAD DR2, native1.characterValue
+DWRITE DR2, native1.char14
+BRANCH Display_characterDone
+Display_character15:
+DREAD DR2, native1.characterValue
+DWRITE DR2, native1.char15
+BRANCH Display_characterDone
+Display_characterDone:
+DREAD DR2, native0.length
+IADD DR2, DR2, #1
+DWRITE DR2, native0.length
+DREAD DR10, native1.characterReturn
+ISUB DR0, DR10, #1
+BRANCHEQ Display_resume_3
+ISUB DR0, DR10, #2
+BRANCHEQ Display_resume_4
+ISUB DR0, DR10, #3
+BRANCHEQ Display_resume_6
+ISUB DR0, DR10, #4
+BRANCHEQ Display_resume_7
+ISUB DR0, DR10, #5
+BRANCHEQ Display_resume_8
+ISUB DR0, DR10, #6
+BRANCHEQ Display_resume_10
+ISUB DR0, DR10, #7
+BRANCHEQ Display_resume_11
+ISUB DR0, DR10, #8
+BRANCHEQ Display_resume_13
+ISUB DR0, DR10, #9
+BRANCHEQ Display_resume_14
+ISUB DR0, DR10, #10
+BRANCHEQ Display_resume_16
+ISUB DR0, DR10, #11
+BRANCHEQ Display_resume_17
+ISUB DR0, DR10, #12
+BRANCHEQ Display_resume_18
+ISUB DR0, DR10, #13
+BRANCHEQ Display_resume_19
+ISUB DR0, DR10, #14
+BRANCHEQ Display_resume_20
+HARDFAULT POCKET_CONTINUATION
+Display_overflow:
+IADD DR1, DR0, #4
+BRANCH Display_return
+Display_underflow:
+IADD DR1, DR0, #5
+BRANCH Display_return
+Display_divideZero:
+IADD DR1, DR0, #3
+BRANCH Display_return
+Display_success:
+IADD DR1, DR0, #0
+Display_return:
+DWRITE DR0, native0.active
+RETURNAL #4095
+Display_activeFault:
+HARDFAULT POCKET_WORKSPACE_ACTIVE
+Display_digit:
+DREAD DR4, native0.digitPosition
+ISUB DR0, DR4, #9
+BRANCHHI Display_digitZero
+DREAD DR5, native0.which
+MCMP DR5, DR0
+BRANCHNE Display_digitB
+DREAD DR2, native0.a1
+DREAD DR3, native0.a0
+BRANCH Display_digitSelect
+Display_digitB:
+DREAD DR2, native0.b1
+DREAD DR3, native0.b0
+Display_digitSelect:
+ISUB DR0, DR4, #8
+BRANCHLO Display_digitShift
+ISUB DR4, DR4, #8
+IADD DR2, DR3, #0
+Display_digitShift:
+MCMP DR4, DR0
+BRANCHEQ Display_digitMask
+SHR DR2, DR2, #4
+ISUB DR4, DR4, #1
+BRANCH Display_digitShift
+Display_digitMask:
+BFEXT DR2, DR2, #0, #4
+BRANCH Display_digitDone
+Display_digitZero:
+IADD DR2, DR0, #0
+Display_digitDone:
+DREAD DR10, native0.digitReturn
+ISUB DR0, DR10, #1
+BRANCHEQ Display_resume_5
+ISUB DR0, DR10, #2
+BRANCHEQ Display_resume_9
+ISUB DR0, DR10, #3
+BRANCHEQ Display_resume_12
+ISUB DR0, DR10, #4
+BRANCHEQ Display_resume_15
+HARDFAULT POCKET_CONTINUATION
+}
+}
