@@ -3772,6 +3772,11 @@ function renderThreadMemoryLayout(nsIndex, expandAll = false) {
     const heapRanges = (typeof window !== 'undefined' && window.NamespaceBindingWindows &&
         typeof window.NamespaceBindingWindows.getThreadHeapRanges === 'function')
         ? window.NamespaceBindingWindows.getThreadHeapRanges(nsIndex) : [];
+    if (!heapRanges.length && sim.simulationConfiguration &&
+        typeof window !== 'undefined' && window.NamespaceBindingWindows &&
+        typeof window.NamespaceBindingWindows.ensureThreadHeapMap === 'function') {
+        window.NamespaceBindingWindows.ensureThreadHeapMap(sim);
+    }
     const heapRangeNote = heapRanges.length ? ` · ${heapRanges.length} named tuple${heapRanges.length!==1?'s':''}` : '';
     html += secHdr('④', 'Heap ↑', `${threadHeapWords} words · ${threadHeapFormula} · offset +${threadHeapStart} … +${threadHeapEnd} · base ${addrOf(threadHeapStart)} · grows when lump size grows · ${heapNonZero} word${heapNonZero!==1?'s':''} non-zero${heapRangeNote}`, '#22c55e', 'thread-zone-4');
     html += '<table class="ns-mem-table thread-zone-table"><thead><tr><th>Offset</th><th>Addr</th><th>Abstraction.Tuple</th><th>Hex</th><th>Decoded</th></tr></thead><tbody>';

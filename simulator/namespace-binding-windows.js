@@ -1,6 +1,6 @@
 (function(root){
     'use strict';
-    var layer=null, bar=null, wins=[], z=10, STEP=28, currentReport=null, heapMapByThread={};
+    var layer=null, bar=null, wins=[], z=10, STEP=28, currentReport=null, heapMapByThread={}, heapMapKey=null, heapMapPending=null;
     function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=String(text);return e;}
     function qualifiedTupleName(abstractionName,tupleName){
         var a=(abstractionName||'').trim(), t=(tupleName||'').trim();
@@ -36,17 +36,18 @@
                 };
                 map[slot].ranges.push(entry);
                 if(fields.length){
+                    var cursor=off;
                     fields.forEach(function(f){
-                        var fOff=Number(f.offset);
-                        var fWords=Number(f.words)||1;
-                        if(!Number.isFinite(fOff)) return;
+                        var fOff=(f&&f.offset!=null&&Number.isFinite(Number(f.offset)))?Number(f.offset):cursor;
+                        var fWords=Number(f&&(f.words!=null?f.words:f.size))||1;
+                        cursor=fOff+fWords;
                         for(var k=0;k<fWords;k++){
                             map[slot].byOffset[fOff+k]={
                                 offset:fOff+k, baseOffset:off, words:words,
                                 abstractionName:absName, tupleName:r.name||'',
                                 qualifiedName:qName,
-                                fieldName:f.name||'',
-                                wordLabel:f.name?(qName+'.'+f.name+(fWords>1?'['+k+']':'')):qName
+                                fieldName:(f&&f.name)||'',
+                                wordLabel:(f&&f.name)?(qName+'.'+f.name+(fWords>1?'['+k+']':'')):qName
                             };
                         }
                     });
@@ -69,9 +70,48 @@
         });
         return map;
     }
-    function setHeapMap(report){
+    function refreshOpenThreadView(){
+        if(typeof root.updateCRDetail!=='function') return;
+        var el=typeof document!=='undefined'?document.getElementById('crDetailContent'):null;
+        if(!el) return;
+        if(el.classList.contains('crd-content-thread') || el.querySelector('.thread-layout-view')){
+            try{ root.updateCRDetail(); }catch(_){}
+        }
+    }
+    function setHeapMap(report,key){
         heapMapByThread=buildHeapMap(report);
+        if(key!==undefined) heapMapKey=key;
+        else if(report&&report.fingerprint) heapMapKey=String(report.fingerprint);
+        else if(!report) heapMapKey=null;
+        refreshOpenThreadView();
         return heapMapByThread;
+    }
+    function ensureThreadHeapMap(simOrMeta){
+        var cfg=(simOrMeta&&simOrMeta.simulationConfiguration)?simOrMeta.simulationConfiguration:simOrMeta;
+        if(!cfg||typeof cfg!=='object') return Promise.resolve(heapMapByThread);
+        var profile=cfg.designProfile||cfg.profile||'ascending';
+        var designId=cfg.designId||'';
+        var fp=cfg.sourceNamespaceFingerprint||cfg.fingerprint||'';
+        var key=profile+':'+designId+':'+fp;
+        if(heapMapKey===key && Object.keys(heapMapByThread).length) return Promise.resolve(heapMapByThread);
+        if(heapMapPending && heapMapPending.key===key) return heapMapPending.promise;
+        if(typeof fetch!=='function') return Promise.resolve(heapMapByThread);
+        var url='/api/namespace/design-v1?profile='+encodeURIComponent(profile)+'&binding_preview=1'
+            +(designId?'&design='+encodeURIComponent(designId):'');
+        var promise=fetch(url,{cache:'no-store',headers:{'X-Requested-With':'NamespaceDesign'}})
+            .then(function(r){return r.ok?r.json():null;})
+            .then(function(data){
+                if(data&&data.ok&&data.bindingReport){
+                    return setHeapMap(data.bindingReport,key);
+                }
+                return heapMapByThread;
+            })
+            .catch(function(){return heapMapByThread;})
+            .finally(function(){
+                if(heapMapPending && heapMapPending.key===key) heapMapPending=null;
+            });
+        heapMapPending={key:key,promise:promise};
+        return promise;
     }
     function getThreadHeapRanges(threadSlot){
         var entry=heapMapByThread[threadSlot==null?2:Number(threadSlot)];
@@ -341,7 +381,7 @@
         bar.querySelector('code').textContent=shortFp(event.fingerprint);
     }
     root.NamespaceBindingWindows={show:show,progress:progress,closeAll:closeAll,cascade:cascade,_hex:hex,
-        invalidate:invalidate,setHeapMap:setHeapMap,
+        invalidate:invalidate,setHeapMap:setHeapMap,ensureThreadHeapMap:ensureThreadHeapMap,
         getThreadHeapRanges:getThreadHeapRanges,getThreadHeapTuple:getThreadHeapTuple,
         exact:function(filename,hash){
             return currentReport ? currentReport.lists.filter(function(l){

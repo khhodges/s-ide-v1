@@ -193,6 +193,7 @@
         });
         instance.beginBoot({clearNonBootThreads:true, freshThreadSlots});
         instance.simulationConfiguration=freezeRecord(record);
+        root.NamespaceBindingWindows?.ensureThreadHeapMap?.(instance);
         if(typeof instance.on==='function') {
             if(typeof root._traceRecordStep==='function') instance.on('step',root._traceRecordStep);
             if(typeof root._onSimFaultSnapshot==='function') instance.on('faultSnapshot',root._onSimFaultSnapshot);
@@ -236,6 +237,7 @@
                 !Number.isInteger(review.slotCount) || !Array.isArray(review.artifactBindings))
                 throw Error('Preparation did not provide exact ascending simulation provenance.');
             const body={preparationId:review.preparationId,configurationHash:review.configurationHash};
+            const heapMapReady=root.NamespaceBindingWindows?.ensureThreadHeapMap?.(review);
             const approved=await request(selected,'approve',body);
             check();
             if(approved.approved!==true || approved.configurationHash!==review.configurationHash ||
@@ -254,6 +256,7 @@
                 b=>b.toString(16).padStart(2,'0')).join('');
             check();
             if(hash!==review.imageHash) throw Error('Private simulation bytes failed the approved image hash.');
+            if(heapMapReady) await heapMapReady;
             const candidate=create(active.words,review,selected);
             check();
             machine=candidate; frozenWords=active.words.slice(); owner=selected;
