@@ -46,10 +46,19 @@ const base='https://'+process.env.REPLIT_DEV_DOMAIN+':5000';
         assert.equal(await page.locator('.nsbw-heap').count(),2);
         const heaps=await page.locator('.nsbw-heap').allTextContents();
         assert(heaps.some(t=>t.includes('CR5 Heap — bound')&&t.includes('Boot.Thread (NS[2])')&&
-            t.includes('CR5 words 0–23')&&t.includes('118 tuple accesses')));
+            t.includes('CR5 words 0–23')&&t.includes('118 tuple accesses')&&
+            t.includes('example.PocketV1.pv0')&&t.includes('+0..+1')));
         assert(heaps.some(t=>t.includes('CR5 Heap — bound')&&t.includes('Boot.Thread (NS[2])')&&
-            t.includes('CR5 words 24–101')&&t.includes('656 tuple accesses')));
+            t.includes('CR5 words 24–101')&&t.includes('656 tuple accesses')&&
+            t.includes('calculator.Pocket.native0')&&t.includes('+24..+87')));
         assert(heaps.every(t=>t.includes('Reserved CR5 heap allocations')));
+        const heapWin=page.locator('.nsbw-win').filter({hasText:'CR5 Heap — Boot.Thread (NS[2])'});
+        await heapWin.waitFor({timeout:15000});
+        const heapWinText=await heapWin.innerText();
+        assert(heapWinText.includes('example.PocketV1.pv0')&&heapWinText.includes('calculator.Pocket.native0')&&heapWinText.includes('calculator.Pocket.native1'));
+        assert(heapWinText.indexOf('example.PocketV1.pv0')<heapWinText.indexOf('calculator.Pocket.native0')&&
+            heapWinText.indexOf('calculator.Pocket.native0')<heapWinText.indexOf('calculator.Pocket.native1'),
+            'Thread CR5 Heap window must order abstractionName.tupleName by CR5 offset location');
         await page.screenshot({path:directory+'/heap-readiness.png'});
         const snapshot=await page.evaluate(async id=>{
             const response=await fetch('/api/namespace/design-v1?profile=ascending&binding_preview=1&design='+id,

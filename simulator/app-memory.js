@@ -3664,14 +3664,24 @@ function renderThreadMemoryLayout(nsIndex, expandAll = false) {
     for (let i = threadHeapStart; i <= threadHeapEnd; i++) {
         if (sim.memory[slotBase + i]) heapNonZero++;
     }
-    html += secHdr('④', 'Heap ↑', `${threadHeapWords} words · ${threadHeapFormula} · offset +${threadHeapStart} … +${threadHeapEnd} · base ${addrOf(threadHeapStart)} · grows when lump size grows · ${heapNonZero} word${heapNonZero!==1?'s':''} allocated`, '#22c55e', 'thread-zone-4');
-    html += '<table class="ns-mem-table thread-zone-table"><thead><tr><th>Offset</th><th>Addr</th><th>Hex</th><th>Decoded</th></tr></thead><tbody>';
+    const heapLookup = (typeof window !== 'undefined' && window.NamespaceBindingWindows &&
+        typeof window.NamespaceBindingWindows.getThreadHeapTuple === 'function')
+        ? (cr5Off) => window.NamespaceBindingWindows.getThreadHeapTuple(nsIndex, cr5Off)
+        : () => null;
+    const heapRanges = (typeof window !== 'undefined' && window.NamespaceBindingWindows &&
+        typeof window.NamespaceBindingWindows.getThreadHeapRanges === 'function')
+        ? window.NamespaceBindingWindows.getThreadHeapRanges(nsIndex) : [];
+    const heapRangeNote = heapRanges.length ? ` · ${heapRanges.length} named tuple${heapRanges.length!==1?'s':''}` : '';
+    html += secHdr('④', 'Heap ↑', `${threadHeapWords} words · ${threadHeapFormula} · offset +${threadHeapStart} … +${threadHeapEnd} · base ${addrOf(threadHeapStart)} · grows when lump size grows · ${heapNonZero} word${heapNonZero!==1?'s':''} non-zero${heapRangeNote}`, '#22c55e', 'thread-zone-4');
+    html += '<table class="ns-mem-table thread-zone-table"><thead><tr><th>Offset</th><th>Addr</th><th>Abstraction.Tuple</th><th>Hex</th><th>Decoded</th></tr></thead><tbody>';
     for (let i = 0; i < threadHeapWords; i++) {
         const off  = threadHeapStart + i;
         const word = sim.memory[slotBase + off] || 0;
-        const rowStyle = word ? '' : ' style="opacity:0.22;"';
-        const decoded  = word ? `<span style="color:#9ca3af;">0x${word.toString(16).toUpperCase().padStart(8,'0')}</span>` : '<span style="color:#374151;">free</span>';
-        html += `<tr${rowStyle}><td class="thread-offset-cell" style="color:#22c55e;">+${off}</td><td class="thread-address-cell" style="font-family:monospace;">${addrOf(off)}</td><td style="color:rgba(206,145,120,0.8);font-family:monospace;">${hexOf(word)}</td><td>${decoded}</td></tr>`;
+        const tupleInfo = heapLookup(i);
+        const tupleLabel = tupleInfo ? _escHtml(tupleInfo.wordLabel || tupleInfo.qualifiedName) : '<span style="color:#374151;">—</span>';
+        const rowStyle = (word || tupleInfo) ? '' : ' style="opacity:0.22;"';
+        const decoded  = word ? `<span style="color:#9ca3af;">0x${word.toString(16).toUpperCase().padStart(8,'0')}</span>` : (tupleInfo ? '<span style="color:#6b8faf;">0 (reserved)</span>' : '<span style="color:#374151;">free</span>');
+        html += `<tr${rowStyle}><td class="thread-offset-cell" style="color:#22c55e;">+${off} <span style="color:#6b8faf;font-size:0.85em;">(CR5 +${i})</span></td><td class="thread-address-cell" style="font-family:monospace;">${addrOf(off)}</td><td style="color:#e2e8f0;font-family:monospace;">${tupleLabel}</td><td style="color:rgba(206,145,120,0.8);font-family:monospace;">${hexOf(word)}</td><td>${decoded}</td></tr>`;
     }
     html += '</tbody></table>';
     html += secBody();

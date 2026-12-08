@@ -152,6 +152,22 @@
         state.fingerprint = data.fingerprint;
         state.projection = data.projection;
         state.composition = data.bindingReport?.composition || null;
+        if (data.bindingReport && root.NamespaceBindingWindows?.setHeapMap) {
+            root.NamespaceBindingWindows.setHeapMap(data.bindingReport);
+        } else if (root.NamespaceBindingWindows?.setHeapMap) {
+            const hasHeapRes = (state.document?.rows || []).some(r =>
+                r && r.kind === 'thread' && Array.isArray(r.heapReservations) && r.heapReservations.length > 0);
+            if (!hasHeapRes) {
+                root.NamespaceBindingWindows.setHeapMap(null);
+            } else {
+                const expectedFp = state.fingerprint;
+                request('GET', undefined, { bindingPreview: true }).then(preview => {
+                    if (state.fingerprint === expectedFp && preview?.bindingReport) {
+                        root.NamespaceBindingWindows.setHeapMap(preview.bindingReport);
+                    }
+                }).catch(() => {});
+            }
+        }
         state.persisted = typeof data.persisted === 'boolean' ? data.persisted : null;
         state.dirty = false;
         state.error = '';

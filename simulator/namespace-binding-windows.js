@@ -1,7 +1,87 @@
 (function(root){
     'use strict';
-    var layer=null, bar=null, wins=[], z=10, STEP=28, currentReport=null;
+    var layer=null, bar=null, wins=[], z=10, STEP=28, currentReport=null, heapMapByThread={};
     function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=String(text);return e;}
+    function qualifiedTupleName(abstractionName,tupleName){
+        var a=(abstractionName||'').trim(), t=(tupleName||'').trim();
+        if(a&&t) return a+'.'+t;
+        return t||a||'';
+    }
+    function formatOffsetSpan(offset,words){
+        var n=Number(words)||1;
+        return n>1?('+'+offset+'..+'+(offset+n-1)):('+'+offset);
+    }
+    function sortedRanges(list){
+        var ranges=(list&&list.tuples&&Array.isArray(list.tuples.ranges))?list.tuples.ranges.slice():[];
+        ranges.sort(function(a,b){return (Number(a.offset)||0)-(Number(b.offset)||0);});
+        return ranges;
+    }
+    function buildHeapMap(report){
+        var map={};
+        var lists=(report&&Array.isArray(report.lists))?report.lists:[];
+        lists.forEach(function(list){
+            if(!list||!list.tuples||list.tuples.status!=='bound') return;
+            var slot=list.tuples.threadSlot==null?2:Number(list.tuples.threadSlot);
+            var threadName=list.tuples.threadName||'Boot.Thread';
+            if(!map[slot]) map[slot]={threadSlot:slot,threadName:threadName,ranges:[],byOffset:{}};
+            var absName=list.name||list.filename||('NS['+list.slot+']');
+            sortedRanges(list).forEach(function(r){
+                var off=Number(r.offset)||0, words=Number(r.words)||1;
+                var qName=qualifiedTupleName(absName,r.name);
+                var fields=Array.isArray(r.fields)?r.fields:[];
+                var entry={
+                    offset:off, endOffset:off+words-1, words:words,
+                    abstractionName:absName, tupleName:r.name||'',
+                    qualifiedName:qName, fields:fields
+                };
+                map[slot].ranges.push(entry);
+                if(fields.length){
+                    fields.forEach(function(f){
+                        var fOff=Number(f.offset);
+                        var fWords=Number(f.words)||1;
+                        if(!Number.isFinite(fOff)) return;
+                        for(var k=0;k<fWords;k++){
+                            map[slot].byOffset[fOff+k]={
+                                offset:fOff+k, baseOffset:off, words:words,
+                                abstractionName:absName, tupleName:r.name||'',
+                                qualifiedName:qName,
+                                fieldName:f.name||'',
+                                wordLabel:f.name?(qName+'.'+f.name+(fWords>1?'['+k+']':'')):qName
+                            };
+                        }
+                    });
+                }
+                for(var w=0;w<words;w++){
+                    if(!map[slot].byOffset[off+w]){
+                        map[slot].byOffset[off+w]={
+                            offset:off+w, baseOffset:off, words:words,
+                            abstractionName:absName, tupleName:r.name||'',
+                            qualifiedName:qName,
+                            fieldName:'',
+                            wordLabel:words>1?(qName+'['+w+']'):qName
+                        };
+                    }
+                }
+            });
+        });
+        Object.keys(map).forEach(function(k){
+            map[k].ranges.sort(function(a,b){return a.offset-b.offset;});
+        });
+        return map;
+    }
+    function setHeapMap(report){
+        heapMapByThread=buildHeapMap(report);
+        return heapMapByThread;
+    }
+    function getThreadHeapRanges(threadSlot){
+        var entry=heapMapByThread[threadSlot==null?2:Number(threadSlot)];
+        return entry?entry.ranges.slice():[];
+    }
+    function getThreadHeapTuple(threadSlot,cr5Offset){
+        var entry=heapMapByThread[threadSlot==null?2:Number(threadSlot)];
+        if(!entry) return null;
+        return entry.byOffset[Number(cr5Offset)]||null;
+    }
     function hex(v){
         if(typeof v==='number'&&Number.isFinite(v)) return '0x'+(v>>>0).toString(16).toUpperCase().padStart(8,'0');
         return null;
@@ -75,16 +155,18 @@
                     list.tuples.accessCount+' tuple accesses · '+
                     (list.tuples.initializedWords==null?list.tuples.requiredWords:list.tuples.initializedWords)+
                     ' words initialized on fresh preparation.'));
-                if(Array.isArray(list.tuples.ranges)&&list.tuples.ranges.length){
+                var ranges=sortedRanges(list);
+                if(ranges.length){
                     var allocs=el('details');
-                    allocs.appendChild(el('summary',null,'Reserved CR5 heap allocations ('+list.tuples.ranges.length+' tuples)'));
+                    allocs.open=true;
+                    allocs.appendChild(el('summary',null,'Reserved CR5 heap allocations ('+ranges.length+' tuples, by offset)'));
                     var at=el('table','nsbw-table'), ahr=el('tr');
-                    ['Tuple','CR5 offset','Words','Initial values'].forEach(function(s){ahr.appendChild(el('th',null,s));});
+                    ['CR5 offset','Abstraction.Tuple','Words','Initial values'].forEach(function(s){ahr.appendChild(el('th',null,s));});
                     var ath=el('thead');ath.appendChild(ahr);at.appendChild(ath);var abd=el('tbody');
-                    list.tuples.ranges.forEach(function(r){
+                    ranges.forEach(function(r){
                         var tr=el('tr');
-                        tr.appendChild(el('td',null,r.name||''));
-                        tr.appendChild(el('td',null,r.words>1?(r.offset+'–'+(r.offset+r.words-1)):String(r.offset)));
+                        tr.appendChild(el('td',null,formatOffsetSpan(r.offset,r.words)));
+                        tr.appendChild(el('td',null,qualifiedTupleName(list.name||list.filename,r.name)));
                         tr.appendChild(el('td',null,String(r.words)));
                         var vals=Array.isArray(r.fields)?r.fields.map(function(f){return f.name+'='+f.initial;}).join(', '):'';
                         tr.appendChild(el('td',null,vals));
@@ -161,6 +243,37 @@
         drag(w,t);
         return w;
     }
+    function makeHeapWin(threadEntry,i){
+        var id='nsbw-heap-'+i;
+        var w=el('div','nsbw-win'); w.setAttribute('role','dialog'); w.setAttribute('aria-modal','false');
+        w.setAttribute('aria-labelledby',id+'-t'); w.tabIndex=-1;
+        var t=el('div','nsbw-title');
+        var h=el('h2',null,'CR5 Heap — '+(threadEntry.threadName||'Boot.Thread')+' (NS['+threadEntry.threadSlot+'])');
+        h.id=id+'-t'; t.appendChild(h); t.appendChild(el('span','nsbw-badge nsbw-bound','bound'));
+        var x=el('button','nsbw-btn','Close'); x.type='button'; x.setAttribute('aria-label','Close '+h.textContent);
+        x.addEventListener('click',function(){close(w);}); t.appendChild(x); w.appendChild(t);
+        var b=el('div','nsbw-body');
+        var totalWords=threadEntry.ranges.reduce(function(acc,r){return acc+(Number(r.words)||0);},0);
+        b.appendChild(el('p','nsbw-reason',threadEntry.ranges.length+' reserved tuples ('+totalWords+' CR5 words) ordered by offset location.'));
+        var tb=el('table','nsbw-table'), hr=el('tr');
+        ['CR5 offset','Abstraction.Tuple','Words','Initial values'].forEach(function(s){hr.appendChild(el('th',null,s));});
+        var th=el('thead');th.appendChild(hr);tb.appendChild(th);var bd=el('tbody');
+        threadEntry.ranges.forEach(function(r){
+            var tr=el('tr');
+            tr.appendChild(el('td',null,formatOffsetSpan(r.offset,r.words)));
+            tr.appendChild(el('td',null,r.qualifiedName));
+            tr.appendChild(el('td',null,String(r.words)));
+            var vals=Array.isArray(r.fields)?r.fields.map(function(f){return f.name+'='+f.initial;}).join(', '):'';
+            tr.appendChild(el('td',null,vals));
+            bd.appendChild(tr);
+        });
+        tb.appendChild(bd);b.appendChild(tb);w.appendChild(b);
+        w.addEventListener('pointerdown',function(){front(w);});
+        w.addEventListener('focusin',function(){front(w);});
+        w.addEventListener('keydown',function(e){if(e.key==='Escape'){e.stopPropagation();close(w);}});
+        drag(w,t);
+        return w;
+    }
     function closeAll(){
         wins.forEach(function(w){w.remove();}); wins=[];
         if(layer){layer.remove();layer=null;} if(bar){bar.remove();bar=null;}
@@ -168,6 +281,7 @@
     function show(report){
         closeAll(); report=report||{};
         currentReport=report;
+        var heapMap=setHeapMap(report);
         layer=el('div','nsbw-layer'); layer.setAttribute('aria-label','Namespace binding results');
         bar=el('div','nsbw-bar'); bar.setAttribute('role','region'); bar.setAttribute('aria-label','Binding results controls');
         bar.appendChild(el('strong',null,'Design binding results — not activated'));
@@ -178,6 +292,12 @@
         bar.appendChild(c); bar.appendChild(a);
         var lists=Array.isArray(report.lists)?report.lists:[];
         lists.forEach(function(l,i){var w=makeWin(l||{},i);wins.push(w);layer.appendChild(w);});
+        Object.keys(heapMap).forEach(function(k,idx){
+            if(heapMap[k].ranges.length){
+                var hw=makeHeapWin(heapMap[k],idx);
+                wins.push(hw); layer.appendChild(hw);
+            }
+        });
         document.body.appendChild(layer); document.body.appendChild(bar);
         cascade();
         if(wins.length) wins[wins.length-1].focus(); else bar.appendChild(el('span',null,'No C-lists in report.'));
@@ -221,7 +341,8 @@
         bar.querySelector('code').textContent=shortFp(event.fingerprint);
     }
     root.NamespaceBindingWindows={show:show,progress:progress,closeAll:closeAll,cascade:cascade,_hex:hex,
-        invalidate:invalidate,
+        invalidate:invalidate,setHeapMap:setHeapMap,
+        getThreadHeapRanges:getThreadHeapRanges,getThreadHeapTuple:getThreadHeapTuple,
         exact:function(filename,hash){
             return currentReport ? currentReport.lists.filter(function(l){
                 return l.filename===filename && l.sourceHash===hash && Array.isArray(l.boundWords);

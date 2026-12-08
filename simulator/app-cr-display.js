@@ -802,16 +802,36 @@ function showZonePopup(evt, zone, nsIdx) {
         let allocWords = [];
         for (let i = 0; i < TL.heapWords; i++) {
             const w = sim.memory[TL.base + TL.heapStart + i] >>> 0;
-            if (w) { allocCount++; if (allocWords.length < 4) allocWords.push({off: TL.heapStart + i, w}); }
+            if (w) { allocCount++; if (allocWords.length < 4) allocWords.push({cr5Off: i, off: TL.heapStart + i, w}); }
         }
+        const nsbw = typeof window !== 'undefined' ? window.NamespaceBindingWindows : null;
+        const heapRanges = (nsbw && typeof nsbw.getThreadHeapRanges === 'function')
+            ? nsbw.getThreadHeapRanges(threadSlot) : [];
+        const heapLookup = (nsbw && typeof nsbw.getThreadHeapTuple === 'function')
+            ? (cr5Off) => nsbw.getThreadHeapTuple(threadSlot, cr5Off) : () => null;
         html += `<div class="zdp-title" style="border-color:#22c55e;color:#4ade80;">④ Heap · +${TL.heapStart}…+${TL.heapEnd}</div>`;
         html += `<table>`;
-        html += `<tr><td>allocated</td><td class="zdp-note">${allocCount} / ${TL.heapWords} words</td></tr>`;
+        html += `<tr><td>non-zero</td><td class="zdp-note">${allocCount} / ${TL.heapWords} words</td></tr>`;
+        if (heapRanges.length) {
+            html += `<tr><td colspan="2" style="color:#6b8faf;padding-top:0.25rem;">reserved tuples (${heapRanges.length}, by CR5 offset):</td></tr>`;
+            for (const r of heapRanges.slice(0, 8)) {
+                const span = r.words > 1 ? `+${r.offset}..+${r.offset + r.words - 1}` : `+${r.offset}`;
+                const q = String(r.qualifiedName || '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+                html += `<tr><td>CR5 ${span}</td><td class="zdp-val">${q}</td></tr>`;
+            }
+            if (heapRanges.length > 8) {
+                html += `<tr><td colspan="2" class="zdp-note">… +${heapRanges.length - 8} more tuples</td></tr>`;
+            }
+        }
         if (allocWords.length === 0) {
-            html += `<tr><td colspan="2" class="zdp-empty">heap is empty</td></tr>`;
+            if (!heapRanges.length) html += `<tr><td colspan="2" class="zdp-empty">heap is empty</td></tr>`;
         } else {
             html += `<tr><td colspan="2" style="color:#6b8faf;padding-top:0.25rem;">first ${allocWords.length} non-zero word${allocWords.length!==1?'s':''}:</td></tr>`;
-            for (const {off, w} of allocWords) html += `<tr><td>+${off}</td><td class="zdp-hex">${hexW(w)}</td></tr>`;
+            for (const {cr5Off, off, w} of allocWords) {
+                const info = heapLookup(cr5Off);
+                const lbl = info ? ` · ${String(info.wordLabel || info.qualifiedName).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}` : '';
+                html += `<tr><td>+${off} (CR5 +${cr5Off})</td><td class="zdp-hex">${hexW(w)}${lbl}</td></tr>`;
+            }
         }
         html += `</table>`;
 
