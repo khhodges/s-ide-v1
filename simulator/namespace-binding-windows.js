@@ -74,7 +74,9 @@
         if(typeof root.updateCRDetail!=='function') return;
         var el=typeof document!=='undefined'?document.getElementById('crDetailContent'):null;
         if(!el) return;
-        if(el.classList.contains('crd-content-thread') || el.querySelector('.thread-layout-view')){
+        if(el.classList.contains('crd-content-thread') || el.querySelector('.thread-layout-view') ||
+           el.querySelector('.lump-code-row') || el.querySelector('.crd-disasm-row') ||
+           el.querySelector('[data-lump-disasm]') || el.querySelector('.ns-mem-table')){
             try{ root.updateCRDetail(); }catch(_){}
         }
     }
@@ -121,6 +123,25 @@
         var entry=heapMapByThread[threadSlot==null?2:Number(threadSlot)];
         if(!entry) return null;
         return entry.byOffset[Number(cr5Offset)]||null;
+    }
+    function getThreadHeapSnapshot(threadSlot){
+        var entry=heapMapByThread[threadSlot==null?2:Number(threadSlot)];
+        if(!entry) return null;
+        var byOffset={}, byBase={}, hasAny=false;
+        Object.keys(entry.byOffset).forEach(function(k){
+            var info=entry.byOffset[k];
+            if(info && (info.wordLabel||info.qualifiedName)){
+                byOffset[k]=info.wordLabel||info.qualifiedName;
+                hasAny=true;
+            }
+        });
+        entry.ranges.forEach(function(r){
+            if(r && r.qualifiedName){
+                byBase[r.offset]=r.qualifiedName;
+                hasAny=true;
+            }
+        });
+        return hasAny ? { byOffset: byOffset, byBase: byBase } : null;
     }
     function hex(v){
         if(typeof v==='number'&&Number.isFinite(v)) return '0x'+(v>>>0).toString(16).toUpperCase().padStart(8,'0');
@@ -383,6 +404,7 @@
     root.NamespaceBindingWindows={show:show,progress:progress,closeAll:closeAll,cascade:cascade,_hex:hex,
         invalidate:invalidate,setHeapMap:setHeapMap,ensureThreadHeapMap:ensureThreadHeapMap,
         getThreadHeapRanges:getThreadHeapRanges,getThreadHeapTuple:getThreadHeapTuple,
+        getThreadHeapSnapshot:getThreadHeapSnapshot,
         exact:function(filename,hash){
             return currentReport ? currentReport.lists.filter(function(l){
                 return l.filename===filename && l.sourceHash===hash && Array.isArray(l.boundWords);

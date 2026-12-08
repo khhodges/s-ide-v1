@@ -3473,9 +3473,26 @@ function _instrSymbolicMeaning(decoded) {
         case 'XLOADLAMBDA':
             return 'Load C-list row #' + imm + ' through CR' + src + ' into CR' + dst + ', then enter LAMBDA reduction if authorized.';
         case 'DREAD':
-            return 'Read word through CR' + src + ' at word offset ' + dataOffset + ' into DR' + dst + ' if authorized.';
-        case 'DWRITE':
-            return 'Write DR' + dst + ' through CR' + src + ' at word offset ' + dataOffset + ' if authorized.';
+        case 'DWRITE': {
+            var heapLabel = '';
+            if (src === 5 && typeof window !== 'undefined' && window.NamespaceBindingWindows &&
+                typeof window.NamespaceBindingWindows.getThreadHeapTuple === 'function') {
+                var tSlot = 2;
+                if (typeof sim !== 'undefined' && sim && sim.cr && sim.cr[12] && sim.cr[12].word0) {
+                    tSlot = typeof sim.decodeGT === 'function'
+                        ? sim.decodeGT(sim.cr[12].word0).nsIndex
+                        : (sim.cr[12].word0 & 0xFFFF);
+                }
+                var hOff = (imm & 0x4000) ? (imm & 0x3FFF) : ((imm & 15) === 0 ? ((imm >>> 4) & 0x3FF) : null);
+                var hTuple = hOff !== null ? window.NamespaceBindingWindows.getThreadHeapTuple(tSlot, hOff) : null;
+                if (hTuple && (hTuple.wordLabel || hTuple.qualifiedName)) {
+                    heapLabel = ' (' + (hTuple.wordLabel || hTuple.qualifiedName) + ')';
+                }
+            }
+            return m === 'DREAD'
+                ? 'Read word through CR' + src + ' at word offset ' + dataOffset + heapLabel + ' into DR' + dst + ' if authorized.'
+                : 'Write DR' + dst + ' through CR' + src + ' at word offset ' + dataOffset + heapLabel + ' if authorized.';
+        }
         case 'BFEXT':
             if (!(imm & 31) || ((imm >>> 5) & 31) + (imm & 31) > 32) return 'Invalid bit-field geometry; BOUNDS fault if executed.';
             return 'Extract field at bit ' + ((imm >>> 5) & 31) + ', width ' + (imm & 31) + ', from DR' + src + ' into DR' + dst + '.';

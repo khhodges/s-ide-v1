@@ -2375,6 +2375,23 @@ function _codeViewCallContext(base, header) {
             });
         }
     }
+    if (typeof window !== 'undefined' && window.NamespaceBindingWindows &&
+            typeof window.NamespaceBindingWindows.getThreadHeapSnapshot === 'function') {
+        let threadSlot = 2;
+        if (sim.cr && sim.cr[12] && sim.cr[12].word0) {
+            threadSlot = typeof sim.decodeGT === 'function'
+                ? sim.decodeGT(sim.cr[12].word0).nsIndex
+                : (sim.cr[12].word0 & 0xFFFF);
+        }
+        const heapSnap = window.NamespaceBindingWindows.getThreadHeapSnapshot(threadSlot);
+        if (heapSnap) {
+            context.heapTuples = heapSnap.byOffset;
+            context.heapBases = heapSnap.byBase;
+        } else if (sim.simulationConfiguration &&
+                typeof window.NamespaceBindingWindows.ensureThreadHeapMap === 'function') {
+            window.NamespaceBindingWindows.ensureThreadHeapMap(sim);
+        }
+    }
     return context;
 }
 
@@ -2431,8 +2448,26 @@ function _decompileWord(word, addr, nsIdx, clistBase, crPets, callContext) {
 
     // Data instructions have no capability-name dependency.
     if (opcode === 16 || opcode === 17) {
-        const offset = (imm & 0x4000) ? `#${imm & 0x3FFF}`
-            : `#${(imm >>> 4) & 0x3FF} + ${dr(imm & 15)}`;
+        let offset;
+        if (imm & 0x4000) {
+            const staticOff = imm & 0x3FFF;
+            const tupleName = (crSrc === 5 && callContext && callContext.heapTuples)
+                ? callContext.heapTuples[staticOff] : null;
+            offset = tupleName ? `${tupleName} · #${staticOff}` : `#${staticOff}`;
+        } else {
+            const baseOff = (imm >>> 4) & 0x3FF;
+            const idxReg = imm & 15;
+            let tuplePrefix = '';
+            if (crSrc === 5 && callContext && callContext.heapTuples) {
+                if (idxReg === 0 && callContext.heapTuples[baseOff]) {
+                    tuplePrefix = `${callContext.heapTuples[baseOff]} · `;
+                } else if (idxReg !== 0 && baseOff > 0) {
+                    const baseName = (callContext.heapBases && callContext.heapBases[baseOff]) || callContext.heapTuples[baseOff];
+                    if (baseName) tuplePrefix = `${baseName} + ${dr(idxReg)} · `;
+                }
+            }
+            offset = `${tuplePrefix}#${baseOff} + ${dr(idxReg)}`;
+        }
         return out(opcode === 16
             ? `read${cc} ${dr(crDst)} ← CR${crSrc}[${offset}] if authorized${resultNote}`
             : `write${cc} ${dr(crDst)} → CR${crSrc}[${offset}] if authorized`);
