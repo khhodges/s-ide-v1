@@ -377,5 +377,23 @@ test('browser modules load in served order and expose the same diagnostics', () 
     assert(html.indexOf('src="r1_native.js?') < html.indexOf('src="pocket-values.js?'));
     assert(html.indexOf('src="pocket-values.js?') < html.indexOf('src="cloomc_compiler.js?'));
     assert(context.PocketValues.lower(source('return a'),context.R1Native).source.includes('HARDFAULT R1_CHECK'));
+    // Verify read-only IDE summary helpers decode named values, Text, and ordinary errors.
+    const ok = context.PocketValues.summarizeRun(
+        ['total', 'deliveryCredit'],
+        [0x31000238, 0x65000000, 0x29100110, 0x00000000],
+        [0, 0, 0x9d333836, 0x2e350000, 0x82000000, 0, 0x82000000, 0, 5],
+        {resultType: 'Text'}
+    );
+    assert.equal(ok.ok, true);
+    assert.equal(ok.statusLabel, 'Success');
+    assert.equal(ok.returnedText.text, '386.5');
+    assert.equal(ok.namedValues[0].text, '386.5');
+    assert.equal(ok.namedValues[1].text, '-10');
+    const div0 = context.PocketValues.summarizeRun(
+        ['total'], [0x31000238, 0x65000000], [0, 3, 0, 0, 0, 0, 0, 0, 0], {resultType: 'Text'}
+    );
+    assert.equal(div0.ok, false);
+    assert.equal(div0.statusLabel, 'Division by zero');
+    assert.equal(div0.returnedText, null);
 });
 console.log(`${checks} checks passed. Driver fits 512 words. Native fixture Text transport passes; service packaging and FPGA remain separate.`);

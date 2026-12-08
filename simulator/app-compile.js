@@ -2548,6 +2548,19 @@ async function compileAndBuild(options) {
         listing += `    [${i}] ${m.name.padEnd(20)} body-relative offset=${m.offset.toString().padStart(4)}  length=${m.length}${aliasNote}${drNote}\n`;
     }
 
+    if (result.pocketContract) {
+        const pc = result.pocketContract;
+        const fieldNames = (pc.fields || []).map(f => f.name).join(', ');
+        const methodSummaries = (pc.methods || []).map(m => `${m.name}() → ${m.result}`).join(', ');
+        listing += `\n  Pocket v1 Named Values Contract:\n`;
+        listing += `    Service dependency: ${pc.service}\n`;
+        listing += `    Named Decimal10 values (${(pc.fields || []).length}): ${fieldNames}\n`;
+        listing += `    Entry signatures:   ${methodSummaries}\n`;
+        listing += `    Driver budget:      ${pc.executableWords} / ${pc.driverCeilingWords || 512} executable words · ${pc.workspaceWords} temporary words\n`;
+        listing += `    Ordinary statuses:  0 = Success · 3 = Division by zero · 4 = Numeric overflow · 5 = Numeric underflow\n`;
+        listing += `    Output authority:   Display returns bounded Text by value; no implicit device write\n`;
+    }
+
     listing += `\n  Scope: compilation only — not saved, installed, execution-tested, or hardware-certified.\n`;
 
     listing += `\n  Lump Layout:\n`;

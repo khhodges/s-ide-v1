@@ -90,5 +90,50 @@ test('IDE exposes malformed Pocket named-value diagnostics and compiles valid ex
     if(await closeConsole.isVisible()) await closeConsole.click();
     expect(goodOutcome.ok).toBe(true);
     await expect(errPanel).toBeHidden();
+    const consoleText=await page.locator('#editorConsole').innerText();
+    expect(consoleText).toContain('Pocket v1 Named Values Contract:');
+    expect(consoleText).toContain('price, quantity, delivery, total, goodsOnly, halfTotal, deliveryCredit');
+    expect(consoleText).toContain('Calculate() → Text');
+    expect(consoleText).toContain('Division by zero');
+    expect(consoleText).toContain('no implicit device write');
     expect(writes.filter(path=>/lumps|namespace|portability|boot|wukong/.test(path))).toEqual([]);
+});
+
+test('IDE serves Pocket Display review report and decodes named results and ordinary errors without raw registers',async({page,request})=>{
+    const reportPath='docs/reviews/pocket-display-and-example-results.md';
+    const report=await request.get('/' + reportPath);
+    expect(report.status()).toBe(200);
+    expect(await report.text()).toBe(fs.readFileSync(reportPath,'utf8'));
+
+    await page.goto('/simulator/?debug=1#editor');
+    await page.waitForFunction(()=>window.PocketValues && typeof window.PocketValues.summarizeRun==='function');
+    const summary=await page.evaluate(()=>{
+        const fields=['price','quantity','delivery','total','goodsOnly','halfTotal','deliveryCredit'];
+        const heapWords=[
+            0x34000212,0x55000000,
+            0x24000030,0x00000000,
+            0x3e000110,0x00000000,
+            0x31000238,0x65000000,
+            0x38000237,0x65000000,
+            0x20000219,0x32500000,
+            0x29100110,0x00000000,
+        ];
+        const okDr=[0,0,0x9d333836,0x2e350000,0x82000000,0,0x82000000,0,5];
+        const errDr=[0,3,0,0,0,0,0,0,0];
+        return {
+            okRun: window.PocketValues.summarizeRun(fields, heapWords, okDr, {resultType:'Text'}),
+            errRun: window.PocketValues.summarizeRun(fields, heapWords, errDr, {resultType:'Text'}),
+        };
+    });
+    expect(summary.okRun.ok).toBe(true);
+    expect(summary.okRun.statusLabel).toBe('Success');
+    expect(summary.okRun.returnedText.text).toBe('386.5');
+    expect(summary.okRun.namedValues.map(v=>[v.name,v.text])).toEqual([
+        ['price','125.5'],['quantity','3'],['delivery','10'],['total','386.5'],
+        ['goodsOnly','376.5'],['halfTotal','193.25'],['deliveryCredit','-10'],
+    ]);
+    expect(summary.errRun.ok).toBe(false);
+    expect(summary.errRun.statusCode).toBe(3);
+    expect(summary.errRun.statusLabel).toBe('Division by zero');
+    expect(summary.errRun.returnedText).toBeNull();
 });

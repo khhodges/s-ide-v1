@@ -275,7 +275,130 @@
                 initialization:'fresh-context-only', localization:'symbolic named-tuples; no destination offsets',
                 methodIndices:{Add:0, Subtract:1, Multiply:2, Divide:3, Negate:4, Display:5}}};
     }
-    const api = Object.freeze({active, literal, parse, lower});
+    function crc5(tag, payload) {
+        let check = ((BigInt(tag) << 56n) | payload) << 5n;
+        for (let bit = 63n; bit >= 5n; bit--)
+            if (check & (1n << bit)) check ^= 0x25n << (bit - 5n);
+        return Number(check);
+    }
+    function formatDecimal10(negative, digits, exponent) {
+        if (digits === '0000000000') return '0';
+        const sign = negative ? '-' : '';
+        const trimmed = digits.replace(/0+$/, '');
+        if (exponent >= -4 && exponent <= 9) {
+            if (exponent < 0) return `${sign}0.${'0'.repeat(-exponent - 1)}${trimmed}`;
+            const intLen = exponent + 1;
+            if (trimmed.length <= intLen) return `${sign}${trimmed}${'0'.repeat(intLen - trimmed.length)}`;
+            return `${sign}${trimmed.slice(0, intLen)}.${trimmed.slice(intLen)}`;
+        }
+        const frac = trimmed.length > 1 ? `.${trimmed.slice(1)}` : '';
+        const expSign = exponent < 0 ? '-' : '+';
+        const expDigits = String(Math.abs(exponent)).padStart(2, '0');
+        return `${sign}${trimmed[0]}${frac}E${expSign}${expDigits}`;
+    }
+    function decodeDecimal10(word0, word1) {
+        const w0 = word0 >>> 0, w1 = word1 >>> 0;
+        const tag = (w0 >>> 29) & 7, check = (w0 >>> 24) & 31;
+        const payload = (BigInt(w0 & 0xffffff) << 32n) | BigInt(w1);
+        if (crc5(tag, payload) !== check) return {ok:false, reason:'CRC-5 check failed'};
+        if (tag !== 1) return {ok:false, reason:`Expected Decimal10 (tag 1), found tag ${tag}`};
+        if (((payload >> 53n) & 7n) !== 0n || ((payload >> 49n) & 7n) !== 0n)
+            return {ok:false, reason:'Nonzero reserved Decimal10 bits'};
+        const negative = Boolean((payload >> 52n) & 1n);
+        const expNegative = Boolean((payload >> 48n) & 1n);
+        const expTens = Number((payload >> 44n) & 15n);
+        const expOnes = Number((payload >> 40n) & 15n);
+        if (expTens > 9 || expOnes > 9) return {ok:false, reason:'Non-BCD exponent digit'};
+        let digits = '';
+        for (let shift = 36n; shift >= 0n; shift -= 4n) {
+            const d = Number((payload >> shift) & 15n);
+            if (d > 9) return {ok:false, reason:'Non-BCD mantissa digit'};
+            digits += String(d);
+        }
+        if (digits === '0000000000') {
+            if (negative || expNegative || expTens || expOnes)
+                return {ok:false, reason:'Noncanonical zero Decimal10'};
+            return {ok:true, text:'0', negative:false, mantissa:0n, exponent:0};
+        }
+        if (digits[0] === '0') return {ok:false, reason:'Unnormalized nonzero Decimal10 mantissa'};
+        const expMag = expTens * 10 + expOnes;
+        if (expMag === 0 && expNegative) return {ok:false, reason:'Noncanonical negative zero exponent'};
+        const exponent = expNegative ? -expMag : expMag;
+        return {ok:true, text:formatDecimal10(negative, digits, exponent),
+            negative, mantissa:BigInt(digits), exponent};
+    }
+    function decodeText(words6, length, options = {}) {
+        const maxLength = options.maxLength ?? 16;
+        const allowEmpty = Boolean(options.allowEmpty);
+        const len = length >>> 0;
+        if (!Array.isArray(words6) || words6.length !== 6)
+            return {ok:false, reason:'Expected 6 words (3 R1 String chunks)'};
+        if (len < (allowEmpty ? 0 : 1) || len > maxLength)
+            return {ok:false, reason:`Text length ${len} outside ${allowEmpty ? 0 : 1}..${maxLength}`};
+        const chunks = [];
+        let text = '';
+        for (let c = 0; c < 3; c++) {
+            const w0 = words6[c * 2] >>> 0, w1 = words6[c * 2 + 1] >>> 0;
+            const tag = (w0 >>> 29) & 7, check = (w0 >>> 24) & 31;
+            const payload = (BigInt(w0 & 0xffffff) << 32n) | BigInt(w1);
+            if (crc5(tag, payload) !== check) return {ok:false, reason:`Chunk ${c} CRC-5 check failed`};
+            if (tag !== 4) return {ok:false, reason:`Chunk ${c} expected String (tag 4), found tag ${tag}`};
+            const bytes = [
+                (w0 >>> 16) & 255, (w0 >>> 8) & 255, w0 & 255,
+                (w1 >>> 24) & 255, (w1 >>> 16) & 255, (w1 >>> 8) & 255, w1 & 255,
+            ];
+            let seenZero = false, chunkText = '';
+            for (const b of bytes) {
+                if (b === 0) { seenZero = true; continue; }
+                if (seenZero) return {ok:false, reason:`Chunk ${c} has nonzero byte after padding`};
+                if (b < 0x20 || b > 0x7e) return {ok:false, reason:`Chunk ${c} has non-printable ASCII byte 0x${b.toString(16)}`};
+                chunkText += String.fromCharCode(b);
+            }
+            const expectedLen = Math.max(0, Math.min(7, len - c * 7));
+            if (chunkText.length !== expectedLen)
+                return {ok:false, reason:`Chunk ${c} length ${chunkText.length} does not match expected ${expectedLen}`};
+            chunks.push(chunkText);
+            text += chunkText;
+        }
+        return {ok:true, text, length:len, chunks};
+    }
+    function describeStatus(code) {
+        const value = code >>> 0;
+        if (value === 0) return 'Success';
+        if (value === 3) return 'Division by zero';
+        if (value === 4) return 'Numeric overflow';
+        if (value === 5) return 'Numeric underflow';
+        return `Unexpected status ${value} (contract violation)`;
+    }
+    function summarizeRun(fields, heapWords, dr, options = {}) {
+        const statusCode = (dr && dr[1] !== undefined) ? (dr[1] >>> 0) : 0;
+        const ok = statusCode === 0;
+        const statusLabel = describeStatus(statusCode);
+        const namedValues = (fields || []).map((field, i) => {
+            const w0 = heapWords[i * 2] >>> 0;
+            const w1 = heapWords[i * 2 + 1] >>> 0;
+            const decoded = decodeDecimal10(w0, w1);
+            return {
+                name: typeof field === 'string' ? field : field.name,
+                symbol: typeof field === 'string' ? `pv${i}` : (field.symbol || `pv${i}`),
+                ok: decoded.ok,
+                text: decoded.ok ? decoded.text : `Invalid (${decoded.reason})`,
+                word0: w0, word1: w1,
+            };
+        });
+        const resultType = options.resultType || 'Text';
+        let returnedText = null, returnedDecimal10 = null;
+        if (ok && dr) {
+            if (resultType === 'Text') {
+                returnedText = decodeText(Array.from(dr.slice(2, 8)), dr[8] >>> 0, options);
+            } else if (resultType === 'Decimal10') {
+                returnedDecimal10 = decodeDecimal10(dr[2], dr[3]);
+            }
+        }
+        return {ok, statusCode, statusLabel, namedValues, returnedText, returnedDecimal10};
+    }
+    const api = Object.freeze({active, literal, parse, lower,
+        decodeDecimal10, decodeText, describeStatus, summarizeRun});
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.PocketValues = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
