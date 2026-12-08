@@ -1,5 +1,25 @@
 # Church Machine IDE — Release History
 
+## Connected explicit Thread CR5 heap reservations to Namespace binding and preparation
+
+- Added validated `heapReservations` on Thread rows in `server/namespace_design_v1.py`,
+  enforcing exact artifact identity, disjoint offsets, Thread heap/immediate
+  bounds and `initialize`-only policy.
+- Connected `heapReservations` into `server/symbolic_binding.py`,
+  `server/simulation_preparation.py`, `server/namespace_binding_report.py`,
+  `server/design_simulation.py` and `server/namespace_ascending_image.py`,
+  localizing DREAD/DWRITE tuple accesses into private derivatives and writing
+  source-declared initial values only during fresh Thread preparation.
+- Updated `simulator/namespace-binding-windows.js` to display bound CR5 heap
+  word ranges, initialized word counts and expandable per-tuple allocation tables.
+- Bound PocketLab (`example.PocketV1` words 0–23, `calculator.Pocket` words
+  24–101) through the normal Namespace API without altering immutable library
+  files or other Namespaces. Private-image replay (`a27157e9...`) cleared the
+  entry trap, ran all 90,018 steps and six native calculator calls, matched all
+  seven CR5 named values and returned Display text `386.5` (`DR1 = 0`), then hit
+  `STACK_UNDERFLOW` on boot-entry return past the root sentinel frame.
+- Evidence: `docs/reviews/pocketlab-ide-qualification.md`.
+
 ## Exposed PocketLab selections and the real-image heap qualification gap
 
 - Created the separate PocketLab Namespace through normal copy/save/bind routes,

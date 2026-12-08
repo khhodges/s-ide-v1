@@ -114,6 +114,10 @@ def stage(cfg, document, directory, entry_slot, *, saved_bound_bodies=None):
     runtime_bindings = copy.deepcopy(source_bindings)
     rows = selected_rows(document)
     from server.namespace_binding_targets import non_lump_rows
+    from server.namespace_design_v1 import thread_heap_reservations
+    from server.symbolic_binding import embedded as embedded_symbolic
+    heap_reservations = thread_heap_reservations(document)
+    thread_heap_writes = {}
     rows.extend(non_lump_rows(document))
     # Binding identity belongs to the saved graph, never to derivatives emitted
     # while walking it. Keep lookup inputs separate from mutable output rows.
@@ -132,6 +136,8 @@ def stage(cfg, document, directory, entry_slot, *, saved_bound_bodies=None):
         raw = (Path(directory) / binding["filename"]).read_bytes()
         if hashlib.sha256(raw).hexdigest() != binding["binaryHash"]:
             raise ValueError("Selected artifact changed during preparation; retry.")
+        source_raw = raw
+        heap_res = heap_reservations.get(binding["slot"])
         # No new linker authority: use only authenticated existing contracts.
         if saved_bound_bodies is not None:
             # Hardware preparation consumes verified saved derivatives only.
@@ -142,7 +148,8 @@ def stage(cfg, document, directory, entry_slot, *, saved_bound_bodies=None):
         elif "portableBinding" in binding:
             raw, _ = _localize_portable(
                 raw, runtime_binding, copy.deepcopy(binding_rows),
-                copy.deepcopy(source_bindings), directory)
+                copy.deepcopy(source_bindings), directory,
+                heap_reservation=heap_res)
         else:
             raw, _ = boot_image.materialize_compiler_self(raw, row, directory, row["name"])
         raw = api_only(raw)
@@ -154,6 +161,22 @@ def stage(cfg, document, directory, entry_slot, *, saved_bound_bodies=None):
                                           derivativeHash=hashlib.sha256(raw).hexdigest()))
         if "symbolicReport" in runtime_binding:
             row["simulationBinding"]["localizationReport"] = copy.deepcopy(runtime_binding["symbolicReport"])
+        if heap_res is not None:
+            tuples_report = runtime_binding.get("symbolicReport", {}).get("tuples", {})
+            if tuples_report.get("status") == "bound":
+                source_words = _validate_body(source_raw)
+                contract = embedded_symbolic(source_words)
+                requirements = (contract or {}).get("tuples", {}).get("requirements") or []
+                required_words = sum(f["size"] for t in requirements for f in t["fields"])
+                if required_words != heap_res["words"]:
+                    raise ValueError(f"NS[{binding['slot']}]: CR5 heap reservation size does not match source tuple schema")
+                cursor = heap_res["baseOffset"]
+                writes = thread_heap_writes.setdefault(heap_res["threadSlot"], [])
+                for req in requirements:
+                    for field in req["fields"]:
+                        writes.append({"offset": cursor, "value": field["initial"] & 0xFFFFFFFF})
+                        cursor += field["size"]
+                row["simulationBinding"]["heapReservation"] = copy.deepcopy(heap_res)
     for item in document["rows"]:
         slot = item["slot"]
         row = dict(slot=slot, name=item["name"], seq=item["sequence"])
@@ -165,6 +188,9 @@ def stage(cfg, document, directory, entry_slot, *, saved_bound_bodies=None):
             row.update(type="Data", backing="mmio", location=item["address"], limit=item["limit"])
         else:
             row.update(type="Thread", allocationWords=item["words"], stackWords=32, limit=item["words"]-1)
+            if slot == 2 and slot in thread_heap_writes:
+                row["heapInitialWrites"] = thread_heap_writes[slot]
+                row["heapReservations"] = copy.deepcopy(item.get("heapReservations", []))
             if slot != 2:
                 explicit = item.get("preparedThread")
                 if not explicit:

@@ -150,6 +150,7 @@ def validate(document):
         if not isinstance(row, dict) or set(row) - {
             "slot", "name", "kind", "policy", "sequence", "selection", "boot",
             "words", "address", "limit", "authoring", "preparedThread", "peer",
+            "heapReservations",
         }:
             raise ValueError("Unexpected Namespace row fields")
         slot, name = row.get("slot"), row.get("name")
@@ -242,7 +243,86 @@ def validate(document):
         raise ValueError("Slot 1 must be Namespace self; slot 2 must be entry Thread version 0")
     if sum(bool(r.get("boot")) for r in rows) != 1:
         raise ValueError("Keep exactly one selected boot target")
+    _validate_heap_reservations(rows, by_slot)
     return document
+
+
+def _validate_heap_reservations(rows, by_slot):
+    from hardware.thread_design import thread_layout
+    reserved_lumps = set()
+    for row in rows:
+        if "heapReservations" not in row:
+            continue
+        if row.get("kind") != "thread":
+            raise ValueError("CR5 heap reservations are only valid on Thread rows")
+        reservations = row["heapReservations"]
+        if not isinstance(reservations, list) or len(reservations) > 64:
+            raise ValueError("CR5 heap reservations must be a list of at most 64 entries")
+        layout = thread_layout(row["words"], 32)
+        if not layout["valid"]:
+            raise ValueError("Thread geometry is invalid for CR5 heap reservations")
+        max_words = min(layout["heap_words"], 1024)
+        spans = []
+        for entry in reservations:
+            if not isinstance(entry, dict) or set(entry) != {
+                "slot", "name", "filename", "binaryHash", "baseOffset", "words", "policy"
+            }:
+                raise ValueError("CR5 heap reservation requires exact slot, name, filename, binaryHash, baseOffset, words, and policy")
+            target_slot = entry["slot"]
+            if type(target_slot) is not int or target_slot not in by_slot:
+                raise ValueError("CR5 heap reservation must reference an existing Namespace slot")
+            target = by_slot[target_slot]
+            selection = target.get("selection") or {}
+            if (target.get("kind") != "lump"
+                    or entry["name"] != target.get("name")
+                    or not selection.get("filename")
+                    or entry["filename"] != selection.get("filename")
+                    or entry["binaryHash"] != selection.get("binaryHash")):
+                raise ValueError(f"NS[{target_slot}] CR5 heap reservation does not match its exact selected LUMP")
+            if target_slot in reserved_lumps:
+                raise ValueError(f"NS[{target_slot}] has duplicate CR5 heap reservations")
+            reserved_lumps.add(target_slot)
+            base_offset, words = entry["baseOffset"], entry["words"]
+            if type(base_offset) is not int or base_offset < 0 or type(words) is not int or words < 1:
+                raise ValueError(f"NS[{target_slot}] CR5 heap reservation requires nonnegative baseOffset and positive words")
+            if entry["policy"] != "initialize":
+                raise ValueError(f"NS[{target_slot}] CR5 heap reservation policy must be 'initialize'")
+            end = base_offset + words
+            if end > max_words:
+                raise ValueError(f"NS[{target_slot}] CR5 heap reservation ({base_offset}..{end - 1}) exceeds Thread heap/immediate limit ({max_words} words)")
+            if any(base_offset < hi and end > lo for lo, hi in spans):
+                raise ValueError(f"NS[{target_slot}] CR5 heap reservation overlaps another reservation in {row['name']}")
+            spans.append((base_offset, end))
+
+
+def thread_heap_reservations(document):
+    """Return validated per-LUMP-slot CR5 heap reservations from a Namespace design."""
+    from hardware.thread_design import thread_layout
+    result = {}
+    rows = document.get("rows", []) if isinstance(document, dict) else []
+    by_slot = {r["slot"]: r for r in rows if isinstance(r, dict) and "slot" in r}
+    _validate_heap_reservations(rows, by_slot)
+    for row in rows:
+        if row.get("kind") != "thread" or not row.get("heapReservations"):
+            continue
+        layout = thread_layout(row["words"], 32)
+        for entry in row["heapReservations"]:
+            result[entry["slot"]] = {
+                "threadSlot": row["slot"],
+                "threadName": row["name"],
+                "threadWords": row["words"],
+                "stackWords": 32,
+                "heapStart": layout["heap_start"],
+                "heapWords": layout["heap_words"],
+                "slot": entry["slot"],
+                "name": entry["name"],
+                "filename": entry["filename"],
+                "binaryHash": entry["binaryHash"],
+                "baseOffset": entry["baseOffset"],
+                "words": entry["words"],
+                "policy": entry["policy"],
+            }
+    return result
 
 
 def api_size(row, lumps):

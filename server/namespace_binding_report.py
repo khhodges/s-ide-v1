@@ -82,6 +82,8 @@ def binding_report(document, directory, fingerprint, *, bind_now=True, progress=
             item["reason"] = str(exc)
 
     from server.namespace_binding_targets import non_lump_rows
+    from server.namespace_design_v1 import thread_heap_reservations
+    heap_reservations = thread_heap_reservations(document)
     rows.extend(composition_leaves if composition_leaves is not None else non_lump_rows(document))
     by_slot = {binding["slot"]: binding for binding in candidates}
     for item in lists:
@@ -97,14 +99,17 @@ def binding_report(document, directory, fingerprint, *, bind_now=True, progress=
             symbolic = binding["portableBinding"].get("schema") == "church.symbolic-lump-binding/v1"
             if symbolic:
                 from server.simulation_preparation import _localize_symbolic, symbolic_snapshot_key
-                item["snapshotKey"] = symbolic_snapshot_key(binding, rows, candidates)
+                heap_res = heap_reservations.get(item["slot"])
+                item["snapshotKey"] = symbolic_snapshot_key(
+                    binding, rows, candidates, heap_reservation=heap_res)
                 localized, _ = _localize_symbolic(
                     bodies[item["slot"]], binding, rows, candidates, directory,
-                    bind_now=bind_now, require_snapshot=not bind_now)
+                    bind_now=bind_now, require_snapshot=not bind_now,
+                    heap_reservation=heap_res)
                 if bind_now:
                     localized, _ = _localize_symbolic(
                         bodies[item["slot"]], binding, rows, candidates, directory,
-                        require_snapshot=True)
+                        require_snapshot=True, heap_reservation=heap_res)
             else:
                 # Portable bindings predate symbolic snapshots. Persist their exact
                 # result too; inspection must never invoke the linker.
@@ -165,11 +170,21 @@ def binding_report(document, directory, fingerprint, *, bind_now=True, progress=
                                        for field in requirement["fields"])
                     item["tuples"] = dict(report["tuples"], requiredWords=words_needed,
                         accessCount=len(contract["accesses"]), requirements=requirements)
-                    item["reason"] = (
-                        f"CR5 heap reservations are {report['tuples']['status']}: "
-                        f"{words_needed} private words and {len(contract['accesses'])} tuple accesses. "
-                        "C-list/method binding is not heap preparation or execution qualification. "
-                        "No running session was changed.")
+                    if report["tuples"]["status"] == "bound":
+                        t = report["tuples"]
+                        item["reason"] = (
+                            f"All references and CR5 heap reservations bound ({t['threadName']} words "
+                            f"{t['baseOffset']}–{t['endOffset']}; initialized on fresh preparation). "
+                            "Not activated."
+                            if report["status"] == "bound" else
+                            f"CR5 heap bound ({t['threadName']} words {t['baseOffset']}–{t['endOffset']}), "
+                            "but unresolved C-list/CALL references remain. Not activated.")
+                    else:
+                        item["reason"] = (
+                            f"CR5 heap reservations are {report['tuples']['status']}: "
+                            f"{words_needed} private words and {len(contract['accesses'])} tuple accesses. "
+                            "C-list/method binding is not heap preparation or execution qualification. "
+                            "No running session was changed.")
         except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
             item["reason"] = str(exc)
         if progress:

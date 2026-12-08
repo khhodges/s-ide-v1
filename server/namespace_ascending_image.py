@@ -641,6 +641,15 @@ def generate_image(state, config, lumps_dir, *, image_format, artifacts=None):
     thread_body[layout["caps_start"]] = entry_gt
     thread_body[sto + 1] = entry_gt
     thread_body[sto + 2] = (0x7FFF << 13) | (1 << 12) | layout["stack_end"]
+    if thread_row.get("heapInitialWrites"):
+        seen_offsets = set()
+        for write in thread_row["heapInitialWrites"]:
+            offset = _integer(write.get("offset"), "heapInitialWrites offset")
+            value = _integer(write.get("value"), "heapInitialWrites value")
+            if offset >= layout["heap_words"] or value > 0xFFFFFFFF or offset in seen_offsets:
+                raise ValueError("Entry Thread heap initialization exceeds bounds or overlaps")
+            seen_offsets.add(offset)
+            thread_body[layout["heap_start"] + offset] = value
     thread_location = body_cursor
     memory[thread_location:thread_location + thread_size] = thread_body
     body_cursor += thread_size

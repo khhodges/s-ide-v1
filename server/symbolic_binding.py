@@ -102,7 +102,7 @@ def embedded_api(words, expand=True):
     return binding_view(api, words) if expand else api
 
 
-def bind(words, contract, owner, targets):
+def bind(words, contract, owner, targets, *, heap_reservation=None):
     """Targets are exact, authenticated destination assignments from the caller.
 
     Unavailable/ambiguous references remain zero/INVALID_OP. Input words and
@@ -167,8 +167,75 @@ def bind(words, contract, owner, targets):
                       "Saved CALL has no declared method. Recompile the caller with an explicit method, save a new revision, and select it before binding. Historical bytes were not changed."
                       if full == authorized else
                       "No unique authorized destination/method; HardFault only if referenced during execution.")})
+    tuples_report = None
+    if contract.get("tuples"):
+        tuples_contract = contract["tuples"]
+        required_words = sum(f["size"] for t in tuples_contract["requirements"] for f in t["fields"])
+        if heap_reservation is None:
+            tuples_report = {
+                "status": "unresolved",
+                "reason": "Select and explicitly prepare a verified Thread/local-instance reservation",
+            }
+        else:
+            base_offset = heap_reservation.get("baseOffset")
+            reserved_words = heap_reservation.get("words")
+            heap_words = heap_reservation.get("heapWords")
+            policy = heap_reservation.get("policy")
+            if (policy != "initialize"
+                    or type(base_offset) is not int or base_offset < 0
+                    or type(reserved_words) is not int or reserved_words != required_words
+                    or type(heap_words) is not int
+                    or base_offset + required_words > min(heap_words, 1024)):
+                raise ValueError(
+                    f"{contract['owner']}: CR5 heap reservation ({base_offset}+{reserved_words}) "
+                    f"does not match required {required_words} private words within Thread heap")
+            from server.named_tuples import symbols
+            syms = symbols(tuples_contract, (words[0] >> 10) & 8191, words,
+                           {c["word_offset"] for c in contract["calls"]})
+            offsets, ranges, writes, cursor = {}, [], [], base_offset
+            for req in tuples_contract["requirements"]:
+                req_start = cursor
+                for field in req["fields"]:
+                    key = req["name"] if req["scalar"] else req["name"] + "." + field["name"]
+                    offsets[key] = cursor
+                    writes.append({"offset": cursor, "value": field["initial"] & 0xFFFFFFFF})
+                    cursor += field["size"]
+                ranges.append({
+                    "name": req["name"],
+                    "offset": req_start,
+                    "words": cursor - req_start,
+                    "fields": copy.deepcopy(req["fields"]),
+                })
+            for site in tuples_contract["accesses"]:
+                offset = offsets[site["name"]]
+                result[site["word_offset"]] = (
+                    ((16 if site["operation"] == "DREAD" else 17) << 27)
+                    | (site["condition"] << 23)
+                    | (site["register"] << 19)
+                    | (5 << 15)
+                    | (offset << 4)
+                )
+            thread_name = heap_reservation.get("threadName", "Boot.Thread")
+            thread_slot = heap_reservation.get("threadSlot", 2)
+            tuples_report = {
+                "status": "bound",
+                "threadSlot": thread_slot,
+                "threadName": thread_name,
+                "baseOffset": base_offset,
+                "endOffset": base_offset + required_words - 1,
+                "reservedWords": required_words,
+                "heapStart": heap_reservation.get("heapStart"),
+                "heapWords": heap_words,
+                "policy": policy,
+                "initializedWords": len(writes),
+                "ranges": ranges,
+                "reason": (
+                    f"Bound to {thread_name} (NS[{thread_slot}]) CR5 heap words "
+                    f"{base_offset}–{base_offset + required_words - 1}; "
+                    f"{len(writes)} words initialized only on fresh Thread preparation."
+                ),
+            }
+    tuples_ok = tuples_report is None or tuples_report["status"] == "bound"
     return result, {"rows": rows, "calls": calls,
-                    **({"tuples": {"status": "unresolved",
-                        "reason": "Select and explicitly prepare a verified Thread/local-instance reservation"}}
-                       if contract.get("tuples") else {}),
-                    "status": "bound" if not contract.get("tuples") and all(r["status"] == "bound" for r in rows + calls) else "unresolved"}
+                    **({"tuples": tuples_report} if tuples_report is not None else {}),
+                    "status": "bound" if tuples_ok and all(r["status"] == "bound" for r in rows + calls) else "unresolved"}

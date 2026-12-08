@@ -66,16 +66,44 @@
         if(list.reason) b.appendChild(el('p','nsbw-reason',list.reason));
         if(list.tuples){
             var heap=el('section','nsbw-heap'); heap.setAttribute('aria-label','CR5 heap binding');
-            heap.appendChild(el('h3',null,'CR5 Heap — '+(list.tuples.status||'unresolved')));
-            heap.appendChild(el('p','nsbw-reason',
-                list.tuples.requiredWords+' private words ('+(list.tuples.requiredWords*4)+
-                ' bytes); '+list.tuples.accessCount+' tuple accesses. '+
-                (list.tuples.reason||'Explicit Thread/local-instance preparation is required.')));
+            var hStatus=list.tuples.status||'unresolved';
+            heap.appendChild(el('h3',null,'CR5 Heap — '+hStatus));
+            if(hStatus==='bound'){
+                heap.appendChild(el('p','nsbw-reason',
+                    (list.tuples.threadName||'Boot.Thread')+' (NS['+(list.tuples.threadSlot==null?'2':list.tuples.threadSlot)+']) · '+
+                    'CR5 words '+list.tuples.baseOffset+'–'+list.tuples.endOffset+' ('+(list.tuples.requiredWords*4)+' bytes) · '+
+                    list.tuples.accessCount+' tuple accesses · '+
+                    (list.tuples.initializedWords==null?list.tuples.requiredWords:list.tuples.initializedWords)+
+                    ' words initialized on fresh preparation.'));
+                if(Array.isArray(list.tuples.ranges)&&list.tuples.ranges.length){
+                    var allocs=el('details');
+                    allocs.appendChild(el('summary',null,'Reserved CR5 heap allocations ('+list.tuples.ranges.length+' tuples)'));
+                    var at=el('table','nsbw-table'), ahr=el('tr');
+                    ['Tuple','CR5 offset','Words','Initial values'].forEach(function(s){ahr.appendChild(el('th',null,s));});
+                    var ath=el('thead');ath.appendChild(ahr);at.appendChild(ath);var abd=el('tbody');
+                    list.tuples.ranges.forEach(function(r){
+                        var tr=el('tr');
+                        tr.appendChild(el('td',null,r.name||''));
+                        tr.appendChild(el('td',null,r.words>1?(r.offset+'–'+(r.offset+r.words-1)):String(r.offset)));
+                        tr.appendChild(el('td',null,String(r.words)));
+                        var vals=Array.isArray(r.fields)?r.fields.map(function(f){return f.name+'='+f.initial;}).join(', '):'';
+                        tr.appendChild(el('td',null,vals));
+                        abd.appendChild(tr);
+                    });
+                    at.appendChild(abd);allocs.appendChild(at);heap.appendChild(allocs);
+                }
+            }else{
+                heap.appendChild(el('p','nsbw-reason',
+                    list.tuples.requiredWords+' private words ('+(list.tuples.requiredWords*4)+
+                    ' bytes); '+list.tuples.accessCount+' tuple accesses. '+
+                    (list.tuples.reason||'Explicit Thread/local-instance preparation is required.')));
+            }
             if(Array.isArray(list.tuples.requirements)){
                 var declarations=el('details');declarations.appendChild(el('summary',null,'Declared private schema'));
                 declarations.appendChild(el('p','nsbw-meta',
-                    'Compiler-private field names below are not allocated addresses. '+
-                    'Inspect the saved source for the application’s named values.'));
+                    hStatus==='bound'
+                        ?'Compiler-private field names below are bound to the explicit CR5 offsets shown above.'
+                        :'Compiler-private field names below are not allocated addresses. Inspect the saved source for the application’s named values.'));
                 declarations.appendChild(el('pre','nsbw-meta',JSON.stringify(list.tuples.requirements,null,2)));
                 heap.appendChild(declarations);
             }

@@ -105,12 +105,13 @@ def _binding_destinations(rows):
         for r in rows if r.get("filename")], key=lambda x: x["slot"])
 
 
-def _localize_portable(raw, binding, rows, bindings, directory, *, bind_now=False):
+def _localize_portable(raw, binding, rows, bindings, directory, *, bind_now=False, heap_reservation=None):
     """Materialize only a private derivative; retain source N/T/hash separately."""
     from server.portable_binding import mint_gt, verify_candidate
     contract = binding["portableBinding"]
     if contract.get("schema") == "church.symbolic-lump-binding/v1":
-        return _localize_symbolic(raw, binding, rows, bindings, directory, bind_now=bind_now)
+        return _localize_symbolic(raw, binding, rows, bindings, directory,
+                                  bind_now=bind_now, heap_reservation=heap_reservation)
     words = _validate_body(
         raw, executable=True, label=f"NS[{binding['slot']}] {binding['filename']}")
     if not bind_now:
@@ -155,7 +156,7 @@ def _localize_portable(raw, binding, rows, bindings, directory, *, bind_now=Fals
     return struct.pack(f">{len(words)}I", *words), words[start]
 
 
-def symbolic_snapshot_key(binding, rows, bindings):
+def symbolic_snapshot_key(binding, rows, bindings, *, heap_reservation=None):
     from server.namespace_binding_targets import naming_context
     names = naming_context()
     leaves = [row for row in rows if row.get("type") in ("Data", "Thread", "Namespace")]
@@ -163,19 +164,22 @@ def symbolic_snapshot_key(binding, rows, bindings):
     # Residency must not change the meaning of an already reviewed binding.
     # Pin the complete saved assignment context, including Lazy artifacts,
     # rather than the caller's (possibly resident-only) validated body subset.
-    return digest({"bindingVersion": 4, "source": binding["binaryHash"], "slot": binding["slot"],
-        "namespaceLeaves": leaves, "naming": names,
-        "destinations": _binding_destinations(rows)})
+    payload = {"bindingVersion": 4, "source": binding["binaryHash"], "slot": binding["slot"],
+               "namespaceLeaves": leaves, "naming": names,
+               "destinations": _binding_destinations(rows)}
+    if heap_reservation is not None:
+        payload["heapReservation"] = heap_reservation
+    return digest(payload)
 
 
 @serialized("directory")
-def _localize_symbolic(raw, binding, rows, bindings, directory, *, bind_now=False, require_snapshot=False):
+def _localize_symbolic(raw, binding, rows, bindings, directory, *, bind_now=False, require_snapshot=False, heap_reservation=None):
     from server.symbolic_binding import bind, embedded_api
     from server.namespace_binding_targets import naming_context, qualified_name
     names = naming_context()
     leaves = [row for row in rows if row.get("type") in ("Data", "Thread", "Namespace")]
     words = _validate_body(raw)
-    snapshot_key = symbolic_snapshot_key(binding, rows, bindings)
+    snapshot_key = symbolic_snapshot_key(binding, rows, bindings, heap_reservation=heap_reservation)
     snapshot = Path(directory) / ".symbolic-bindings" / (snapshot_key + ".json")
     if not bind_now:
         if not snapshot.exists():
@@ -221,7 +225,8 @@ def _localize_symbolic(raw, binding, rows, bindings, directory, *, bind_now=Fals
         targets.append({**target, "name": qualified_name(target["name"], names),
                         "methods": []})
     owner = next(row for row in targets if row["slot"] == binding["slot"])
-    result, report = bind(words, binding["portableBinding"], owner, targets)
+    result, report = bind(words, binding["portableBinding"], owner, targets,
+                          heap_reservation=heap_reservation)
     binding["symbolicReport"] = report
     data = struct.pack(f">{len(result)}I", *result)
     snapshot.parent.mkdir(parents=True, exist_ok=True)

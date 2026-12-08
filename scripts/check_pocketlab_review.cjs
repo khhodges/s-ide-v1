@@ -45,20 +45,23 @@ const base='https://'+process.env.REPLIT_DEV_DOMAIN+':5000';
         await page.locator('.nsbw-heap').first().waitFor({timeout:45000});
         assert.equal(await page.locator('.nsbw-heap').count(),2);
         const heaps=await page.locator('.nsbw-heap').allTextContents();
-        assert(heaps.some(t=>t.includes('78 private words')&&t.includes('656 tuple accesses')));
-        assert(heaps.some(t=>t.includes('24 private words')&&t.includes('118 tuple accesses')));
-        assert(heaps.every(t=>t.includes('unresolved')));
+        assert(heaps.some(t=>t.includes('CR5 Heap — bound')&&t.includes('Boot.Thread (NS[2])')&&
+            t.includes('CR5 words 0–23')&&t.includes('118 tuple accesses')));
+        assert(heaps.some(t=>t.includes('CR5 Heap — bound')&&t.includes('Boot.Thread (NS[2])')&&
+            t.includes('CR5 words 24–101')&&t.includes('656 tuple accesses')));
+        assert(heaps.every(t=>t.includes('Reserved CR5 heap allocations')));
         await page.screenshot({path:directory+'/heap-readiness.png'});
         const snapshot=await page.evaluate(async id=>{
             const response=await fetch('/api/namespace/design-v1?profile=ascending&binding_preview=1&design='+id,
                 {cache:'no-store'});return response.json();
         },creation.designId);
         assert(snapshot.ok);
-        assert.equal(snapshot.bindingReport.status,'unresolved');
+        assert.equal(snapshot.bindingReport.status,'complete');
         for(const item of snapshot.bindingReport.lists){
             assert(item.rows.every(r=>r.status==='bound'),'C-list rows resolve');
             assert(item.calls.every(r=>r.status==='bound'),'named methods resolve');
-            assert.equal(item.tuples.status,'unresolved','heap remains explicitly unresolved');
+            assert.equal(item.tuples.status,'bound','heap reservations are bound');
+            assert(Array.isArray(item.tuples.ranges)&&item.tuples.ranges.length>0,'heap ranges visible');
         }
         fs.writeFileSync(directory+'/inspection.json',JSON.stringify(snapshot,null,2)+'\n');
         await page.getByRole('button',{name:'Close all',exact:true}).click();
@@ -74,7 +77,7 @@ const base='https://'+process.env.REPLIT_DEV_DOMAIN+':5000';
         assert.deepEqual(attemptedWrites,[],'inspection must not mutate designs or hardware');
         fs.writeFileSync(directory+'/browser-check.json',JSON.stringify({
             url,selected,attemptedWrites,namespaceVisible:true,
-            heapReadinessVisible:true,assignedSourceVerified:true,memoryGlassVisible:true,fpgaReady:false},null,2)+'\n');
-        console.log('PASS PocketLab selected in IDE; exact assignments/source verified; both unresolved heap schemas inspectable; no writes');
+            heapReadinessVisible:true,heapBoundVisible:true,assignedSourceVerified:true,memoryGlassVisible:true,fpgaReady:false},null,2)+'\n');
+        console.log('PASS PocketLab selected in IDE; exact assignments/source verified; both bound CR5 heap allocations inspectable; no writes');
     } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -2,13 +2,24 @@
 
 ## Current result
 
-**PocketLab exists as a separate, editable Namespace in the development IDE.**
-Its exact saved inputs, placements, source, C-lists, named calls and missing heap
-bindings are inspectable. **It is not yet a qualified FPGA application.**
+**PocketLab now binds explicit CR5 heap reservations in Boot.Thread and completes
+its full native Pocket calculation in private simulation.** **It is not yet a
+qualified FPGA application.**
 
-The normal private simulation image completed three boot steps, then HardFaulted
-on the first unresolved caller CR5 tuple access. No arithmetic result or physical
-FPGA success is claimed.
+With explicit `heapReservations` on Boot.Thread (caller words 0–23, calculator
+words 24–101), the newly prepared private image (`a27157e914ae923c8b3cb96c245b9ce2ba706b74fb91340bf657505785d324c8`)
+cleared the entry tuple trap, executed 90,018 steps across all six native
+calculator calls (`Multiply`, `Add`, `Subtract`, `Divide`, `Negate`, `Display`),
+produced all seven expected R1 Decimal10 values in Boot.Thread's CR5 heap
+(`125.5`, `3`, `10`, `386.5`, `376.5`, `193.25`, `-10`), and returned `DR1 = 0`
+with Display text `386.5` (`DR8 = 5`).
+
+At step 90,018 (PC 222 of `example.PocketV1`), `RETURNAL #0` hit
+`STACK_UNDERFLOW` because `example.PocketV1` is the boot-entry LUMP returning
+through Boot.Thread's root sentinel frame (`NIA=0x7FFF`). Startup/return
+continuation and an explicitly reviewed physical output path still remain to be
+qualified before FPGA loading. No physical upload, reset, START or bitstream
+change occurred.
 
 ## Review it in the IDE
 
@@ -72,52 +83,47 @@ to the original library revisions, not copied into independently resident DATA.
   boot-image snapshots were preserved. Only the new PocketLab design, its private
   binding derivatives and private simulation evidence were added.
 
-### Failed qualification
+### Heap-binding qualification result
 
-| Program | Required private words | Unresolved tuple accesses |
-| --- | ---: | ---: |
-| example.PocketV1 | 24 | 118 |
-| calculator.Pocket | 78 | 656 |
-| Total | 102 | 774 |
+| Program | Thread reservation | Initialized words | Localized tuple accesses |
+| --- | --- | ---: | ---: |
+| example.PocketV1 | Boot.Thread CR5 words 0–23 | 24 | 118 |
+| calculator.Pocket | Boot.Thread CR5 words 24–101 | 78 | 656 |
+| Total | Boot.Thread (962 heap words) | 102 | 774 |
 
-Those are **requirements**, not initialized destination reservations. Successful
-C-list/method binding does not allocate or initialize them.
+Those reservations are explicitly declared in PocketLab's saved design under
+`Boot.Thread.heapReservations`, validated for disjointness and native immediate
+bounds (`<= 1024`), localized into private binding derivatives without modifying
+the immutable library `.lump` files, and initialized only during fresh Thread
+image preparation.
 
-The unchanged private image hash was:
+The newly prepared private image hash is:
 
-`2e3d5ad78ee7f4c080c839d0c8dfdb20964f26b4225f59f082d08ac8be1056f2`
+`a27157e914ae923c8b3cb96c245b9ce2ba706b74fb91340bf657505785d324c8`
 
-Replay stopped after four observed steps: three boot steps, then `INVALID_OP`
-on the first source instruction in example.PocketV1. The exact admitted word,
-saved destination derivative and authenticated source relocation contract all
-correlate that instruction with the unresolved `pvstate.active` DREAD at binary
-word offset 2. The instruction is the intentional unbound-relocation trap,
-not a measured arithmetic or ECC failure.
+Replay results on the unchanged private image:
 
-This is the missing connection between the existing local-instance/Thread
-reservation mechanism and ordinary Namespace preparation. Native source tests
-that explicitly localized tuples did not establish that this image path worked.
-This result does not establish a simulator or RTL defect.
+- **Cleared the entry trap:** all 774 tuple accesses executed against Boot.Thread's
+  CR5 heap without an unbound-relocation fault.
+- **Native arithmetic & Display passed:** 6 native calculator calls returned
+  cleanly, `DR1 = 0`, all seven CR5 named values (`pv0`–`pv6`) matched their exact
+  expected R1 Decimal10 words (`125.5`, `3`, `10`, `386.5`, `376.5`, `193.25`,
+  `-10`), and Display returned `386.5` (`DR8 = 5`).
+- **Remaining boot-return gap:** after completing `Calculate`, boot-entry
+  `example.PocketV1` executed `RETURNAL #0` at PC 222 and hit `STACK_UNDERFLOW`
+  returning through Boot.Thread's root sentinel frame (`NIA=0x7FFF`).
 
-## Next bounded implementation
+## Next bounded step
 
-Connect the reviewed Thread/local-instance reservations to the normal Namespace
-binding and fresh-Thread image path:
+Before FPGA loading review, qualify:
 
-1. Pin explicit caller and calculator instance reservations to their exact selected
-   artifacts within Boot.Thread's CR5 context.
-2. Validate disjoint placement and capacity, and initialize source-declared values
-   once in a fresh Thread. Do not add standalone resident RW application DATA.
-3. Use the existing tuple localizer on private destination derivatives; preserve
-   immutable canonical inputs and bind snapshots to the complete Thread plan.
-4. Show the concrete reservations and initialized bytes in the IDE.
-5. Replay the exact newly prepared image. The first acceptance condition is that
-   it passes the observed entry trap without any fixture patch or host repair.
-
-Then qualify the complete named-value result, ordinary error paths, integrity
-faults, startup/return flow and an explicitly reviewed output observation path.
-Do not assume that correcting this first incompatibility certifies everything
-after it. Only a passing candidate should proceed to FPGA loading review.
+1. **Startup/return continuation:** decide how a boot-entry Pocket run terminates
+   or hands off (instead of returning past Boot.Thread's root sentinel frame).
+2. **Observable output path:** review and bind an explicit E-only output path so
+   `386.5` (and error status) can be observed on physical hardware without adding
+   standalone resident RW application DATA.
+3. **Negative paths:** qualify ordinary error propagation and R1 integrity fault
+   paths on the real Namespace image.
 
 ## Evidence and checks
 
