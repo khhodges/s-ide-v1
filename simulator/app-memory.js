@@ -1522,9 +1522,11 @@ function updateCRDetail() {
                         contentEl.classList.add('crd-content-thread');
                         return;
                     }
-                    // CR14 pre-boot: CR14 is a Code display — show the boot-entry LUMP's
-                    // disassembled code pointed to by the selected Thread's CR0 home
-                    // (not a Thread/Context-Register dump, which belongs on CR12 / CRs).
+                    // CR14 pre-boot: CR14 is a Code display — only show boot-entry
+                    // disassembly when a real runnable code LUMP (with non-zero
+                    // instructions) is actually loaded in simulator memory. Never
+                    // display the standalone init's all-zero SelfTest placeholder
+                    // (cw=3, three 0x00000000 words) as if it were real code.
                     const threadLayout = typeof sim._threadLayoutAtBase === 'function'
                         ? sim._threadLayoutAtBase(threadBase) : null;
                     const _selectedThreadLabel = (sim.nsLabels && sim.nsLabels[_selectedThreadSlot])
@@ -1543,40 +1545,36 @@ function updateCRDetail() {
                     const entryHdr = (entryBase !== null && entryBase < sim.memory.length)
                         ? sim.parseLumpHeader(entryWord0) : { valid: false };
                     const entryLabel = (bootNsIdx !== null && sim.nsLabels && sim.nsLabels[bootNsIdx])
-                        || (bootNsIdx !== null ? `NS[${bootNsIdx}]` : '(none)');
+                        || (bootNsIdx !== null ? `NS[${bootNsIdx}]` : '');
 
-                    const activeLabelEl = document.getElementById('crdMenuActiveLabel');
-                    if (activeLabelEl) {
-                        const lblText = `CR14 — Code Preview (pre-boot) · ${entryLabel}${bootNsIdx !== null ? ` (NS[${bootNsIdx}])` : ''}`;
-                        activeLabelEl.textContent = lblText;
-                        activeLabelEl.title = lblText;
-                    }
-
-                    let preBootHtml = '<div class="cr-detail-grid"><div class="cr-detail-section">';
-                    preBootHtml += `<div class="cr-detail-heading" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">`;
-                    preBootHtml += `<span>CR14 — Boot Entry Code Preview <span style="color:#94a3b8;font-weight:400;">(pre-boot · BOOT ${sim.bootStep}/3 · ${_escHtml(entryLabel)}${bootNsIdx !== null ? ` NS[${bootNsIdx}]` : ''} from ${formatThreadDisplayName(_selectedThreadLabel)}.CR0)</span></span>`;
-                    preBootHtml += `<button type="button" class="crd-tab crd-tab-zone" onclick="openCRDetail(12)" style="padding:0.2rem 0.55rem;">Thread Memory (CR12)</button>`;
-                    preBootHtml += `</div>`;
-
-                    const _activeDesignId = window.NamespaceDesignV1?.state?.designId || null;
-                    const _activeDesignName = (document.getElementById('namespacePickerName')?.textContent || '').trim();
-                    const _simDesignId = sim.simulationConfiguration?.designId || null;
-                    if (_activeDesignId && (!(_simDesignId && _activeDesignId === _simDesignId))) {
-                        const _designLabel = _activeDesignName || _activeDesignId;
-                        preBootHtml += `<div style="margin:0.4rem 0 0.6rem;padding:0.45rem 0.7rem;border-left:3px solid #f59e0b;background:rgba(245,158,11,0.10);color:#fde68a;font-size:0.78rem;">` +
-                            `<strong>Loaded simulator image differs from selected Namespace:</strong> showing boot-entry code for the currently loaded image (<strong>${_escHtml(entryLabel)}</strong>), not <strong>${_escHtml(_designLabel)}</strong>. Use <b>Prepare / Load</b> in Namespace Design to load ${_escHtml(_designLabel)}.` +
-                            `</div>`;
-                    }
-
+                    const codeStart = entryBase !== null ? (entryBase + 1) : 0;
+                    const codeWords = [];
                     if (entryBase !== null && entryHdr.valid && entryHdr.cw > 0) {
-                        const asm = new ChurchAssembler();
-                        const codeStart = entryBase + 1;
-                        const codeWords = [];
                         for (let w = 0; w < entryHdr.cw; w++) {
                             const a = codeStart + w;
                             if (a >= sim.memory.length) break;
                             codeWords.push(sim.memory[a] >>> 0);
                         }
+                    }
+                    const hasRealCode = codeWords.some(w => w !== 0);
+
+                    const activeLabelEl = document.getElementById('crdMenuActiveLabel');
+                    if (activeLabelEl) {
+                        const lblText = hasRealCode
+                            ? `CR14 — Code Preview (pre-boot) · ${entryLabel}${bootNsIdx !== null ? ` (NS[${bootNsIdx}])` : ''}`
+                            : 'CR14 — Code';
+                        activeLabelEl.textContent = lblText;
+                        activeLabelEl.title = lblText;
+                    }
+
+                    let preBootHtml = '<div class="cr-detail-grid"><div class="cr-detail-section">';
+                    if (hasRealCode) {
+                        preBootHtml += `<div class="cr-detail-heading" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">`;
+                        preBootHtml += `<span>CR14 — Boot Entry Code Preview <span style="color:#94a3b8;font-weight:400;">(pre-boot · BOOT ${sim.bootStep}/3 · ${_escHtml(entryLabel)}${bootNsIdx !== null ? ` NS[${bootNsIdx}]` : ''} from ${formatThreadDisplayName(_selectedThreadLabel)}.CR0)</span></span>`;
+                        preBootHtml += `<button type="button" class="crd-tab crd-tab-zone" onclick="openCRDetail(12)" style="padding:0.2rem 0.55rem;">Thread Memory (CR12)</button>`;
+                        preBootHtml += `</div>`;
+
+                        const asm = new ChurchAssembler();
                         const cloomcMethods = (typeof _lumpManifests !== 'undefined' &&
                             _lumpManifests[bootNsIdx] && Array.isArray(_lumpManifests[bootNsIdx]._methods))
                             ? _lumpManifests[bootNsIdx]._methods : [];
@@ -1646,12 +1644,13 @@ function updateCRDetail() {
                         }
                         preBootHtml += '</tbody></table>';
                     } else {
-                        preBootHtml += `<div style="padding:0.75rem 0;color:var(--text-secondary);font-size:0.82rem;">` +
-                            `CR14 is not live yet (BOOT ${sim.bootStep}/3). ` +
-                            (cr0Word
-                                ? `Boot entry CR0 (${_hex8(cr0Word)} \u2192 ${_escHtml(entryLabel)}) has no resident code words to preview yet.`
-                                : `Selected ${formatThreadDisplayName(_selectedThreadLabel)} CR0 home is empty.`) +
-                            ` Click <b>Boot</b> to load CR14.` +
+                        preBootHtml += `<div class="cr-detail-heading" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">`;
+                        preBootHtml += `<span>CR14 — Code <span style="color:#94a3b8;font-weight:400;">(not loaded · BOOT ${sim.bootStep}/3)</span></span>`;
+                        preBootHtml += `<button type="button" class="crd-tab crd-tab-zone" onclick="openCRDetail(12)" style="padding:0.2rem 0.55rem;">Thread Memory (CR12)</button>`;
+                        preBootHtml += `</div>`;
+                        preBootHtml += `<div style="padding:0.75rem 0;color:var(--text-secondary);font-size:0.82rem;line-height:1.5;">` +
+                            `CR14 is empty — no runnable code image is loaded in the simulator yet. ` +
+                            `Prepare and load a Namespace image (in <b>Namespace Design</b>) or load a boot image, then click <b>Boot</b> to populate CR14.` +
                             `</div>`;
                     }
 
