@@ -271,7 +271,7 @@
                 service:tree.service,
                 preservation:'caller-owned CR5 logical values; no diagnostic register snapshots',
                 workspaceStateWords:1, reentrancy:'non-reentrant per localized workspace; native active-use fault',
-                textTransport:'blocked pending separate simulator RETURN correction',
+                textTransport:'caller-staged three-chunk R1 String plus raw DR8 length',
                 initialization:'fresh-context-only', localization:'symbolic named-tuples; no destination offsets',
                 methodIndices:{Add:0, Subtract:1, Multiply:2, Divide:3, Negate:4, Display:5}}};
     }

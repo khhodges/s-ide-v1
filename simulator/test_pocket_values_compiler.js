@@ -48,6 +48,27 @@ test('parse both Set forms, Get and pre-assignment expressions', () => {
     assert.deepEqual(result.methods[0].symbolicCalls.map(c => c.full_name), ['Pocket.Negate','Pocket.Add']);
     assert.equal(result.pocketContract.workspaceWords, 5);
 });
+test('bare names and Get lower to identical emitted instructions and fresh-context typed zero', () => {
+    const bare = frontend(source('return Add(a, b)'));
+    const explicit = frontend(source('return Add(Get(a), Get(b))'));
+    assert.deepEqual(bare.methods[0].code, explicit.methods[0].code);
+    assert.deepEqual(bare.methods[0].tupleAccesses, explicit.methods[0].tupleAccesses);
+    assert.deepEqual(bare.methods[0].symbolicCalls, explicit.methods[0].symbolicCalls);
+    // Fresh-context declarations initialize to checked Decimal10 zero (0x32000000, 0).
+    const fieldReqs = bare.tupleRequirements.filter(t => /^pv\d+$/.test(t.name));
+    assert.equal(fieldReqs.length, 2);
+    for (const req of fieldReqs) {
+        assert.deepEqual(req.fields.map(f => [f.name, f.initial]), [['hi', 0x32000000], ['lo', 0]]);
+    }
+    // Verify emitted return convention (RETURNAL #4094) and all six method selector encodings.
+    const returnWord = new Assembler().assemble('RETURNAL #4094').words[0];
+    assert(bare.methods[0].code.includes(returnWord), 'emits exact RETURNAL #4094 keep mask');
+    for (const [name, index] of Object.entries(bare.pocketContract.methodIndices)) {
+        const callWord = new Assembler().assemble(
+            `capabilities { SELF E, calculator.Pocket E }\nCALL CR6[calculator.Pocket], #${index}`).words[0];
+        assert.equal((callWord >>> 5) & 0x7f, index + 1, `${name} public index ${index} -> wire selector ${index + 1}`);
+    }
+});
 test('source diagnostics reject duplicates, undeclared names and incompatible types', () => {
     for (const [body, error] of [
         ['Set({a:1,a:2}) return a', /Duplicate Set/],
@@ -56,7 +77,24 @@ test('source diagnostics reject duplicates, undeclared names and incompatible ty
         ['return Display(a)', /must produce Decimal10/],
         ['return Add(a)', /Expected ,/],
         ['return Unsupported(a)', /Unsupported Pocket/],
-    ]) assert.throws(() => Pocket.parse(source(body)), error);
+        ['Set(a,1e100) return a', /overflows or underflows/],
+    ]) {
+        assert.throws(() => Pocket.parse(source(body)), error);
+        const compiled = new Compiler().compile(source(body), []);
+        assert.deepEqual(compiled.methods, []);
+        assert.equal(compiled.source_parse_failed, true);
+        assert.equal(compiled.errors.length, 1);
+        assert(Number.isInteger(compiled.errors[0].line) && compiled.errors[0].line >= 1);
+        assert.match(compiled.errors[0].message, error);
+    }
+    const nonZeroInit = new Compiler().compile(
+        source('return a').replace('a: Decimal10 = 0;', 'a: Decimal10 = 1;'), []);
+    assert.deepEqual(nonZeroInit.methods, []);
+    assert.match(nonZeroInit.errors[0].message, /initialize to typed zero/);
+    const missingDep = new Compiler().compile(
+        source('return a').replace('Pocket E', 'Other E'), []);
+    assert.deepEqual(missingDep.methods, []);
+    assert.match(missingDep.errors[0].message, /explicit Pocket E dependency/);
 });
 test('compacted example fits while oversized drivers and missing identities still fail', () => {
     const example = fs.readFileSync('simulator/cloomc/pocket_v1_named_values.cloomc','utf8');

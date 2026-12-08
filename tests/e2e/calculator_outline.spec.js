@@ -63,3 +63,32 @@ test('Pocket private-state outline opens from source catalog without compilation
     await expect(page.locator('#langSelector')).toHaveValue('cloomc');
     expect(writes.filter(path=>/compile|lumps|namespace|portability|boot|wukong/.test(path))).toEqual([]);
 });
+
+test('IDE exposes malformed Pocket named-value diagnostics and compiles valid example cleanly',async({page})=>{
+    const source=fs.readFileSync('simulator/cloomc/pocket_v1_named_values.cloomc','utf8');
+    const badSource=source.replace('halfTotal: Divide(total, 2),','goodsOnly: Divide(total, 2),');
+    const writes=[];
+    page.on('request',r=>{
+        if(r.url().includes('/api/') && !['GET','HEAD','OPTIONS'].includes(r.method()))
+            writes.push(new URL(r.url()).pathname);
+    });
+    await page.goto('/simulator/?debug=1#editor');
+    await page.waitForFunction(()=>window.IDEActions && typeof window.IDEActions.compile==='function');
+    await page.locator('#langSelector').selectOption('cloomc');
+    await page.locator('#asmEditor').fill(badSource);
+    const badOutcome=await page.evaluate(()=>window.IDEActions.compile());
+    expect(badOutcome.ok).toBe(false);
+    const closeConsole=page.getByRole('button',{name:'Close — view output'});
+    if(await closeConsole.isVisible()) await closeConsole.click();
+    const errPanel=page.locator('#asmErrorPanel');
+    await expect(errPanel).toBeVisible();
+    await expect(errPanel).toContainText('Duplicate Set destination.');
+    await expect(errPanel).toContainText(/Line \d+:/);
+
+    await page.locator('#asmEditor').fill(source);
+    const goodOutcome=await page.evaluate(()=>window.IDEActions.compile());
+    if(await closeConsole.isVisible()) await closeConsole.click();
+    expect(goodOutcome.ok).toBe(true);
+    await expect(errPanel).toBeHidden();
+    expect(writes.filter(path=>/lumps|namespace|portability|boot|wukong/.test(path))).toEqual([]);
+});
