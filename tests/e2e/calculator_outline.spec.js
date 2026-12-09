@@ -137,3 +137,67 @@ test('IDE serves Pocket Display review report and decodes named results and ordi
     expect(summary.errRun.statusLabel).toBe('Division by zero');
     expect(summary.errRun.returnedText).toBeNull();
 });
+
+test('Open saved LUMP reopens exact v1 calculator.Pocket and example.PocketV1 without writes and serves verification report',async({page,request})=>{
+    const crypto=require('node:crypto');
+    const reportPath='docs/reviews/pocket-saved-lump-verification.md';
+    const report=await request.get('/' + reportPath);
+    expect(report.status()).toBe(200);
+    expect(await report.text()).toBe(fs.readFileSync(reportPath,'utf8'));
+
+    const artifacts=[
+        {
+            name:'calculator.Pocket',
+            sourcePath:'simulator/cloomc/calculator_pocket_native.cloomc',
+            binaryHash:'a575c4067088a80691730080f0ca933c6e3bb3f1ae086a89bd52dc207d08b544',
+        },
+        {
+            name:'example.PocketV1',
+            sourcePath:'simulator/cloomc/pocket_v1_named_values.cloomc',
+            binaryHash:'89d179d9c2b56809a579ae80a95d9e6d54d7d2f37535c27ad20457227f758b36',
+        },
+    ];
+    for(const item of artifacts){
+        const latest=await request.get('/api/lumps/latest-primary/' + encodeURIComponent(item.name));
+        expect(latest.status()).toBe(200);
+        const body=await latest.json();
+        const expectedSource=fs.readFileSync(item.sourcePath,'utf8');
+        expect(body.source).toBe(expectedSource);
+        expect(body.verified_bundle_source).toBe(true);
+        const buf=Buffer.alloc(body.words.length*4);
+        body.words.forEach((w,i)=>buf.writeUInt32BE(w>>>0,i*4));
+        expect(crypto.createHash('sha256').update(buf).digest('hex')).toBe(item.binaryHash);
+    }
+
+    const writes=[];
+    page.on('request',r=>{
+        if(r.url().includes('/api/') && !['GET','HEAD','OPTIONS'].includes(r.method()))
+            writes.push(new URL(r.url()).pathname);
+    });
+    await page.goto('/simulator/?debug=1#editor');
+    await page.waitForFunction(()=>typeof refreshEditorSavedLumps==='function');
+    const picker=page.locator('#editorSavedLumpPicker');
+    const summary=page.locator('#editorSavedLumpPicker summary');
+    await summary.click();
+    await page.selectOption('#editorSavedLumpSort','compiled');
+    for(const item of artifacts){
+        await expect(page.getByRole('button',{name:item.name+' · v1',exact:true})).toBeVisible();
+    }
+    for(const item of artifacts){
+        if(!await picker.evaluate(el=>el.open)) await summary.click();
+        await page.getByRole('button',{name:item.name+' · v1',exact:true}).click();
+        await page.waitForFunction(name=>{
+            const text=document.getElementById('asmEditor')?.value||'';
+            const confirm=[...document.querySelectorAll('button')].some(b=>
+                b.textContent.trim()==='Confirm this change'&&b.getClientRects().length);
+            return text.includes('abstraction '+name+' {')||confirm;
+        },item.name,{timeout:45000});
+        const confirm=page.getByRole('button',{name:'Confirm this change',exact:true});
+        if(await confirm.isVisible()) await confirm.click();
+        await page.waitForFunction(name=>(document.getElementById('asmEditor')?.value||'')
+            .includes('abstraction '+name+' {'),item.name,{timeout:45000});
+        const expectedSource=fs.readFileSync(item.sourcePath,'utf8');
+        await expect(page.locator('#asmEditor')).toHaveValue(expectedSource);
+    }
+    expect(writes).toEqual([]);
+});
