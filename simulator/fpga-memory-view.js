@@ -1,0 +1,439 @@
+/* Live FPGA Memory Condition view.
+ *
+ * When the Wukong FPGA is connected on refresh/reload (and no explicit URL
+ * hash view was requested), this view becomes the default view and renders
+ * the exact correlated Genesis memory condition: 1 or 2 Namespaces and any
+ * confirmed Lazy Load at their exact memory locations.
+ *
+ * When the board is connected without a correlated Genesis install in this
+ * server session, it explicitly reports "unconfirmed" rather than guessing
+ * or substituting simulator memory.
+ */
+(function (root) {
+    'use strict';
+
+    const VIEW_ID = 'fpga-memory';
+    const ENDPOINT = '/hardware/wukong/memory-condition';
+    let _pollTimer = null;
+    let _autoRefresh = true;
+    let _lastData = null;
+
+    function esc(value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function hex(n, width) {
+        if (n == null || !Number.isFinite(Number(n))) return '—';
+        return '0x' + (Number(n) >>> 0).toString(16).toUpperCase().padStart(width || 4, '0');
+    }
+
+    function fmtBytes(n) {
+        if (n == null || !Number.isFinite(Number(n))) return '—';
+        if (n >= 1024 && n % 1024 === 0) return (n / 1024) + ' KiB';
+        return n.toLocaleString() + ' B';
+    }
+
+    function shortHash(h) {
+        if (!h || typeof h !== 'string') return '—';
+        return h.length > 16 ? h.slice(0, 12) + '…' : h;
+    }
+
+    function regionColor(kind) {
+        switch (kind) {
+            case 'ns-header':      return { bg: '#64748b', border: '#94a3b8', label: 'NS Header' };
+            case 'thread':         return { bg: '#0ea5e9', border: '#38bdf8', label: 'Thread' };
+            case 'lump':           return { bg: '#d4a843', border: '#f0c040', label: 'Resident LUMP' };
+            case 'lazy-lump':      return { bg: '#16a34a', border: '#4ade80', label: 'Lazy Load (RAM-verified)' };
+            case 'receive-window': return { bg: 'rgba(245,158,11,0.35)', border: '#fbbf24', label: 'Receive Window' };
+            case 'ns-table':       return { bg: '#6366f1', border: '#818cf8', label: 'NS Table' };
+            case 'data':           return { bg: '#8b5cf6', border: '#a78bfa', label: 'Data' };
+            default:               return { bg: '#161b22', border: '#263042', label: 'Free RAM' };
+        }
+    }
+
+    function renderMemoryBar(data) {
+        const total = data.totalWords || 32768;
+        const regions = Array.isArray(data.regions) ? data.regions : [];
+        if (!regions.length) return '';
+
+        const segs = regions.map(r => {
+            const pct = Math.max(0.25, ((r.words || 0) / total) * 100);
+            const c = regionColor(r.kind);
+            const title = `${r.name}\n` +
+                (r.namespaceIndex ? `Namespace ${r.namespaceIndex}` : 'Unallocated') +
+                (r.slot != null ? ` · Slot ${r.slot}` : '') + `\n` +
+                `Bytes: ${hex(r.startByte, 5)} – ${hex(r.endByte - 1, 5)} (${fmtBytes(r.bytes)})\n` +
+                `Words: ${hex(r.startWord, 4)} – ${hex(r.endWord - 1, 4)} (${r.words} w)\n` +
+                `Residency: ${r.residency}`;
+            const dashed = r.kind === 'receive-window' ? 'border-style:dashed;' : '';
+            return `<div class="fmv-seg" title="${esc(title)}" style="width:${pct.toFixed(4)}%;background:${c.bg};border-color:${c.border};${dashed}"></div>`;
+        }).join('');
+
+        const ticks = [
+            { label: '0x00000 (0 KiB)', left: '0%' },
+            { label: '0x08000 (32 KiB)', left: '25%' },
+            { label: '0x10000 (64 KiB)', left: '50%' },
+            { label: '0x18000 (96 KiB)', left: '75%' },
+            { label: '0x1FFFF (128 KiB)', left: '100%' },
+        ].map((t, i) => {
+            const align = i === 0 ? 'translateX(0)' : i === 4 ? 'translateX(-100%)' : 'translateX(-50%)';
+            return `<span class="fmv-tick" style="left:${t.left};transform:${align};">${t.label}</span>`;
+        }).join('');
+
+        const legendKinds = ['ns-header', 'thread', 'lump', 'lazy-lump', 'receive-window', 'ns-table', 'free'];
+        const legend = legendKinds.map(k => {
+            const c = regionColor(k);
+            return `<span class="fmv-legend-item"><span class="fmv-swatch" style="background:${c.bg};border-color:${c.border};"></span>${c.label}</span>`;
+        }).join('');
+
+        return `
+            <div class="fmv-card">
+                <div class="fmv-card-head">
+                    <h3>128 KiB Physical RAM Map (Exact Locations)</h3>
+                    <span class="fmv-muted">${total.toLocaleString()} words · ${fmtBytes(data.totalBytes)}</span>
+                </div>
+                <div class="fmv-bar" role="img" aria-label="128 KiB FPGA physical memory map">${segs}</div>
+                <div class="fmv-ticks">${ticks}</div>
+                <div class="fmv-legend">${legend}</div>
+            </div>
+        `;
+    }
+
+    function renderLazyLoads(lazyLoads) {
+        if (!Array.isArray(lazyLoads) || !lazyLoads.length) return '';
+        const rows = lazyLoads.map(lz => {
+            const badgeCls = lz.ramVerified ? 'fmv-pill-ok' : lz.status === 'failed' ? 'fmv-pill-bad' : 'fmv-pill-warn';
+            const badgeText = lz.ramVerified
+                ? 'RAM-verified in FPGA'
+                : lz.status === 'failed'
+                    ? 'Delivery failed'
+                    : 'Retained at install — NOT yet delivered';
+            const locText = lz.destinationByte != null
+                ? `${hex(lz.destinationByte, 5)} – ${hex(lz.endByte - 1, 5)} (words ${hex(lz.destinationWord, 4)} – ${hex(lz.endWord - 1, 4)})`
+                : 'Destination window not resolved in Namespace table';
+            const hdrText = lz.lumpHeader
+                ? `cw=${lz.lumpHeader.cw}, cc=${lz.lumpHeader.cc}, typ=${lz.lumpHeader.typ}`
+                : '—';
+            return `
+                <div class="fmv-lazy-row">
+                    <div class="fmv-lazy-top">
+                        <strong>${esc(lz.name)}</strong>
+                        <span class="fmv-pill ${badgeCls}">${esc(badgeText)}</span>
+                    </div>
+                    <div class="fmv-meta-grid">
+                        <div><span class="fmv-k">Target</span><span class="fmv-v">Namespace ${esc(lz.namespaceIndex || 1)} · Slot ${esc(lz.slot)}</span></div>
+                        <div><span class="fmv-k">Exact Location</span><span class="fmv-v fmv-mono">${esc(locText)}</span></div>
+                        <div><span class="fmv-k">Size</span><span class="fmv-v fmv-mono">${esc(lz.words)} words (${esc(fmtBytes(lz.bytes))})</span></div>
+                        <div><span class="fmv-k">LUMP Header</span><span class="fmv-v fmv-mono">${esc(hdrText)}</span></div>
+                        <div><span class="fmv-k">Packet SHA-256</span><span class="fmv-v fmv-mono" title="${esc(lz.packetSha256)}">${esc(shortHash(lz.packetSha256))}</span></div>
+                        ${lz.epoch != null ? `<div><span class="fmv-k">Confirmed Epoch</span><span class="fmv-v fmv-mono">${esc(lz.epoch)}</span></div>` : ''}
+                    </div>
+                    ${lz.error ? `<div class="fmv-err">${esc(lz.error)}</div>` : ''}
+                </div>
+            `;
+        }).join('');
+
+        return `
+            <div class="fmv-card">
+                <div class="fmv-card-head">
+                    <h3>Lazy Load (DRX1)</h3>
+                    <span class="fmv-muted">${lazyLoads.length} packet${lazyLoads.length === 1 ? '' : 's'} tracked</span>
+                </div>
+                ${rows}
+            </div>
+        `;
+    }
+
+    function renderNamespaceCard(ns) {
+        const entries = Array.isArray(ns.entries) ? ns.entries : [];
+        const rowsHtml = entries.map(e => {
+            const roleBadges = [
+                e.isSystem ? '<span class="fmv-tag fmv-tag-gold">SYSTEM</span>' : '',
+                e.isSR ? '<span class="fmv-tag fmv-tag-indigo">SR</span>' : '',
+                e.kind === 'lazy-lump' ? '<span class="fmv-tag fmv-tag-green">LAZY</span>' : '',
+                e.kind === 'mmio' ? '<span class="fmv-tag fmv-tag-slate">MMIO</span>' : '',
+            ].filter(Boolean).join(' ');
+
+            const byteRange = e.kind === 'mmio'
+                ? hex(e.startByte, 8)
+                : (e.startByte != null && e.endByte != null
+                    ? `${hex(e.startByte, 5)} – ${hex(e.endByte - 1, 5)}`
+                    : '—');
+            const wordRange = (e.startWord != null && e.endWord != null)
+                ? `${hex(e.startWord, 4)} – ${hex(e.endWord - 1, 4)}`
+                : '—';
+            const sizeText = e.words != null
+                ? `${e.words.toLocaleString()} w (${fmtBytes(e.bytes)})`
+                : '—';
+            const sealBadge = e.sealValid
+                ? '<span style="color:#4ade80;" title="V2 descriptor seal valid">✓</span>'
+                : '<span style="color:#f87171;" title="Descriptor seal mismatch">✗</span>';
+
+            return `
+                <tr class="${e.kind === 'lazy-lump' ? 'fmv-row-lazy' : ''}">
+                    <td class="fmv-mono">${esc(e.slot)}</td>
+                    <td><strong>${esc(e.name)}</strong> ${roleBadges}</td>
+                    <td>${esc(e.residency)}</td>
+                    <td class="fmv-mono">${esc(byteRange)}</td>
+                    <td class="fmv-mono">${esc(wordRange)}</td>
+                    <td class="fmv-mono">${esc(sizeText)}</td>
+                    <td class="fmv-mono" style="text-align:center;">${e.sequence != null ? esc(e.sequence) : '—'} ${sealBadge}</td>
+                </tr>
+            `;
+        }).join('');
+
+        return `
+            <div class="fmv-card">
+                <div class="fmv-card-head">
+                    <h3>Namespace ${esc(ns.index)} — ${esc(ns.role)}</h3>
+                    <span class="fmv-mono fmv-muted">
+                        Bytes ${esc(hex(ns.baseByte, 5))}–${esc(hex(ns.endByte - 1, 5))} · ${esc(fmtBytes(ns.totalBytes))} · ${esc(ns.slotsTotal)} slots
+                    </span>
+                </div>
+                <div class="fmv-meta-grid" style="margin-bottom:0.65rem;">
+                    <div><span class="fmv-k">Boot Entry</span><span class="fmv-v fmv-mono">${esc(hex(ns.bootEntryByte, 5))} (word ${esc(hex(ns.bootEntryWord, 4))})</span></div>
+                    <div><span class="fmv-k">NS Table</span><span class="fmv-v fmv-mono">${esc(hex(ns.tableStartByte, 5))} – ${esc(hex(ns.endByte - 1, 5))}</span></div>
+                    <div><span class="fmv-k">Namespace ID</span><span class="fmv-v fmv-mono" title="${esc(ns.namespaceIdHex)}">${esc(shortHash(ns.namespaceIdHex))}</span></div>
+                    <div><span class="fmv-k">Occupied Entries</span><span class="fmv-v">${entries.length}</span></div>
+                </div>
+                <div class="fmv-table-wrap">
+                    <table class="fmv-table">
+                        <thead>
+                            <tr>
+                                <th>Slot</th>
+                                <th>Object / Role</th>
+                                <th>Residency</th>
+                                <th>Byte Address</th>
+                                <th>Word Address</th>
+                                <th>Size</th>
+                                <th>Seq / Seal</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderBody(data) {
+        const host = document.getElementById('fpga-memory-body');
+        if (!host) return;
+        _lastData = data;
+
+        const target = data.physical_target || {};
+        const bridge = data.bridge || {};
+        const controls = data.hardware_controls || {};
+        const cond = data.condition || 'disconnected';
+
+        let pillCls = 'fmv-pill-muted';
+        let pillLabel = 'Disconnected';
+        if (cond === 'confirmed') {
+            pillCls = 'fmv-pill-ok';
+            pillLabel = `FPGA Connected · ${String(data.lifecycle || 'confirmed').toUpperCase()}`;
+        } else if (cond === 'unconfirmed') {
+            pillCls = 'fmv-pill-warn';
+            pillLabel = 'FPGA Connected · Memory Unconfirmed';
+        }
+
+        const headerHtml = `
+            <style>
+                .fmv-wrap{max-width:1160px;margin:0 auto;padding:1rem 1rem 2rem;color:#e6edf3;font-family:system-ui,-apple-system,sans-serif;}
+                .fmv-head{display:flex;flex-wrap:wrap;align-items:center;gap:0.75rem;justify-content:space-between;margin-bottom:0.85rem;}
+                .fmv-title{display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;}
+                .fmv-title h2{margin:0;color:#d4a843;font-size:1.2rem;}
+                .fmv-actions{display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;}
+                .fmv-pill{display:inline-flex;align-items:center;gap:0.35rem;padding:0.2rem 0.6rem;border-radius:999px;font-size:0.76rem;font-weight:600;border:1px solid transparent;}
+                .fmv-pill-ok{background:rgba(34,197,94,0.16);color:#4ade80;border-color:rgba(34,197,94,0.4);}
+                .fmv-pill-warn{background:rgba(245,158,11,0.16);color:#fbbf24;border-color:rgba(245,158,11,0.4);}
+                .fmv-pill-bad{background:rgba(248,113,113,0.16);color:#f87171;border-color:rgba(248,113,113,0.4);}
+                .fmv-pill-muted{background:rgba(148,163,184,0.14);color:#94a3b8;border-color:rgba(148,163,184,0.3);}
+                .fmv-card{background:#111827;border:1px solid #263042;border-radius:10px;padding:0.9rem 1rem;margin-bottom:0.9rem;}
+                .fmv-card-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0.5rem;margin-bottom:0.6rem;}
+                .fmv-card-head h3{margin:0;color:#f0c040;font-size:0.98rem;}
+                .fmv-muted{color:#8b949e;font-size:0.78rem;}
+                .fmv-mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.78rem;}
+                .fmv-meta-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.5rem 0.9rem;}
+                .fmv-k{display:block;font-size:0.69rem;color:#8b949e;text-transform:uppercase;letter-spacing:0.04em;}
+                .fmv-v{display:block;font-size:0.82rem;color:#e6edf3;margin-top:0.1rem;word-break:break-all;}
+                .fmv-bar{display:flex;width:100%;height:34px;border-radius:6px;overflow:hidden;border:1px solid #334155;background:#0d1117;}
+                .fmv-seg{height:100%;box-sizing:border-box;border-right:1px solid;transition:filter 0.12s;}
+                .fmv-seg:hover{filter:brightness(1.22);}
+                .fmv-ticks{position:relative;height:18px;margin-top:4px;font-family:ui-monospace,monospace;font-size:0.68rem;color:#8b949e;}
+                .fmv-tick{position:absolute;top:0;white-space:nowrap;}
+                .fmv-legend{display:flex;flex-wrap:wrap;gap:0.65rem 1rem;margin-top:0.55rem;font-size:0.74rem;color:#cbd5e1;}
+                .fmv-legend-item{display:inline-flex;align-items:center;gap:0.35rem;}
+                .fmv-swatch{width:11px;height:11px;border-radius:3px;border:1px solid;display:inline-block;}
+                .fmv-table-wrap{overflow-x:auto;}
+                .fmv-table{width:100%;border-collapse:collapse;font-size:0.8rem;}
+                .fmv-table th{text-align:left;padding:0.42rem 0.55rem;border-bottom:1px solid #263042;color:#94a3b8;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.03em;}
+                .fmv-table td{padding:0.42rem 0.55rem;border-bottom:1px solid #1e293b;vertical-align:middle;}
+                .fmv-row-lazy{background:rgba(34,197,94,0.09);}
+                .fmv-tag{display:inline-block;padding:0.05rem 0.35rem;border-radius:4px;font-size:0.65rem;font-weight:600;margin-left:0.25rem;vertical-align:middle;}
+                .fmv-tag-gold{background:rgba(240,192,64,0.18);color:#fde68a;border:1px solid rgba(240,192,64,0.35);}
+                .fmv-tag-indigo{background:rgba(99,102,241,0.18);color:#c7d2fe;border:1px solid rgba(99,102,241,0.35);}
+                .fmv-tag-green{background:rgba(34,197,94,0.18);color:#86efac;border:1px solid rgba(34,197,94,0.4);}
+                .fmv-tag-slate{background:rgba(148,163,184,0.16);color:#cbd5e1;border:1px solid rgba(148,163,184,0.35);}
+                .fmv-lazy-row{padding:0.6rem 0.75rem;border-radius:7px;background:#0d1117;border:1px solid #263042;margin-bottom:0.5rem;}
+                .fmv-lazy-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.45rem;}
+                .fmv-err{margin-top:0.45rem;color:#f87171;font-size:0.78rem;}
+                .fmv-notice{border-left:3px solid #fbbf24;padding:0.75rem 0.9rem;background:rgba(245,158,11,0.08);border-radius:6px;line-height:1.45;font-size:0.86rem;}
+                .fmv-notice-muted{border-left-color:#64748b;background:rgba(148,163,184,0.08);}
+            </style>
+            <div class="fmv-wrap">
+                <div class="fmv-head">
+                    <div class="fmv-title">
+                        <h2>FPGA Memory Condition</h2>
+                        <span class="fmv-pill ${pillCls}">${esc(pillLabel)}</span>
+                    </div>
+                    <div class="fmv-actions">
+                        <label style="font-size:0.76rem;color:#94a3b8;display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer;">
+                            <input type="checkbox" id="fmvAutoRefreshToggle" ${_autoRefresh ? 'checked' : ''} onchange="FpgaMemoryView.setAutoRefresh(this.checked)">
+                            Auto-refresh
+                        </label>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="FpgaMemoryView.render()">&#8635; Refresh</button>
+                        <button type="button" class="btn btn-sm" onclick="DevelopmentImageView.show()">Development Image</button>
+                        <button type="button" class="btn btn-sm" onclick="switchView('builder');if(typeof switchBuilderViewTab==='function')switchBuilderViewTab('ti60-connect')">Connect Wukong</button>
+                    </div>
+                </div>
+        `;
+
+        const summaryHtml = `
+            <div class="fmv-card">
+                <div class="fmv-meta-grid">
+                    <div><span class="fmv-k">Board Target</span><span class="fmv-v fmv-mono">${esc(target.device_uid || '—')}</span></div>
+                    <div><span class="fmv-k">Bridge Session</span><span class="fmv-v fmv-mono">${esc(shortHash(target.session_id))}</span></div>
+                    <div><span class="fmv-k">Protocol / Port</span><span class="fmv-v fmv-mono">${esc(bridge.protocol || controls.mode || '—')}${bridge.serial_port ? ' · ' + esc(bridge.serial_port) : ''}</span></div>
+                    <div><span class="fmv-k">Lifecycle / Epoch</span><span class="fmv-v fmv-mono">${esc(data.lifecycle || '—')}${data.epoch != null ? ' · epoch ' + esc(data.epoch) : ''}</span></div>
+                    <div><span class="fmv-k">Namespaces Found</span><span class="fmv-v"><strong>${esc(data.namespaceCount || 0)}</strong>${cond === 'confirmed' ? ' (exact image bytes)' : ''}</span></div>
+                    <div><span class="fmv-k">Image SHA-256</span><span class="fmv-v fmv-mono" title="${esc(data.image_sha256 || '')}">${esc(shortHash(data.image_sha256))}</span></div>
+                </div>
+            </div>
+        `;
+
+        let bodyHtml = '';
+        if (cond === 'confirmed') {
+            bodyHtml += renderMemoryBar(data);
+            bodyHtml += renderLazyLoads(data.lazyLoads);
+            const namespaces = Array.isArray(data.namespaces) ? data.namespaces : [];
+            bodyHtml += namespaces.map(renderNamespaceCard).join('');
+        } else if (cond === 'unconfirmed') {
+            bodyHtml += `
+                <div class="fmv-card">
+                    <div class="fmv-notice">
+                        <strong>FPGA Connected — Memory Condition Unconfirmed</strong>
+                        <p style="margin:0.4rem 0 0;">${esc(data.reason)}</p>
+                        <p style="margin:0.45rem 0 0;color:#cbd5e1;font-size:0.8rem;">
+                            No simulator memory or saved design has been substituted here. Install a reviewed Genesis image
+                            through <strong>Development Image</strong> to establish correlated memory visibility for this session.
+                        </p>
+                    </div>
+                </div>
+            `;
+        } else {
+            bodyHtml += `
+                <div class="fmv-card">
+                    <div class="fmv-notice fmv-notice-muted">
+                        <strong>FPGA Not Connected</strong>
+                        <p style="margin:0.4rem 0 0;">${esc(data.reason || 'Start the Wukong bridge on the host machine and refresh this view.')}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        host.innerHTML = headerHtml + summaryHtml + bodyHtml + '</div>';
+    }
+
+    async function render(prefetched) {
+        const host = document.getElementById('fpga-memory-body');
+        if (!host) return null;
+        if (prefetched && typeof prefetched === 'object') {
+            renderBody(prefetched);
+            startPolling();
+            return prefetched;
+        }
+        if (!_lastData) {
+            host.innerHTML = '<div style="max-width:1160px;margin:0 auto;padding:1.25rem 1rem;color:#8b949e;">Checking live FPGA memory condition…</div>';
+        }
+        try {
+            const resp = await fetch(ENDPOINT, { cache: 'no-store' });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const data = await resp.json();
+            renderBody(data);
+            startPolling();
+            return data;
+        } catch (err) {
+            host.innerHTML = `<div style="max-width:1160px;margin:0 auto;padding:1.25rem 1rem;color:#f87171;">Could not read FPGA memory condition: ${esc(err.message)}</div>`;
+            return null;
+        }
+    }
+
+    function stopPolling() {
+        if (_pollTimer) {
+            clearInterval(_pollTimer);
+            _pollTimer = null;
+        }
+    }
+
+    function startPolling() {
+        stopPolling();
+        if (!_autoRefresh) return;
+        _pollTimer = setInterval(function () {
+            const el = document.getElementById(VIEW_ID);
+            if (!el || !el.classList.contains('active')) {
+                stopPolling();
+                return;
+            }
+            fetch(ENDPOINT, { cache: 'no-store' })
+                .then(r => r.ok ? r.json() : null)
+                .then(data => { if (data) renderBody(data); })
+                .catch(() => {});
+        }, 4000);
+    }
+
+    function setAutoRefresh(enabled) {
+        _autoRefresh = !!enabled;
+        if (_autoRefresh) startPolling();
+        else stopPolling();
+    }
+
+    async function probeDefaultView(options) {
+        const opts = options || {};
+        if (opts.hasExplicitHash) return false;
+        try {
+            const resp = await fetch(ENDPOINT, { cache: 'no-store' });
+            if (!resp.ok) return false;
+            const data = await resp.json();
+            if (!data || data.connected !== true) return false;
+            if (root._fpgaAutoDefaultCancelled) return false;
+            root._startupLightningBoltLumpPending = false;
+            root._startupDefaultView = VIEW_ID;
+            if (typeof root.switchView === 'function') {
+                root.switchView(VIEW_ID);
+            }
+            renderBody(data);
+            startPolling();
+            return true;
+        } catch (_) {
+            return false;
+        }
+    }
+
+    root.FpgaMemoryView = {
+        VIEW_ID: VIEW_ID,
+        render: render,
+        startPolling: startPolling,
+        stopPolling: stopPolling,
+        setAutoRefresh: setAutoRefresh,
+        probeDefaultView: probeDefaultView,
+        _renderBody: renderBody,
+    };
+
+    if (typeof module === 'object' && module.exports) {
+        module.exports = root.FpgaMemoryView;
+    }
+})(typeof window === 'undefined' ? globalThis : window);

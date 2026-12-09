@@ -24,5 +24,6 @@
   "tests/lump/test_lump_consistency.py::TestR22_ClistGtFormat::test_clist_gt_format[3b057bbb]": true,
   "tests/lump/test_lump_consistency.py::TestR22_ClistGtFormat::test_clist_gt_format[Ethernet.1.b169bba4]": true,
   "tests/lump/test_lump_consistency.py::TestR22_ClistGtFormat::test_clist_gt_format[Ethernet.1.fc72b0e3]": true,
-  "tests/lump/test_lump_consistency.py::TestR25_GitTrackedLumpsInManifest::test_git_tracked_lumps_in_manifest": true
+  "tests/lump/test_lump_consistency.py::TestR25_GitTrackedLumpsInManifest::test_git_tracked_lumps_in_manifest": true,
+  "tests/server/test_fpga_memory_condition.py::test_parse_single_namespace_and_lazy_load_from_pocket_candidate": true
 }

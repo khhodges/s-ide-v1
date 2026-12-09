@@ -1982,7 +1982,7 @@ function init() {
         }
     }).catch(function() { window._hasOpenAIKey = false; });
     checkBootId();
-    const views = ['home','repl','editor','start','tutorial','dashboard','namespace','ide-node','hello-mum','abstractions','lumps','pipeline','trace','reference','docs','builder','sitemap','gc','devices','github','memory','gt-view','namespace-dna','development-image'];
+    const views = ['home','repl','editor','start','tutorial','dashboard','namespace','ide-node','hello-mum','abstractions','lumps','pipeline','trace','reference','docs','builder','sitemap','gc','devices','github','memory','gt-view','fpga-memory','namespace-dna','development-image'];
     const rawHash = window.location.hash.replace('#', '');
     const [hashView, hashQuery] = rawHash.split('?');
     const hashParams = {};
@@ -2023,6 +2023,10 @@ function init() {
     if (startView === 'lumps' && !hashParams.lump) {
         window._startupLightningBoltLumpPending = true;
         _openLightningBoltDefaultLump();
+    }
+    if (!hashView && window.FpgaMemoryView && typeof window.FpgaMemoryView.probeDefaultView === 'function') {
+        window._fpgaAutoDefaultCancelled = false;
+        window.FpgaMemoryView.probeDefaultView({ hasExplicitHash: false });
     }
     if (startView === 'builder' && hashParams.tab) {
         const _hashBuilderTab = hashParams.tab;
@@ -2791,6 +2795,12 @@ function switchView(viewId) {
     if (viewId !== currentView && currentView === 'devices' && typeof stopDeviceTunnelPolling === 'function') {
         stopDeviceTunnelPolling();
     }
+    if (viewId !== currentView && currentView === 'fpga-memory' && window.FpgaMemoryView && typeof window.FpgaMemoryView.stopPolling === 'function') {
+        window.FpgaMemoryView.stopPolling();
+    }
+    if (viewId !== 'fpga-memory' && currentView && viewId !== currentView) {
+        window._fpgaAutoDefaultCancelled = true;
+    }
     if (viewId !== currentView) previousView = currentView;
     currentView = viewId;
     if (typeof _updateFaultToolbarBadge === 'function') _updateFaultToolbarBadge();
@@ -2821,6 +2831,9 @@ function switchView(viewId) {
         }, 80);
     }
     if (viewId === 'memory')    renderMemoryView();
+    if (viewId === 'fpga-memory' && window.FpgaMemoryView && typeof window.FpgaMemoryView.render === 'function') {
+        window.FpgaMemoryView.render();
+    }
     if (viewId === 'abstractions') renderAbstractions();
     if (viewId === 'lumps') {
         const _wsBar = document.getElementById('lumpWsTabBar');
@@ -2916,7 +2929,7 @@ function switchView(viewId) {
 
 const _TOOLBAR_SIM_VIEWS = new Set([
     'dashboard','pipeline','namespace','abstractions','editor','repl',
-    'memory','gc','gt-view','trace','hello-mum','development-image'
+    'memory','gc','gt-view','trace','hello-mum','development-image','fpga-memory'
 ]);
 const _TOOLBAR_CONFIG_VIEWS = new Set(['builder','lumps','devices','github']);
 
@@ -2939,7 +2952,7 @@ let _pendingGCPhases = null;   // phases[] from the current in-progress GC run
 
 // ── Default-view lightning bolt drag-and-drop ──────────────────────────────
 function _initDefaultViewBolt() {
-    const views = ['home','repl','editor','start','tutorial','dashboard','namespace','ide-node','hello-mum','abstractions','lumps','pipeline','trace','reference','docs','builder','sitemap','gc','devices','github','memory','gt-view','namespace-dna','development-image'];
+    const views = ['home','repl','editor','start','tutorial','dashboard','namespace','ide-node','hello-mum','abstractions','lumps','pipeline','trace','reference','docs','builder','sitemap','gc','devices','github','memory','gt-view','fpga-memory','namespace-dna','development-image'];
     const bolt = document.getElementById('hamDefaultBolt');
     const clearBtn = document.getElementById('hamDefaultClear');
     if (!bolt) return;

@@ -371,6 +371,14 @@ def register(app, backend):
         "/api/namespace-image/genesis-lazy", "genesis_image_lazy",
         queue_lazy, methods=["POST"])
 
+    def fpga_memory_condition():
+        from server.fpga_memory_condition import build_fpga_memory_condition
+        return jsonify(build_fpga_memory_condition(backend))
+
+    app.add_url_rule(
+        "/hardware/wukong/memory-condition", "wukong_memory_condition_get",
+        fpga_memory_condition, methods=["GET"])
+
 
 def acknowledge(backend, data, delivery):
     """Called under the existing command lock after its exact correlation."""
