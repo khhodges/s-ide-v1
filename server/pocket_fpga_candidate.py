@@ -15,6 +15,7 @@ import zlib
 from shared.namespace_header import unpack_namespace_word0
 
 CAPSULE = Path(__file__).with_name("namespace-inspections") / "pocket-fpga-candidate.json"
+QUALIFICATION_EVIDENCE = Path(__file__).resolve().parents[1] / "docs/reviews/pocket-fpga-qualification-evidence.json"
 NAME = "PocketFPGACandidate"
 IMAGE_HASH = "6ec4661feb02a27fa666116d6eedbd2196484e9c9c12bd3aa9b3c76ace184b55"
 PAYLOAD_HASH = "1da4ea8a7a91e9e079cbe2e609f970ae45d24db0a79990e13b4faa2a90d215bf"
@@ -144,11 +145,15 @@ def inspect(value):
         rows.append(row)
 
     warnings = [
-        "Disposable Genesis V2 FPGA software-image candidate — NOT installed, NOT activated, and NOT hardware-tested.",
+        "Disposable Genesis V2 FPGA software-image candidate — physically qualified on Artix-7 Wukong V3 (2026-12-09; single-board bounded run, not cross-board portability).",
         "calculator.Pocket (32,768 bytes) is Lazy: absent in the initial 128 KiB image and delivered via the bundled DRX1 packet.",
         "Output isolation: calculator.Pocket.Display and example.PocketV1 retain ZERO MMIO/device authority. Only calculator.System holds ARTIX7_MMIO_V1 to emit returned Text over GenesisUART (0x40000040/0x40000044).",
         "Portable library bytes in server/lumps/ remain unmodified; destination-local bindings are separate derivatives.",
     ]
+    physical_qualification = (
+        json.loads(QUALIFICATION_EVIDENCE.read_text())
+        if QUALIFICATION_EVIDENCE.is_file() else None
+    )
     return dict(
         ok=True, id=value, name=NAME, rows=rows, layoutRows=rows,
         layoutSource="frozen-image", fingerprint=IMAGE_HASH,
@@ -159,6 +164,7 @@ def inspect(value):
         readOnly=True,
         hardwareError="Read-only candidate inspection; uploading, START, and live activation are out of scope here.",
         warnings=warnings,
+        physicalQualification=physical_qualification,
         candidateSummary=dict(
             boardProfile=report["boardProfile"],
             outputInterface=report["outputInterface"],

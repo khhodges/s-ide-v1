@@ -1,0 +1,297 @@
+{
+  "format": "church.pocket-fpga-qualification-evidence/v1",
+  "date": "2026-12-09",
+  "verdict": "PASS_BOUNDED_PHYSICAL_QUALIFICATION",
+  "boardSession": {
+    "ideUrl": "https://lab.cloomc.org",
+    "ideVersion": "f065ad7f",
+    "board": "Artix-7 Wukong V3 (XC7A100T)",
+    "bitstreamProfile": "genesis-framed-v1 (operator-confirmed; zero RTL/bitstream changes)",
+    "bridgeVersion": 34,
+    "bridgeFlags": "--protocol genesis --genesis-startup-align",
+    "serialPort": "COM4",
+    "baud": 57600,
+    "deviceUid": "unidentified-489f93b707ac4675944deb5fe57d03d5",
+    "deviceUidNote": "Temporary open-bridge connection label, not a hardware-attested board UID.",
+    "bridgeSessionId": "9edfdd2f4ed04d75a1f34da9644329d3"
+  },
+  "immutableLibraryInputs": {
+    "example.PocketV1": {
+      "filename": "example.PocketV1.1.dca1d286.lump",
+      "portableSha256": "89d179d9c2b56809a579ae80a95d9e6d54d7d2f37535c27ad20457227f758b36",
+      "localizedDerivativeSha256": "fef5262a874cc39a307535be3e82fa61a245118829c62b3828dba53474c7d68c",
+      "slot": 3,
+      "residency": "Resident",
+      "deviceAuthority": "none"
+    },
+    "calculator.Pocket": {
+      "filename": "calculator.Pocket.1.cb5251ef.lump",
+      "portableSha256": "a575c4067088a80691730080f0ca933c6e3bb3f1ae086a89bd52dc207d08b544",
+      "localizedDerivativeSha256": "89690fb89dd049934c6e80bd08315139ed647a867736f0aa42ed1ab844fc513d",
+      "lazyPayloadSha256": "1da4ea8a7a91e9e079cbe2e609f970ae45d24db0a79990e13b4faa2a90d215bf",
+      "drx1PacketSha256": "4a002441118f2dc336abd45036268c80fb523359b127df05b16c8d96e6b25cef",
+      "drx1PacketBytes": 32816,
+      "slot": 5,
+      "residency": "Lazy (DRX1 -> 0x7400, 8,192 words)",
+      "deviceAuthority": "none"
+    }
+  },
+  "trials": [
+    {
+      "id": "trial-1-reviewed-success",
+      "name": "Reviewed PocketFPGACandidate success trial",
+      "runTag": "20261209c001cafe",
+      "imageSha256": "6ec4661feb02a27fa666116d6eedbd2196484e9c9c12bd3aa9b3c76ace184b55",
+      "lazyPacketSha256": "4a002441118f2dc336abd45036268c80fb523359b127df05b16c8d96e6b25cef",
+      "roles": {
+        "namespace_base": 0,
+        "system_slot": 7,
+        "sr_slot": 4
+      },
+      "epoch": 4,
+      "commands": {
+        "load": {
+          "artifact_identity": "genesis-framed-v1:6ec4661feb02a27fa666116d6eedbd2196484e9c9c12bd3aa9b3c76ace184b55:system=7:sr=4",
+          "artifact_sha256": "6ec4661feb02a27fa666116d6eedbd2196484e9c9c12bd3aa9b3c76ace184b55",
+          "artifact_size": 131072,
+          "error": "",
+          "genesis_action": "install",
+          "genesis_epoch": 4,
+          "genesis_state": "ready",
+          "id": 1,
+          "ok": true,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "target_device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5"
+        },
+        "start": {
+          "artifact_identity": "genesis-framed-v1:6ec4661feb02a27fa666116d6eedbd2196484e9c9c12bd3aa9b3c76ace184b55:system=7:sr=4",
+          "artifact_sha256": "6ec4661feb02a27fa666116d6eedbd2196484e9c9c12bd3aa9b3c76ace184b55",
+          "artifact_size": 131072,
+          "error": "",
+          "genesis_action": "start",
+          "genesis_epoch": 4,
+          "genesis_state": "running",
+          "id": 2,
+          "ok": true,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "target_device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5"
+        },
+        "lazy": {
+          "artifact_identity": "genesis-framed-v1:lazy:4a002441118f2dc336abd45036268c80fb523359b127df05b16c8d96e6b25cef",
+          "artifact_sha256": "4a002441118f2dc336abd45036268c80fb523359b127df05b16c8d96e6b25cef",
+          "artifact_size": 32816,
+          "error": "",
+          "genesis_action": "lazy",
+          "genesis_epoch": 4,
+          "genesis_image_sha256": "6ec4661feb02a27fa666116d6eedbd2196484e9c9c12bd3aa9b3c76ace184b55",
+          "genesis_lazy": "ram-verified",
+          "genesis_packet_sha256": "4a002441118f2dc336abd45036268c80fb523359b127df05b16c8d96e6b25cef",
+          "genesis_state": "running",
+          "id": 3,
+          "ok": true,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "target_device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5"
+        }
+      },
+      "uartEvents": [
+        {
+          "console": "PKT1|20261209c001cafe|ARMED\n",
+          "device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5",
+          "seq": 312,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "ts": 1796834419.1332335
+        },
+        {
+          "console": "PKT1|20261209c001cafe|RECEIPT\nPKT1|20261209c001cafe|RELEASED\nPKT1|20261209c001cafe|RESULT|status=0|text=386.5\n",
+          "device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5",
+          "seq": 313,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "ts": 1796834533.090344
+        }
+      ],
+      "observedLines": [
+        "PKT1|20261209c001cafe|ARMED",
+        "PKT1|20261209c001cafe|RECEIPT",
+        "PKT1|20261209c001cafe|RELEASED",
+        "PKT1|20261209c001cafe|RESULT|status=0|text=386.5"
+      ],
+      "result": "PASS"
+    },
+    {
+      "id": "trial-2-intermediates-and-numeric-error",
+      "name": "Intermediate values and division-by-zero numeric-error trial",
+      "runTag": "20261209c002e2e5",
+      "imageSha256": "5d19a38dbf7a209e8ba34128b294cb42999063b10d5da253cc548263abac754a",
+      "lazyPacketSha256": "4a002441118f2dc336abd45036268c80fb523359b127df05b16c8d96e6b25cef",
+      "roles": {
+        "namespace_base": 0,
+        "system_slot": 7,
+        "sr_slot": 4
+      },
+      "epoch": 8,
+      "commands": {
+        "load": {
+          "artifact_identity": "genesis-framed-v1:5d19a38dbf7a209e8ba34128b294cb42999063b10d5da253cc548263abac754a:system=7:sr=4",
+          "artifact_sha256": "5d19a38dbf7a209e8ba34128b294cb42999063b10d5da253cc548263abac754a",
+          "artifact_size": 131072,
+          "error": "",
+          "genesis_action": "install",
+          "genesis_epoch": 8,
+          "genesis_state": "ready",
+          "id": 13,
+          "ok": true,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "target_device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5"
+        },
+        "start": {
+          "artifact_identity": "genesis-framed-v1:5d19a38dbf7a209e8ba34128b294cb42999063b10d5da253cc548263abac754a:system=7:sr=4",
+          "artifact_sha256": "5d19a38dbf7a209e8ba34128b294cb42999063b10d5da253cc548263abac754a",
+          "artifact_size": 131072,
+          "error": "",
+          "genesis_action": "start",
+          "genesis_epoch": 8,
+          "genesis_state": "running",
+          "id": 14,
+          "ok": true,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "target_device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5"
+        },
+        "lazy": {
+          "artifact_identity": "genesis-framed-v1:lazy:4a002441118f2dc336abd45036268c80fb523359b127df05b16c8d96e6b25cef",
+          "artifact_sha256": "4a002441118f2dc336abd45036268c80fb523359b127df05b16c8d96e6b25cef",
+          "artifact_size": 32816,
+          "error": "",
+          "genesis_action": "lazy",
+          "genesis_epoch": 8,
+          "genesis_image_sha256": "5d19a38dbf7a209e8ba34128b294cb42999063b10d5da253cc548263abac754a",
+          "genesis_lazy": "ram-verified",
+          "genesis_packet_sha256": "4a002441118f2dc336abd45036268c80fb523359b127df05b16c8d96e6b25cef",
+          "genesis_state": "running",
+          "id": 15,
+          "ok": true,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "target_device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5"
+        }
+      },
+      "uartEvents": [
+        {
+          "console": "PKT2|20261209c002e2e5|ARMED\n",
+          "device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5",
+          "seq": 319,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "ts": 1796835612.8957129
+        },
+        {
+          "console": "PKT2|20261209c002e2e5|RECEIPT\nPKT2|20261209c002e2e5|RELEASED\nPKT2|R=386.5\nPKT2|GO=376.5\nPKT2|HT=193.25\nPKT2|DC=-10\nPKT2|DIV0=0x3\nPKT2|AGO=376.5\nPKT2|AHT=193.25\nPKT2|DONE\n",
+          "device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5",
+          "seq": 320,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "ts": 1796835621.3446534
+        }
+      ],
+      "observedLines": [
+        "PKT2|20261209c002e2e5|ARMED",
+        "PKT2|20261209c002e2e5|RECEIPT",
+        "PKT2|20261209c002e2e5|RELEASED",
+        "PKT2|R=386.5",
+        "PKT2|GO=376.5",
+        "PKT2|HT=193.25",
+        "PKT2|DC=-10",
+        "PKT2|DIV0=0x3",
+        "PKT2|AGO=376.5",
+        "PKT2|AHT=193.25",
+        "PKT2|DONE"
+      ],
+      "result": "PASS"
+    },
+    {
+      "id": "trial-3-integrity-hard-fault",
+      "name": "Disruptive R1 Decimal10 integrity-fault trial",
+      "runTag": "20261209c003f010",
+      "imageSha256": "21e95689fc81013ac4183614ff2a6124b53eafb93a936446f666fbae6f61791d",
+      "lazyPacketSha256": "4a002441118f2dc336abd45036268c80fb523359b127df05b16c8d96e6b25cef",
+      "roles": {
+        "namespace_base": 0,
+        "system_slot": 7,
+        "sr_slot": 4
+      },
+      "epoch": 9,
+      "faultStimulus": "calculator.Pocket.Negate called with corrupted R1 Decimal10 check word (0x36000000, 0)",
+      "commands": {
+        "load": {
+          "artifact_identity": "genesis-framed-v1:21e95689fc81013ac4183614ff2a6124b53eafb93a936446f666fbae6f61791d:system=7:sr=4",
+          "artifact_sha256": "21e95689fc81013ac4183614ff2a6124b53eafb93a936446f666fbae6f61791d",
+          "artifact_size": 131072,
+          "error": "",
+          "genesis_action": "install",
+          "genesis_epoch": 9,
+          "genesis_state": "ready",
+          "id": 16,
+          "ok": true,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "target_device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5"
+        },
+        "start": {
+          "artifact_identity": "genesis-framed-v1:21e95689fc81013ac4183614ff2a6124b53eafb93a936446f666fbae6f61791d:system=7:sr=4",
+          "artifact_sha256": "21e95689fc81013ac4183614ff2a6124b53eafb93a936446f666fbae6f61791d",
+          "artifact_size": 131072,
+          "error": "",
+          "genesis_action": "start",
+          "genesis_epoch": 9,
+          "genesis_state": "running",
+          "id": 17,
+          "ok": true,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "target_device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5"
+        },
+        "lazy": {
+          "artifact_identity": "genesis-framed-v1:lazy:4a002441118f2dc336abd45036268c80fb523359b127df05b16c8d96e6b25cef",
+          "artifact_sha256": "4a002441118f2dc336abd45036268c80fb523359b127df05b16c8d96e6b25cef",
+          "artifact_size": 32816,
+          "error": "",
+          "genesis_action": "lazy",
+          "genesis_epoch": 9,
+          "genesis_image_sha256": "21e95689fc81013ac4183614ff2a6124b53eafb93a936446f666fbae6f61791d",
+          "genesis_lazy": "ram-verified",
+          "genesis_packet_sha256": "4a002441118f2dc336abd45036268c80fb523359b127df05b16c8d96e6b25cef",
+          "genesis_state": "running",
+          "id": 18,
+          "ok": true,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "target_device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5"
+        }
+      },
+      "uartEvents": [
+        {
+          "console": "PKT3|20261209c003f010|ARMED\n",
+          "device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5",
+          "seq": 321,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "ts": 1796835781.7260122
+        },
+        {
+          "console": "PKT3|20261209c003f010|RECEIPT\nPKT3|20261209c003f010|RELEASED\nPKT3|20261209c003f010|FAULT_TEST_START\n",
+          "device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5",
+          "seq": 322,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "ts": 1796835790.7343135
+        }
+      ],
+      "observedLines": [
+        "PKT3|20261209c003f010|ARMED",
+        "PKT3|20261209c003f010|RECEIPT",
+        "PKT3|20261209c003f010|RELEASED",
+        "PKT3|20261209c003f010|FAULT_TEST_START"
+      ],
+      "unexpectedReturnSeen": false,
+      "bridgeConnectedPostFault": true,
+      "bridgeAlertActivePostFault": false,
+      "result": "PASS"
+    }
+  ],
+  "evidenceLimits": [
+    "Board identity uses the temporary open-bridge connection label rather than a hardware-attested UID; bitstream identity is operator-confirmed genesis-framed-v1 without independent JTAG readback.",
+    "genesis-framed-v1 has no post-HARDFAULT debugger/snapshot readback channel over UART; Trial 3 Hard Fault is established by FAULT_TEST_START followed by permanent absence of UNEXPECTED_RETURN with healthy transport and ram-verified DRX1 receipt, while the board catastrophic LED is physical-only.",
+    "Single Artix-7 Wukong V3 board, single primary Namespace, fixed slot layout; does not qualify cross-board portability, rebinding across time/place, multi-Namespace operation, or general Lazy loader policy."
+  ]
+}

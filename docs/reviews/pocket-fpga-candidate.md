@@ -2,8 +2,8 @@
 
 ## Status & Evidence Boundary
 
-- **Status:** Disposable software-image candidate prepared and verified offline; **not installed, not started, and not yet tested on physical FPGA hardware**.
-- **Out of scope here:** Physical upload (`LOAD`), `START`, board resets, live activation, bitstream rebuild/flash, silently changing residency, or modifying immutable saved library LUMPs. Physical execution belongs to Task #4166 (*Test the reviewed calculator on the FPGA*).
+- **Status:** Disposable software-image candidate prepared and verified offline, and **physically qualified on Artix-7 Wukong V3 (`genesis-framed-v1`) on 2026-12-09** — see [pocket-fpga-qualification-results.md](pocket-fpga-qualification-results.md) and [pocket-fpga-qualification-evidence.json](pocket-fpga-qualification-evidence.json) for correlated receipts, framed UART output (`386.5`, intermediates, `DIV0=0x3`, and native integrity Hard Fault), and evidence limits.
+- **Out of scope here:** Bitstream rebuild/flash, silently changing residency, modifying immutable saved library LUMPs, or claiming cross-board portability across time/place from one board run.
 - **IDE inspection:** Open **Namespace Designer** (or **Development Image** / **Build DNA**) and select **PocketFPGACandidate** (read-only exact candidate inspection; no writes or board commands).
 
 ## 1. Existing Board, Build & Approved Output Transport Inventory

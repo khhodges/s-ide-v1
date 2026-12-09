@@ -93,6 +93,16 @@ def test_ide_inspection_shows_selections_bindings_heap_footprint_and_output_isol
     assert fp["primaryAllocatedBytes"] <= fp["primaryCapacityBytes"] == 65536
     assert len(summary["physicalRunChecklist"]) >= 5
 
+    # Verify retained physical FPGA qualification evidence is linked in read-only IDE inspection.
+    pq = ins["physicalQualification"]
+    assert pq["verdict"] == "PASS_BOUNDED_PHYSICAL_QUALIFICATION"
+    assert pq["boardSession"]["bridgeSessionId"] == "9edfdd2f4ed04d75a1f34da9644329d3"
+    by_trial = {t["id"]: t for t in pq["trials"]}
+    assert by_trial["trial-1-reviewed-success"]["imageSha256"] == pocket_candidate.IMAGE_HASH
+    assert "PKT1|20261209c001cafe|RESULT|status=0|text=386.5" in by_trial["trial-1-reviewed-success"]["observedLines"]
+    assert "PKT2|DIV0=0x3" in by_trial["trial-2-intermediates-and-numeric-error"]["observedLines"]
+    assert by_trial["trial-3-integrity-hard-fault"]["unexpectedReturnSeen"] is False
+
     # Slot artifacts and capability graph endpoints serve exact candidate bytes.
     app = Flask(__name__)
     register(app, backend)
