@@ -397,11 +397,192 @@
       "bridgeConnectedPostRun": true,
       "bridgeAlertActivePostRun": false,
       "result": "PASS"
+    },
+    {
+      "id": "trial-5-relocated-upper-intermediates-and-numeric-error",
+      "name": "Relocated upper-Namespace (0x10000) intermediate CR5 heap values and division-by-zero numeric-error trial",
+      "layoutProfile": "relocated-upper",
+      "trialMode": "intermediates-and-div0",
+      "runTag": "20261209c005e2e5",
+      "ideVersion": "19ef1f2c",
+      "imageSha256": "3735dc8dd3fccad3562d313f0d3fe3d78a0ed12b1c671f7d051afecefcf77f7e",
+      "lazyPayloadSha256": "3026a835848490d1c276230e67ce11619ea72c6a54e571f712e446c923ccaaff",
+      "lazyPacketSha256": "b83ab0541dab08797685f1907926984d3a0d4cc38295cb8b88142aa94aff3581",
+      "roles": {
+        "namespace_base": 65536,
+        "system_slot": 10,
+        "sr_slot": 6
+      },
+      "epoch": 11,
+      "commands": {
+        "load": {
+          "artifact_identity": "genesis-framed-v1:3735dc8dd3fccad3562d313f0d3fe3d78a0ed12b1c671f7d051afecefcf77f7e:root=00010000:system=10:sr=6",
+          "artifact_sha256": "3735dc8dd3fccad3562d313f0d3fe3d78a0ed12b1c671f7d051afecefcf77f7e",
+          "artifact_size": 131072,
+          "error": "",
+          "genesis_action": "install",
+          "genesis_epoch": 11,
+          "genesis_state": "ready",
+          "id": 4,
+          "ok": true,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "target_device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5"
+        },
+        "start": {
+          "artifact_identity": "genesis-framed-v1:3735dc8dd3fccad3562d313f0d3fe3d78a0ed12b1c671f7d051afecefcf77f7e:root=00010000:system=10:sr=6",
+          "artifact_sha256": "3735dc8dd3fccad3562d313f0d3fe3d78a0ed12b1c671f7d051afecefcf77f7e",
+          "artifact_size": 131072,
+          "error": "",
+          "genesis_action": "start",
+          "genesis_epoch": 11,
+          "genesis_state": "running",
+          "id": 5,
+          "ok": true,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "target_device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5"
+        },
+        "lazy": {
+          "artifact_identity": "genesis-framed-v1:lazy:b83ab0541dab08797685f1907926984d3a0d4cc38295cb8b88142aa94aff3581",
+          "artifact_sha256": "b83ab0541dab08797685f1907926984d3a0d4cc38295cb8b88142aa94aff3581",
+          "artifact_size": 32816,
+          "error": "",
+          "genesis_action": "lazy",
+          "genesis_epoch": 11,
+          "genesis_image_sha256": "3735dc8dd3fccad3562d313f0d3fe3d78a0ed12b1c671f7d051afecefcf77f7e",
+          "genesis_lazy": "ram-verified",
+          "genesis_packet_sha256": "b83ab0541dab08797685f1907926984d3a0d4cc38295cb8b88142aa94aff3581",
+          "genesis_state": "running",
+          "id": 6,
+          "ok": true,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "target_device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5"
+        }
+      },
+      "uartEvents": [
+        {
+          "console": "PKTP2|20261209c005e2e5|ARMED\n",
+          "device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5",
+          "seq": 3,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "ts": 1796851377.827387
+        },
+        {
+          "console": "PKTP2|20261209c005e2e5|RECEIPT\nPKTP2|20261209c005e2e5|RELEASED\nPKTP2|R=386.5\nPKTP2|GO=376.5\nPKTP2|HT=193.25\nPKTP2|DC=-10\nPKTP2|DIV0=0x3\nPKTP2|AGO=376.5\nPKTP2|AHT=193.25\nPKTP2|DONE\n",
+          "device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5",
+          "seq": 4,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "ts": 1796851386.2776062
+        }
+      ],
+      "observedLines": [
+        "PKTP2|20261209c005e2e5|ARMED",
+        "PKTP2|20261209c005e2e5|RECEIPT",
+        "PKTP2|20261209c005e2e5|RELEASED",
+        "PKTP2|R=386.5",
+        "PKTP2|GO=376.5",
+        "PKTP2|HT=193.25",
+        "PKTP2|DC=-10",
+        "PKTP2|DIV0=0x3",
+        "PKTP2|AGO=376.5",
+        "PKTP2|AHT=193.25",
+        "PKTP2|DONE"
+      ],
+      "bridgeConnectedPostRun": true,
+      "bridgeAlertActivePostRun": false,
+      "result": "PASS"
+    },
+    {
+      "id": "trial-6-relocated-upper-integrity-hard-fault",
+      "name": "Relocated upper-Namespace (0x10000) disruptive R1 Decimal10 integrity-fault trial",
+      "layoutProfile": "relocated-upper",
+      "trialMode": "integrity-hard-fault",
+      "runTag": "20261209c006f010",
+      "ideVersion": "19ef1f2c",
+      "imageSha256": "65919e787e0d2246ab8e37f491b925cbe819d3750b22bdfbb8f7337c5918c196",
+      "lazyPayloadSha256": "3026a835848490d1c276230e67ce11619ea72c6a54e571f712e446c923ccaaff",
+      "lazyPacketSha256": "b83ab0541dab08797685f1907926984d3a0d4cc38295cb8b88142aa94aff3581",
+      "roles": {
+        "namespace_base": 65536,
+        "system_slot": 10,
+        "sr_slot": 6
+      },
+      "epoch": 12,
+      "faultStimulus": "calculator.Pocket.Negate (Slot 11, v19) called with corrupted R1 Decimal10 check word (0x36000000, 0)",
+      "commands": {
+        "load": {
+          "artifact_identity": "genesis-framed-v1:65919e787e0d2246ab8e37f491b925cbe819d3750b22bdfbb8f7337c5918c196:root=00010000:system=10:sr=6",
+          "artifact_sha256": "65919e787e0d2246ab8e37f491b925cbe819d3750b22bdfbb8f7337c5918c196",
+          "artifact_size": 131072,
+          "error": "",
+          "genesis_action": "install",
+          "genesis_epoch": 12,
+          "genesis_state": "ready",
+          "id": 7,
+          "ok": true,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "target_device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5"
+        },
+        "start": {
+          "artifact_identity": "genesis-framed-v1:65919e787e0d2246ab8e37f491b925cbe819d3750b22bdfbb8f7337c5918c196:root=00010000:system=10:sr=6",
+          "artifact_sha256": "65919e787e0d2246ab8e37f491b925cbe819d3750b22bdfbb8f7337c5918c196",
+          "artifact_size": 131072,
+          "error": "",
+          "genesis_action": "start",
+          "genesis_epoch": 12,
+          "genesis_state": "running",
+          "id": 8,
+          "ok": true,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "target_device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5"
+        },
+        "lazy": {
+          "artifact_identity": "genesis-framed-v1:lazy:b83ab0541dab08797685f1907926984d3a0d4cc38295cb8b88142aa94aff3581",
+          "artifact_sha256": "b83ab0541dab08797685f1907926984d3a0d4cc38295cb8b88142aa94aff3581",
+          "artifact_size": 32816,
+          "error": "",
+          "genesis_action": "lazy",
+          "genesis_epoch": 12,
+          "genesis_image_sha256": "65919e787e0d2246ab8e37f491b925cbe819d3750b22bdfbb8f7337c5918c196",
+          "genesis_lazy": "ram-verified",
+          "genesis_packet_sha256": "b83ab0541dab08797685f1907926984d3a0d4cc38295cb8b88142aa94aff3581",
+          "genesis_state": "running",
+          "id": 9,
+          "ok": true,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "target_device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5"
+        }
+      },
+      "uartEvents": [
+        {
+          "console": "PKTP3|20261209c006f010|ARMED\n",
+          "device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5",
+          "seq": 5,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "ts": 1796851443.4795446
+        },
+        {
+          "console": "PKTP3|20261209c006f010|RECEIPT\nPKTP3|20261209c006f010|RELEASED\nPKTP3|20261209c006f010|FAULT_TEST_START\n",
+          "device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5",
+          "seq": 6,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "ts": 1796851451.4870365
+        }
+      ],
+      "observedLines": [
+        "PKTP3|20261209c006f010|ARMED",
+        "PKTP3|20261209c006f010|RECEIPT",
+        "PKTP3|20261209c006f010|RELEASED",
+        "PKTP3|20261209c006f010|FAULT_TEST_START"
+      ],
+      "unexpectedReturnSeen": false,
+      "bridgeConnectedPostFault": true,
+      "bridgeAlertActivePostFault": false,
+      "result": "PASS"
     }
   ],
   "evidenceLimits": [
     "Board identity uses the temporary open-bridge connection label rather than a hardware-attested UID; bitstream identity is operator-confirmed genesis-framed-v1 without independent JTAG readback.",
-    "genesis-framed-v1 has no post-HARDFAULT debugger/snapshot readback channel over UART; Trial 3 Hard Fault is established by FAULT_TEST_START followed by permanent absence of UNEXPECTED_RETURN with healthy transport and ram-verified DRX1 receipt, while the board catastrophic LED is physical-only.",
-    "Trial 4 physically qualified rebinding the exact immutable portable LUMPs into a distinct upper Namespace base (0x10000), different slot assignments (Slots 9/11/10/6), different versions, non-zero CR5 heap offsets (128/160), and a relocated DRX1 destination (0x17800) on the connected Artix-7 Wukong V3 board. Execution on a second distinct physical FPGA board, active multi-Namespace operation, and general Lazy loader policy remain separate review work."
+    "genesis-framed-v1 has no post-HARDFAULT debugger/snapshot readback channel over UART; Trial 3 and Trial 6 Hard Faults are established by FAULT_TEST_START followed by permanent absence of UNEXPECTED_RETURN with healthy transport and ram-verified DRX1 receipt, while the board catastrophic LED is physical-only.",
+    "Trials 4-6 physically qualified rebinding the exact immutable portable LUMPs into a distinct upper Namespace base (0x10000), different slot assignments (Slots 9/11/10/6), different versions, non-zero CR5 heap offsets (128/160), and a relocated DRX1 destination (0x17800) across success (386.5), intermediate CR5 heap values + division-by-zero DR1=0x3, and corrupted Decimal10 Hard Fault enforcement on the connected Artix-7 Wukong V3 board. Execution on a second distinct physical FPGA board, active multi-Namespace operation, and general Lazy loader policy remain separate review work."
   ]
 }

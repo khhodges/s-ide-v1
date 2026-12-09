@@ -90,6 +90,7 @@ POCKET_TARGET_WORDS = 8192
 POCKET_COMPACT_TARGET_WORDS = 4096
 CALLER_COMPACT_WORDS = 512
 PACKAGING_MODES = ("api-only", "compact-runtime")
+TRIAL_MODES = ("success", "intermediates-and-div0", "integrity-hard-fault")
 POCKET_INLINE_NAME = "calc.Pocket"
 DRX_SESSION, DRX_REQUEST, DRX_TICKET = 9, 4, 1
 VERSIONS = dict(root=7, thread=11, caller=3, sr=7, pocket=7, system=3)
@@ -442,7 +443,7 @@ def _sr_source_for_pocket(namespace, payload_bytes, layout=None):
     return receiver_source(sr, {"CR2": 1, "CR3": 0})
 
 
-def _emit_text_from_registers_source():
+def _emit_text_from_registers_source(tag=""):
     """Emit DR8 ASCII bytes unpacked from returned R1 String chunks DR2..DR7 via GenesisUART.
 
     Uses only CR10 (ARTIX7_MMIO_V1), DR13 (UART_STATUS), DR14 (byte), DR15 (MCMP scratch).
@@ -451,6 +452,7 @@ def _emit_text_from_registers_source():
     # R1 String chunk layout (7 bytes per pair):
     #   word0[23:16]=c0, word0[15:8]=c1, word0[7:0]=c2
     #   word1[31:24]=c3, word1[23:16]=c4, word1[15:8]=c5, word1[7:0]=c6
+    suffix = f"_{tag}" if tag else ""
     char_positions = [
         ("DR2", 16), ("DR2", 8), ("DR2", 0),
         ("DR3", 24), ("DR3", 16), ("DR3", 8), ("DR3", 0),
@@ -462,39 +464,86 @@ def _emit_text_from_registers_source():
     for idx, (reg, shift) in enumerate(char_positions):
         code += (
             f" MCMP DR8, #{idx}\n"
-            " BRANCHLE emit_text_newline\n"
+            f" BRANCHLE emit_text_newline{suffix}\n"
             f" BFEXT DR14, {reg}, #{shift}, #8\n"
-            f"uart_text_wait_{idx}:\n"
+            f"uart_text_wait{suffix}_{idx}:\n"
             " DREAD DR13, CR10, #17\n"
             " MCMP DR13, DR0\n"
-            f" BRANCHNE uart_text_wait_{idx}\n"
+            f" BRANCHNE uart_text_wait{suffix}_{idx}\n"
             " DWRITE DR14, CR10, #16\n"
         )
     code += (
-        "emit_text_newline:\n"
-        "uart_text_wait_nl:\n"
+        f"emit_text_newline{suffix}:\n"
+        f"uart_text_wait_nl{suffix}:\n"
         " DREAD DR13, CR10, #17\n"
         " MCMP DR13, DR0\n"
-        " BRANCHNE uart_text_wait_nl\n"
+        f" BRANCHNE uart_text_wait_nl{suffix}\n"
         " IADD DR14, DR0, #10\n"
         " DWRITE DR14, CR10, #16\n"
     )
     return code
 
 
-def _system_source_for_pocket(run_tag, payload_bytes, layout=None):
+def _trial_prefix(cfg, trial_mode="success"):
+    prefix = cfg["record_prefix"]
+    if trial_mode == "success":
+        return prefix
+    if trial_mode == "intermediates-and-div0":
+        return "PKT2" if cfg["profile_id"] == "primary" else f"{prefix}2"
+    if trial_mode == "integrity-hard-fault":
+        return "PKT3" if cfg["profile_id"] == "primary" else f"{prefix}3"
+    raise ValueError(f"Unknown trial mode: {trial_mode!r}")
+
+
+def _expected_records(cfg, run_tag, trial_mode="success"):
+    prefix = _trial_prefix(cfg, trial_mode)
+    if trial_mode == "success":
+        return [
+            f"{prefix}|{run_tag}|ARMED",
+            f"{prefix}|{run_tag}|RECEIPT",
+            f"{prefix}|{run_tag}|RELEASED",
+            f"{prefix}|{run_tag}|RESULT|status=0|text=386.5",
+        ]
+    if trial_mode == "intermediates-and-div0":
+        return [
+            f"{prefix}|{run_tag}|ARMED",
+            f"{prefix}|{run_tag}|RECEIPT",
+            f"{prefix}|{run_tag}|RELEASED",
+            f"{prefix}|R=386.5",
+            f"{prefix}|GO=376.5",
+            f"{prefix}|HT=193.25",
+            f"{prefix}|DC=-10",
+            f"{prefix}|DIV0=0x3",
+            f"{prefix}|AGO=376.5",
+            f"{prefix}|AHT=193.25",
+            f"{prefix}|DONE",
+        ]
+    if trial_mode == "integrity-hard-fault":
+        return [
+            f"{prefix}|{run_tag}|ARMED",
+            f"{prefix}|{run_tag}|RECEIPT",
+            f"{prefix}|{run_tag}|RELEASED",
+            f"{prefix}|{run_tag}|FAULT_TEST_START",
+        ]
+    raise ValueError(f"Unknown trial mode: {trial_mode!r}")
+
+
+def _system_source_for_pocket(run_tag, payload_bytes, layout=None, trial_mode="success"):
     """Build resident bootstrap + Lazy receiver setup + explicitly bound UART Text observer.
 
     Holds ARTIX7_MMIO_V1 (GenesisReceiver + GenesisUART), NO M_BIT_DEV authority.
     Neither example.PocketV1 nor calculator.Pocket receives any MMIO authority.
     """
+    if trial_mode not in TRIAL_MODES:
+        raise ValueError(f"Unknown trial mode: {trial_mode!r} (expected one of {TRIAL_MODES})")
     cfg = resolve_layout("primary" if layout is None else layout)
     pocket_slot = cfg["pocket_slot"]
     pocket_target_base = cfg["pocket_target_base"]
+    caller_heap_base = cfg["caller_heap_base"]
     drx_session = cfg["drx_session"]
     drx_request = cfg["drx_request"]
     drx_ticket = cfg["drx_ticket"]
-    prefix = cfg["record_prefix"]
+    prefix = _trial_prefix(cfg, trial_mode)
 
     count = len(payload_bytes) // 4
     digest = hashlib.sha256(payload_bytes).digest()
@@ -504,9 +553,10 @@ def _system_source_for_pocket(run_tag, payload_bytes, layout=None):
         pocket_target_base, count, count,
     ] + hashes
 
-    src = """abstraction calculator.System {
-capabilities { SELF E, ide.SecurityRegulator E, test.Unused, test.Evidence R, test.Setup RW, example.PocketV1 E }
-method Run() {
+    slot2_cap = "test.Unused" if trial_mode == "success" else "calculator.Pocket E"
+    src = f"""abstraction calculator.System {{
+capabilities {{ SELF E, ide.SecurityRegulator E, {slot2_cap}, test.Evidence R, test.Setup RW, example.PocketV1 E }}
+method Run() {{
 """
     src += uart_source(f"{prefix}|{run_tag}|ARMED\n", "armed")
     src += " LOAD CR3, CR6, #4\n"
@@ -526,19 +576,80 @@ method Run() {
     src += rx_poll("CR3", "release_result")
     src += " MCMP DR1, #0\n BRANCHNE system_bad\n"
     src += uart_source(f"{prefix}|{run_tag}|RELEASED\n", "released")
-    # Invoke exact localized example.PocketV1.Calculate() via normal CALL.
-    # Display returns Text in DR2..DR7 + DR8 without holding any device GT.
-    src += " LOAD CR1, CR6, #5\n CALL CR1, #0\n"
-    src += " MCMP DR1, #0\n BRANCHNE calc_error\n"
-    src += " MCMP DR8, #0\n BRANCHEQ system_bad\n"
-    src += " MCMP DR8, #16\n BRANCHHI system_bad\n"
-    src += uart_source(f"{prefix}|{run_tag}|RESULT|status=0|text=", "result_hdr")
-    src += _emit_text_from_registers_source()
-    src += " IADD DR15, DR0, #99\ncalc_done:\n BRANCH calc_done\n"
-    src += "calc_error:\n"
-    src += uart_source(f"{prefix}|{run_tag}|ERR\n", "calc_err")
-    src += " IADD DR15, DR0, #98\ncalc_err_done:\n BRANCH calc_err_done\n"
-    src += 'system_bad:\n HARDFAULT "calculator FPGA candidate failed"\n'
+
+    if trial_mode == "success":
+        # Invoke exact localized example.PocketV1.Calculate() via normal CALL.
+        # Display returns Text in DR2..DR7 + DR8 without holding any device GT.
+        src += " LOAD CR1, CR6, #5\n CALL CR1, #0\n"
+        src += " MCMP DR1, #0\n BRANCHNE calc_error\n"
+        src += " MCMP DR8, #0\n BRANCHEQ system_bad\n"
+        src += " MCMP DR8, #16\n BRANCHHI system_bad\n"
+        src += uart_source(f"{prefix}|{run_tag}|RESULT|status=0|text=", "result_hdr")
+        src += _emit_text_from_registers_source()
+        src += " IADD DR15, DR0, #99\ncalc_done:\n BRANCH calc_done\n"
+        src += "calc_error:\n"
+        src += uart_source(f"{prefix}|{run_tag}|ERR\n", "calc_err")
+        src += " IADD DR15, DR0, #98\ncalc_err_done:\n BRANCH calc_err_done\n"
+        src += 'system_bad:\n HARDFAULT "calculator FPGA candidate failed"\n'
+    elif trial_mode == "intermediates-and-div0":
+        # 1. Invoke exact localized example.PocketV1.Calculate() and emit R=386.5.
+        src += " LOAD CR1, CR6, #5\n CALL CR1, #0\n"
+        src += " MCMP DR1, #0\n BRANCHNE calc_error\n"
+        src += " MCMP DR8, #0\n BRANCHEQ system_bad\n"
+        src += " MCMP DR8, #16\n BRANCHHI system_bad\n"
+        src += uart_source(f"{prefix}|R=", "hdr_r")
+        src += " IADD DR12, DR0, #0\n BRANCH emit_text_shared\nafter_emit_0:\n"
+
+        # 2. Read intermediate Decimal10 values from Boot.Thread CR5 heap and format via calculator.Pocket.Display.
+        def _display_heap_decimal(label, heap_offset, tag, ret_id):
+            blk = f" DREAD DR2, CR5, #{heap_offset}\n"
+            blk += f" DREAD DR3, CR5, #{heap_offset + 1}\n"
+            blk += " LOAD CR1, CR6, #2\n CALL CR1, #5\n"
+            blk += " MCMP DR1, #0\n BRANCHNE calc_error\n"
+            blk += " MCMP DR8, #0\n BRANCHEQ system_bad\n"
+            blk += " MCMP DR8, #16\n BRANCHHI system_bad\n"
+            blk += uart_source(f"{prefix}|{label}=", f"hdr_{tag}")
+            blk += f" IADD DR12, DR0, #{ret_id}\n BRANCH emit_text_shared\nafter_emit_{ret_id}:\n"
+            return blk
+
+        src += _display_heap_decimal("GO", caller_heap_base + 8, "go", 1)
+        src += _display_heap_decimal("HT", caller_heap_base + 10, "ht", 2)
+        src += _display_heap_decimal("DC", caller_heap_base + 12, "dc", 3)
+
+        # 3. Call calculator.Pocket.Divide(total, 0) -> ordinary numeric error DR1 = 0x3 (not Hard Fault).
+        src += f" DREAD DR2, CR5, #{caller_heap_base + 6}\n"
+        src += f" DREAD DR3, CR5, #{caller_heap_base + 7}\n"
+        src += constant("DR4", 0x32000000)
+        src += " IADD DR5, DR0, #0\n"
+        src += " LOAD CR1, CR6, #2\n CALL CR1, #3\n"
+        src += " MCMP DR1, #3\n BRANCHNE system_bad\n"
+        src += uart_source(f"{prefix}|DIV0=0x3\n", "div0_ok")
+
+        # 4. Re-read goodsOnly and halfTotal after division-by-zero error to prove both are unchanged.
+        src += _display_heap_decimal("AGO", caller_heap_base + 8, "ago", 4)
+        src += _display_heap_decimal("AHT", caller_heap_base + 10, "aht", 5)
+
+        src += uart_source(f"{prefix}|DONE\n", "all_done")
+        src += " IADD DR15, DR0, #99\ncalc_done:\n BRANCH calc_done\n"
+        src += "emit_text_shared:\n"
+        src += _emit_text_from_registers_source("shared")
+        for ret_id in range(6):
+            src += f" MCMP DR12, #{ret_id}\n BRANCHEQ after_emit_{ret_id}\n"
+        src += " BRANCH system_bad\n"
+        src += "calc_error:\n"
+        src += uart_source(f"{prefix}|{run_tag}|ERR\n", "calc_err")
+        src += " IADD DR15, DR0, #98\ncalc_err_done:\n BRANCH calc_err_done\n"
+        src += 'system_bad:\n HARDFAULT "calculator FPGA candidate failed"\n'
+    elif trial_mode == "integrity-hard-fault":
+        # Call calculator.Pocket.Negate (method 4) with corrupted R1 Decimal10 check word (0x36000000, 0).
+        src += uart_source(f"{prefix}|{run_tag}|FAULT_TEST_START\n", "fault_start")
+        src += constant("DR2", 0x36000000)
+        src += " IADD DR3, DR0, #0\n"
+        src += " LOAD CR1, CR6, #2\n CALL CR1, #4\n"
+        src += uart_source(f"{prefix}|{run_tag}|UNEXPECTED_RETURN\n", "unexpected_ret")
+        src += " IADD DR15, DR0, #98\ncalc_err_done:\n BRANCH calc_err_done\n"
+        src += 'system_bad:\n HARDFAULT "calculator FPGA candidate failed"\n'
+
     src += "}\n}\n"
     return receiver_source(src, {"CR2": 0, "CR3": 2})
 
@@ -552,12 +663,14 @@ idle:
 }"""
 
 
-def build(run_tag=DEFAULT_RUN_TAG, layout="primary", packaging="api-only"):
+def build(run_tag=DEFAULT_RUN_TAG, layout="primary", packaging="api-only", trial_mode="success"):
     """Compose the disposable 128 KiB Genesis V2 calculator candidate and DRX1 packet."""
     if not re.fullmatch(r"[0-9a-f]{16}", run_tag):
         raise ValueError("Run tag must be exactly 16 lowercase hex digits")
     if packaging not in PACKAGING_MODES:
         raise ValueError(f"Unknown packaging mode: {packaging!r} (expected one of {PACKAGING_MODES})")
+    if trial_mode not in TRIAL_MODES:
+        raise ValueError(f"Unknown trial mode: {trial_mode!r} (expected one of {TRIAL_MODES})")
 
     cfg = resolve_layout(layout)
     ns_base_bytes = cfg["namespace_base"]
@@ -603,7 +716,7 @@ def build(run_tag=DEFAULT_RUN_TAG, layout="primary", packaging="api-only"):
         | (root_descriptor[1] << 64)
     )
 
-    system_source = _system_source_for_pocket(run_tag, pocket_payload_bytes, cfg)
+    system_source = _system_source_for_pocket(run_tag, pocket_payload_bytes, cfg, trial_mode=trial_mode)
     sr_source = _sr_source_for_pocket(namespace_id, pocket_payload_bytes, cfg)
     system_words = compile_words(system_source)
     sr_words = compile_words(sr_source)
@@ -653,6 +766,7 @@ def build(run_tag=DEFAULT_RUN_TAG, layout="primary", packaging="api-only"):
     system_gt = gt(system_slot, version=versions["system"])
     sr_gt = gt(sr_slot, version=versions["sr"])
     caller_gt = gt(caller_slot, version=versions["caller"])
+    pocket_gt = gt(pocket_slot, version=versions["pocket"])
 
     system_at = ns_base_word + 16 + THREAD_WORDS
     sr_at = system_at + len(system_words)
@@ -681,7 +795,8 @@ def build(run_tag=DEFAULT_RUN_TAG, layout="primary", packaging="api-only"):
     build_thread(peer_base, peer_base + 16, 256, system_gt, versions["thread"])
 
     # Resident SYSTEM and SecurityRegulator.
-    system_caps = [system_gt, sr_gt, 0, gt(mmio_slot, PERM_MASK_R | PERM_MASK_W),
+    system_slot2_gt = 0 if trial_mode == "success" else pocket_gt
+    system_caps = [system_gt, sr_gt, system_slot2_gt, gt(mmio_slot, PERM_MASK_R | PERM_MASK_W),
                    gt(mmio_slot, PERM_MASK_R | PERM_MASK_W), caller_gt]
     sr_caps = [sr_gt, gt(m_bit_slot, PERM_MASK_W),
                gt(ram_range_slot, PERM_MASK_R | PERM_MASK_W, ram_range_version),
@@ -831,6 +946,7 @@ def build(run_tag=DEFAULT_RUN_TAG, layout="primary", packaging="api-only"):
         "status": "candidate-prepared-untested-on-hardware",
         "layoutProfile": cfg["profile_id"],
         "packaging": packaging,
+        "trialMode": trial_mode,
         "runTag": run_tag,
         "boardProfile": {
             "board": "Artix-7 Wukong V3 (XC7A100T)",
@@ -851,12 +967,7 @@ def build(run_tag=DEFAULT_RUN_TAG, layout="primary", packaging="api-only"):
             "wireFraming": "GenesisSerial Frame.application(byte) -> wukong_bridge.py --protocol genesis",
             "boundObserver": {"slot": system_slot, "name": "calculator.System"},
             "displayDeviceAuthority": "NONE — calculator.Pocket.Display and example.PocketV1 hold zero MMIO/device capabilities",
-            "expectedRecords": [
-                f"{prefix}|{run_tag}|ARMED",
-                f"{prefix}|{run_tag}|RECEIPT",
-                f"{prefix}|{run_tag}|RELEASED",
-                f"{prefix}|{run_tag}|RESULT|status=0|text=386.5",
-            ],
+            "expectedRecords": _expected_records(cfg, run_tag, trial_mode),
         },
         "artifactSelections": [caller_selection, pocket_selection],
         "residentDependencies": [
@@ -949,11 +1060,11 @@ def build(run_tag=DEFAULT_RUN_TAG, layout="primary", packaging="api-only"):
     return raw, pocket_payload_bytes, packet, bundle, report
 
 
-def write_bundle(output, run_tag=DEFAULT_RUN_TAG, layout="primary", packaging="api-only"):
+def write_bundle(output, run_tag=DEFAULT_RUN_TAG, layout="primary", packaging="api-only", trial_mode="success"):
     output = Path(output)
     if output.exists() or output.is_symlink():
         raise ValueError("Choose a new output directory; existing candidates are immutable")
-    raw, payload, packet, bundle, report = build(run_tag, layout=layout, packaging=packaging)
+    raw, payload, packet, bundle, report = build(run_tag, layout=layout, packaging=packaging, trial_mode=trial_mode)
     output.mkdir(parents=True, exist_ok=False)
     (output / "image.bin").write_bytes(raw)
     (output / "calculator.Pocket.le.bin").write_bytes(payload)
@@ -1012,9 +1123,10 @@ if __name__ == "__main__":
     parser.add_argument("--run-tag", default=DEFAULT_RUN_TAG)
     parser.add_argument("--layout", default="primary", choices=sorted(LAYOUT_PROFILES))
     parser.add_argument("--packaging", default="api-only", choices=list(PACKAGING_MODES))
+    parser.add_argument("--trial-mode", default="success", choices=list(TRIAL_MODES))
     args = parser.parse_args()
     if args.output:
-        print(json.dumps(write_bundle(args.output, args.run_tag, layout=args.layout, packaging=args.packaging), indent=2))
+        print(json.dumps(write_bundle(args.output, args.run_tag, layout=args.layout, packaging=args.packaging, trial_mode=args.trial_mode), indent=2))
     elif args.capsule:
         cap = write_inspection_capsule(args.capsule, args.run_tag, layout=args.layout, packaging=args.packaging)
         print(json.dumps({
@@ -1027,6 +1139,6 @@ if __name__ == "__main__":
             "footprint": cap["candidateReport"]["footprint"],
         }, indent=2))
     else:
-        _, _, _, _, rep = build(args.run_tag, layout=args.layout, packaging=args.packaging)
+        _, _, _, _, rep = build(args.run_tag, layout=args.layout, packaging=args.packaging, trial_mode=args.trial_mode)
         rep.pop("sources", None)
         print(json.dumps(rep, indent=2))

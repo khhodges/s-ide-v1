@@ -4,7 +4,7 @@ Date: 2026-12-09.
 
 **Result: PASS for bounded physical qualification and relocated slot/Namespace-base portability on the Artix-7 Wukong V3 FPGA (`genesis-framed-v1`).**
 
-All four operator-authorized physical trials ran natively on the physical Artix-7 Wukong V3 board using the exact immutable saved calculator artifacts (`example.PocketV1.1.dca1d286.lump` and `calculator.Pocket.1.cb5251ef.lump`), with zero RTL/bitstream changes, zero host arithmetic fallbacks, and zero modifications to `server/lumps/`. Trials 1–3 qualified the primary lower-Namespace layout (`namespace_base = 0`, Slot 3 Resident, Slot 5 Lazy); Trial 4 qualified rebinding those same immutable portable bytes into a distinct upper-Namespace base (`namespace_base = 0x10000`) with relocated slots, versions, CR5 heap offsets, and DRX1 Lazy destination (`0x17800`).
+All six operator-authorized physical trials ran natively on the physical Artix-7 Wukong V3 board using the exact immutable saved calculator artifacts (`example.PocketV1.1.dca1d286.lump` and `calculator.Pocket.1.cb5251ef.lump`), with zero RTL/bitstream changes, zero host arithmetic fallbacks, and zero modifications to `server/lumps/`. Trials 1–3 qualified the primary lower-Namespace layout (`namespace_base = 0`, Slot 3 Resident, Slot 5 Lazy); Trials 4–6 qualified rebinding those same immutable portable bytes into a distinct upper-Namespace base (`namespace_base = 0x10000`) with relocated slots, versions, CR5 heap offsets, and DRX1 Lazy destination (`0x17800`) across success (`386.5`), intermediate CR5 heap values plus division-by-zero (`DR1 = 0x3`), and corrupted `Decimal10` Hard Fault enforcement.
 
 Machine-readable correlated receipts and raw framed UART events are retained in [pocket-fpga-qualification-evidence.json](pocket-fpga-qualification-evidence.json).
 
@@ -121,9 +121,58 @@ Every `LOAD`, `START`, and `DRX1` Lazy delivery was explicitly authorized by the
   - Exact immutable portable LUMP bytes in `server/lumps/` were rebound into a completely distinct upper Namespace base (`0x10000`), distinct slots, distinct versions, non-zero CR5 heap offsets, and a relocated DRX1 Lazy destination (`0x17800`) and executed natively on the unchanged `genesis-framed-v1` FPGA bitstream.
   - Post-run bridge health remained clean (`bridge_connected = true`, `bridge_alert.active = false`).
 
+### Trial 5 — Relocated Upper-Namespace Intermediates & Division-by-Zero Numeric Error (`relocated-upper`, PASS)
+
+- **Run tag:** `20261209c005e2e5` (IDE server `https://lab.cloomc.org`, `ide_version = 19ef1f2c`, same connected Artix-7 Wukong V3 board / session `9edfdd2f4ed04d75a1f34da9644329d3`)
+- **128 KiB Genesis image SHA-256:** `3735dc8dd3fccad3562d313f0d3fe3d78a0ed12b1c671f7d051afecefcf77f7e` (`genesis-framed-v1:3735dc8dd3fccad3562d313f0d3fe3d78a0ed12b1c671f7d051afecefcf77f7e:root=00010000:system=10:sr=6`)
+- **DRX1 Lazy packet SHA-256:** `b83ab0541dab08797685f1907926984d3a0d4cc38295cb8b88142aa94aff3581` (byte-for-byte identical to Trial 4)
+- **Correlated lifecycle (epoch 11):**
+  - `LOAD` (cmd `4`): `ok=true`, `genesis_state=ready`, `genesis_epoch=11`
+  - `START` (cmd `5`): `ok=true`, `genesis_state=running`, `genesis_epoch=11`
+  - `LAZY` (cmd `6`): `ok=true`, `genesis_state=running`, `genesis_epoch=11`, `genesis_lazy=ram-verified`
+- **Observed framed application UART output (events `#3`, `#4`):**
+  ```text
+  PKTP2|20261209c005e2e5|ARMED
+  PKTP2|20261209c005e2e5|RECEIPT
+  PKTP2|20261209c005e2e5|RELEASED
+  PKTP2|R=386.5
+  PKTP2|GO=376.5
+  PKTP2|HT=193.25
+  PKTP2|DC=-10
+  PKTP2|DIV0=0x3
+  PKTP2|AGO=376.5
+  PKTP2|AHT=193.25
+  PKTP2|DONE
+  ```
+- **Verified assertions:**
+  - Relocated `Boot.Thread` CR5 heap values at non-zero offset `128+` (`goodsOnly = 376.5`, `halfTotal = 193.25`, `deliveryCredit = -10`) formatted natively through `calculator.Pocket.Display` (Slot 11, v19).
+  - `calculator.Pocket.Divide(total, 0)` returned ordinary nonzero numeric-error status `DR1 = 0x3` (not a Hard Fault); execution continued cleanly and re-verified `goodsOnly = 376.5` and `halfTotal = 193.25` unchanged through `PKTP2|DONE`.
+  - Post-run bridge health remained clean (`bridge_connected = true`, `bridge_alert.active = false`).
+
+### Trial 6 — Relocated Upper-Namespace Disruptive Integrity Hard Fault (`relocated-upper`, PASS)
+
+- **Run tag:** `20261209c006f010` (IDE server `https://lab.cloomc.org`, `ide_version = 19ef1f2c`, same connected Artix-7 Wukong V3 board / session `9edfdd2f4ed04d75a1f34da9644329d3`)
+- **128 KiB Genesis image SHA-256:** `65919e787e0d2246ab8e37f491b925cbe819d3750b22bdfbb8f7337c5918c196` (`genesis-framed-v1:65919e787e0d2246ab8e37f491b925cbe819d3750b22bdfbb8f7337c5918c196:root=00010000:system=10:sr=6`)
+- **DRX1 Lazy packet SHA-256:** `b83ab0541dab08797685f1907926984d3a0d4cc38295cb8b88142aa94aff3581` (byte-for-byte identical to Trial 4)
+- **Stimulus:** After `ARMED`, `RECEIPT`, `RELEASED`, and `FAULT_TEST_START`, `calculator.System` (Slot 10) called `calculator.Pocket.Negate` (Slot 11, method 4) with a corrupted R1 Decimal10 check-bit word (`0x36000000, 0`).
+- **Correlated lifecycle (epoch 12):**
+  - `LOAD` (cmd `7`): `ok=true`, `genesis_state=ready`, `genesis_epoch=12`
+  - `START` (cmd `8`): `ok=true`, `genesis_state=running`, `genesis_epoch=12`
+  - `LAZY` (cmd `9`): `ok=true`, `genesis_state=running`, `genesis_epoch=12`, `genesis_lazy=ram-verified`
+- **Observed framed application UART output (events `#5`, `#6`):**
+  ```text
+  PKTP3|20261209c006f010|ARMED
+  PKTP3|20261209c006f010|RECEIPT
+  PKTP3|20261209c006f010|RELEASED
+  PKTP3|20261209c006f010|FAULT_TEST_START
+  ```
+- **Verified assertions:**
+  - `PKTP3|20261209c006f010|UNEXPECTED_RETURN` was **never emitted** over the 10 s post-fault observation window.
+  - The bridge remained healthy (`bridge_connected = true`, `bridge_alert.active = false`) with a `ram-verified` DRX1 receipt, confirming layout-independent Hard Fault enforcement under `relocated-upper`.
+
 ## 4. Evidence Limits & Scope Boundaries
 
 1. **Board and bitstream identity:** The connection used the temporary open-bridge label (`unidentified-489f93b707ac4675944deb5fe57d03d5`), not a hardware-attested board UID; bitstream identity (`genesis-framed-v1`) is operator-confirmed rather than independently read back over JTAG.
-2. **Hard Fault observability:** The `genesis-framed-v1` runtime intentionally excludes the legacy debugger and has no post-`HARDFAULT` UART snapshot channel. Native Hard Fault in Trial 3 is established by `FAULT_TEST_START` followed by permanent absence of `UNEXPECTED_RETURN` under healthy transport and `ram-verified` receipt; the board's catastrophic fault LED is physical-only and not read back over UART.
+2. **Hard Fault observability:** The `genesis-framed-v1` runtime intentionally excludes the legacy debugger and has no post-`HARDFAULT` UART snapshot channel. Native Hard Faults in Trial 3 and Trial 6 are established by `FAULT_TEST_START` followed by permanent absence of `UNEXPECTED_RETURN` under healthy transport and `ram-verified` receipt; the board's catastrophic fault LED is physical-only and not read back over UART.
    - **Review decision (2026-12-09):** Adding a read-only catastrophic-fault status bit to Genesis `REPLY` frames (proposed as bit 7 / `0x80` of the `state` byte while `RUNNING`, keeping the 11-byte version-1 `REPLY` format intact) and surfacing explicit on-demand `QUERY` status in the IDE status panel are **deferred until the next bitstream revision**. No RTL, framing codec, bridge, or IDE code changes were made in this review.
-3. **Portability and general policy:** Trials 1–4 physically qualify the exact immutable portable calculator LUMPs across two distinct Namespace bases (`0x00000` and `0x10000`), two completely distinct slot/version/CR5-heap/DRX1 layouts, and unchanged `genesis-framed-v1` hardware on the connected Artix-7 Wukong V3 board. Execution on a second distinct physical FPGA board, active multi-Namespace operation, and general Lazy loader policy remain separate review work.
+3. **Portability and general policy:** Trials 1–6 physically qualify the exact immutable portable calculator LUMPs across two distinct Namespace bases (`0x00000` and `0x10000`), two completely distinct slot/version/CR5-heap/DRX1 layouts (including success, intermediate CR5 heap + division-by-zero numeric error, and integrity Hard Fault paths in both layouts), and unchanged `genesis-framed-v1` hardware on the connected Artix-7 Wukong V3 board. Execution on a second distinct physical FPGA board, active multi-Namespace operation, and general Lazy loader policy remain separate review work.

@@ -107,6 +107,19 @@ def test_ide_inspection_shows_selections_bindings_heap_footprint_and_output_isol
     assert t4["roles"] == {"namespace_base": 65536, "system_slot": 10, "sr_slot": 6}
     assert t4["commands"]["lazy"]["genesis_lazy"] == "ram-verified"
     assert "PKTP|20261209c004a1b2|RESULT|status=0|text=386.5" in t4["observedLines"]
+    t5 = by_trial["trial-5-relocated-upper-intermediates-and-numeric-error"]
+    assert t5["result"] == "PASS" and t5["epoch"] == 11
+    assert t5["roles"] == {"namespace_base": 65536, "system_slot": 10, "sr_slot": 6}
+    assert t5["lazyPacketSha256"] == t4["lazyPacketSha256"]
+    assert t5["commands"]["lazy"]["genesis_lazy"] == "ram-verified"
+    assert "PKTP2|DIV0=0x3" in t5["observedLines"] and "PKTP2|DONE" in t5["observedLines"]
+    t6 = by_trial["trial-6-relocated-upper-integrity-hard-fault"]
+    assert t6["result"] == "PASS" and t6["epoch"] == 12
+    assert t6["roles"] == {"namespace_base": 65536, "system_slot": 10, "sr_slot": 6}
+    assert t6["lazyPacketSha256"] == t4["lazyPacketSha256"]
+    assert t6["commands"]["lazy"]["genesis_lazy"] == "ram-verified"
+    assert t6["unexpectedReturnSeen"] is False
+    assert "PKTP3|20261209c006f010|FAULT_TEST_START" in t6["observedLines"]
 
     # Slot artifacts and capability graph endpoints serve exact candidate bytes.
     app = Flask(__name__)

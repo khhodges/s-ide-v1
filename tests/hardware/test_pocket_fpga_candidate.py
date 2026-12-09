@@ -30,6 +30,8 @@ from shared.genesis_framing import Decoder, Frame, Kind, encode
 from shared.genesis_image import IMAGE_BYTES, PROTOCOL, image_metadata
 
 RELOCATED_RUN_TAG = "20261209c004a1b2"
+RELOCATED_DIV0_RUN_TAG = "20261209c005e2e5"
+RELOCATED_FAULT_RUN_TAG = "20261209c006f010"
 
 
 @pytest.fixture(scope="module")
@@ -40,6 +42,16 @@ def candidate():
 @pytest.fixture(scope="module")
 def relocated_candidate():
     return build(RELOCATED_RUN_TAG, layout="relocated-upper")
+
+
+@pytest.fixture(scope="module")
+def relocated_div0_candidate():
+    return build(RELOCATED_DIV0_RUN_TAG, layout="relocated-upper", trial_mode="intermediates-and-div0")
+
+
+@pytest.fixture(scope="module")
+def relocated_fault_candidate():
+    return build(RELOCATED_FAULT_RUN_TAG, layout="relocated-upper", trial_mode="integrity-hard-fault")
 
 
 @pytest.fixture(scope="module")
@@ -198,7 +210,7 @@ def test_relocated_upper_layout_rebinds_immutable_lumps_without_mutation(candida
     assert validated_packet == pkt2
 
 
-def _run_genesis_rtl_replay(candidate_tuple, cfg):
+def _run_genesis_rtl_replay(candidate_tuple, cfg, *, expect_hard_fault=False):
     """Replay exact candidate bytes + DRX1 Lazy packet on the existing Genesis RTL."""
     raw, payload, packet, _bundle, report = candidate_tuple
     ns_base = cfg["namespace_base"]
@@ -208,7 +220,7 @@ def _run_genesis_rtl_replay(candidate_tuple, cfg):
     pocket_slot = cfg["pocket_slot"]
     pocket_target_base = cfg["pocket_target_base"]
     pocket_version = cfg["versions"]["pocket"]
-    prefix = cfg["record_prefix"]
+    prefix = report["outputInterface"]["expectedRecords"][0].split("|", 1)[0]
     run_tag = report["runTag"]
 
     metadata = image_metadata(raw, namespace_base=ns_base, system_slot=system_slot, sr_slot=sr_slot)
@@ -228,10 +240,16 @@ def _run_genesis_rtl_replay(candidate_tuple, cfg):
     descriptor_at = 4 * (ns_base_word + NS_WORDS - (pocket_slot + 1) * 4)
     publications = []
     localized_writes = []
+    fault_info = {}
 
     async def bench(ctx):
         def observe():
             if ctx.get(core.fault_valid):
+                if expect_hard_fault and len(publications) == 1 and f"{prefix}|{run_tag}|FAULT_TEST_START\n".encode("ascii") in observed_app_bytes:
+                    if not fault_info:
+                        fault_info["fault"] = ctx.get(core.fault)
+                        fault_info["pc"] = ctx.get(core.imem_addr)
+                    return
                 raise AssertionError(
                     f"RTL fault={ctx.get(core.fault)} pc={ctx.get(core.imem_addr):#x} "
                     f"DR1={ctx.get(core.debug_dr_words[1])} DR8={ctx.get(core.debug_dr_words[8])} "
@@ -321,6 +339,9 @@ def _run_genesis_rtl_replay(candidate_tuple, cfg):
                 for ln in lines_now[last_line_count:]:
                     print(f"[tick {step}] UART: {ln}", flush=True)
                 last_line_count = len(lines_now)
+            if expect_hard_fault and fault_info:
+                await tick(500)
+                break
             dr15 = ctx.get(core.debug_dr_words[15])
             if dr15 in (98, 99):
                 await tick(200)
@@ -341,16 +362,21 @@ def _run_genesis_rtl_replay(candidate_tuple, cfg):
                 f"verified={ctx.get(r.verified)} pubs={len(publications)}, "
                 f"uart={observed_app_bytes.decode('ascii', 'replace')!r}"
             )
-        assert ctx.get(core.debug_dr_words[15]) == 99, (
-            f"Calculator returned error (DR15={ctx.get(core.debug_dr_words[15])}, "
-            f"DR1={ctx.get(core.debug_dr_words[1])}); uart={observed_app_bytes.decode('ascii', 'replace')!r}"
-        )
 
         assert len(publications) == 1, "calculator.Pocket must be published once by SR"
         assert len(localized_writes) == 1, "SR must localize calculator.Pocket SELF E row once"
         assert not ctx.get(w.owned), "Receiver custody must be released before execution"
         text_out = observed_app_bytes.decode("ascii")
         lines = [line for line in text_out.splitlines() if line]
+        if expect_hard_fault:
+            assert fault_info, "Expected native Hard Fault on corrupted R1 Decimal10 check word"
+            assert not any("UNEXPECTED_RETURN" in line for line in lines), lines
+            assert ctx.get(core.debug_dr_words[15]) != 98
+        else:
+            assert ctx.get(core.debug_dr_words[15]) == 99, (
+                f"Calculator returned error (DR15={ctx.get(core.debug_dr_words[15])}, "
+                f"DR1={ctx.get(core.debug_dr_words[1])}); uart={observed_app_bytes.decode('ascii', 'replace')!r}"
+            )
         assert lines == report["outputInterface"]["expectedRecords"], lines
 
     sim.add_testbench(bench)
@@ -365,6 +391,18 @@ def test_genesis_rtl_replay_lazy_pocket_and_uart_text_output(candidate):
 def test_genesis_rtl_replay_relocated_upper_layout(relocated_candidate):
     """Replay relocated upper-Namespace (0x10000) + different-slot candidate on the existing Genesis RTL."""
     _run_genesis_rtl_replay(relocated_candidate, resolve_layout("relocated-upper"))
+
+
+def test_genesis_rtl_replay_relocated_upper_intermediates_and_div0(relocated_candidate, relocated_div0_candidate):
+    """Replay relocated upper-Namespace intermediate CR5 heap + division-by-zero DR1=0x3 trial on Genesis RTL."""
+    assert relocated_div0_candidate[2] == relocated_candidate[2], "Relocated DRX1 Lazy packet must match Trial 4 exactly"
+    _run_genesis_rtl_replay(relocated_div0_candidate, resolve_layout("relocated-upper"))
+
+
+def test_genesis_rtl_replay_relocated_upper_integrity_hard_fault(relocated_candidate, relocated_fault_candidate):
+    """Replay relocated upper-Namespace corrupted Decimal10 check-word Hard Fault trial on Genesis RTL."""
+    assert relocated_fault_candidate[2] == relocated_candidate[2], "Relocated DRX1 Lazy packet must match Trial 4 exactly"
+    _run_genesis_rtl_replay(relocated_fault_candidate, resolve_layout("relocated-upper"), expect_hard_fault=True)
 
 
 def test_compact_runtime_derivative_contract_and_savings(compact_candidate):
