@@ -11935,7 +11935,7 @@ function _buildReplEchoWithUnderline(command, colStart, colEnd) {
     return convertCaretToSuperscript(escapeHtml(command));
 }
 
-function replExecute(cmdOverride) {
+async function replExecute(cmdOverride) {
     const input = document.getElementById('replInput');
     const output = document.getElementById('replOutput');
     if (!input || !output) return;
@@ -11943,7 +11943,19 @@ function replExecute(cmdOverride) {
     const command = cmdOverride || input.value.trim();
     if (!command) return;
 
-    const result = repl.execute(command);
+    const bridge = window.MathSessionBridge;
+    const useNativePocket = !!(bridge && bridge.getSnapshot && bridge.getSnapshot().mode !== 'js');
+    let result = null;
+
+    if (useNativePocket) {
+        result = await bridge.executeReplCommand(command);
+        if (result === null) {
+            // Built-in UI command like CLEAR / HELP
+            result = repl.execute(command);
+        }
+    } else {
+        result = repl.execute(command);
+    }
 
     var echoInner = (result && result.type === 'error')
         ? _buildReplEchoWithUnderline(command, result.colStart, result.colEnd)
@@ -11960,7 +11972,7 @@ function replExecute(cmdOverride) {
         } else if (result.type === 'error') {
             output.innerHTML += `<div class="repl-error">${escapeHtml(result.text)}</div>`;
         } else if (result.type === 'info') {
-            output.innerHTML += `<div class="repl-info">${escapeHtml(result.text)}</div>`;
+            output.innerHTML += `<div class="repl-info" style="white-space:pre-wrap;">${escapeHtml(result.text)}</div>`;
         }
     }
 
@@ -11994,7 +12006,17 @@ function switchMathMode(mode) {
         }
     }
 
-    if (mode === 'hp35' && !hp35State.rendered) renderHP35Calculator();
+    if (window.MathSessionBridge && (mode === 'hp35' || mode === 'interactive')) {
+        window.MathSessionBridge.switchSession(mode);
+        if (mode === 'interactive') {
+            window.MathSessionBridge.renderReplTargetPanel();
+        }
+    }
+
+    if (mode === 'hp35') {
+        if (!hp35State.rendered) renderHP35Calculator();
+        else if (typeof renderHP35Display === 'function') renderHP35Display();
+    }
     if (mode === 'abacus' && !abacusState.rendered && typeof renderAbacusCalculator === 'function') renderAbacusCalculator();
     if (mode === 'sliderule' && !slideruleState.rendered && typeof renderSlideRuleCalculator === 'function') renderSlideRuleCalculator();
 

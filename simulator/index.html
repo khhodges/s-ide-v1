@@ -2835,6 +2835,7 @@ python3 server/local_bridge.py /dev/ttyUSB2 57600 8766 --ide=https://lab.cloomc.
                         <p>This is the vital distinction. Basic machine code (Turing) moves numbers between registers — <code>ADD R0, R1, R2</code> adds two values, nothing more. CLOOMC is different. In CLOOMC, a variable can hold a function, pass it to another function, and return a function as a result. <code>let double = \x -> x * 2</code> creates a function. <code>let apply = \f x -> f(x)</code> passes that function as an argument. Ada did this in 1843 — Alonzo Church formalised it in 1936 as the lambda calculus.</p>
                         <p>Type <code>let x = 2 + 3</code> and you are writing what Ada wrote. To see her original algorithm as Church Machine code, click <strong>Create</strong> and select the <a href="#" onclick="event.preventDefault();switchView('editor');setTimeout(function(){var s=document.getElementById('langSelector');if(s){s.value='assembly';onLangChange(false);}loadExample('ada_note_g');},150);" style="color:var(--church-gold);">Bernoulli example</a>.</p>
                     </div>
+                    <div id="replTargetPanel" style="margin:0.45rem 0;padding:0.55rem 0.7rem;background:rgba(15,23,42,0.75);border:1px solid rgba(245,185,66,0.25);border-radius:8px;"></div>
                     <div id="replOutput">
                         <div class="repl-info" id="replWelcomeMsg"></div>
                     </div>
@@ -3754,7 +3755,8 @@ python3 server/local_bridge.py /dev/ttyUSB2 57600 8766 --ide=https://lab.cloomc.
     <script src="pocket-values.js?v=pocket-display-evidence-5"></script>
     <script src="cloomc_compiler.js?v=pocket-compiler-1"></script>
     <script src="hp35-pocket-bridge.js?v=sha256-5a7c4de03a43"></script>
-    <script src="hp35.js?v=sha256-ff6ca528c78e"></script>
+    <script src="math-session-bridge.js?v=sha256-10a2e35161d4"></script>
+    <script src="hp35.js?v=sha256-1eccdfe90bcb"></script>
 
     <script async src="abacus.js"></script>
     <script async src="sliderule.js"></script>
@@ -3822,7 +3824,7 @@ python3 server/local_bridge.py /dev/ttyUSB2 57600 8766 --ide=https://lab.cloomc.
     <script src="lump_save_handler.js?v=sha256-7d0b65c6b93b"></script>
     <script src="lump_lease_ui.js?v=sha256-622b3d8a575c"></script>
     <script src="whats-new-feed.js?v=sha256-4f1499720d0d"></script>
-    <script src="app-run.js?v=sha256-04043d87ca0d"></script>
+    <script src="app-run.js?v=sha256-cf89280fcdee"></script>
     <script src="app-simulation-preparation.js?v=sha256-abd83cd0cfed"></script>
     <script src="lump-save-realignment.js?v=sha256-861ad9ff34f5"></script>
     <script src="compile-progress.js?v=sha256-f38e2911f69c"></script>

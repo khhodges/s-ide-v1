@@ -76,6 +76,12 @@ function hp35SetMode(mode) {
     if (!['simulator', 'fpga', 'js'].includes(mode)) return;
     hp35State.mode = mode;
     hp35State.arcMode = false;
+    if (window.MathSessionBridge && typeof window.MathSessionBridge.setMode === 'function') {
+        const mapped = mode === 'simulator' ? 'sim' : mode;
+        if (window.MathSessionBridge.getSnapshot().mode !== mapped) {
+            window.MathSessionBridge.setMode(mapped);
+        }
+    }
     hp35TraceLog(
         `TARGET(${mode.toUpperCase()})`,
         mode === 'simulator'
@@ -258,6 +264,9 @@ async function hp35RunNativeOp(opSymbol, methodName, isUnary) {
         hp35State.stack[0] = res.decoded ? res.decoded.value : parseFloat(res.displayText) || 0;
         hp35State.nativeStack[0] = res.resultWords;
         hp35State.lastEntry = false;
+        if (window.MathSessionBridge && typeof window.MathSessionBridge.syncHp35Heap === 'function') {
+            window.MathSessionBridge.syncHp35Heap(hp35State.nativeStack, hp35State.nativeMemorySlot).catch(() => {});
+        }
 
         const hexPair = `${window.HP35PocketBridge.hex32(res.resultWords[0])} ${window.HP35PocketBridge.hex32(res.resultWords[1])}`;
         hp35TraceLog(
@@ -550,6 +559,18 @@ function renderHP35TargetPanel(container) {
     html += `<div class="hp35-ev-actions">` +
         `<button type="button" class="hp35-ev-btn" id="hp35RunSuiteBtn" onclick="hp35RunPocketSuite()"${hp35State.busy ? ' disabled' : ''}>Run Pocket Test Suite (6 vectors)</button>` +
         `</div>`;
+    if (window.MathSessionBridge && typeof window.MathSessionBridge.getSnapshot === 'function') {
+        const snap = window.MathSessionBridge.getSnapshot();
+        const replVarNames = Object.keys(snap.replHeap || {});
+        const replHeapStr = replVarNames.length
+            ? replVarNames.map(k => `${k}=${snap.replHeap[k].text}`).join(', ')
+            : 'empty';
+        const hp35X = snap.hp35Heap ? snap.hp35Heap.x : hp35State.display;
+        html += `<div class="hp35-ev-sub" id="hp35SessionStrip" style="margin-top:5px;color:#93c5fd;font-family:monospace;font-size:0.71rem;">` +
+            `<span style="color:#ffd97d;">${hp35EscHtml(snap.activeThreadName)} · CHANGE ×${snap.changeCount}</span> · ` +
+            `Parallel Heaps — <strong>HP35</strong> [X=${hp35EscHtml(String(hp35X))}] | <strong>REPL</strong> [${hp35EscHtml(replHeapStr)}]` +
+            `</div>`;
+    }
     statusEl.innerHTML = html;
 }
 
