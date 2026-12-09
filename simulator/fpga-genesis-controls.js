@@ -1,7 +1,35 @@
 (function (root) {
   'use strict';
+  var QUERY_STATES = ['idle', 'loading', 'verifying', 'ready', 'running', 'failed'];
   function create(io) {
     var active = false;
+    async function waitForQuery(command, selected) {
+      var deadline = Date.now() + 30000;
+      while (Date.now() < deadline) {
+        var s = await io.status(), t = s.physical_target || {};
+        if (t.device_uid !== selected.target_device_uid ||
+            t.session_id !== selected.target_session_id)
+          throw new Error('Board or bridge session changed. No further command sent.');
+        var ack = s.runtime_upload_ack || {}, delivery = s.command_delivery || {};
+        if (ack.id === command.id) {
+          if (!ack.ok) throw new Error(ack.error || 'Bridge reported a failed status query.');
+          if (ack.artifact_identity !== 'genesis-framed-v1:query' ||
+              ack.artifact_size !== 0 ||
+              ack.target_device_uid !== selected.target_device_uid ||
+              ack.session_id !== selected.target_session_id ||
+              QUERY_STATES.indexOf(ack.genesis_state) < 0 ||
+              !Number.isInteger(ack.genesis_epoch) || ack.genesis_epoch < 0 ||
+              typeof ack.genesis_hard_fault !== 'boolean' ||
+              (ack.genesis_hard_fault && ack.genesis_state !== 'running'))
+            throw new Error('Board status acknowledgement does not match this query and session.');
+          if (t.live && s.bridge_connected) return ack;
+        } else if (delivery.id > command.id) {
+          throw new Error('Another command replaced this operation. Its outcome is unconfirmed.');
+        }
+        await io.delay(500);
+      }
+      throw new Error('No matching board acknowledgement within 30 seconds. No automatic retry was sent.');
+    }
     async function waitFor(command, state, selected, digest, epoch) {
       var deadline = Date.now() + 150000;
       while (Date.now() < deadline) {
@@ -119,8 +147,39 @@
         io.busy(false);
       }
     }
+    async function query(target) {
+      if (active) return false;
+      if (!target || !target.target_device_uid || !target.target_session_id) {
+        io.note('CHECK STATUS blocked — no live identified board. No command sent.');
+        return false;
+      }
+      active = true;
+      io.busy(true);
+      var body = {
+        target_device_uid: target.target_device_uid,
+        target_session_id: target.target_session_id
+      };
+      try {
+        var command = await io.post('/api/namespace-image/genesis-query', body);
+        io.note('CHECK STATUS — read-only QUERY queued; waiting for matching board reply…');
+        var ack = await waitForQuery(command, body);
+        io.note('CHECK STATUS confirmed — board is ' + ack.genesis_state.toUpperCase() +
+          ' (epoch ' + ack.genesis_epoch + '), Hard Fault: ' +
+          (ack.genesis_hard_fault ? 'latched' : 'none') +
+          '. No image or execution state was changed.');
+        return ack;
+      } catch (error) {
+        io.note('CHECK STATUS stopped — ' + error.message +
+          ' No automatic retry or legacy debugger command was sent.');
+        return false;
+      } finally {
+        active = false;
+        io.busy(false);
+      }
+    }
     return {
       install: install,
+      query: query,
       restart: function (target, capabilities) { return perform(target, capabilities, true); },
       start: function (target, capabilities) { return perform(target, capabilities, false); }
     };

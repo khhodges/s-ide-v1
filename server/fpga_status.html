@@ -189,6 +189,7 @@
   <input id="genesisImageFile" type="file" accept=".json,application/json" hidden>
   <span class="sep"></span>
   <button id="btnReboot" title="Force the board to retransmit its boot sentinel ('f') — confirms which bitstream is running">↺ Reboot</button>
+  <button id="btnGenesisQuery" type="button" hidden title="Send one read-only Genesis QUERY to confirm live board lifecycle state, epoch, and Hard Fault status">Check Status</button>
   <span class="sep"></span>
   <button id="btnWorkspace" class="primary" title="Show the live trace">Show trace</button>
   <span class="sep"></span>
@@ -311,7 +312,7 @@
   </section>
 </div>
 
-<script src="/simulator/fpga-genesis-controls.js?v=20261204c"></script>
+<script src="/simulator/fpga-genesis-controls.js?v=20261209a"></script>
 <script>
 (function () {
   'use strict';
@@ -369,12 +370,14 @@
     var boot;
     if (s.hardware_controls && s.hardware_controls.mode === 'genesis') {
       var lifecycle = s.hardware_controls.state;
+      var lq = s.hardware_controls.last_query;
+      var queryNote = lq ? (' Last QUERY: ' + lq.state.toUpperCase() + ' (epoch ' + lq.epoch + ').') : '';
       if (s.hardware_controls.hard_fault) {
         boot = { state: 'red',
-          detail: 'Genesis Hard Fault latched while RUNNING. Install or restart the image to clear the core fault; legacy debugger controls remain disabled.' };
+          detail: 'Genesis Hard Fault latched while RUNNING.' + queryNote + ' Install or restart the image to clear the core fault; legacy debugger controls remain disabled.' };
       } else {
         boot = { state: lifecycle === 'running' || lifecycle === 'ready' ? 'green' : 'amber',
-          detail: 'Genesis image: ' + lifecycle + '. Native boot output depends on the program; a legacy boot sentinel is not required.' };
+          detail: 'Genesis image: ' + lifecycle + '.' + queryNote + ' Native boot output depends on the program; a legacy boot sentinel is not required.' };
       }
     } else if (s.hardware_controls && s.hardware_controls.mode === 'unknown') {
       boot = { state: 'amber', detail: s.hardware_controls.reason };
@@ -697,6 +700,10 @@
     var el = document.getElementById('controlTargetStatus');
     if (el) el.textContent = binding.error || ('Control target verified: ' + binding.request.target_device_uid +
       (hardwareControls.mode !== 'legacy' ? '. ' + hardwareControls.reason +
+       (hardwareControls.mode === 'genesis' && hardwareControls.last_query
+         ? ' Last QUERY: ' + hardwareControls.last_query.state.toUpperCase() +
+           ' (epoch ' + hardwareControls.last_query.epoch +
+           (hardwareControls.last_query.hard_fault ? ', HARD FAULT latched' : ', no Hard Fault') + ').' : '') +
        (hardwareControls.mode === 'genesis' && hardwareControls.hard_fault
          ? ' Hard Fault latched on FPGA; install or restart the image.' : '') +
        (hardwareControls.mode === 'genesis' && !hardwareControls.restart_available
@@ -712,11 +719,13 @@
   function updateRunButton() {
     var btn = document.getElementById('btnRun');
     if (!btn) return;
+    var queryButton = document.getElementById('btnGenesisQuery');
     if (hardwareControls.mode === 'unknown') {
       ['btnStep', 'btnRun', 'btnStop', 'btnBp', 'btnUpload', 'btnReboot'].forEach(function (id) {
         var el = document.getElementById(id);
         if (el) { el.disabled = true; el.title = hardwareControls.reason; }
       });
+      if (queryButton) { queryButton.hidden = true; queryButton.disabled = true; }
       btn.textContent = 'Controls unavailable';
       return;
     }
@@ -743,8 +752,13 @@
           ? 'Reload the exact retained RAM image, then START; does not flash the FPGA.'
           : 'Install the exact reviewed Genesis image first; no retained restart image is available.';
       }
+      if (queryButton) {
+        queryButton.hidden = false;
+        queryButton.disabled = ctlBusy || !!hardwareControls.interrupted_upload;
+      }
       return;
     }
+    if (queryButton) { queryButton.hidden = true; queryButton.disabled = true; }
     var legacyReboot = document.getElementById('btnReboot');
     if (legacyReboot) { legacyReboot.textContent = 'Reboot'; legacyReboot.disabled = ctlBusy; }
     ['btnBp', 'btnUpload'].forEach(function (id) {
@@ -767,6 +781,8 @@
   function setCtlBusy(b) {
     ctlBusy = b;
     document.getElementById('btnClearInterrupted').disabled = b;
+    var qBtn = document.getElementById('btnGenesisQuery');
+    if (qBtn) qBtn.disabled = b;
     CTL_IDS.forEach(function (id) { document.getElementById(id).disabled = b; });
     updateRunButton();
   }
@@ -1234,6 +1250,15 @@
       });
     }).catch(function (e) { note('REBOOT FAILED: ' + e); })
       .finally(function () { setCtlBusy(false); });
+  };
+  document.getElementById('btnGenesisQuery').onclick = function () {
+    if (ctlBusy) return;
+    if (hardwareControls.mode !== 'genesis') {
+      note(hardwareControls.reason || 'Check Status is only available in Genesis mode.');
+      return;
+    }
+    var selected = bindControlRequest({}, 'CHECK STATUS');
+    if (selected) genesisController().query(selected);
   };
   document.getElementById('btnBp').onclick = function () {
     var raw = document.getElementById('bpNia').value.trim();

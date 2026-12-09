@@ -6,14 +6,41 @@ from hardware.genesis_link import get_link
 from shared.genesis_image import PROTOCOL, frame, image_metadata
 from shared.genesis_framing import Frame, decode_reply_state
 
+_LIFECYCLE_STATES = {
+    0: "idle",
+    1: "loading",
+    2: "verifying",
+    3: "ready",
+    4: "running",
+    5: "failed",
+}
+
 
 def execute(data, ser, *, timeout=15.0):
     """Return only request-correlated FPGA evidence; never infer success."""
     if data.get("protocol") != PROTOCOL:
         raise ValueError("Unsupported Genesis protocol; matching framed FPGA required")
     action = data.get("action")
-    if action not in ("install", "start", "lazy"):
+    if action not in ("install", "start", "lazy", "query"):
         raise ValueError("Unsupported Genesis action")
+    if action == "query":
+        if data.get("data"):
+            raise ValueError("Genesis QUERY must not carry an image or packet payload")
+        if ("artifact_identity" in data and
+                data["artifact_identity"] != f"{PROTOCOL}:query"):
+            raise ValueError("Genesis QUERY identity does not match its command")
+        if "artifact_size" in data and data["artifact_size"] != 0:
+            raise ValueError("Genesis QUERY must have zero artifact size")
+        if "artifact_sha256" in data and data["artifact_sha256"] != "":
+            raise ValueError("Genesis QUERY must not carry an artifact digest")
+        link = get_link(ser)
+        raw_state, current = link.exchange(frame(0, 0), epoch=None, timeout=timeout)
+        state, hard_fault = decode_reply_state(raw_state)
+        return dict(
+            genesis_state=_LIFECYCLE_STATES[state],
+            genesis_epoch=current,
+            genesis_hard_fault=hard_fault,
+        )
     raw = base64.b64decode(data.get("data", ""), validate=True)
     if action == "lazy":
         epoch = data.get("genesis_epoch")

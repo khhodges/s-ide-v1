@@ -100,6 +100,42 @@ def test_malformed_json_is_not_acceptance(upload):
         upload[0](malformed=True)
 
 
+def test_query_action_ack_accepts_epoch_zero_and_reports_action(monkeypatch):
+    from hardware.genesis_ack import post_once
+
+    command = dict(
+        protocol="genesis-framed-v1", action="query", id=7,
+        artifact_sha256="", artifact_size=0,
+        artifact_identity="genesis-framed-v1:query")
+    payload = dict(
+        ok=True, error="", id=7, target_device_uid="board",
+        session_id="sess", artifact_sha256="", artifact_size=0,
+        artifact_identity="genesis-framed-v1:query",
+        genesis_state="idle", genesis_epoch=0, genesis_hard_fault=False)
+    posts = []
+
+    def fake_post(url, **kwargs):
+        posts.append(kwargs)
+        return SimpleNamespace(
+            status_code=200, json=lambda: {"ok": True, "accepted": True, "id": 7})
+
+    res = post_once(
+        command, payload, "https://offline.invalid/hardware/wukong/upload-ack",
+        post=fake_post, headers={}, verify=True)
+    assert res == {"ok": True, "accepted": True, "id": 7}
+    assert len(posts) == 1
+
+    with pytest.raises(UploadAcknowledgementError) as caught:
+        post_once(
+            command, payload, "https://offline.invalid/hardware/wukong/upload-ack",
+            post=lambda url, **kw: SimpleNamespace(
+                status_code=409, json=lambda: {"error": "Genesis acknowledgement command, board, session, or packet identity mismatch"}),
+            headers={}, verify=True)
+    assert caught.value.diagnostic["action"] == "query"
+    assert caught.value.diagnostic["submittedProofChecks"]["genesis_state"]["matches"] is True
+    assert caught.value.diagnostic["submittedProofChecks"]["genesis_epoch"]["matches"] is True
+
+
 @pytest.mark.parametrize("field", [
     "genesis_state", "genesis_epoch", "genesis_lazy",
     "genesis_packet_sha256", "genesis_image_sha256",

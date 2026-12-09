@@ -22,12 +22,12 @@ assert.equal(faultStages.find(x=>x.name==='Boot info').state,'red');
 assert(faultStages.find(x=>x.name==='Boot info').detail.includes('Hard Fault'));
 assert(faultStages.find(x=>x.name==='Boot info').detail.includes('legacy debugger controls remain disabled'));
 
-// Verify updateRunButton surfaces HARD FAULT while keeping legacy controls disabled.
+// Verify updateRunButton surfaces HARD FAULT and Check Status while keeping legacy controls disabled.
 const runBtnAt = html.indexOf('  function updateRunButton(');
 const runBtnEnd = html.indexOf('\n  }', runBtnAt) + 4;
 const elements = {};
-for (const id of ['btnStep','btnRun','btnStop','btnBp','btnUpload','btnReboot']) {
-  elements[id] = {disabled:false,textContent:'',title:'',classList:{toggle(){}}};
+for (const id of ['btnStep','btnRun','btnStop','btnBp','btnUpload','btnReboot','btnGenesisQuery']) {
+  elements[id] = {disabled:false,hidden:true,textContent:'',title:'',classList:{toggle(){}}};
 }
 const runCtx = {
   document: {getElementById: id => elements[id] || null},
@@ -45,6 +45,30 @@ assert.equal(elements.btnStop.disabled, true);
 assert.equal(elements.btnBp.disabled, true);
 assert.equal(elements.btnUpload.disabled, false);
 assert.equal(elements.btnReboot.disabled, false);
+assert.equal(elements.btnGenesisQuery.hidden, false);
+assert.equal(elements.btnGenesisQuery.disabled, false);
+
+// Legacy and unknown modes keep Check Status hidden and disabled.
+runCtx.hardwareControls = {mode:'unknown', reason:'Bridge protocol is unconfirmed.'};
+runCtx.updateRunButton();
+assert.equal(elements.btnGenesisQuery.hidden, true);
+assert.equal(elements.btnGenesisQuery.disabled, true);
+runCtx.hardwareControls = {mode:'legacy'};
+runCtx.updateRunButton();
+assert.equal(elements.btnGenesisQuery.hidden, true);
+assert.equal(elements.btnGenesisQuery.disabled, true);
+
+// Last QUERY result surfaces in Boot info stage without polling automatically.
+const queriedStages = classifier.classifyPipelineStages({
+  hardware_controls:{mode:'genesis',state:'running',hard_fault:false,
+    last_query:{state:'running',epoch:12,hard_fault:false}},
+  total_bridge_polls:2,bridge_poll_age:0
+});
+assert(queriedStages.find(x=>x.name==='Boot info').detail.includes('Last QUERY: RUNNING (epoch 12)'));
+// Verify fpga_status.html only invokes genesisController().query from btnGenesisQuery.onclick, never automatically.
+const queryCalls = html.match(/genesisController\(\)\.query\(/g) || [];
+assert.equal(queryCalls.length, 1);
+assert(html.includes('id="btnGenesisQuery"'));
 assert(html.includes('HARD FAULT (latched)'));
 assert(html.includes('Genesis REPLY state bit 7 (0x80) latched'));
 const target = {target_device_uid:'board', target_session_id:'session'};
@@ -144,5 +168,61 @@ function harness(states, extra = {}) {
   const first=h.controller.restart(target,caps);
   assert.equal(await h.controller.restart(target,caps),false);
   assert(await first);
-  console.log('PASS: Genesis restart/START, exact acknowledgements, transient liveness, refusal, cancellation and duplicate-click guards');
+
+  // Explicit read-only Check Status (QUERY): exact board/session correlation, no confirm dialog, no auto-poll.
+  function queryStatus(id, state, epoch, hardFault, live = true, overrides = {}) {
+    return {
+      bridge_connected: live,
+      physical_target: {device_uid:'board', session_id:'session', live},
+      command_delivery: {id},
+      runtime_upload_ack: Object.assign({
+        id, ok:true, genesis_action:'query', genesis_state:state,
+        genesis_epoch:epoch, genesis_hard_fault:hardFault,
+        artifact_sha256:'', artifact_size:0,
+        artifact_identity:'genesis-framed-v1:query',
+        target_device_uid:'board', session_id:'session'
+      }, overrides)
+    };
+  }
+  let confirmCalls = 0;
+  let q = harness([queryStatus(1, 'idle', 0, false, false), queryStatus(1, 'idle', 0, false)], {
+    confirm: () => { confirmCalls++; return true; }
+  });
+  const idleAck = await q.controller.query(target);
+  assert(idleAck);
+  assert.equal(idleAck.genesis_state, 'idle');
+  assert.equal(idleAck.genesis_epoch, 0);
+  assert.equal(idleAck.genesis_hard_fault, false);
+  assert.equal(confirmCalls, 0, 'read-only query must not open destructive confirm dialog');
+  assert.deepEqual(q.posts, [{url:'/api/namespace-image/genesis-query', body:target}]);
+  assert.deepEqual(q.locks, [true, false]);
+  assert(q.notes.at(-1).includes('IDLE (epoch 0), Hard Fault: none'));
+
+  q = harness([queryStatus(1, 'running', 9, true)]);
+  const hfAck = await q.controller.query(target);
+  assert(hfAck && hfAck.genesis_hard_fault === true);
+  assert(q.notes.at(-1).includes('RUNNING (epoch 9), Hard Fault: latched'));
+
+  // Missing target blocks before any POST.
+  q = harness([]);
+  assert.equal(await q.controller.query(null), false);
+  assert.equal(q.posts.length, 0);
+
+  // Mismatched board, session, identity, or invalid Hard Fault outside RUNNING fails cleanly.
+  for (const bad of [
+    queryStatus(1, 'running', 2, false, true, {ok:false, error:'timeout'}),
+    queryStatus(1, 'running', 2, false, true, {session_id:'stale-session'}),
+    queryStatus(1, 'running', 2, false, true, {target_device_uid:'other-board'}),
+    queryStatus(1, 'running', 2, false, true, {artifact_identity:'genesis-framed-v1:other'}),
+    queryStatus(1, 'idle', 0, true, true),
+    {...queryStatus(1, 'running', 2, false), physical_target:{device_uid:'other', session_id:'session', live:true}},
+    {...queryStatus(0, 'running', 2, false), command_delivery:{id:5}}
+  ]) {
+    q = harness([bad]);
+    assert.equal(await q.controller.query(target), false);
+    assert.equal(q.posts.length, 1);
+    assert.deepEqual(q.locks, [true, false]);
+  }
+
+  console.log('PASS: Genesis restart/START/query, exact acknowledgements, transient liveness, refusal, cancellation and duplicate-click guards');
 })().catch(e=>{console.error(e);process.exitCode=1;});

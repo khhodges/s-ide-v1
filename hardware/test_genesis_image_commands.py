@@ -443,3 +443,170 @@ def test_hard_fault_reply_bit_propagates_to_upload_and_control_status():
     assert controls["mode"] == "genesis"
     assert controls["state"] == "running"
     assert controls["hard_fault"] is True
+
+
+def test_bridge_query_reads_all_lifecycle_states_and_hard_fault_without_mutation():
+    for wire_state, expected_state, epoch, expected_hf in (
+        (0, "idle", 0, False),
+        (1, "loading", 2, False),
+        (2, "verifying", 3, False),
+        (3, "ready", 4, False),
+        (4, "running", 5, False),
+        (0x84, "running", 5, True),
+        (5, "failed", 6, False),
+    ):
+        ser = Serial(state=wire_state, epoch=epoch)
+        result = execute(dict(
+            protocol=PROTOCOL, action="query",
+            artifact_sha256="", artifact_size=0,
+            artifact_identity=f"{PROTOCOL}:query"), ser)
+        assert result == dict(
+            genesis_state=expected_state,
+            genesis_epoch=epoch,
+            genesis_hard_fault=expected_hf)
+        assert [w[4] for w in ser.writes] == [0]
+
+    for bad in (
+        dict(protocol=PROTOCOL, action="query", data="AAAA"),
+        dict(protocol=PROTOCOL, action="query", artifact_identity=f"{PROTOCOL}:other"),
+        dict(protocol=PROTOCOL, action="query", artifact_size=4),
+        dict(protocol=PROTOCOL, action="query", artifact_sha256="a" * 64),
+    ):
+        ser = Serial(state=4, epoch=2)
+        with pytest.raises(ValueError):
+            execute(bad, ser)
+        assert not ser.writes
+
+
+def test_server_genesis_query_endpoint_and_exact_board_session_correlation():
+    from server.genesis_image_install import control_status
+
+    selected = dict(device_uid="board-q", bridge_session="session-q")
+    other = dict(device_uid="board-q", bridge_session="session-other")
+    auth_ok = [True]
+
+    def target_check(data):
+        if (data.get("target_device_uid") != selected["device_uid"] or
+                data.get("target_session_id") != selected["bridge_session"]):
+            return None, ("session_mismatch", "wrong selected board session")
+        return selected, None
+
+    backend = SimpleNamespace(
+        _wukong_control_auth=lambda: (
+            (True, None) if auth_ok[0] else (False, ({"ok": False, "error": "unauthorized"}, 403))),
+        _wukong_target_error=target_check,
+        _wukong_target_rejection=lambda err: (dict(ok=False, queued=False, error=err), 409),
+        _wukong_command_lock=Lock(), _upload_in_flight_lock=Lock(),
+        _wukong_upload_ack_lock=Lock(), _wukong_hw_entry_lock=Lock(),
+        _wukong_pending_cmd=None, _wukong_cmd_id=0, _upload_in_flight=False,
+        _wukong_upload_ack={})
+    app = Flask(__name__)
+    register(app, backend)
+    client = app.test_client()
+
+    target_body = dict(
+        target_device_uid=selected["device_uid"],
+        target_session_id=selected["bridge_session"])
+
+    # Auth rejection and invalid/mutating bodies fail before queueing.
+    auth_ok[0] = False
+    assert client.post("/api/namespace-image/genesis-query", json=target_body).status_code == 403
+    auth_ok[0] = True
+    assert client.post("/api/namespace-image/genesis-query", data="not-json").status_code == 400
+    assert client.post("/api/namespace-image/genesis-query", json=dict(
+        target_body, source_image_base64="AAAA")).status_code == 400
+    assert client.post("/api/namespace-image/genesis-query", json=dict(
+        target_device_uid="board-q", target_session_id="session-other")).status_code == 409
+    assert backend._wukong_pending_cmd is None
+
+    # Install + START an image first so we can verify QUERY is read-only and
+    # updates Hard Fault status when a fault latches after START.
+    raw = image()
+    data = command(raw=raw)
+    install_body = dict(
+        genesis_approved=True, source_image_base64=data["data"],
+        artifact_sha256=data["artifact_sha256"], namespace_base=0,
+        system_slot=6, sr_slot=9, **target_body)
+    assert client.post("/api/namespace-image/genesis-install", json=install_body).status_code == 200
+    d1 = backend._wukong_cmd_delivery
+    acknowledge(backend, correlated_receipt(d1, state="ready", lazy=None, packet_sha256=None), d1)
+    backend._wukong_pending_cmd = None
+    backend._upload_in_flight = False
+    assert client.post("/api/namespace-image/genesis-start", json=install_body).status_code == 200
+    d2 = backend._wukong_cmd_delivery
+    acknowledge(backend, correlated_receipt(d2, state="running", lazy=None, packet_sha256=None), d2)
+    backend._wukong_pending_cmd = None
+    backend._upload_in_flight = False
+    assert control_status(backend, selected)["hard_fault"] is False
+
+    # Queue explicit read-only QUERY; existing running/selected state is preserved.
+    resp = client.post("/api/namespace-image/genesis-query", json=target_body)
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert body["ok"] is True and body["queued"] is True and body["action"] == "query"
+    assert body["artifact_identity"] == f"{PROTOCOL}:query"
+    assert body["artifact_size"] == 0 and body["artifact_sha256"] == ""
+    assert backend._wukong_genesis_running is not None
+    assert backend._wukong_genesis_selected is not None
+    # Concurrent query while one is in flight is rejected with 409.
+    assert client.post("/api/namespace-image/genesis-query", json=target_body).status_code == 409
+
+    dq = backend._wukong_cmd_delivery
+    # Wrong board/session/id/hard-fault-in-idle receipts are rejected.
+    for bad_receipt in (
+        dict(id=dq["id"], ok=True, target_device_uid="wrong-board",
+             session_id=dq["target_session_id"], artifact_sha256="",
+             artifact_size=0, artifact_identity=f"{PROTOCOL}:query",
+             genesis_state="running", genesis_epoch=1, genesis_hard_fault=False),
+        dict(id=dq["id"], ok=True, target_device_uid=dq["target_device_uid"],
+             session_id="wrong-session", artifact_sha256="",
+             artifact_size=0, artifact_identity=f"{PROTOCOL}:query",
+             genesis_state="running", genesis_epoch=1, genesis_hard_fault=False),
+        dict(id=dq["id"], ok=True, target_device_uid=dq["target_device_uid"],
+             session_id=dq["target_session_id"], artifact_sha256="",
+             artifact_size=0, artifact_identity=f"{PROTOCOL}:query",
+             genesis_state="idle", genesis_epoch=0, genesis_hard_fault=True),
+    ):
+        with pytest.raises(ValueError):
+            acknowledge(backend, bad_receipt, dq)
+
+    # Correlated QUERY receipt with latched Hard Fault updates control_status
+    # for this exact board/session only.
+    ev = acknowledge(backend, dict(
+        id=dq["id"], ok=True, target_device_uid=dq["target_device_uid"],
+        session_id=dq["target_session_id"], artifact_sha256="",
+        artifact_size=0, artifact_identity=f"{PROTOCOL}:query",
+        genesis_state="running", genesis_epoch=1, genesis_hard_fault=True), dq)
+    assert ev == dict(
+        genesis_action="query", genesis_state="running",
+        genesis_epoch=1, genesis_hard_fault=True)
+    backend._wukong_pending_cmd = None
+    backend._upload_in_flight = False
+
+    controls = control_status(backend, selected)
+    assert controls["mode"] == "genesis"
+    assert controls["state"] == "running"
+    assert controls["hard_fault"] is True
+    assert controls["last_query"]["state"] == "running"
+    assert controls["last_query"]["epoch"] == 1
+    assert controls["last_query"]["hard_fault"] is True
+    # Another session does not inherit this session's query evidence.
+    other_controls = control_status(backend, other)
+    assert other_controls["last_query"] is None
+    assert other_controls["hard_fault"] is False
+
+    # If the board later reports IDLE epoch 0 (e.g., power-cycled), QUERY
+    # invalidates stale RUNNING admission and never fabricates READY/RUNNING.
+    assert client.post("/api/namespace-image/genesis-query", json=target_body).status_code == 200
+    dq2 = backend._wukong_cmd_delivery
+    acknowledge(backend, dict(
+        id=dq2["id"], ok=True, target_device_uid=dq2["target_device_uid"],
+        session_id=dq2["target_session_id"], artifact_sha256="",
+        artifact_size=0, artifact_identity=f"{PROTOCOL}:query",
+        genesis_state="idle", genesis_epoch=0, genesis_hard_fault=False), dq2)
+    controls2 = control_status(backend, selected)
+    assert controls2["state"] == "unconfirmed"
+    assert controls2["hard_fault"] is False
+    assert controls2["last_query"]["state"] == "idle"
+    assert controls2["last_query"]["epoch"] == 0
+    assert controls2["last_query"]["hard_fault"] is False

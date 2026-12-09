@@ -22,26 +22,37 @@ def _diagnostic(command, payload):
     epoch = command.get("genesis_epoch")
     checks = {}
     if payload.get("ok") is True:
-        expected = {"genesis_state": "ready" if action == "install" else "running"}
-        if action == "lazy":
-            expected.update(
-                genesis_lazy="ram-verified",
-                genesis_packet_sha256=command.get("lazy_packet_sha256"),
-                genesis_image_sha256=command.get("genesis_image_sha256"))
-        checks = {
-            key: {"present": key in payload, "matches": payload.get(key) == value}
-            for key, value in expected.items()
-        }
+        if action == "query":
+            expected = {}
+            actual_state = payload.get("genesis_state")
+            checks["genesis_state"] = {
+                "present": "genesis_state" in payload,
+                "matches": actual_state in (
+                    "idle", "loading", "verifying", "ready", "running", "failed"),
+            }
+        else:
+            expected = {"genesis_state": "ready" if action == "install" else "running"}
+            if action == "lazy":
+                expected.update(
+                    genesis_lazy="ram-verified",
+                    genesis_packet_sha256=command.get("lazy_packet_sha256"),
+                    genesis_image_sha256=command.get("genesis_image_sha256"))
+            checks = {
+                key: {"present": key in payload, "matches": payload.get(key) == value}
+                for key, value in expected.items()
+            }
         actual_epoch = payload.get("genesis_epoch")
         checks["genesis_epoch"] = {
             "present": "genesis_epoch" in payload,
-            "matches": (type(actual_epoch) is int and 0 < actual_epoch < 2**32
+            "matches": (type(actual_epoch) is int and 0 <= actual_epoch < 2**32
+                        if action == "query" else
+                        type(actual_epoch) is int and 0 < actual_epoch < 2**32
                         and (action == "install" or actual_epoch == epoch)),
         }
     return {
         "event": "genesis_host_ack_unconfirmed",
         "commandId": command.get("id") if type(command.get("id")) is int else None,
-        "action": action if action in ("install", "start", "lazy") else "unknown",
+        "action": action if action in ("install", "start", "lazy", "query") else "unknown",
         "epoch": epoch if type(epoch) is int else None,
         "artifactSha256": _digest(command.get("artifact_sha256")),
         "imageSha256": _digest(command.get("genesis_image_sha256")),

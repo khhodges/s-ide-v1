@@ -24,6 +24,7 @@ _OPEN_POST_PATHS = frozenset({
     "/api/namespace-image/genesis-install",
     "/api/namespace-image/genesis-start",
     "/api/namespace-image/genesis-restart",
+    "/api/namespace-image/genesis-query",
 })
 
 
