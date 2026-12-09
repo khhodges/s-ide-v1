@@ -14,9 +14,12 @@
 
     const VIEW_ID = 'fpga-memory';
     const ENDPOINT = '/hardware/wukong/memory-condition';
+    const INSPECT_ENDPOINT = '/api/namespace-image/genesis-inspect';
     let _pollTimer = null;
     let _autoRefresh = true;
     let _lastData = null;
+    let _inspecting = false;
+    let _inspectNotice = null;
 
     function esc(value) {
         return String(value == null ? '' : value)
@@ -40,6 +43,115 @@
     function shortHash(h) {
         if (!h || typeof h !== 'string') return '—';
         return h.length > 16 ? h.slice(0, 12) + '…' : h;
+    }
+
+    function isGenesisConnected(data) {
+        if (!data || data.connected !== true) return false;
+        const bridge = data.bridge || {};
+        const controls = data.hardware_controls || {};
+        return bridge.protocol === 'genesis-framed-v1' || controls.mode === 'genesis';
+    }
+
+    function resolveHardFault(data) {
+        const controls = (data && data.hardware_controls) || {};
+        const lastInspect = controls.last_inspect || {};
+        return Boolean(data && (data.hard_fault || controls.hard_fault || lastInspect.hard_fault));
+    }
+
+    function inspectHeaders() {
+        const headers = { 'Content-Type': 'application/json' };
+        try {
+            const token = (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('ba_build_token'))
+                || (typeof localStorage !== 'undefined' && localStorage.getItem('ba_build_token'))
+                || '';
+            if (token) headers.Authorization = 'Bearer ' + token;
+        } catch (_) {}
+        return headers;
+    }
+
+    function renderLiveHeaderCard(data) {
+        const lh = data && data.live_header && typeof data.live_header === 'object' ? data.live_header : null;
+        if (!lh) return '';
+
+        const hardFault = resolveHardFault(data);
+        const hfPill = hardFault
+            ? '<span class="fmv-pill fmv-pill-bad">Hard Fault: LATCHED</span>'
+            : '<span class="fmv-pill fmv-pill-ok">Hard Fault: None</span>';
+
+        let nshBadge = '<span class="fmv-tag fmv-tag-slate">NO BOUND HEADER</span>';
+        if (lh.binding_valid && lh.header_tag_valid) {
+            nshBadge = '<span class="fmv-tag fmv-tag-green">NSH2 VALID</span>';
+        } else if (lh.binding_valid) {
+            nshBadge = '<span class="fmv-tag fmv-tag-gold">TAG INVALID</span>';
+        }
+
+        const rootBaseText = lh.binding_valid ? hex(lh.root_base, 5) : '— (unbound)';
+        const rootSizeWords = lh.total_words;
+        const rootSizeBytes = lh.total_bytes != null
+            ? lh.total_bytes
+            : (rootSizeWords != null ? rootSizeWords * 4 : null);
+        const rootSizeText = rootSizeWords != null
+            ? `${Number(rootSizeWords).toLocaleString()} words (${fmtBytes(rootSizeBytes)})`
+            : '—';
+        const rootSlotsText = lh.slots != null ? String(lh.slots) : '—';
+        const bootEntryText = lh.boot_entry_byte != null
+            ? `${hex(lh.boot_entry_byte, 5)} (word ${hex(Math.floor(lh.boot_entry_byte / 4), 4)})`
+            : '—';
+        const tableOffsetText = lh.table_offset_words != null
+            ? `${Number(lh.table_offset_words).toLocaleString()} words (${hex(lh.table_offset_words, 4)})`
+            : '—';
+
+        let drxText = 'None recorded';
+        if (lh.lazy_verified && lh.last_lazy_base != null) {
+            const lazyWords = lh.last_lazy_words != null ? Number(lh.last_lazy_words) : 0;
+            const lazyBytes = lh.last_lazy_bytes != null ? Number(lh.last_lazy_bytes) : lazyWords * 4;
+            const slotPrefix = lh.last_lazy_slot != null ? `Slot ${lh.last_lazy_slot} · ` : '';
+            const rangeText = lazyBytes > 0
+                ? `${hex(lh.last_lazy_base, 5)} – ${hex(lh.last_lazy_base + lazyBytes - 1, 5)}`
+                : hex(lh.last_lazy_base, 5);
+            const sizeSuffix = lazyWords > 0
+                ? ` (${lazyWords.toLocaleString()} w · ${fmtBytes(lazyBytes)})`
+                : '';
+            drxText = `${slotPrefix}${rangeText}${sizeSuffix}`;
+        }
+
+        const custodyText = lh.receiver_owned ? 'Owned (armed)' : 'Released';
+        const lifecycleText = String(data.lifecycle || 'unconfirmed').toUpperCase();
+        const epochText = data.epoch != null ? String(data.epoch) : '—';
+        const liveOnlyNotice = data.condition === 'live_header_only'
+            ? `
+                <div class="fmv-notice fmv-notice-info" style="margin-top:0.75rem;">
+                    <strong>Live RAM Header Only (As Found)</strong>
+                    ${data.reason ? `<p style="margin:0.35rem 0 0;">${esc(data.reason)}</p>` : ''}
+                    <p style="margin:0.35rem 0 0;color:#cbd5e1;font-size:0.8rem;">
+                        Read-only UART inspection reports the live NSH2 header without modifying board RAM or reinstalling.
+                        Install a reviewed Genesis image through <strong>Development Image</strong> for full 128 KiB slot and region mapping.
+                    </p>
+                </div>
+            `
+            : '';
+
+        return `
+            <div class="fmv-card" id="fmvLiveHeaderCard">
+                <div class="fmv-card-head">
+                    <h3>Live FPGA RAM Header (UART Readback) ${nshBadge}</h3>
+                    ${hfPill}
+                </div>
+                <div class="fmv-meta-grid">
+                    <div><span class="fmv-k">Lifecycle</span><span class="fmv-v fmv-mono">${esc(lifecycleText)}</span></div>
+                    <div><span class="fmv-k">Epoch</span><span class="fmv-v fmv-mono">${esc(epochText)}</span></div>
+                    <div><span class="fmv-k">Hard Fault</span><span class="fmv-v fmv-mono">${hardFault ? 'Latched' : 'None'}</span></div>
+                    <div><span class="fmv-k">NSH2 Root Base</span><span class="fmv-v fmv-mono">${esc(rootBaseText)}</span></div>
+                    <div><span class="fmv-k">Root Size</span><span class="fmv-v fmv-mono">${esc(rootSizeText)}</span></div>
+                    <div><span class="fmv-k">Root Slots</span><span class="fmv-v fmv-mono">${esc(rootSlotsText)}</span></div>
+                    <div><span class="fmv-k">Boot Entry</span><span class="fmv-v fmv-mono">${esc(bootEntryText)}</span></div>
+                    <div><span class="fmv-k">NS Table Offset</span><span class="fmv-v fmv-mono">${esc(tableOffsetText)}</span></div>
+                    <div><span class="fmv-k">Last Verified DRX1</span><span class="fmv-v fmv-mono">${esc(drxText)}</span></div>
+                    <div><span class="fmv-k">Receiver Custody</span><span class="fmv-v fmv-mono">${esc(custodyText)}</span></div>
+                </div>
+                ${liveOnlyNotice}
+            </div>
+        `;
     }
 
     function regionColor(kind) {
@@ -242,16 +354,25 @@
         const bridge = data.bridge || {};
         const controls = data.hardware_controls || {};
         const cond = data.condition || 'disconnected';
+        const genesisConnected = isGenesisConnected(data);
 
         let pillCls = 'fmv-pill-muted';
         let pillLabel = 'Disconnected';
         if (cond === 'confirmed') {
             pillCls = 'fmv-pill-ok';
             pillLabel = `FPGA Connected · ${String(data.lifecycle || 'confirmed').toUpperCase()}`;
+        } else if (cond === 'live_header_only') {
+            pillCls = 'fmv-pill-info';
+            pillLabel = `FPGA Connected · Live Header (${String(data.lifecycle || 'unconfirmed').toUpperCase()})`;
         } else if (cond === 'unconfirmed') {
             pillCls = 'fmv-pill-warn';
             pillLabel = 'FPGA Connected · Memory Unconfirmed';
         }
+
+        const inspectDisabled = _inspecting || !target.device_uid || !target.session_id;
+        const inspectBtnHtml = genesisConnected
+            ? `<button type="button" id="fmvInspectBtn" class="btn btn-sm" onclick="FpgaMemoryView.inspectLiveHeader()" ${inspectDisabled ? 'disabled' : ''}>${_inspecting ? 'Inspecting…' : 'Inspect Live Header'}</button>`
+            : '';
 
         const headerHtml = `
             <style>
@@ -262,6 +383,7 @@
                 .fmv-actions{display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;}
                 .fmv-pill{display:inline-flex;align-items:center;gap:0.35rem;padding:0.2rem 0.6rem;border-radius:999px;font-size:0.76rem;font-weight:600;border:1px solid transparent;}
                 .fmv-pill-ok{background:rgba(34,197,94,0.16);color:#4ade80;border-color:rgba(34,197,94,0.4);}
+                .fmv-pill-info{background:rgba(14,165,233,0.16);color:#38bdf8;border-color:rgba(14,165,233,0.4);}
                 .fmv-pill-warn{background:rgba(245,158,11,0.16);color:#fbbf24;border-color:rgba(245,158,11,0.4);}
                 .fmv-pill-bad{background:rgba(248,113,113,0.16);color:#f87171;border-color:rgba(248,113,113,0.4);}
                 .fmv-pill-muted{background:rgba(148,163,184,0.14);color:#94a3b8;border-color:rgba(148,163,184,0.3);}
@@ -296,6 +418,8 @@
                 .fmv-lazy-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.45rem;}
                 .fmv-err{margin-top:0.45rem;color:#f87171;font-size:0.78rem;}
                 .fmv-notice{border-left:3px solid #fbbf24;padding:0.75rem 0.9rem;background:rgba(245,158,11,0.08);border-radius:6px;line-height:1.45;font-size:0.86rem;}
+                .fmv-notice-info{border-left-color:#38bdf8;background:rgba(14,165,233,0.09);}
+                .fmv-notice-err{border-left-color:#f87171;background:rgba(248,113,113,0.1);}
                 .fmv-notice-muted{border-left-color:#64748b;background:rgba(148,163,184,0.08);}
             </style>
             <div class="fmv-wrap">
@@ -309,12 +433,29 @@
                             <input type="checkbox" id="fmvAutoRefreshToggle" ${_autoRefresh ? 'checked' : ''} onchange="FpgaMemoryView.setAutoRefresh(this.checked)">
                             Auto-refresh
                         </label>
+                        ${inspectBtnHtml}
                         <button type="button" class="btn btn-primary btn-sm" onclick="FpgaMemoryView.render()">&#8635; Refresh</button>
                         <button type="button" class="btn btn-sm" onclick="DevelopmentImageView.show()">Development Image</button>
                         <button type="button" class="btn btn-sm" onclick="switchView('builder');if(typeof switchBuilderViewTab==='function')switchBuilderViewTab('ti60-connect')">Connect Wukong</button>
                     </div>
                 </div>
         `;
+
+        const inspectNoticeHtml = _inspectNotice
+            ? `
+                <div class="fmv-card" id="fmvInspectNotice">
+                    <div class="fmv-notice ${_inspectNotice.level === 'error' ? 'fmv-notice-err' : 'fmv-notice-info'}">
+                        ${esc(_inspectNotice.text)}
+                    </div>
+                </div>
+            `
+            : '';
+
+        const nsFoundNote = cond === 'confirmed'
+            ? ' (exact image bytes)'
+            : cond === 'live_header_only'
+                ? ' (live NSH2 header)'
+                : '';
 
         const summaryHtml = `
             <div class="fmv-card">
@@ -323,7 +464,7 @@
                     <div><span class="fmv-k">Bridge Session</span><span class="fmv-v fmv-mono">${esc(shortHash(target.session_id))}</span></div>
                     <div><span class="fmv-k">Protocol / Port</span><span class="fmv-v fmv-mono">${esc(bridge.protocol || controls.mode || '—')}${bridge.serial_port ? ' · ' + esc(bridge.serial_port) : ''}</span></div>
                     <div><span class="fmv-k">Lifecycle / Epoch</span><span class="fmv-v fmv-mono">${esc(data.lifecycle || '—')}${data.epoch != null ? ' · epoch ' + esc(data.epoch) : ''}</span></div>
-                    <div><span class="fmv-k">Namespaces Found</span><span class="fmv-v"><strong>${esc(data.namespaceCount || 0)}</strong>${cond === 'confirmed' ? ' (exact image bytes)' : ''}</span></div>
+                    <div><span class="fmv-k">Namespaces Found</span><span class="fmv-v"><strong>${esc(data.namespaceCount || 0)}</strong>${nsFoundNote}</span></div>
                     <div><span class="fmv-k">Image SHA-256</span><span class="fmv-v fmv-mono" title="${esc(data.image_sha256 || '')}">${esc(shortHash(data.image_sha256))}</span></div>
                 </div>
             </div>
@@ -331,10 +472,15 @@
 
         let bodyHtml = '';
         if (cond === 'confirmed') {
+            if (data.live_header && typeof data.live_header === 'object') {
+                bodyHtml += renderLiveHeaderCard(data);
+            }
             bodyHtml += renderMemoryBar(data);
             bodyHtml += renderLazyLoads(data.lazyLoads);
             const namespaces = Array.isArray(data.namespaces) ? data.namespaces : [];
             bodyHtml += namespaces.map(renderNamespaceCard).join('');
+        } else if (cond === 'live_header_only') {
+            bodyHtml += renderLiveHeaderCard(data);
         } else if (cond === 'unconfirmed') {
             bodyHtml += `
                 <div class="fmv-card">
@@ -342,7 +488,7 @@
                         <strong>FPGA Connected — Memory Condition Unconfirmed</strong>
                         <p style="margin:0.4rem 0 0;">${esc(data.reason)}</p>
                         <p style="margin:0.45rem 0 0;color:#cbd5e1;font-size:0.8rem;">
-                            No simulator memory or saved design has been substituted here. Install a reviewed Genesis image
+                            No simulator memory or saved design has been substituted here.${genesisConnected ? ' Click <strong>Inspect Live Header</strong> to read the board\'s live RAM header without reinstalling, or install' : ' Install'} a reviewed Genesis image
                             through <strong>Development Image</strong> to establish correlated memory visibility for this session.
                         </p>
                     </div>
@@ -359,12 +505,122 @@
             `;
         }
 
-        host.innerHTML = headerHtml + summaryHtml + bodyHtml + '</div>';
+        host.innerHTML = headerHtml + inspectNoticeHtml + summaryHtml + bodyHtml + '</div>';
+    }
+
+    function delayMs(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    async function inspectLiveHeader(options) {
+        if (_inspecting) return null;
+        const opts = options || {};
+        const maxAttempts = Number.isInteger(opts.maxAttempts) && opts.maxAttempts > 0 ? opts.maxAttempts : 30;
+        const pollIntervalMs = Number.isInteger(opts.pollIntervalMs) && opts.pollIntervalMs >= 0 ? opts.pollIntervalMs : 500;
+
+        if (!_lastData || !isGenesisConnected(_lastData)) {
+            _inspectNotice = {
+                level: 'error',
+                text: 'Inspect Live Header is available only when a Genesis FPGA bridge is connected. No hardware command was sent.',
+            };
+            if (_lastData) renderBody(_lastData);
+            return null;
+        }
+        const target = _lastData.physical_target || {};
+        if (!target.device_uid || !target.session_id) {
+            _inspectNotice = {
+                level: 'error',
+                text: 'No live identified board target is available. Refresh this view and retry; no hardware command was sent.',
+            };
+            renderBody(_lastData);
+            return null;
+        }
+
+        _inspecting = true;
+        _inspectNotice = {
+            level: 'info',
+            text: 'Read-only live RAM header inspection queued; waiting for board reply…',
+        };
+        renderBody(_lastData);
+
+        try {
+            const resp = await fetch(INSPECT_ENDPOINT, {
+                method: 'POST',
+                headers: inspectHeaders(),
+                body: JSON.stringify({
+                    target_device_uid: target.device_uid,
+                    target_session_id: target.session_id,
+                }),
+            });
+            let cmd = null;
+            try { cmd = await resp.json(); } catch (_) {}
+            if (!resp.ok || !cmd || cmd.ok === false) {
+                if (resp.status === 401 || resp.status === 403) {
+                    _inspectNotice = {
+                        level: 'error',
+                        text: 'Inspect Live Header denied (HTTP ' + resp.status + ') — supply the build/control token in this session and retry. No hardware command was sent.',
+                    };
+                } else {
+                    const reason = (cmd && cmd.error) ? cmd.error : ('HTTP ' + resp.status);
+                    _inspectNotice = {
+                        level: 'error',
+                        text: 'Inspect Live Header failed: ' + reason + ' — no board state was changed.',
+                    };
+                }
+                return null;
+            }
+
+            const cmdId = cmd.id;
+            let latest = null;
+            for (let attempt = 0; attempt < maxAttempts; attempt++) {
+                const condResp = await fetch(ENDPOINT, { cache: 'no-store' });
+                if (condResp.ok) {
+                    latest = await condResp.json();
+                    _lastData = latest;
+                    const lt = (latest && latest.physical_target) || {};
+                    if (!latest.connected || lt.device_uid !== target.device_uid || lt.session_id !== target.session_id) {
+                        _inspectNotice = {
+                            level: 'error',
+                            text: 'Board or bridge session changed while waiting for live header inspection.',
+                        };
+                        return latest;
+                    }
+                    const lastInspect = latest.hardware_controls && latest.hardware_controls.last_inspect;
+                    const idMatched = cmdId != null && lastInspect && lastInspect.id === cmdId;
+                    const headerPresentWithoutConflict =
+                        latest.condition === 'live_header_only' &&
+                        Boolean(latest.live_header) &&
+                        !(lastInspect && lastInspect.id != null && cmdId != null && lastInspect.id !== cmdId);
+                    if (cmdId == null || idMatched || headerPresentWithoutConflict) {
+                        _inspectNotice = null;
+                        return latest;
+                    }
+                }
+                if (attempt + 1 < maxAttempts && pollIntervalMs > 0) {
+                    await delayMs(pollIntervalMs);
+                }
+            }
+            _inspectNotice = {
+                level: 'info',
+                text: 'Live header inspection was queued' + (cmdId != null ? ' (command #' + cmdId + ')' : '') + ', but no matching bridge reply arrived yet. Click Refresh or wait for auto-refresh.',
+            };
+            return latest;
+        } catch (err) {
+            _inspectNotice = {
+                level: 'error',
+                text: 'Inspect Live Header failed: ' + (err && err.message ? err.message : String(err)) + ' — no board state was changed.',
+            };
+            return null;
+        } finally {
+            _inspecting = false;
+            if (_lastData) renderBody(_lastData);
+        }
     }
 
     async function render(prefetched) {
         const host = document.getElementById('fpga-memory-body');
         if (!host) return null;
+        if (!_inspecting) _inspectNotice = null;
         if (prefetched && typeof prefetched === 'object') {
             renderBody(prefetched);
             startPolling();
@@ -440,6 +696,7 @@
     root.FpgaMemoryView = {
         VIEW_ID: VIEW_ID,
         render: render,
+        inspectLiveHeader: inspectLiveHeader,
         startPolling: startPolling,
         stopPolling: stopPolling,
         setAutoRefresh: setAutoRefresh,
