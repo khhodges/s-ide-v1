@@ -1,30 +1,18 @@
 ---
-name: Temporary open bridge bring-up approval
-description: Owner-approved removal of bridge connection security for the two-board test, not FPGA security.
+name: Temporary open bridge bring-up (restored)
+description: Historical record of temporary open-bridge mode and its restoration to authenticated pairing.
 ---
-On 2026-11-24 the owner explicitly approved bridge-only security removal until
-both boards run, including a second unknown PC and an unidentified card.
-Pairing, connection authorization, HTTPS-only enforcement and pre-known board
-UID requirements may be bypassed for this stage. FPGA capability and memory
-protection, unrelated IDE/build security, and correct command routing remain.
+On 2026-11-24 the owner approved temporary bridge-only security removal for
+multi-board bring-up. On 2026-12-09 authenticated board identity and bridge
+pairing were restored (`BRIDGE_SECURITY_DISABLED = False` in
+`shared/bridge_connection_policy.py`).
 
-**Why:** Repeated connection-security setup blocked the physical two-board
-bring-up. The owner was informed that an internet-accessible IDE would accept
-unauthorized bridge-control requests and approved proceeding.
+**Why:** Multi-board bring-up trials completed, and retained physical
+qualification evidence must bind to a verified board UID rather than temporary
+`unidentified-...` routing labels.
 
-**How to apply:** Do not reintroduce pairing or a token gate during this stage.
-Temporary routing labels distinguish transports but are not proof of physical
-identity. Restore security explicitly after the physical test; do not infer
-acceptance from software tests or heartbeats. This approval does not authorize
-FPGA programming or automatically publishing changes.
-
-Current bridge bring-up acceptance must not require REPORT_TOKEN authentication,
-including in tests. Unrelated IDE security and bridge target/correlation checks
-remain in scope.
-
-**Why:** On 2026-11-26 the owner explicitly directed removal of the bridge
-REPORT_TOKEN tests rather than restoring their authentication requirement.
-
-**How to apply:** Do not reintroduce token-enforcement acceptance tests during
-this open-bridge stage. Keep routing and delivery evidence independent of those
-checks; removal of tests is not authorization to change runtime authentication.
+**How to apply:** Keep `BRIDGE_SECURITY_DISABLED = False` by default. Physical
+hosts that downloaded an earlier open-bridge standalone script must re-download
+`/dl/wukong-bridge` after the server is restarted/republished so the embedded
+policy matches. Do not re-enable open-bridge mode without explicit owner
+approval.

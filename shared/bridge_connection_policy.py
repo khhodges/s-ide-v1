@@ -1,10 +1,12 @@
-"""Temporary connection policy for the owner-approved two-board bring-up.
+"""Shared connection policy for bridge pairing and token authorization.
 
-Restore this switch after the physical test and restore the secure connection
-workflow. This is NOT a change to FPGA capabilities or image validation.
+BRIDGE_SECURITY_DISABLED is False in normal authenticated operation so bridge
+telemetry, command polling, and hardware control require a paired board session
+or configured REPORT_TOKEN, and physical targets bind to a verified board UID.
+This is NOT a change to FPGA capabilities or image validation.
 """
 
-BRIDGE_SECURITY_DISABLED = True
+BRIDGE_SECURITY_DISABLED = False
 
 # Deliberately enumerate bridge transport/control routes. Do not bypass the
 # general IDE token check: compilation, builds and other mutations keep it.

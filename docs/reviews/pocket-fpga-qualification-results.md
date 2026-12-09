@@ -19,6 +19,8 @@ Machine-readable correlated receipts and raw framed UART events are retained in 
 | Connection label | `unidentified-489f93b707ac4675944deb5fe57d03d5` (temporary open-bridge label) |
 | Bridge session | `9edfdd2f4ed04d75a1f34da9644329d3` |
 
+*Post-trial policy restoration (2026-12-09):* Following these four trials, authenticated bridge pairing and verified board UID enforcement were restored (`BRIDGE_SECURITY_DISABLED = False` in `shared/bridge_connection_policy.py`) so subsequent physical sessions authenticate via paired `wukong_bridge.py` v34+ and bind to a verified board UID in `/hardware/wukong/status`.
+
 ## 2. Exact Immutable Saved Artifacts & Localized Bindings
 
 | Artifact | Saved Filename (immutable) | Portable SHA-256 | Localized / Lazy Identity | Slot & Residency | Device Authority |

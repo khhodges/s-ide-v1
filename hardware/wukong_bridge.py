@@ -1983,7 +1983,7 @@ def try_parse_utf8_sequence(buf, i):
 
 
 def _bridge_auth_headers():
-    """Return no credentials during the explicitly approved open bridge test."""
+    """Return Bearer credentials for authenticated bridge requests, or {} in open-bridge mode."""
     if bridge_connection_policy.BRIDGE_SECURITY_DISABLED:
         return {}
     token = os.environ.get('REPORT_TOKEN', '').strip()
@@ -2518,8 +2518,8 @@ def main():
     parser.add_argument('--pair-code', help='Single-use connection code created by the IDE')
     parser.add_argument(
         '--device-uid', default=os.environ.get('WUKONG_DEVICE_UID', ''),
-        help='Optional board/routing label during the open bridge test '
-             '(or WUKONG_DEVICE_UID); an unknown board gets a temporary label',
+        help='Verified physical board UID (or WUKONG_DEVICE_UID); required for '
+             'authenticated hardware control (optional only in temporary open-bridge mode)',
     )
     parser.add_argument('--insecure', action='store_true',
                         help='Skip TLS certificate verification')

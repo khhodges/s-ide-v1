@@ -130,7 +130,7 @@
 - [Official IDE promotion](official-ide-promotion.md) — lab.cloomc.org is the working IDE; explicitly promote exact saved designs/dependencies, never live-sync development edits.
 - [Namespace DNA containment](namespace-dna-containment.md) — NS[1] encloses all slots; Metadata Slot[0] and Slot[1] form its text header.
 - [Hardware control trust](hardware-control-trust-index.md) — earlier button-free profile uses server-held per-board keys; final-form whole-image approval is IDE-only.
-- [Open bridge bring-up](open-bridge-bringup.md) — owner approved temporary bridge-only security removal for unknown PCs/boards; restore explicitly after physical two-board testing.
+- [Open bridge bring-up](open-bridge-bringup.md) — temporary open-bridge mode was restored to authenticated pairing on 2026-12-09; keep security enabled by default.
 - [Lazy loading policy](lazy-loading-policy.md) — approved fetches by default; plus-marked later-version tests use new slots; include Resolve and Retirement.
 - [SecurityMonitor GT construction](gt-construction-port.md) — Create(GTvars) packs DATA then reads it as a GT under monitor M; older port proposals are not prerequisites.
 - [Pass Bit and caller identity](pass-bit-caller-identity.md) — private passcodes remain valid; recorded caller E-GT identity must include Namespace ID.

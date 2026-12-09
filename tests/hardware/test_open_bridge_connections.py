@@ -47,14 +47,21 @@ def test_server_auth_bypass_is_not_testing_or_token_dependent(monkeypatch):
         assert namespace["_wukong_control_auth"]()[0] is False
 
 
-def test_connection_ui_can_read_open_mode_without_authorization():
+def test_connection_ui_can_read_policy_without_authorization(monkeypatch):
     from server.bridge_pairing import register
     app = Flask(__name__)
     register(app, lambda: (False, ({"error": "Unauthorized"}, 401)))
+    # Default policy has bridge security restored.
     result = app.test_client().get("/api/bridge-connection")
     assert result.status_code == 200
-    assert result.json == {"security_disabled": True, "known_uid_required": False}
+    assert result.json == {"security_disabled": False, "known_uid_required": True}
     assert result.headers["Cache-Control"] == "no-store"
+    # Temporary open-bridge override still surfaces through the same endpoint.
+    monkeypatch.setattr(policy, "BRIDGE_SECURITY_DISABLED", True)
+    open_result = app.test_client().get("/api/bridge-connection")
+    assert open_result.status_code == 200
+    assert open_result.json == {"security_disabled": True, "known_uid_required": False}
+    assert open_result.headers["Cache-Control"] == "no-store"
 
 
 def test_skip_completion_is_sent_without_a_token_in_open_mode(monkeypatch):
@@ -123,16 +130,19 @@ def test_wrong_bridge_cannot_consume_another_bridges_command():
     assert not bridge._command_target_matches(command, "unidentified-one", "session-two")
 
 
-def test_standalone_download_has_open_policy_without_repo(tmp_path):
+def test_standalone_download_has_restored_security_policy_without_repo(tmp_path):
     root = Path(__file__).resolve().parents[2]
     script = tmp_path / "wukong_bridge.py"
     script.write_bytes(bridge_download(root))
     program = (
-        "import runpy, sys; bridge = runpy.run_path(sys.argv[1]); "
-        "assert bridge['bridge_connection_policy'].BRIDGE_SECURITY_DISABLED; "
-        "assert bridge['_bridge_auth_headers']() == {}"
+        "import os, runpy, sys; "
+        "os.environ['REPORT_TOKEN'] = 'bridge-session-standalone-test'; "
+        "bridge = runpy.run_path(sys.argv[1]); "
+        "assert bridge['bridge_connection_policy'].BRIDGE_SECURITY_DISABLED is False; "
+        "assert bridge['BRIDGE_VERSION'] >= 34; "
+        "assert bridge['_bridge_auth_headers']() == {'Authorization': 'Bearer bridge-session-standalone-test'}"
     )
     result = subprocess.run([sys.executable, "-I", "-c", program, str(script)],
                             cwd=tmp_path, text=True, capture_output=True, timeout=20)
     assert result.returncode == 0, result.stderr
-    assert b"BRIDGE_SECURITY_DISABLED = True" in script.read_bytes()
+    assert b"BRIDGE_SECURITY_DISABLED = False" in script.read_bytes()

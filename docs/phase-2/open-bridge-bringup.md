@@ -44,12 +44,17 @@ state to the IDE's existing single-active-target implementation.
 
 ## Restore security after the physical test
 
-The common switch is `BRIDGE_SECURITY_DISABLED` in
-`shared/bridge_connection_policy.py`. Set it to `False`, restart/re-publish
-the IDE, and download the bridge again on **both** PCs. The standalone download
-embeds the same policy source. Existing v30 downloads keep their embedded policy
-until replaced; saved credentials have not been deleted or silently renewed.
-The UI reads the server policy and returns to its paired flow when restored.
+**Status (2026-12-09): Restored.** `BRIDGE_SECURITY_DISABLED` in
+`shared/bridge_connection_policy.py` has been set back to `False`. Pairing,
+bearer token authorization, HTTPS-only enforcement, and verified board UID
+binding are active again.
+
+To pick up the restored policy on physical hosts, restart/re-publish the IDE
+and download the standalone bridge again on **both** PCs. The standalone
+download embeds the same policy source. Existing open-bridge downloads keep
+their embedded policy until replaced; saved credentials have not been deleted
+or silently renewed. The UI reads the server policy and returns to its paired
+flow automatically.
 
 Restoration is an explicit step after physical testing, not something software
 can infer from two bridge heartbeats.
