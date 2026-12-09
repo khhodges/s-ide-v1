@@ -351,3 +351,95 @@ def test_unrelated_reset_only_invalidates_matching_genesis_lifecycle():
     assert backend._wukong_genesis_running is None
     # Historical receipt remains available as evidence.
     assert backend._wukong_genesis_last_lazy_receipt == {"command_id": 12}
+
+
+def test_hard_fault_reply_bit_propagates_to_upload_and_control_status():
+    from server.genesis_image_install import control_status
+
+    class FaultingSerial(Serial):
+        def __init__(self, state=3, epoch=1, fault_on_start=False, fault_on_query=False):
+            super().__init__(state=state, epoch=epoch)
+            self.fault_on_start = fault_on_start
+            self.fault_on_query = fault_on_query
+
+        def write(self, raw):
+            import struct
+            self.wire_writes.append(raw)
+            for item in self.decoder.feed(raw):
+                request_id = struct.unpack(">I", item.body[:4])[0]
+                cmd = item.body[4:]
+                self.writes.append(cmd)
+                op = cmd[4]
+                if op == 1:
+                    self.epoch += 1
+                    self.state = 1
+                elif op == 2:
+                    self.state = 3
+                elif op == 3:
+                    self.state = 0x84 if self.fault_on_start else 4
+                elif op == 4:
+                    self.state = 5
+                reply_state = 0x84 if (op == 0 and self.fault_on_query) else self.state
+                self.rx.extend(encode(Frame.reply(
+                    request_id, op, 0, reply_state, self.epoch)))
+            return len(raw)
+
+    raw = image()
+    # START reply with bit 7 set reports genesis_hard_fault=True.
+    ser_start = FaultingSerial(state=3, epoch=1, fault_on_start=True)
+    started = execute(command("start", raw=raw, genesis_epoch=1), ser_start)
+    assert started == dict(genesis_state="running", genesis_epoch=1, genesis_hard_fault=True)
+
+    # Re-install from a faulted RUNNING board (0x84) succeeds cleanly and clears fault.
+    ser_reinstall = FaultingSerial(state=0x84, epoch=1)
+    reinstalled = execute(command("install", raw=raw), ser_reinstall)
+    assert reinstalled == dict(genesis_state="ready", genesis_epoch=2)
+
+    # Lazy delivery refuses when QUERY reports latched Hard Fault (0x84).
+    data = command(raw=raw)
+    packet, packet_digest = reviewed_packet(data)
+    lazy_cmd = dict(
+        protocol=PROTOCOL, action="lazy", genesis_epoch=1,
+        genesis_image_sha256=data["artifact_sha256"],
+        lazy_packet_sha256=packet_digest,
+        artifact_sha256=packet_digest, artifact_size=len(packet),
+        artifact_identity=f"{PROTOCOL}:lazy:{packet_digest}",
+        data=base64.b64encode(packet).decode("ascii"))
+    ser_lazy = FaultingSerial(state=4, epoch=1, fault_on_query=True)
+    with pytest.raises(ValueError, match="latched Hard Fault"):
+        execute(lazy_cmd, ser_lazy)
+    assert [w[4] for w in ser_lazy.writes] == [0]
+
+    # Server acknowledge + control_status surface hard_fault without enabling legacy controls.
+    selected = dict(device_uid="board-hf", bridge_session="session-hf")
+    backend = SimpleNamespace(
+        _wukong_control_auth=lambda: (True, None),
+        _wukong_target_error=lambda d: (selected, None),
+        _wukong_target_rejection=lambda err: (dict(error=err), 409),
+        _wukong_command_lock=Lock(), _upload_in_flight_lock=Lock(),
+        _wukong_upload_ack_lock=Lock(), _wukong_hw_entry_lock=Lock(),
+        _wukong_pending_cmd=None, _wukong_cmd_id=0, _upload_in_flight=False)
+    app = Flask(__name__)
+    register(app, backend)
+    client = app.test_client()
+    payload = dict(
+        genesis_approved=True, source_image_base64=data["data"],
+        artifact_sha256=data["artifact_sha256"], namespace_base=0,
+        system_slot=6, sr_slot=9, target_device_uid=selected["device_uid"],
+        target_session_id=selected["bridge_session"])
+    assert client.post("/api/namespace-image/genesis-install", json=payload).status_code == 200
+    d1 = backend._wukong_cmd_delivery
+    acknowledge(backend, correlated_receipt(d1, state="ready", lazy=None, packet_sha256=None), d1)
+    backend._wukong_pending_cmd = None
+    backend._upload_in_flight = False
+    assert control_status(backend, selected)["hard_fault"] is False
+
+    assert client.post("/api/namespace-image/genesis-start", json=payload).status_code == 200
+    d2 = backend._wukong_cmd_delivery
+    ev = acknowledge(backend, correlated_receipt(
+        d2, state="running", lazy=None, packet_sha256=None, genesis_hard_fault=True), d2)
+    assert ev["genesis_hard_fault"] is True
+    controls = control_status(backend, selected)
+    assert controls["mode"] == "genesis"
+    assert controls["state"] == "running"
+    assert controls["hard_fault"] is True

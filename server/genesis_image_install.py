@@ -80,12 +80,17 @@ def control_status(backend, target, bridge=None, ack=None):
     selected = selected if selected and selected.get("target") == target else None
     ready = getattr(backend, "_wukong_genesis_ready", None)
     running = getattr(backend, "_wukong_genesis_running", None)
+    running_match = running if running and running.get("target") == target else None
     state = ("ready" if ready and ready.get("target") == target else
-             "running" if running and running.get("target") == target else "unconfirmed")
+             "running" if running_match else "unconfirmed")
+    hard_fault = bool(
+        (running_match and running_match.get("hard_fault")) or
+        (ack_matches and ack.get("genesis_hard_fault") is True and state == "running"))
     unknown = (not genesis and bridge.get("protocol") not in (PROTOCOL, "legacy")
                and isinstance(bridge.get("bridge_version"), int)
                and bridge["bridge_version"] >= 30)
     return dict(mode="genesis" if genesis else "unknown" if unknown else "legacy", state=state,
+                hard_fault=hard_fault,
                 interrupted_upload=interrupted_upload(backend, target),
                 restart_available=bool(selected),
                 image_sha256=selected["prepared"]["artifact_sha256"] if selected else None,
@@ -396,6 +401,11 @@ def acknowledge(backend, data, delivery):
         raise ValueError("Genesis acknowledgement command, board, session, or packet identity mismatch")
     expected = "ready" if action == "install" else "running"
     state, epoch = data.get("genesis_state"), data.get("genesis_epoch")
+    hard_fault = data.get("genesis_hard_fault")
+    if hard_fault is not None and type(hard_fault) is not bool:
+        raise ValueError("Genesis acknowledgement Hard Fault flag must be a boolean")
+    if data.get("ok") and hard_fault is True and state != "running":
+        raise ValueError("Genesis acknowledgement lacks matching FPGA lifecycle evidence")
     if type(data.get("ok")) is not bool:
         raise ValueError("Genesis acknowledgement requires a boolean result")
     if action not in ("install", "start", "lazy"):
@@ -429,10 +439,12 @@ def acknowledge(backend, data, delivery):
             backend._wukong_genesis_selected = dict(pending, epoch=epoch)
     elif action == "start":
         backend._wukong_genesis_running = (
-            dict(pending, epoch=epoch) if data.get("ok") else None)
+            dict(pending, epoch=epoch, hard_fault=bool(hard_fault))
+            if data.get("ok") else None)
     elif action == "lazy" and data.get("ok"):
         # The Lazy transfer changes RAM contents, not the admitted RUNNING image.
-        backend._wukong_genesis_running = pending
+        backend._wukong_genesis_running = dict(
+            pending, hard_fault=bool(hard_fault or pending.get("hard_fault")))
         backend._wukong_genesis_last_lazy_receipt = dict(
             action="lazy",
             command_id=delivery["id"], device_uid=delivery["target_device_uid"],
@@ -457,6 +469,7 @@ def acknowledge(backend, data, delivery):
     return dict(genesis_action=action,
                 genesis_state=state if data.get("ok") else "unconfirmed",
                 genesis_epoch=epoch if data.get("ok") else None,
+                **({"genesis_hard_fault": True} if data.get("ok") and hard_fault else {}),
                 **({"genesis_lazy": "ram-verified",
                     "genesis_packet_sha256": pending["lazy_packet_sha256"],
                     "genesis_image_sha256": pending["prepared"]["artifact_sha256"]}

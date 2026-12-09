@@ -369,8 +369,13 @@
     var boot;
     if (s.hardware_controls && s.hardware_controls.mode === 'genesis') {
       var lifecycle = s.hardware_controls.state;
-      boot = { state: lifecycle === 'running' || lifecycle === 'ready' ? 'green' : 'amber',
-        detail: 'Genesis image: ' + lifecycle + '. Native boot output depends on the program; a legacy boot sentinel is not required.' };
+      if (s.hardware_controls.hard_fault) {
+        boot = { state: 'red',
+          detail: 'Genesis Hard Fault latched while RUNNING. Install or restart the image to clear the core fault; legacy debugger controls remain disabled.' };
+      } else {
+        boot = { state: lifecycle === 'running' || lifecycle === 'ready' ? 'green' : 'amber',
+          detail: 'Genesis image: ' + lifecycle + '. Native boot output depends on the program; a legacy boot sentinel is not required.' };
+      }
     } else if (s.hardware_controls && s.hardware_controls.mode === 'unknown') {
       boot = { state: 'amber', detail: s.hardware_controls.reason };
     } else if (bi.tu_version !== undefined && Object.keys(bi).length) {
@@ -692,6 +697,8 @@
     var el = document.getElementById('controlTargetStatus');
     if (el) el.textContent = binding.error || ('Control target verified: ' + binding.request.target_device_uid +
       (hardwareControls.mode !== 'legacy' ? '. ' + hardwareControls.reason +
+       (hardwareControls.mode === 'genesis' && hardwareControls.hard_fault
+         ? ' Hard Fault latched on FPGA; install or restart the image.' : '') +
        (hardwareControls.mode === 'genesis' && !hardwareControls.restart_available
          ? ' Install the reviewed image first to enable Restart image.' : '') : ''));
   }
@@ -718,7 +725,8 @@
         var el = document.getElementById(id);
         if (el) { el.disabled = true; el.title = hardwareControls.reason; }
       });
-      btn.textContent = hardwareControls.state === 'ready' ? 'START' :
+      btn.textContent = hardwareControls.hard_fault ? 'HARD FAULT' :
+        hardwareControls.state === 'ready' ? 'START' :
         hardwareControls.state === 'running' ? 'RUNNING' : 'START unavailable';
       btn.disabled = ctlBusy || hardwareControls.state !== 'ready';
       btn.title = 'Genesis START requires a matching READY image; pause and single-step are unavailable.';
@@ -1685,7 +1693,9 @@
 
       var lt = s.latest_trace || {};
       if (lt.seq) lastRetirementSeq = lt.seq;
-      if (s.last_trace_age !== null && s.last_trace_age !== undefined && s.last_trace_age < 3)
+      if (hardwareControls.mode === 'genesis' && hardwareControls.hard_fault)
+        setState('boardState', 'bad', 'HARD FAULT (latched)');
+      else if (s.last_trace_age !== null && s.last_trace_age !== undefined && s.last_trace_age < 3)
         setState('boardState', 'ok', 'tracing');
       else if (lt.fault_valid)
         setState('boardState', 'warn', 'halted on fault');
@@ -1707,27 +1717,40 @@
       renderLastAcceptedFault(s);
       var h = s.halt || {};
       var hs = document.getElementById('faultState');
-       hs.textContent = h.state === 'running' ? 'running — no active fault' : (h.state || 'no active fault');
-      hs.className = h.state === 'running' ? 'v good big' :
-        (h.active_fault ? 'v fault big' : 'v warn big');
-      document.getElementById('faultReason').textContent = h.reason || 'no active fault';
-      document.getElementById('faultCode').textContent = h.active_fault ?
-        (h.fault_name + ' / ' + (h.fault_stage || 'unknown')) : 'no active fault';
-      document.getElementById('faultLocation').textContent = h.active_fault ?
-        (hex(h.nia) + ' / ' + (h.location || 'unknown')) : 'no active fault';
-      document.getElementById('faultInstruction').textContent = h.active_fault ?
-        ((h.instruction || 'instruction unavailable') + ' / breakpoint ' +
-         (h.breakpoint_hit ? 'hit' : 'not hit')) : 'no active fault';
-      document.getElementById('faultSnapshot').textContent = h.active_fault ?
-        ('complete=' + (h.snapshot_complete ? 'yes' : 'no') +
-         ', correlated=' + (h.snapshot_correlated ? 'yes' : 'no') +
-         ', promoted=' + (h.snapshot_promoted ? 'yes' : 'no')) : 'no active fault';
-      document.getElementById('faultRecovery').textContent = h.active_fault ?
-        (h.recovery_authorized ? 'authorized' : 'not authorized — automatic recovery remains blocked') :
-        'manual reboot is separate';
-      document.getElementById('faultEvidence').textContent = h.active_fault ?
-        ('command #' + (h.last_command_id || 'none') + '; ' +
-         (br.reason || 'review bridge timeline')) : 'no active fault';
+      if (hardwareControls.mode === 'genesis' && hardwareControls.hard_fault) {
+        hs.textContent = 'HARD FAULT (latched)';
+        hs.className = 'v fault big';
+        document.getElementById('faultReason').textContent =
+          'FPGA reported catastrophic Hard Fault (REPLY state bit 7) while RUNNING';
+        document.getElementById('faultCode').textContent = 'catastrophic Hard Fault (Genesis)';
+        document.getElementById('faultLocation').textContent = 'unavailable — Genesis has no legacy debugger';
+        document.getElementById('faultInstruction').textContent = 'unavailable — Genesis has no legacy debugger';
+        document.getElementById('faultSnapshot').textContent = 'unavailable — read-only REPLY status bit only';
+        document.getElementById('faultRecovery').textContent = 'Install Image or Restart image to reload RAM and reset the core';
+        document.getElementById('faultEvidence').textContent = 'Genesis REPLY state bit 7 (0x80) latched';
+      } else {
+        hs.textContent = h.state === 'running' ? 'running — no active fault' : (h.state || 'no active fault');
+        hs.className = h.state === 'running' ? 'v good big' :
+          (h.active_fault ? 'v fault big' : 'v warn big');
+        document.getElementById('faultReason').textContent = h.reason || 'no active fault';
+        document.getElementById('faultCode').textContent = h.active_fault ?
+          (h.fault_name + ' / ' + (h.fault_stage || 'unknown')) : 'no active fault';
+        document.getElementById('faultLocation').textContent = h.active_fault ?
+          (hex(h.nia) + ' / ' + (h.location || 'unknown')) : 'no active fault';
+        document.getElementById('faultInstruction').textContent = h.active_fault ?
+          ((h.instruction || 'instruction unavailable') + ' / breakpoint ' +
+           (h.breakpoint_hit ? 'hit' : 'not hit')) : 'no active fault';
+        document.getElementById('faultSnapshot').textContent = h.active_fault ?
+          ('complete=' + (h.snapshot_complete ? 'yes' : 'no') +
+           ', correlated=' + (h.snapshot_correlated ? 'yes' : 'no') +
+           ', promoted=' + (h.snapshot_promoted ? 'yes' : 'no')) : 'no active fault';
+        document.getElementById('faultRecovery').textContent = h.active_fault ?
+          (h.recovery_authorized ? 'authorized' : 'not authorized — automatic recovery remains blocked') :
+          'manual reboot is separate';
+        document.getElementById('faultEvidence').textContent = h.active_fault ?
+          ('command #' + (h.last_command_id || 'none') + '; ' +
+           (br.reason || 'review bridge timeline')) : 'no active fault';
+      }
 
       var bi = s.boot_info || {};
       if (s.halt && s.halt.active_fault) boardRunning = false;

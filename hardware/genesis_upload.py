@@ -4,7 +4,7 @@ import hashlib
 
 from hardware.genesis_link import get_link
 from shared.genesis_image import PROTOCOL, frame, image_metadata
-from shared.genesis_framing import Frame
+from shared.genesis_framing import Frame, decode_reply_state
 
 
 def execute(data, ser, *, timeout=15.0):
@@ -32,16 +32,23 @@ def execute(data, ser, *, timeout=15.0):
             raise ValueError("Direct delivery packet identity does not match its approved command")
         command = Frame.lazy(1, epoch, raw).body[4:]
         link = get_link(ser)
-        state, current = link.exchange(frame(0, 0), epoch=None, timeout=timeout)
+        raw_state, current = link.exchange(frame(0, 0), epoch=None, timeout=timeout)
+        state, hard_fault = decode_reply_state(raw_state)
         if state != 4 or current != epoch:
             raise ValueError("Direct delivery requires that exact RUNNING Genesis image")
-        final_state, final_epoch = link.exchange(command, epoch=epoch, timeout=timeout)
+        if hard_fault:
+            raise ValueError("Genesis board reported a latched Hard Fault; reinstall or restart the image")
+        final_raw_state, final_epoch = link.exchange(command, epoch=epoch, timeout=timeout)
+        final_state, final_hard_fault = decode_reply_state(final_raw_state)
         if final_state != 4 or final_epoch != epoch:
             raise ValueError("Lazy receipt requires RAM verification in the matching RUNNING epoch")
-        return dict(genesis_state="running", genesis_epoch=epoch,
-                    genesis_lazy="ram-verified",
-                    genesis_packet_sha256=digest,
-                    genesis_image_sha256=data["genesis_image_sha256"])
+        result = dict(genesis_state="running", genesis_epoch=epoch,
+                      genesis_lazy="ram-verified",
+                      genesis_packet_sha256=digest,
+                      genesis_image_sha256=data["genesis_image_sha256"])
+        if final_hard_fault:
+            result["genesis_hard_fault"] = True
+        return result
     if data.get("system_slot") is None or data.get("sr_slot") is None:
         raise ValueError("Genesis requires selected SYSTEM and SR role slots")
     metadata = image_metadata(
@@ -51,7 +58,8 @@ def execute(data, ser, *, timeout=15.0):
         if data.get(key) != metadata[key]:
             raise ValueError("Genesis command does not match its exact image")
     link = get_link(ser)
-    state, current = link.exchange(frame(0, 0), epoch=None, timeout=timeout)
+    raw_state, current = link.exchange(frame(0, 0), epoch=None, timeout=timeout)
+    state, _ = decode_reply_state(raw_state)
     if action == "install":
         if current == 0xffffffff:
             raise ValueError("Genesis image epoch exhausted; board reset is required")
@@ -66,5 +74,9 @@ def execute(data, ser, *, timeout=15.0):
     epoch = data.get("genesis_epoch")
     if type(epoch) is not int or current != epoch or state != 3:
         raise ValueError("The prepared Genesis image is no longer READY; install it again")
-    link.exchange(frame(3, epoch), epoch=epoch, timeout=timeout)
-    return dict(genesis_state="running", genesis_epoch=epoch)
+    final_raw_state, _ = link.exchange(frame(3, epoch), epoch=epoch, timeout=timeout)
+    _, hard_fault = decode_reply_state(final_raw_state)
+    result = dict(genesis_state="running", genesis_epoch=epoch)
+    if hard_fault:
+        result["genesis_hard_fault"] = True
+    return result

@@ -76,6 +76,7 @@ def elaborate_board(board, platform):
         app_uart.installer_busy.eq(route.application_blocked),
         leds.install_error.eq(runtime.admission.install_error),
         leds.catastrophic.eq(runtime.core.fault_catastrophic),
+        route.fault_catastrophic.eq(runtime.core.fault_catastrophic),
         board.led[0].eq(leds.pins[0]), board.led[1].eq(leds.pins[1]),
         board.sd_cs_n.eq(devices.sd.cs_n), board.sd_clk.eq(devices.sd.sck),
         board.sd_mosi.eq(devices.sd.mosi), devices.sd.miso.eq(board.sd_miso),

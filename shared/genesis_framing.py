@@ -25,6 +25,8 @@ from shared.genesis_image import IMAGE_BYTES, METADATA_BYTES
 VERSION = 1
 PROTOCOL = "genesis-framed-v1"
 BOUNDARY, ESCAPE = 0x7e, 0x7d
+REPLY_STATE_MASK = 0x7f
+REPLY_HARD_FAULT_BIT = 0x80
 MAX_COMMAND_BODY = 4 + 16 + METADATA_BYTES + 32 + IMAGE_BYTES
 _COMMAND = struct.Struct(">4sBBHII")
 _REPLY = struct.Struct(">IBBBI")
@@ -76,6 +78,16 @@ def _command_size(body):
     return 20 + (METADATA_BYTES + 32 + length if op == 1 else 0)
 
 
+def decode_reply_state(state):
+    """Split a validated REPLY state byte into (lifecycle_state, hard_fault)."""
+    _uint(state, 8, "state")
+    hard_fault = bool(state & REPLY_HARD_FAULT_BIT)
+    lifecycle = state & REPLY_STATE_MASK
+    if lifecycle > 5 or (hard_fault and lifecycle != 4):
+        raise FrameError("Invalid reply state")
+    return lifecycle, hard_fault
+
+
 def _validate(kind, body):
     if not isinstance(kind, Kind) or not isinstance(body, bytes):
         raise FrameError("Frames require an explicit kind and immutable bytes")
@@ -88,7 +100,10 @@ def _validate(kind, body):
         raise FrameError(f"Invalid {kind.name} body length")
     if kind == Kind.REPLY:
         request, op, result, state, _ = _REPLY.unpack(body)
-        if request == 0 or op not in _SUCCESS_STATES or result not in (0, 1) or state > 5:
+        lifecycle = state & REPLY_STATE_MASK
+        hard_fault = bool(state & REPLY_HARD_FAULT_BIT)
+        if (request == 0 or op not in _SUCCESS_STATES or result not in (0, 1) or
+                lifecycle > 5 or (hard_fault and lifecycle != 4)):
             raise FrameError("Invalid reply fields")
     elif kind == Kind.EVENT and body[0] > 5:
         raise FrameError("Invalid event state")
@@ -272,6 +287,7 @@ class PendingReply:
                 f"Command {op} request {request} rejected; state={state}, epoch={epoch}")
         if self.epoch is not None and epoch != self.epoch:
             return False
-        if state not in _SUCCESS_STATES[op]:
+        lifecycle, _ = decode_reply_state(state)
+        if lifecycle not in _SUCCESS_STATES[op]:
             raise FrameError("Success reply has the wrong lifecycle state")
         return True

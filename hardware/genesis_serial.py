@@ -20,6 +20,7 @@ class GenesisSerial(Elaboratable):
         self.byte = Signal(8)
         self.ready, self.tx_start = Signal(), Signal()
         self.tx_data = Signal(8)
+        self.fault_catastrophic = Signal()
         self.application_blocked = Signal()
         self.failed = Signal()
 
@@ -111,7 +112,10 @@ class GenesisSerial(Elaboratable):
             m.d.sync += [
                 reply_pending.eq(1), reply_id.eq(request_id),
                 reply_op.eq(operation), reply_epoch.eq(ctl.epoch),
-                reply_state.eq(ctl.state),
+                reply_state.eq(
+                    ctl.state | Mux(
+                        (ctl.state == ctl.RUNNING) & self.fault_catastrophic,
+                        0x80, 0)),
                 reply_result.eq(~accepted | ((operation == 2) &
                                               (ctl.state != ctl.READY)) |
                                 ((operation == 5) & ~lazy_ok)),

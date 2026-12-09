@@ -14,6 +14,39 @@ const stages = classifier.classifyPipelineStages({
 assert.equal(stages.find(x=>x.name==='Boot info').state,'green');
 assert(!stages.find(x=>x.name==='Boot info').detail.includes("sends 'f'"));
 assert(stages.find(x=>x.name==='Board trace').detail.includes('native UART'));
+const faultStages = classifier.classifyPipelineStages({
+  hardware_controls:{mode:'genesis',state:'running',hard_fault:true},
+  total_bridge_polls:2,bridge_poll_age:0
+});
+assert.equal(faultStages.find(x=>x.name==='Boot info').state,'red');
+assert(faultStages.find(x=>x.name==='Boot info').detail.includes('Hard Fault'));
+assert(faultStages.find(x=>x.name==='Boot info').detail.includes('legacy debugger controls remain disabled'));
+
+// Verify updateRunButton surfaces HARD FAULT while keeping legacy controls disabled.
+const runBtnAt = html.indexOf('  function updateRunButton(');
+const runBtnEnd = html.indexOf('\n  }', runBtnAt) + 4;
+const elements = {};
+for (const id of ['btnStep','btnRun','btnStop','btnBp','btnUpload','btnReboot']) {
+  elements[id] = {disabled:false,textContent:'',title:'',classList:{toggle(){}}};
+}
+const runCtx = {
+  document: {getElementById: id => elements[id] || null},
+  ctlBusy: false, boardRunning: false, runUnlocked: false, pendingExecutionCmd: null,
+  hardwareControls: {mode:'genesis',state:'running',hard_fault:true,restart_available:true,
+    reason:'Genesis uses image reload and START; Step, Halt and breakpoints are unavailable.'}
+};
+vm.createContext(runCtx);
+vm.runInContext(html.slice(runBtnAt, runBtnEnd), runCtx);
+runCtx.updateRunButton();
+assert.equal(elements.btnRun.textContent, 'HARD FAULT');
+assert.equal(elements.btnRun.disabled, true);
+assert.equal(elements.btnStep.disabled, true);
+assert.equal(elements.btnStop.disabled, true);
+assert.equal(elements.btnBp.disabled, true);
+assert.equal(elements.btnUpload.disabled, false);
+assert.equal(elements.btnReboot.disabled, false);
+assert(html.includes('HARD FAULT (latched)'));
+assert(html.includes('Genesis REPLY state bit 7 (0x80) latched'));
 const target = {target_device_uid:'board', target_session_id:'session'};
 const caps = {image_sha256:'a'.repeat(64), restart_available:true};
 function status(id, state, live = true, overrides = {}) {

@@ -48,11 +48,13 @@ class GenesisFrameTX(Elaboratable):
         escaped = Signal()
         byte = content.word_select(index, 8)
         reserved = (byte == 0x7e) | (byte == 0x7d)
+        # Bit 7 (0x80) reports latched core.fault_catastrophic while RUNNING (4).
+        valid_reply_state = (self.state <= 5) | (self.state == (4 | 0x80))
         valid_record = (
             (self.kind == 1) |
             ((self.kind == 3) & (self.request_id != 0) &
              (self.command <= (5 if self.allow_lazy else 4)) &
-             (self.result <= 1) & (self.state <= 5)) |
+             (self.result <= 1) & valid_reply_state) |
             ((self.kind == 4) & (self.state <= 5)))
         m.d.comb += [
             self.busy.eq(phase != 0),

@@ -4,8 +4,9 @@ import struct
 import pytest
 
 from shared.genesis_framing import (
-    BOUNDARY, ESCAPE, VERSION, CommandRejected, Decoder, Frame, FrameError,
-    Kind, PendingReply, Result, encode, iter_encode,
+    BOUNDARY, ESCAPE, REPLY_HARD_FAULT_BIT, VERSION, CommandRejected, Decoder,
+    Frame, FrameError, Kind, PendingReply, Result, decode_reply_state, encode,
+    iter_encode,
 )
 from shared.genesis_image import IMAGE_BYTES, METADATA_BYTES, frame as legacy_command
 
@@ -192,3 +193,29 @@ def test_invalid_factory_inputs_and_nonquery_epoch_omission_reject():
         PendingReply(1, 9, 0)
     with pytest.raises(FrameError):
         Frame(Kind.APPLICATION, bytearray(b"A"))
+
+
+def test_reply_hard_fault_bit_is_valid_only_while_running_and_preserves_v1():
+    for state in range(6):
+        assert decode_reply_state(state) == (state, False)
+    running_fault = 4 | REPLY_HARD_FAULT_BIT
+    assert decode_reply_state(running_fault) == (4, True)
+    reply = Frame.reply(42, 0, Result.OK, running_fault, 7)
+    wire = encode(reply)
+    assert wire[1] == VERSION == 1
+    assert decode(wire) == [reply]
+    assert PendingReply(42, 0, None).accept(reply)
+    assert PendingReply(43, 3, 7).accept(Frame.reply(43, 3, Result.OK, running_fault, 7))
+    assert PendingReply(44, 5, 7).accept(Frame.reply(44, 5, Result.OK, running_fault, 7))
+    with pytest.raises(FrameError, match="wrong lifecycle state"):
+        PendingReply(45, 2, 7).accept(Frame.reply(45, 2, Result.OK, running_fault, 7))
+    for bad_state in (6, 0x80, 0x81, 0x82, 0x83, 0x85, 0x86, 0xff):
+        with pytest.raises(FrameError):
+            decode_reply_state(bad_state)
+        with pytest.raises(FrameError):
+            Frame.reply(46, 0, Result.OK, bad_state, 7)
+        with pytest.raises(FrameError):
+            decode(raw_wire(bytes((VERSION, Kind.REPLY)) +
+                            struct.pack(">IBBBI", 46, 0, 0, bad_state, 7)))
+    with pytest.raises(FrameError):
+        Frame.event(running_fault, 7)

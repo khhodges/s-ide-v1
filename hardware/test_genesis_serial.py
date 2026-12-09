@@ -56,6 +56,11 @@ def test_framed_lifecycle_replies_and_hardware_assigned_application_types():
         ctx.set(tr.control.start_ready, 1)
         await command(1, 0, 0)
         assert received.pop(0) == Frame.reply(1, 0, 0, 0, 0)
+        # fault_catastrophic must not assert bit 7 while HELD.
+        ctx.set(route.fault_catastrophic, 1)
+        await command(11, 0, 0)
+        assert received.pop(0) == Frame.reply(11, 0, 0, 0, 0)
+        ctx.set(route.fault_catastrophic, 0)
         # A complete but illegal START must receive REJECTED, not a fabricated
         # RUNNING reply. Truncating the closing delimiter cannot act at all.
         await command(2, 3, 0)
@@ -106,9 +111,11 @@ def test_framed_lifecycle_replies_and_hardware_assigned_application_types():
         ctx.set(tr.control.validation_valid, 0)
         await idle()
         assert received.pop(0) == Frame.reply(5, 2, 0, 3, 1)
-        # A QUERY must remain a QUERY, including when READY.
+        # A QUERY must remain a QUERY, including when READY, and bit 7 stays 0.
+        ctx.set(route.fault_catastrophic, 1)
         await command(6, 0, 0)
         assert received.pop(0) == Frame.reply(6, 0, 0, 3, 1)
+        ctx.set(route.fault_catastrophic, 0)
         await command(7, 3, 1)
         assert received.pop(0) == Frame.reply(7, 3, 0, 4, 1)
         assert ctx.get(tr.control.state) == tr.control.RUNNING
@@ -123,6 +130,16 @@ def test_framed_lifecycle_replies_and_hardware_assigned_application_types():
         await idle()
         await command(8, 0, 0)
         assert received.pop(0) == Frame.reply(8, 0, 0, 4, 1)
+        # Bit 7 (0x80) reports latched core.fault_catastrophic while RUNNING.
+        ctx.set(route.fault_catastrophic, 1)
+        await command(9, 0, 0)
+        assert received.pop(0) == Frame.reply(9, 0, 0, 0x84, 1)
+        # Rejected ABORT while RUNNING preserves 0x84 in its REPLY state byte.
+        await command(10, 4, 1)
+        assert received.pop(0) == Frame.reply(10, 4, 1, 0x84, 1)
+        ctx.set(route.fault_catastrophic, 0)
+        await command(12, 0, 0)
+        assert received.pop(0) == Frame.reply(12, 0, 0, 4, 1)
         decoder.finish()
     sim.add_testbench(bench)
     sim.run()

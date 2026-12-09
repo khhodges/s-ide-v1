@@ -90,7 +90,7 @@ def test_reply_and_event_fields_match_codec_and_keep_boundaries():
             (1, 0), (0xffffffff, 0xffffffff), (0x7e7d7e7d, 0x7d7e7d7e))
         for command in range(5)
         for result in range(2)
-        for state in range(6)
+        for state in (*range(6), 0x84)
     ] + [Frame.event(state, epoch)
          for state in range(6) for epoch in (0, 0xffffffff, 0x7e7d7e7d)]
 
@@ -160,7 +160,8 @@ def test_busy_encoder_does_not_accept_or_overwrite_another_record():
 @pytest.mark.parametrize("field,value", [
     ("kind", 0), ("kind", 2), ("kind", 5), ("kind", 255),
     ("request_id", 0), ("command", 5), ("command", 255),
-    ("result", 2), ("result", 255), ("state", 6), ("state", 255),
+    ("result", 2), ("result", 255), ("state", 6), ("state", 0x80),
+    ("state", 0x83), ("state", 0x85), ("state", 0x86), ("state", 255),
 ])
 def test_invalid_record_rejects_without_emitting_any_byte(field, value):
     async def bench(ctx, dut):
@@ -172,13 +173,14 @@ def test_invalid_record_rejects_without_emitting_any_byte(field, value):
         await ctx.tick()
         assert not ctx.get(dut.busy) and not ctx.get(dut.tx_req)
         ctx.set(dut.submit, 0)
-        drive(ctx, dut, Frame.event(5, 7))
-        ctx.set(dut.state, 6)
-        ctx.set(dut.submit, 1)
-        assert ctx.get(dut.rejected) and not ctx.get(dut.accepted)
-        await ctx.tick()
-        assert not ctx.get(dut.tx_req)
-        ctx.set(dut.submit, 0)
+        for bad_event_state in (6, 0x84):
+            drive(ctx, dut, Frame.event(5, 7))
+            ctx.set(dut.state, bad_event_state)
+            ctx.set(dut.submit, 1)
+            assert ctx.get(dut.rejected) and not ctx.get(dut.accepted)
+            await ctx.tick()
+            assert not ctx.get(dut.tx_req)
+            ctx.set(dut.submit, 0)
         ctx.set(dut.tx_ack, 0)
         await capture(ctx, dut, Frame.application(65))
         assert await drain(ctx, dut) == encode(Frame.application(65))
