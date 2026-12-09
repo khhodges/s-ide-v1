@@ -638,19 +638,24 @@ function renderHP35Calculator() {
 
     container.innerHTML = `
         <style>
-            .hp35-target-panel{margin-bottom:10px;padding:8px 10px;border-radius:8px;background:#111827;border:1px solid rgba(240,192,64,0.28);font-size:0.78rem;}
-            .hp35-mode-bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;}
-            .hp35-mode-btn{padding:4px 9px;border-radius:5px;border:1px solid #334155;background:#1e293b;color:#cbd5e1;font-size:0.75rem;cursor:pointer;}
+            .hp35-target-panel{margin-bottom:6px;padding:6px 8px;border-radius:8px;background:#111827;border:1px solid rgba(240,192,64,0.28);font-size:0.74rem;}
+            .hp35-mode-bar{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:4px;}
+            .hp35-mode-btn{padding:3px 8px;border-radius:5px;border:1px solid #334155;background:#1e293b;color:#cbd5e1;font-size:0.72rem;cursor:pointer;}
             .hp35-mode-btn.active{background:rgba(240,192,64,0.18);border-color:#f0c040;color:#fde68a;font-weight:600;}
-            .hp35-ev-line{line-height:1.35;}
-            .hp35-ev-sub{font-family:monospace;font-size:0.72rem;color:#94a3b8;margin-top:2px;word-break:break-word;}
-            .hp35-ev-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;}
-            .hp35-ev-btn{padding:3px 8px;border-radius:4px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-size:0.72rem;cursor:pointer;}
+            .hp35-ev-line{line-height:1.3;}
+            .hp35-ev-sub{font-family:monospace;font-size:0.69rem;color:#94a3b8;margin-top:2px;word-break:break-word;}
+            .hp35-ev-actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;}
+            .hp35-ev-btn{padding:2px 7px;border-radius:4px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-size:0.7rem;cursor:pointer;}
             .hp35-ev-btn:hover:not(:disabled){border-color:#f0c040;color:#fde68a;}
-            .hp35-suite-pill{display:inline-block;padding:1px 5px;border-radius:3px;font-size:0.68rem;margin:1px 2px;}
+            .hp35-suite-pill{display:inline-block;padding:1px 5px;border-radius:3px;font-size:0.66rem;margin:1px 2px;}
             .hp35-suite-pill.pass{background:rgba(34,197,94,0.15);color:#4ade80;border:1px solid rgba(34,197,94,0.35);}
             .hp35-suite-pill.fail{background:rgba(248,113,113,0.15);color:#f87171;border:1px solid rgba(248,113,113,0.35);}
-            .hp35-mode-badge{font-size:0.65rem;padding:1px 5px;border-radius:3px;background:rgba(240,192,64,0.16);color:#f0c040;letter-spacing:0.04em;margin-left:auto;}
+            .hp35-mode-badge{font-size:0.64rem;padding:1px 5px;border-radius:3px;background:rgba(240,192,64,0.16);color:#f0c040;letter-spacing:0.04em;margin-left:auto;}
+            #hp35Container .hp35-body{padding:12px 14px 14px;}
+            #hp35Container .hp35-brand{padding:0 6px 6px;}
+            #hp35Container .hp35-screen{padding:8px 12px 6px;margin-bottom:10px;min-height:38px;}
+            #hp35Container .hp35-keys{gap:4px;}
+            #hp35Container .hp35-key{padding:5px 2px;min-height:28px;font-size:0.76rem;}
         </style>
         <div class="hp35-tile-grid">
           <div class="hp35-tile-left">
