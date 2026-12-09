@@ -92,8 +92,11 @@ def test_tamper_is_not_a_graph(evidence):
     # A corrupt retained build stays excluded; independent named diagnostic
     # inspections remain selectable and do not substitute for that build.
     from server.named_diagnostic_namespaces import catalog as diagnostics
+    from server.pocket_fpga_candidate import catalog as pocket_candidates
     assert catalog["issues"]
-    assert {item["id"] for item in catalog["namespaces"]} == {item["id"] for item in diagnostics()}
+    assert {item["id"] for item in catalog["namespaces"]} == {
+        item["id"] for item in diagnostics() + pocket_candidates()
+    }
 
 
 def test_invalid_selection_and_read_only(evidence):

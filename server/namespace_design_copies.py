@@ -25,12 +25,15 @@ def catalog(legacy):
 
 def viewer_catalog(legacy):
     from server.named_diagnostic_namespaces import catalog as diagnostic_catalog
-    return sorted(catalog(legacy) + diagnostic_catalog(), key=lambda item: item["name"].casefold())
+    from server.pocket_fpga_candidate import catalog as pocket_candidate_catalog
+    return sorted(catalog(legacy) + diagnostic_catalog() + pocket_candidate_catalog(),
+                  key=lambda item: item["name"].casefold())
 
 
 def resolve_store(profile, identifier, lumps, legacy):
     from server.named_diagnostic_namespaces import contains
-    if contains(identifier):
+    from server.pocket_fpga_candidate import contains as contains_pocket_candidate
+    if contains(identifier) or contains_pocket_candidate(identifier):
         raise ValueError("This Namespace is an exact diagnostic inspection, not an editable design. No bytes were changed.")
     if profile not in ("ascending", "phase1"):
         raise ValueError("Unknown Namespace design profile")

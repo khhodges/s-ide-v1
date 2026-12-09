@@ -398,11 +398,27 @@
             const view=state.inspection;
             const address=value=>value==null?'Not allocated':hex(value);
             const lazy=view.rows.filter(row=>row.kind==='lump' && row.policy==='Lazy');
+            const summary=view.candidateSummary;
+            const summaryHtml=summary?`
+                <section data-testid="fpga-candidate-summary" style="margin:12px 0;padding:12px;border:1px solid #444;border-radius:6px;background:rgba(20,24,36,0.65)">
+                <h4 style="margin:0 0 8px;color:#e6c16d">FPGA Candidate Summary · ${esc(summary.boardProfile?.board||'')} (${esc(summary.boardProfile?.wireProtocol||'')})</h4>
+                <p><strong>Residency &amp; Footprint:</strong> Envelope ${summary.footprint.envelopeBytes.toLocaleString()} B (128 KiB) · Primary live ${summary.footprint.primaryLiveBytes.toLocaleString()} B · Lazy reserved ${summary.footprint.primaryLazyReservedBytes.toLocaleString()} B · Primary headroom ${summary.footprint.primaryFreeHeadroomBytes.toLocaleString()} B · Capacity checks: <strong>${summary.footprint.capacityChecksPassed?'PASS':'FAIL'}</strong></p>
+                <p><strong>Output Interface:</strong> ${esc(summary.outputInterface.peripheral)} (${esc(summary.outputInterface.uartTxHex)} / ${esc(summary.outputInterface.uartStatusHex)}) explicitly bound to <strong>${esc(summary.outputInterface.boundObserver.name)}</strong> (slot ${summary.outputInterface.boundObserver.slot}). ${esc(summary.outputInterface.displayDeviceAuthority)}.</p>
+                <p><strong>Thread Heap / Scratch (${esc(summary.heapAllocations.threadName)}):</strong> ${summary.heapAllocations.reservedWords} / ${summary.heapAllocations.usableHeapWords} heap words reserved (${summary.heapAllocations.freeHeapWords} free; stack ${summary.heapAllocations.stackWords} words): ${summary.heapAllocations.reservations.map(r=>`${esc(r.name)} CR5[${r.baseOffset}..${r.endOffset}] (${r.words} w)`).join('; ')}.</p>
+                <details open><summary>Exact Artifact Selections (Portable vs Localized Derivatives)</summary>
+                <table class="ns-table"><thead><tr><th>Artifact</th><th>Slot</th><th>Policy</th><th>Saved File / Rev</th><th>Portable SHA-256</th><th>Localized SHA-256</th><th>Device Authority</th></tr></thead><tbody>
+                ${summary.artifactSelections.map(a=>`<tr><td>${esc(a.name)}</td><td>${a.slot}</td><td>${esc(a.policy)}</td><td>${esc(a.savedFilename)} · v${a.savedRevision}</td><td><code>${esc(a.portableBinarySha256.slice(0,16))}…</code></td><td><code>${esc((a.lazyPayloadSha256||a.localizedDerivativeSha256).slice(0,16))}…</code></td><td>${esc(a.deviceAuthority)}</td></tr>`).join('')}
+                </tbody></table></details>
+                <details><summary>Bounded Physical-Run Checklist (Not Executed)</summary>
+                <ol>${summary.physicalRunChecklist.map(step=>`<li>${esc(step)}</li>`).join('')}</ol>
+                <p>${esc(summary.evidenceBoundary)}</p></details>
+                </section>`:'';
             host.innerHTML=`<h3>${esc(view.name)}</h3>
                 <p role="status">Read-only diagnostic Namespace · original image, not live RAM.</p>
-                <p>${view.name==='NamespaceOne'?'Active diagnostic region':'Inactive peer region'} ·
+                <p>${view.name==='NamespaceOne'?'Active diagnostic region':summary?'Prepared Genesis V2 calculator candidate':'Inactive peer region'} ·
                 Namespace base ${address(view.metadata.namespaceBaseByte)} · 64 KiB</p>
                 <p role="status" data-testid="ns-lazy-summary">${lazy.length ? `Lazy-load LUMPs: ${lazy.map(row=>`${esc(row.name)} · ${row.sizeBytes} bytes · byte address ${address(row.byteAddress)}`).join('; ')}. Reviewed payload available; absent in original image. Live installation is not confirmed by this snapshot.` : 'No Lazy-load LUMPs assigned in this Namespace.'}</p>
+                ${summaryHtml}
                 <div style="overflow-x:auto"><table class="ns-table"><thead><tr>
                 <th>Idx</th><th class="ns-saved-version-col">v#</th><th class="ns-label-col">Label</th>
                 <th>W0: Location</th><th>W1: Type</th><th>W1: F</th><th>W1: G</th><th>W1: Limit</th>

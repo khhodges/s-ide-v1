@@ -5471,12 +5471,17 @@ def namespace_design_v1():
     try:
         from server.namespace_design_copies import resolve_store
         from server.named_diagnostic_namespaces import contains, editor_view
+        from server import pocket_fpga_candidate as pocket_candidate
         identifier = request.args.get("design", "")
-        if contains(identifier):
+        if contains(identifier) or pocket_candidate.contains(identifier):
             if request.method != "GET":
                 return jsonify(ok=False, error="Diagnostic Namespace inspection is read-only. No bytes were changed.",
                                dataChanged=False), 409
-            return jsonify(editor_view(identifier))
+            return jsonify(
+                pocket_candidate.editor_view(identifier)
+                if pocket_candidate.contains(identifier)
+                else editor_view(identifier)
+            )
         store = resolve_store(profile, request.args.get("design", ""), LUMPS_DIR, NS_STATE_PATH)
         if request.method == "PUT":
             if not _is_ide_design_request():
