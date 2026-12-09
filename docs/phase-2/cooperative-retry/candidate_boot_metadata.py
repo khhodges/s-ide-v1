@@ -55,6 +55,11 @@ class CandidateBootMetadata(Elaboratable):
         self.bound_namespace_slots = Signal(13)
         self.bound_table_offset = Signal(16)
         self.bound_epoch = Signal(32)
+        # Latched verified NSH2 header words for read-only live UART inspection.
+        self.bound_header_word0 = Signal(32)
+        self.bound_header_word1 = Signal(32)
+        self.bound_header_word3 = Signal(32)
+        self.bound_header_word4 = Signal(32)
         # Root descriptor, Boot.Thread descriptor, and its LUMP header.
         self.bound_words = Array(Signal(32, name=f"bound_boot_word_{i}")
                                  for i in range(9))
@@ -134,6 +139,8 @@ class CandidateBootMetadata(Elaboratable):
                 self.bound_system.eq(0), self.bound_sr.eq(0),
                 self.bound_namespace_slots.eq(0), self.bound_table_offset.eq(0),
                 self.bound_epoch.eq(0),
+                self.bound_header_word0.eq(0), self.bound_header_word1.eq(0),
+                self.bound_header_word3.eq(0), self.bound_header_word4.eq(0),
                 *[word.eq(0) for word in self.bound_words],
             ]
 
@@ -330,6 +337,10 @@ class CandidateBootMetadata(Elaboratable):
                             self.bound_namespace_slots.eq(slots),
                             self.bound_table_offset.eq(words[3]),
                             self.bound_epoch.eq(epoch),
+                            self.bound_header_word0.eq(words[0]),
+                            self.bound_header_word1.eq(words[1]),
+                            self.bound_header_word3.eq(words[3]),
+                            self.bound_header_word4.eq(words[4]),
                             *[self.bound_words[i].eq(words[16 + i])
                               for i in range(4)],
                             *[self.bound_words[i + 4].eq(words[20 + i])

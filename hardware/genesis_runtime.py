@@ -44,7 +44,7 @@ def elaborate_board(board, platform):
              direct_receiver=True)
     route = m.submodules.route = GenesisSerial(
         runtime.admission.transport, app_uart, clock_hz=board.clk_freq,
-        lazy=runtime.direct)
+        lazy=runtime.direct, metadata=runtime.admission.metadata)
     if board.sim_genesis_bytes:
         # Only the UART bit timing is replaced; installation bytes, actual
         # banked RAM hashing, binding and native execution remain real.

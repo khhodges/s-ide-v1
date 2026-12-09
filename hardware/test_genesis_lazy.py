@@ -220,7 +220,10 @@ def test_framed_delivery_hashes_actual_ram_only_after_exact_closure(case):
             assert not writes, "Unmatched transfer reached RAM"
         if case in ("valid", "corrupt", "wrong_ticket", "stale_epoch"):
             decoded = Decoder().feed(bytes(replies))
-            assert decoded == [Frame.reply(17, 5, int(case != "valid"), 4, 3)]
+            assert decoded == [Frame.lazy_receipt(
+                17, int(case != "valid"), 4, 3,
+                0x8000 if case == "valid" else 0,
+                64 if case == "valid" else 0)]
 
     sim.add_testbench(bench)
     sim.run()

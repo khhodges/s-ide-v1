@@ -11,18 +11,21 @@ from shared.genesis_image import METADATA_BYTES
 
 
 class GenesisCommandRX(Elaboratable):
-    def __init__(self, *, clock_hz=25_000_000, image_bytes=131072, allow_lazy=False):
+    def __init__(self, *, clock_hz=25_000_000, image_bytes=131072,
+                 allow_lazy=False, allow_inspect=False):
         if type(clock_hz) is not int or clock_hz <= 0:
             raise ValueError("clock_hz must be a positive integer")
         if type(image_bytes) is not int or not 0 < image_bytes <= 131072:
             raise ValueError("image_bytes must fit the approved allocation")
         self.clock_hz, self.image_bytes = clock_hz, image_bytes
         self.allow_lazy = allow_lazy
+        self.allow_inspect = allow_inspect
         self.valid, self.uart_error, self.recover = Signal(), Signal(), Signal()
         self.byte = Signal(8)
         self.transport_valid, self.transport_error = Signal(), Signal()
         self.transport_byte = Signal(8)
         self.command_valid, self.command_sent = Signal(), Signal()
+        self.inspect_valid = Signal()
         self.request_id, self.epoch = Signal(32), Signal(32)
         self.operation = Signal(8)
         self.failed, self.provisional_begin = Signal(), Signal()
@@ -53,7 +56,8 @@ class GenesisCommandRX(Elaboratable):
             (((op == 1) & (length == self.image_bytes)) |
              (((op == 0) | ((op >= 2) & (op <= 4))) & (length == 0)) |
              ((op == 5) & self.allow_lazy & (length >= 304) & (length <= 131120) &
-              ((lazy_bytes & (lazy_bytes - 1)) == 0))))
+              ((lazy_bytes & (lazy_bytes - 1)) == 0)) |
+             ((op == 6) & self.allow_inspect & (length == 0))))
         fault = Signal()
         m.d.comb += [
             fault.eq(~self.failed & (
@@ -81,7 +85,7 @@ class GenesisCommandRX(Elaboratable):
                 decoded)),
         ]
         m.d.sync += [self.command_valid.eq(0), self.command_sent.eq(0),
-                     self.lazy_begin.eq(0)]
+                     self.lazy_begin.eq(0), self.inspect_valid.eq(0)]
         with m.If(self.recover):
             m.d.sync += [
                 self.failed.eq(0), active.eq(0), escaped.eq(0), replaying.eq(0),
@@ -114,7 +118,10 @@ class GenesisCommandRX(Elaboratable):
                         m.d.sync += [
                             active.eq(0), self.command_valid.eq(1),
                             escaped.eq(0)]
-                        with m.If(~self.provisional_begin & ~self.provisional_lazy):
+                        with m.If(self.operation == 6):
+                            # Read-only live inspection: never enters StarterTransport.
+                            m.d.sync += self.inspect_valid.eq(1)
+                        with m.Elif(~self.provisional_begin & ~self.provisional_lazy):
                             m.d.sync += [replaying.eq(1), replay_index.eq(0)]
                 with m.Elif(escape & ~escaped):
                     m.d.sync += escaped.eq(1)

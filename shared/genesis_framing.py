@@ -31,7 +31,9 @@ MAX_COMMAND_BODY = 4 + 16 + METADATA_BYTES + 32 + IMAGE_BYTES
 _COMMAND = struct.Struct(">4sBBHII")
 _REPLY = struct.Struct(">IBBBI")
 _EVENT = struct.Struct(">BI")
-_SUCCESS_STATES = {0: range(6), 1: (1,), 2: (3,), 3: (4,), 4: (5,), 5: (4,)}
+_LAZY_RECEIPT = struct.Struct(">IBBBIII")
+_INSPECT = struct.Struct(">IBBIIIIIIIIHH")
+_SUCCESS_STATES = {0: range(6), 1: (1,), 2: (3,), 3: (4,), 4: (5,), 5: (4,), 6: range(6)}
 
 
 class Kind(IntEnum):
@@ -39,6 +41,8 @@ class Kind(IntEnum):
     COMMAND = 2
     REPLY = 3
     EVENT = 4
+    LAZY_RECEIPT = 5
+    INSPECT = 6
 
 
 class Result(IntEnum):
@@ -95,7 +99,8 @@ def _validate(kind, body):
         expected = _command_size(body)
     else:
         expected = {Kind.APPLICATION: 1, Kind.REPLY: _REPLY.size,
-                    Kind.EVENT: _EVENT.size}[kind]
+                    Kind.EVENT: _EVENT.size, Kind.LAZY_RECEIPT: _LAZY_RECEIPT.size,
+                    Kind.INSPECT: _INSPECT.size}[kind]
     if len(body) != expected:
         raise FrameError(f"Invalid {kind.name} body length")
     if kind == Kind.REPLY:
@@ -105,6 +110,20 @@ def _validate(kind, body):
         if (request == 0 or op not in _SUCCESS_STATES or result not in (0, 1) or
                 lifecycle > 5 or (hard_fault and lifecycle != 4)):
             raise FrameError("Invalid reply fields")
+    elif kind == Kind.LAZY_RECEIPT:
+        request, op, result, state, _, _, _ = _LAZY_RECEIPT.unpack(body)
+        lifecycle = state & REPLY_STATE_MASK
+        hard_fault = bool(state & REPLY_HARD_FAULT_BIT)
+        if (request == 0 or op != 5 or result not in (0, 1) or
+                lifecycle > 5 or (hard_fault and lifecycle != 4)):
+            raise FrameError("Invalid lazy receipt fields")
+    elif kind == Kind.INSPECT:
+        request, result, state = _INSPECT.unpack(body)[:3]
+        lifecycle = state & REPLY_STATE_MASK
+        hard_fault = bool(state & REPLY_HARD_FAULT_BIT)
+        if (request == 0 or result not in (0, 1) or
+                lifecycle > 5 or (hard_fault and lifecycle != 4)):
+            raise FrameError("Invalid inspect reply fields")
     elif kind == Kind.EVENT and body[0] > 5:
         raise FrameError("Invalid event state")
 
@@ -145,12 +164,56 @@ class Frame:
             b"CSI3", 5, 0, 0, epoch, len(drx_packet)) + drx_packet)
 
     @classmethod
+    def inspect(cls, request):
+        """Read-only live FPGA status, admitted NSH2 header, and last DRX1 receipt."""
+        return cls.command(request, _COMMAND.pack(b"CSI3", 6, 0, 0, 0, 0))
+
+    @classmethod
     def reply(cls, request, command, result, state, epoch):
         values = [
             _uint(request, 32, "request ID", nonzero=True),
             _uint(command, 8, "command"), _uint(result, 8, "result"),
             _uint(state, 8, "state"), _uint(epoch, 32, "epoch")]
         return cls(Kind.REPLY, _REPLY.pack(*values))
+
+    @classmethod
+    def lazy_receipt(cls, request, result, state, epoch,
+                     destination_byte, destination_words):
+        """Correlated LAZY completion with exact RAM-verified destination."""
+        values = [
+            _uint(request, 32, "request ID", nonzero=True),
+            5,
+            _uint(result, 8, "result"),
+            _uint(state, 8, "state"),
+            _uint(epoch, 32, "epoch"),
+            _uint(destination_byte, 32, "destination_byte"),
+            _uint(destination_words, 32, "destination_words"),
+        ]
+        return cls(Kind.LAZY_RECEIPT, _LAZY_RECEIPT.pack(*values))
+
+    @classmethod
+    def inspect_reply(cls, request, result, state, epoch,
+                      root_base, header_word0, header_word1,
+                      header_word3, header_word4,
+                      last_lazy_base, last_lazy_words,
+                      last_lazy_slot, flags):
+        """Correlated read-only INSPECT reply carrying live FPGA RAM header words."""
+        values = [
+            _uint(request, 32, "request ID", nonzero=True),
+            _uint(result, 8, "result"),
+            _uint(state, 8, "state"),
+            _uint(epoch, 32, "epoch"),
+            _uint(root_base, 32, "root_base"),
+            _uint(header_word0, 32, "header_word0"),
+            _uint(header_word1, 32, "header_word1"),
+            _uint(header_word3, 32, "header_word3"),
+            _uint(header_word4, 32, "header_word4"),
+            _uint(last_lazy_base, 32, "last_lazy_base"),
+            _uint(last_lazy_words, 32, "last_lazy_words"),
+            _uint(last_lazy_slot, 16, "last_lazy_slot"),
+            _uint(flags, 16, "flags"),
+        ]
+        return cls(Kind.INSPECT, _INSPECT.pack(*values))
 
     @classmethod
     def event(cls, state, epoch):
@@ -238,7 +301,10 @@ class Decoder:
                     self._fail("Unknown frame kind")
                 self._expected = {
                     Kind.APPLICATION: 3, Kind.REPLY: 2 + _REPLY.size,
-                    Kind.EVENT: 2 + _EVENT.size, Kind.COMMAND: None}[kind]
+                    Kind.EVENT: 2 + _EVENT.size,
+                    Kind.LAZY_RECEIPT: 2 + _LAZY_RECEIPT.size,
+                    Kind.INSPECT: 2 + _INSPECT.size,
+                    Kind.COMMAND: None}[kind]
             if size == 22 and self._body[1] == Kind.COMMAND:
                 try:
                     self._expected = 2 + _command_size(self._body[2:22])
@@ -256,6 +322,49 @@ class Decoder:
             self._fail("Truncated frame at end of stream")
 
 
+def decode_inspect_body(body):
+    """Unpack a validated Kind.INSPECT body into structured live FPGA header fields."""
+    if not isinstance(body, bytes) or len(body) != _INSPECT.size:
+        raise FrameError("Invalid INSPECT body")
+    (request, result, state, epoch, root_base, w0, w1, w3, w4,
+     last_lazy_base, last_lazy_words, last_lazy_slot, flags) = _INSPECT.unpack(body)
+    lifecycle, hard_fault = decode_reply_state(state)
+    binding_valid = bool(flags & 1)
+    lazy_verified = bool(flags & 2)
+    receiver_owned = bool(flags & 4)
+    header_tag_valid = w1 == 0x4E534832
+    total_words = (1 << (((w0 >> 23) & 0xF) + 13)) if (binding_valid and header_tag_valid and ((w0 >> 27) & 0x1F) == 0x1F) else None
+    slots = ((w0 >> 10) & 0x1FFF) if (binding_valid and header_tag_valid and ((w0 >> 27) & 0x1F) == 0x1F) else None
+    return {
+        "request": request,
+        "result": result,
+        "state": state,
+        "lifecycle": lifecycle,
+        "hard_fault": hard_fault,
+        "epoch": epoch,
+        "live_header": {
+            "binding_valid": binding_valid,
+            "header_tag_valid": header_tag_valid,
+            "root_base": root_base,
+            "header_word0": w0,
+            "header_word1": w1,
+            "header_word3": w3,
+            "header_word4": w4,
+            "total_words": total_words,
+            "total_bytes": (total_words * 4) if total_words is not None else None,
+            "slots": slots,
+            "table_offset_words": w3 if binding_valid else None,
+            "boot_entry_byte": w4 if binding_valid else None,
+            "lazy_verified": lazy_verified,
+            "receiver_owned": receiver_owned,
+            "last_lazy_base": last_lazy_base if lazy_verified else None,
+            "last_lazy_words": last_lazy_words if lazy_verified else None,
+            "last_lazy_bytes": (last_lazy_words * 4) if lazy_verified else None,
+            "last_lazy_slot": last_lazy_slot if lazy_verified else None,
+        },
+    }
+
+
 @dataclass(frozen=True)
 class PendingReply:
     request: int
@@ -269,17 +378,23 @@ class PendingReply:
             raise FrameError("Unknown pending command")
         if self.epoch is not None:
             _uint(self.epoch, 32, "expected reply epoch")
-        elif self.command != 0:
-            raise FrameError("Only QUERY may discover an unspecified epoch")
+        elif self.command not in (0, 6):
+            raise FrameError("Only QUERY or INSPECT may discover an unspecified epoch")
 
     def accept(self, frame):
         """Pure filter, not a stream consumer: APP/EVENT/unrelated replies remain
         available to the caller. Rejection of this request raises explicitly.
         This checks attribution, not whether hardware truly accepted a command.
         """
-        if frame.kind != Kind.REPLY:
+        if frame.kind == Kind.REPLY:
+            request, op, result, state, epoch = _REPLY.unpack(frame.body)
+        elif frame.kind == Kind.LAZY_RECEIPT and self.command == 5:
+            request, op, result, state, epoch, _, _ = _LAZY_RECEIPT.unpack(frame.body)
+        elif frame.kind == Kind.INSPECT and self.command == 6:
+            request, result, state, epoch = _INSPECT.unpack(frame.body)[:4]
+            op = 6
+        else:
             return False
-        request, op, result, state, epoch = _REPLY.unpack(frame.body)
         if request != self.request or op != self.command:
             return False
         if result == Result.REJECTED:

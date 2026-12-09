@@ -293,8 +293,8 @@ def parse_genesis_image_memory(
         discovered.append(primary_hdr)
         seen_bases.add(primary_base_word)
 
-    # Scan aligned 8K-word boundaries across the 32K-word RAM for other Namespaces.
-    for candidate_word in range(0, TOTAL_WORDS, 8192):
+    # Scan aligned 1K-word boundaries across the 32K-word RAM for other flexible Namespaces.
+    for candidate_word in range(0, TOTAL_WORDS, 1024):
         if candidate_word in seen_bases:
             continue
         hdr = _try_parse_v2_namespace_header(words, candidate_word)
@@ -718,6 +718,10 @@ def build_fpga_memory_condition(backend):
         ready = getattr(backend, "_wukong_genesis_ready", None)
         selected = getattr(backend, "_wukong_genesis_selected", None)
         lazy_receipt = getattr(backend, "_wukong_genesis_last_lazy_receipt", None)
+        last_inspect = getattr(backend, "_wukong_genesis_last_inspect", None)
+        inspect_match = (
+            last_inspect if last_inspect and last_inspect.get("target") == target else None
+        )
 
         active = None
         lifecycle = "unconfirmed"
@@ -751,6 +755,11 @@ def build_fpga_memory_condition(backend):
             "artifact_identity": prepared.get("artifact_identity"),
             "system_slot": prepared.get("system_slot"),
             "sr_slot": prepared.get("sr_slot"),
+            "live_header": (
+                inspect_match.get("live_header")
+                if inspect_match and inspect_match.get("epoch") == active.get("epoch")
+                else None
+            ),
             "evidence_source": "correlated_genesis_install",
             "reason": (
                 f"Correlated Genesis {lifecycle.upper()} image "
@@ -760,17 +769,40 @@ def build_fpga_memory_condition(backend):
             **parsed,
         }
 
+    if inspect_match and isinstance(inspect_match.get("live_header"), dict):
+        lh = inspect_match["live_header"]
+        return {
+            **base_payload,
+            "condition": "live_header_only",
+            "lifecycle": inspect_match.get("state", "unconfirmed"),
+            "epoch": inspect_match.get("epoch"),
+            "image_sha256": controls.get("image_sha256"),
+            "live_header": lh,
+            "evidence_source": "live_uart_inspect",
+            "reason": (
+                f"Live FPGA RAM header read over UART ({inspect_match.get('state', 'unknown').upper()}, "
+                f"epoch {inspect_match.get('epoch')}); no full 128 KiB image bytes are retained in this server session."
+            ),
+            "namespaceCount": 1 if lh.get("binding_valid") and lh.get("header_tag_valid") else 0,
+            "namespaces": [],
+            "lazyLoads": [],
+            "regions": [],
+            "totalWords": TOTAL_WORDS,
+            "totalBytes": IMAGE_BYTES,
+        }
+
     return {
         **base_payload,
         "condition": "unconfirmed",
         "lifecycle": controls.get("state", "unconfirmed"),
         "epoch": None,
         "image_sha256": controls.get("image_sha256"),
+        "live_header": None,
         "evidence_source": "none",
         "reason": (
-            "FPGA is connected, but no Genesis image install is correlated in this server session. "
-            "The current genesis-framed-v1 bitstream has no UART RAM readback channel, so memory contents "
-            "cannot be read directly until an image is installed through Genesis."
+            "FPGA is connected, but no Genesis image install is correlated in this server session "
+            "and no UART RAM readback has been captured yet. Run live header inspection or install "
+            "an image through Genesis to populate memory condition."
         ),
         "namespaceCount": 0,
         "namespaces": [],

@@ -4,7 +4,8 @@ import struct
 import time
 
 from shared.genesis_framing import (
-    BOUNDARY, CommandRejected, Decoder, Frame, FrameError, Kind, PendingReply, iter_encode,
+    BOUNDARY, CommandRejected, Decoder, Frame, FrameError, Kind, PendingReply,
+    decode_inspect_body, iter_encode,
 )
 
 _requests = count(1)
@@ -23,6 +24,7 @@ class GenesisLink:
         self.application = bytearray()
         self.latest_event = None
         self.pending = self.reply = None
+        self.last_reply_detail = None
         self.startup_alignment = startup_alignment
         self.startup_aligned = not startup_alignment
         self.startup_discarded = 0
@@ -111,9 +113,38 @@ class GenesisLink:
                         try:
                             if self.pending.accept(item):
                                 self.reply = struct.unpack(">IBBBI", item.body)
+                                self.last_reply_detail = None
                         except CommandRejected as exc:
                             # Finish consuming other valid records in this
                             # read so APP after a rejection is not discarded.
+                            rejection = exc
+                elif item.kind == Kind.LAZY_RECEIPT:
+                    if self.pending is not None:
+                        try:
+                            if self.pending.accept(item):
+                                unpacked = struct.unpack(">IBBBIII", item.body)
+                                self.reply = unpacked[:5]
+                                self.last_reply_detail = {
+                                    "kind": "lazy_receipt",
+                                    "destination_byte": unpacked[5],
+                                    "destination_words": unpacked[6],
+                                }
+                        except CommandRejected as exc:
+                            rejection = exc
+                elif item.kind == Kind.INSPECT:
+                    if self.pending is not None:
+                        try:
+                            if self.pending.accept(item):
+                                detail = decode_inspect_body(item.body)
+                                self.reply = (
+                                    detail["request"], 6, detail["result"],
+                                    detail["state"], detail["epoch"],
+                                )
+                                self.last_reply_detail = {
+                                    "kind": "inspect",
+                                    **detail,
+                                }
+                        except CommandRejected as exc:
                             rejection = exc
                 else:
                     raise FrameError("FPGA sent a host-only COMMAND frame")
@@ -170,6 +201,7 @@ class GenesisLink:
             raise FrameError("Genesis request ID space exhausted; restart the bridge")
         self.pending = PendingReply(request_id, command[4], epoch)
         self.reply = None
+        self.last_reply_detail = None
         try:
             for chunk in iter_encode(Frame.command(request_id, command)):
                 if self.serial.write(chunk) != len(chunk):
@@ -185,6 +217,15 @@ class GenesisLink:
             return self.reply[3], self.reply[4]
         finally:
             self.pending = None
+
+    def inspect(self, *, timeout=15.0):
+        """Send read-only INSPECT (op=6) and return decoded live FPGA RAM header."""
+        command = Frame.inspect(1).body[4:]
+        self.exchange(command, epoch=None, timeout=timeout)
+        detail = self.last_reply_detail
+        if not isinstance(detail, dict) or detail.get("kind") != "inspect":
+            raise FrameError("FPGA did not return a structured INSPECT reply")
+        return detail
 
 
 def get_link(serial, *, startup_alignment=False):

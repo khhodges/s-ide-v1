@@ -21,7 +21,7 @@ def execute(data, ser, *, timeout=15.0):
     if data.get("protocol") != PROTOCOL:
         raise ValueError("Unsupported Genesis protocol; matching framed FPGA required")
     action = data.get("action")
-    if action not in ("install", "start", "lazy", "query"):
+    if action not in ("install", "start", "lazy", "query", "inspect"):
         raise ValueError("Unsupported Genesis action")
     if action == "query":
         if data.get("data"):
@@ -40,6 +40,25 @@ def execute(data, ser, *, timeout=15.0):
             genesis_state=_LIFECYCLE_STATES[state],
             genesis_epoch=current,
             genesis_hard_fault=hard_fault,
+        )
+    if action == "inspect":
+        if data.get("data"):
+            raise ValueError("Genesis INSPECT must not carry an image or packet payload")
+        if ("artifact_identity" in data and
+                data["artifact_identity"] != f"{PROTOCOL}:inspect"):
+            raise ValueError("Genesis INSPECT identity does not match its command")
+        if "artifact_size" in data and data["artifact_size"] != 0:
+            raise ValueError("Genesis INSPECT must have zero artifact size")
+        if "artifact_sha256" in data and data["artifact_sha256"] != "":
+            raise ValueError("Genesis INSPECT must not carry an artifact digest")
+        link = get_link(ser)
+        detail = link.inspect(timeout=timeout)
+        state, hard_fault = decode_reply_state(detail["state"])
+        return dict(
+            genesis_state=_LIFECYCLE_STATES[state],
+            genesis_epoch=detail["epoch"],
+            genesis_hard_fault=hard_fault,
+            genesis_live_header=detail["live_header"],
         )
     raw = base64.b64decode(data.get("data", ""), validate=True)
     if action == "lazy":
@@ -73,6 +92,10 @@ def execute(data, ser, *, timeout=15.0):
                       genesis_lazy="ram-verified",
                       genesis_packet_sha256=digest,
                       genesis_image_sha256=data["genesis_image_sha256"])
+        detail = getattr(link, "last_reply_detail", None)
+        if isinstance(detail, dict) and detail.get("kind") == "lazy_receipt":
+            result["genesis_destination_byte"] = detail["destination_byte"]
+            result["genesis_destination_words"] = detail["destination_words"]
         if final_hard_fault:
             result["genesis_hard_fault"] = True
         return result

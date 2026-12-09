@@ -22,7 +22,7 @@ def _diagnostic(command, payload):
     epoch = command.get("genesis_epoch")
     checks = {}
     if payload.get("ok") is True:
-        if action == "query":
+        if action in ("query", "inspect"):
             expected = {}
             actual_state = payload.get("genesis_state")
             checks["genesis_state"] = {
@@ -30,6 +30,11 @@ def _diagnostic(command, payload):
                 "matches": actual_state in (
                     "idle", "loading", "verifying", "ready", "running", "failed"),
             }
+            if action == "inspect":
+                checks["genesis_live_header"] = {
+                    "present": "genesis_live_header" in payload,
+                    "matches": isinstance(payload.get("genesis_live_header"), dict),
+                }
         else:
             expected = {"genesis_state": "ready" if action == "install" else "running"}
             if action == "lazy":
@@ -45,14 +50,14 @@ def _diagnostic(command, payload):
         checks["genesis_epoch"] = {
             "present": "genesis_epoch" in payload,
             "matches": (type(actual_epoch) is int and 0 <= actual_epoch < 2**32
-                        if action == "query" else
+                        if action in ("query", "inspect") else
                         type(actual_epoch) is int and 0 < actual_epoch < 2**32
                         and (action == "install" or actual_epoch == epoch)),
         }
     return {
         "event": "genesis_host_ack_unconfirmed",
         "commandId": command.get("id") if type(command.get("id")) is int else None,
-        "action": action if action in ("install", "start", "lazy", "query") else "unknown",
+        "action": action if action in ("install", "start", "lazy", "query", "inspect") else "unknown",
         "epoch": epoch if type(epoch) is int else None,
         "artifactSha256": _digest(command.get("artifact_sha256")),
         "imageSha256": _digest(command.get("genesis_image_sha256")),
@@ -84,6 +89,8 @@ def post_once(command, payload, url, *, post, headers, verify):
             "lazy_verification_mismatch",
         "Genesis acknowledgement lacks matching FPGA lifecycle evidence":
             "lifecycle_evidence_mismatch",
+        "Genesis inspect acknowledgement lacks matching FPGA header evidence":
+            "inspect_header_evidence_mismatch",
         "Genesis acknowledgement command, board, session, or packet identity mismatch":
             "genesis_identity_mismatch",
         "Genesis acknowledgement does not match the pending operation":

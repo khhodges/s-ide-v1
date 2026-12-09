@@ -44,7 +44,7 @@ _QUERY_LIFECYCLE_STATES = frozenset({
 def invalidate_for_reset(backend, target):
     """Forget lifecycle admission after an unrelated reset/replacement command."""
     for name in ("_wukong_genesis_ready", "_wukong_genesis_running",
-                 "_wukong_genesis_last_query"):
+                 "_wukong_genesis_last_query", "_wukong_genesis_last_inspect"):
         state = getattr(backend, name, None)
         if state and state.get("target") == target:
             setattr(backend, name, None)
@@ -74,7 +74,7 @@ def control_status(backend, target, bridge=None, ack=None):
     states = [getattr(backend, name, None) for name in (
         "_wukong_genesis_ready", "_wukong_genesis_running",
         "_wukong_genesis_pending", "_wukong_genesis_selected",
-        "_wukong_genesis_last_query")]
+        "_wukong_genesis_last_query", "_wukong_genesis_last_inspect")]
     matching = [s for s in states if s and s.get("target") == target]
     ack_matches = (ack.get("target_device_uid") == target.get("device_uid") and
                    ack.get("session_id") == target.get("bridge_session") and
@@ -90,11 +90,14 @@ def control_status(backend, target, bridge=None, ack=None):
     running_match = running if running and running.get("target") == target else None
     last_query = getattr(backend, "_wukong_genesis_last_query", None)
     query_match = last_query if last_query and last_query.get("target") == target else None
+    last_inspect = getattr(backend, "_wukong_genesis_last_inspect", None)
+    inspect_match = last_inspect if last_inspect and last_inspect.get("target") == target else None
     state = ("ready" if ready and ready.get("target") == target else
              "running" if running_match else "unconfirmed")
     hard_fault = bool(
         (running_match and running_match.get("hard_fault")) or
         (query_match and query_match.get("hard_fault") and query_match.get("state") == "running") or
+        (inspect_match and inspect_match.get("hard_fault") and inspect_match.get("state") == "running") or
         (ack_matches and ack.get("genesis_hard_fault") is True and state == "running"))
     unknown = (not genesis and bridge.get("protocol") not in (PROTOCOL, "legacy")
                and isinstance(bridge.get("bridge_version"), int)
@@ -108,6 +111,14 @@ def control_status(backend, target, bridge=None, ack=None):
                     hard_fault=bool(query_match["hard_fault"]),
                     received_ts=query_match["received_ts"],
                 ) if query_match else None),
+                last_inspect=(dict(
+                    id=inspect_match["id"],
+                    state=inspect_match["state"],
+                    epoch=inspect_match["epoch"],
+                    hard_fault=bool(inspect_match["hard_fault"]),
+                    live_header=inspect_match.get("live_header"),
+                    received_ts=inspect_match["received_ts"],
+                ) if inspect_match else None),
                 interrupted_upload=interrupted_upload(backend, target),
                 restart_available=bool(selected),
                 image_sha256=selected["prepared"]["artifact_sha256"] if selected else None,
@@ -122,6 +133,7 @@ def register(app, backend):
     backend._wukong_genesis_running = None
     backend._wukong_genesis_last_lazy_receipt = None
     backend._wukong_genesis_last_query = None
+    backend._wukong_genesis_last_inspect = None
     backend._wukong_genesis_selected = None
 
     def clear_interrupted():
@@ -154,7 +166,8 @@ def register(app, backend):
                 # receipts fail pending-operation admission after this point.
                 backend._wukong_genesis_pending = None
                 for name in ("_wukong_genesis_ready", "_wukong_genesis_running",
-                             "_wukong_genesis_selected", "_wukong_genesis_last_query"):
+                             "_wukong_genesis_selected", "_wukong_genesis_last_query",
+                             "_wukong_genesis_last_inspect"):
                     setattr(backend, name, None)
                 backend._wukong_run_unlocked = False
                 backend._wukong_runtime_identity = None
@@ -269,6 +282,7 @@ def register(app, backend):
             backend._wukong_genesis_ready = None
             backend._wukong_genesis_running = None
             backend._wukong_genesis_last_query = None
+            backend._wukong_genesis_last_inspect = None
             if action == "install":
                 backend._wukong_genesis_last_lazy_receipt = None
             backend._wukong_run_unlocked = False
@@ -452,6 +466,57 @@ def register(app, backend):
         "/api/namespace-image/genesis-query", "genesis_image_query",
         queue_query, methods=["POST"])
 
+    def queue_inspect():
+        """Queue one explicit read-only Genesis INSPECT for live RAM header readback."""
+        ok, error = backend._wukong_control_auth()
+        if not ok:
+            return error
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify(ok=False, queued=False, error=(
+                "Genesis header inspection requires a JSON object with the selected board target.")), 400
+        if any(key in data for key in (
+                "source_image_base64", "lazy_packet_base64", "data",
+                "namespace_base", "system_slot", "sr_slot")):
+            return jsonify(ok=False, queued=False, error=(
+                "Genesis header inspection is read-only and must not include image or packet fields.")), 400
+        with backend._wukong_command_lock:
+            target, error = backend._wukong_target_error(data)
+            if error:
+                return backend._wukong_target_rejection(error)
+            if backend._wukong_pending_cmd is not None:
+                return jsonify(ok=False, queued=False, error="Another hardware command is pending"), 409
+            with backend._upload_in_flight_lock:
+                if backend._upload_in_flight:
+                    return jsonify(ok=False, queued=False, error="Another hardware operation is in progress"), 409
+                backend._upload_in_flight = True
+            backend._wukong_cmd_id += 1
+            command_id = backend._wukong_cmd_id
+            identity = dict(
+                artifact_sha256="", artifact_size=0,
+                artifact_identity=f"{PROTOCOL}:inspect")
+            command = dict(
+                cmd="u", protocol=PROTOCOL, action="inspect", id=command_id,
+                **target, **identity,
+                target_device_uid=target["device_uid"],
+                target_session_id=target["bridge_session"])
+            backend._wukong_cmd_delivery = dict(
+                id=command_id, cmd="u", protocol=PROTOCOL, action="inspect",
+                queued_ts=time.time(), consumed_ts=None, write_ok=None,
+                write_error="", write_ts=None, **identity,
+                target_device_uid=target["device_uid"],
+                target_session_id=target["bridge_session"])
+            backend._wukong_genesis_pending = dict(
+                id=command_id, action="inspect", target=target)
+            backend._wukong_pending_cmd = command
+            with backend._wukong_upload_ack_lock:
+                backend._wukong_upload_ack = {}
+        return jsonify(ok=True, queued=True, id=command_id, action="inspect", **identity)
+
+    app.add_url_rule(
+        "/api/namespace-image/genesis-inspect", "genesis_image_inspect",
+        queue_inspect, methods=["POST"])
+
     def fpga_memory_condition():
         from server.fpga_memory_condition import build_fpga_memory_condition
         return jsonify(build_fpga_memory_condition(backend))
@@ -484,7 +549,7 @@ def acknowledge(backend, data, delivery):
         raise ValueError("Genesis acknowledgement lacks matching FPGA lifecycle evidence")
     if type(data.get("ok")) is not bool:
         raise ValueError("Genesis acknowledgement requires a boolean result")
-    if action not in ("install", "start", "lazy", "query"):
+    if action not in ("install", "start", "lazy", "query", "inspect"):
         raise ValueError("Unsupported Genesis acknowledgement action")
     if (not pending or pending["id"] != delivery["id"] or
             pending.get("action") != action or
@@ -492,6 +557,37 @@ def acknowledge(backend, data, delivery):
                 "device_uid": delivery.get("target_device_uid"),
                 "bridge_session": delivery.get("target_session_id")}):
         raise ValueError("Genesis acknowledgement does not match the pending operation")
+    if action == "inspect":
+        if data.get("ok"):
+            live_header = data.get("genesis_live_header")
+            if (state not in _QUERY_LIFECYCLE_STATES or
+                    type(epoch) is not int or not 0 <= epoch <= 0xffffffff or
+                    not isinstance(live_header, dict)):
+                raise ValueError("Genesis inspect acknowledgement lacks matching FPGA header evidence")
+            backend._wukong_genesis_pending = None
+            backend._wukong_genesis_last_inspect = dict(
+                id=delivery["id"], target=pending["target"],
+                state=state, epoch=epoch, hard_fault=bool(hard_fault),
+                live_header=live_header, received_ts=time.time())
+            ready = backend._wukong_genesis_ready
+            if ready and ready.get("target") == pending["target"]:
+                if state != "ready" or ready.get("epoch") != epoch:
+                    backend._wukong_genesis_ready = None
+            running = backend._wukong_genesis_running
+            if running and running.get("target") == pending["target"]:
+                if state == "running" and running.get("epoch") == epoch:
+                    backend._wukong_genesis_running = dict(
+                        running, hard_fault=bool(hard_fault))
+                else:
+                    backend._wukong_genesis_running = None
+            return dict(
+                genesis_action="inspect", genesis_state=state,
+                genesis_epoch=epoch, genesis_hard_fault=bool(hard_fault),
+                genesis_live_header=live_header)
+        backend._wukong_genesis_pending = None
+        return dict(
+            genesis_action="inspect", genesis_state="unconfirmed",
+            genesis_epoch=None)
     if action == "query":
         if data.get("ok"):
             if (state not in _QUERY_LIFECYCLE_STATES or
@@ -526,6 +622,8 @@ def acknowledge(backend, data, delivery):
         raise ValueError("Genesis acknowledgement lacks matching FPGA lifecycle evidence")
     if data.get("ok") and action == "start" and epoch != pending["epoch"]:
         raise ValueError("START acknowledgement does not match the READY image epoch")
+    dest_byte = data.get("genesis_destination_byte")
+    dest_words = data.get("genesis_destination_words")
     if data.get("ok") and action == "lazy":
         if (epoch != pending["epoch"] or
                 data.get("genesis_lazy") != "ram-verified" or
@@ -534,6 +632,10 @@ def acknowledge(backend, data, delivery):
                 pending["prepared"]["artifact_sha256"] or
                 pending["lazy_packet_sha256"] != delivery.get("lazy_packet_sha256")):
             raise ValueError("Lazy receipt does not confirm matching RUNNING epoch and packet RAM verification")
+        if dest_byte is not None and (type(dest_byte) is not int or dest_byte < 0 or dest_byte % 4):
+            raise ValueError("Lazy receipt destination_byte must be a word-aligned integer")
+        if dest_words is not None and (type(dest_words) is not int or dest_words <= 0):
+            raise ValueError("Lazy receipt destination_words must be a positive integer")
     backend._wukong_genesis_pending = None
     backend._wukong_genesis_ready = None
     if action == "install":
@@ -549,7 +651,7 @@ def acknowledge(backend, data, delivery):
         # The Lazy transfer changes RAM contents, not the admitted RUNNING image.
         backend._wukong_genesis_running = dict(
             pending, hard_fault=bool(hard_fault or pending.get("hard_fault")))
-        backend._wukong_genesis_last_lazy_receipt = dict(
+        receipt_record = dict(
             action="lazy",
             command_id=delivery["id"], device_uid=delivery["target_device_uid"],
             bridge_session=delivery["target_session_id"], epoch=epoch,
@@ -557,6 +659,11 @@ def acknowledge(backend, data, delivery):
             lazy_packet_sha256=pending["lazy_packet_sha256"],
             arming_confirmation="operator-attestation",
             ram_verified=True, received_ts=time.time())
+        if dest_byte is not None:
+            receipt_record["destination_byte"] = dest_byte
+        if dest_words is not None:
+            receipt_record["destination_words"] = dest_words
+        backend._wukong_genesis_last_lazy_receipt = receipt_record
     elif action == "lazy":
         # A correlated failed preflight/transfer means the previous RUNNING
         # claim can no longer authorize a retry without fresh install/START.

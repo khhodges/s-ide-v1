@@ -17,9 +17,14 @@ def _big_endian(value):
     return Cat(*(value[i:i + 8] for i in (24, 16, 8, 0)))
 
 
+def _big_endian_16(value):
+    return Cat(value[8:16], value[0:8])
+
+
 class GenesisFrameTX(Elaboratable):
-    def __init__(self, *, allow_lazy=False):
+    def __init__(self, *, allow_lazy=False, allow_inspect=False):
         self.allow_lazy = allow_lazy
+        self.allow_inspect = allow_inspect
         self.submit = Signal()
         self.ready = Signal()
         self.accepted = Signal()
@@ -32,6 +37,18 @@ class GenesisFrameTX(Elaboratable):
         self.result = Signal(8)
         self.state = Signal(8)
         self.epoch = Signal(32)
+        # Optional fields for Kind.LAZY_RECEIPT (5) and Kind.INSPECT (6).
+        self.dest_base = Signal(32)
+        self.dest_words = Signal(32)
+        self.inspect_root_base = Signal(32)
+        self.inspect_header_word0 = Signal(32)
+        self.inspect_header_word1 = Signal(32)
+        self.inspect_header_word3 = Signal(32)
+        self.inspect_header_word4 = Signal(32)
+        self.inspect_last_lazy_base = Signal(32)
+        self.inspect_last_lazy_words = Signal(32)
+        self.inspect_last_lazy_slot = Signal(16)
+        self.inspect_flags = Signal(16)
         self.busy = Signal()
         self.tx_req = Signal()
         self.tx_data = Signal(8)
@@ -40,10 +57,13 @@ class GenesisFrameTX(Elaboratable):
 
     def elaborate(self, platform):
         m = Module()
-        # Version + kind + largest body (11-byte REPLY): 13 bytes total.
-        content = Signal(104)
-        length = Signal(range(14))
-        index = Signal(range(13))
+        # Version + kind + largest enabled body:
+        #   base (REPLY=11B) -> 13B, lazy (LAZY_RECEIPT=19B) -> 21B,
+        #   inspect (INSPECT=42B) -> 44B.
+        max_bytes = 44 if self.allow_inspect else (21 if self.allow_lazy else 13)
+        content = Signal(max_bytes * 8)
+        length = Signal(range(max_bytes + 1))
+        index = Signal(range(max_bytes))
         phase = Signal(2)  # idle, opening boundary, content, closing boundary
         escaped = Signal()
         byte = content.word_select(index, 8)
@@ -55,7 +75,12 @@ class GenesisFrameTX(Elaboratable):
             ((self.kind == 3) & (self.request_id != 0) &
              (self.command <= (5 if self.allow_lazy else 4)) &
              (self.result <= 1) & valid_reply_state) |
-            ((self.kind == 4) & (self.state <= 5)))
+            ((self.kind == 4) & (self.state <= 5)) |
+            (Const(int(self.allow_lazy)) & (self.kind == 5) &
+             (self.request_id != 0) & (self.command == 5) &
+             (self.result <= 1) & valid_reply_state) |
+            (Const(int(self.allow_inspect)) & (self.kind == 6) &
+             (self.request_id != 0) & (self.result <= 1) & valid_reply_state))
         m.d.comb += [
             self.busy.eq(phase != 0),
             self.ready.eq(~self.busy & ~self.producer_reset),
@@ -87,6 +112,35 @@ class GenesisFrameTX(Elaboratable):
                         content.eq(Cat(Const(1, 8), self.kind, self.state,
                                        _big_endian(self.epoch))),
                         length.eq(7)]
+                if self.allow_lazy:
+                    with m.Case(5):
+                        m.d.sync += [
+                            content.eq(Cat(
+                                Const(1, 8), self.kind,
+                                _big_endian(self.request_id),
+                                self.command, self.result, self.state,
+                                _big_endian(self.epoch),
+                                _big_endian(self.dest_base),
+                                _big_endian(self.dest_words))),
+                            length.eq(21)]
+                if self.allow_inspect:
+                    with m.Case(6):
+                        m.d.sync += [
+                            content.eq(Cat(
+                                Const(1, 8), self.kind,
+                                _big_endian(self.request_id),
+                                self.result, self.state,
+                                _big_endian(self.epoch),
+                                _big_endian(self.inspect_root_base),
+                                _big_endian(self.inspect_header_word0),
+                                _big_endian(self.inspect_header_word1),
+                                _big_endian(self.inspect_header_word3),
+                                _big_endian(self.inspect_header_word4),
+                                _big_endian(self.inspect_last_lazy_base),
+                                _big_endian(self.inspect_last_lazy_words),
+                                _big_endian_16(self.inspect_last_lazy_slot),
+                                _big_endian_16(self.inspect_flags))),
+                            length.eq(44)]
         with m.If(self.tx_req & self.tx_ack):
             with m.Switch(phase):
                 with m.Case(1):
