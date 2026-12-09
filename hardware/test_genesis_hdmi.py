@@ -19,6 +19,9 @@ from hardware.genesis_hdmi import (
     HDMI_MODE_SOLID,
     HDMI_MODE_TEXT,
     HDMI_STATUS,
+    TEXT_CELLS,
+    _GLYPH_TABLE,
+    _build_font_rom_init,
     GenesisHdmi,
 )
 from hardware.genesis_runtime import runtime_module
@@ -280,6 +283,130 @@ def test_genesis_hdmi_mmio_patterns_text_console_and_fail_closed():
         # 5. Guard during clear_screen: HDMI_CHAR write while clearing must fail closed
         assert await _mmio_write(ctx, bus, HDMI_CTRL, (1 << 3)) == 0
         assert await _mmio_write(ctx, bus, HDMI_CHAR, (0x0F << 8) | ord("X")) == 1
+
+    sim.add_testbench(bench)
+    sim.run()
+
+
+def test_genesis_hdmi_font_rom_contains_96_distinct_printable_glyphs():
+    """Verify every byte from space through DEL has one unique 8x8 glyph."""
+    assert set(_GLYPH_TABLE) == set(range(0x20, 0x80))
+    assert all(len(glyph) == 8 and all(0 <= row <= 0xFF for row in glyph)
+               for glyph in _GLYPH_TABLE.values())
+    assert len(set(_GLYPH_TABLE.values())) == 96
+    assert len(_build_font_rom_init()) == 96 * 8
+    assert _GLYPH_TABLE[0x20] == (0,) * 8
+    assert any(_GLYPH_TABLE[0x7F])  # DEL is a visible marker, not another blank.
+
+
+def test_genesis_hdmi_clear_screen_sweep_blanks_first_and_last_text_rows():
+    """Verify the complete clear sweep removes glyphs at its first and final rows."""
+    port_cls = runtime_module("candidate_memory").Port
+    bus = port_cls("hdmi_clear")
+    hdmi = GenesisHdmi(
+        bus,
+        timing_kwargs=dict(h_active=8, h_fp=0, h_sync=0, h_bp=0,
+                           v_active=480, v_fp=0, v_sync=0, v_bp=0),
+    )
+    sim = Simulator(hdmi)
+    sim.add_clock(40e-9)
+
+    async def bench(ctx):
+        ctx.set(hdmi.enabled, 1)
+        # Put conspicuous text in the sweep's first cell and its final text row.
+        assert await _mmio_write(ctx, bus, HDMI_CURSOR, 0) == 0
+        assert await _mmio_write(ctx, bus, HDMI_CHAR, (0x4F << 8) | ord("X")) == 0
+        assert await _mmio_write(ctx, bus, HDMI_CURSOR, 29 << 8) == 0
+        assert await _mmio_write(ctx, bus, HDMI_CHAR, (0x4F << 8) | ord("X")) == 0
+
+        # Clearing owns the text RAM for exactly one 2,400-cell background sweep.
+        assert await _mmio_write(ctx, bus, HDMI_CTRL, 1 << 3) == 0
+        assert await _mmio_write(ctx, bus, HDMI_CHAR, (0x0F << 8) | ord("Y")) == 1
+        for _ in range(TEXT_CELLS):
+            await ctx.tick()
+        ctrl, err = await _mmio_read(ctx, bus, HDMI_CTRL)
+        assert err == 0 and ((ctrl >> 3) & 1) == 0
+
+        # Default cleared cells are blank with palette-0 (black) background.
+        assert await _mmio_write(ctx, bus, HDMI_CTRL, 1 | (HDMI_MODE_TEXT << 1)) == 0
+        await ctx.tick()
+        await ctx.tick()
+        assert ctx.get(hdmi.pixel_de) == 1
+        assert (ctx.get(hdmi.pixel_r), ctx.get(hdmi.pixel_g), ctx.get(hdmi.pixel_b)) == (0, 0, 0)
+
+        # Row 29 starts at scanline 464; the former white-on-red glyph must also be gone.
+        for _ in range(464 * 8):
+            await ctx.tick()
+        assert ctx.get(hdmi.pixel_de) == 1
+        assert (ctx.get(hdmi.pixel_r), ctx.get(hdmi.pixel_g), ctx.get(hdmi.pixel_b)) == (0, 0, 0)
+
+    sim.add_testbench(bench)
+    sim.run()
+
+
+def test_genesis_hdmi_color_bars_and_grid_emit_expected_rgb():
+    """Verify all eight color-bar transitions and grid/border pixel colors."""
+    port_cls = runtime_module("candidate_memory").Port
+    bus = port_cls("hdmi_patterns")
+    hdmi = GenesisHdmi(
+        bus,
+        timing_kwargs=dict(h_active=640, h_fp=0, h_sync=0, h_bp=0,
+                           v_active=64, v_fp=0, v_sync=0, v_bp=0),
+    )
+    sim = Simulator(hdmi)
+    sim.add_clock(40e-9)
+
+    async def bench(ctx):
+        ctx.set(hdmi.enabled, 1)
+        expected_bars = {
+            0: (0xFF, 0xFF, 0xFF),
+            79: (0xFF, 0xFF, 0xFF),
+            80: (0xFF, 0xFF, 0x00),
+            159: (0xFF, 0xFF, 0x00),
+            160: (0x00, 0xFF, 0xFF),
+            239: (0x00, 0xFF, 0xFF),
+            240: (0x00, 0xFF, 0x00),
+            319: (0x00, 0xFF, 0x00),
+            320: (0xFF, 0x00, 0xFF),
+            399: (0xFF, 0x00, 0xFF),
+            400: (0xFF, 0x00, 0x00),
+            479: (0xFF, 0x00, 0x00),
+            480: (0x00, 0x00, 0xFF),
+            559: (0x00, 0x00, 0xFF),
+            560: (0x00, 0x00, 0x00),
+            639: (0x00, 0x00, 0x00),
+        }
+        assert await _mmio_write(ctx, bus, HDMI_CTRL, 1 | (HDMI_MODE_BARS << 1)) == 0
+        await ctx.tick()
+        await ctx.tick()
+        assert ctx.get(hdmi.pixel_de) == 1
+        for x in range(640):
+            if x in expected_bars:
+                rgb = (ctx.get(hdmi.pixel_r), ctx.get(hdmi.pixel_g), ctx.get(hdmi.pixel_b))
+                assert rgb == expected_bars[x], f"bar RGB mismatch at x={x}: {rgb}"
+            if x != 639:
+                await ctx.tick()
+
+        # Restart timing at (0, 0) before checking the calibration grid.
+        assert await _mmio_write(ctx, bus, HDMI_CTRL, 0) == 0
+        assert await _mmio_write(ctx, bus, HDMI_CTRL, 1 | (HDMI_MODE_GRID << 1)) == 0
+        await ctx.tick()
+        await ctx.tick()
+        expected_grid = {
+            0: (0xFF, 0xD7, 0x00),       # outer border
+            1: (0xFF, 0xD7, 0x00),       # top border
+            32: (0xFF, 0xD7, 0x00),      # top border takes precedence over grid
+            63: (0xFF, 0xD7, 0x00),      # right border
+            640: (0xFF, 0xD7, 0x00),     # left border on row 1
+            641: (0x10, 0x14, 0x1C),     # ordinary background
+            672: (0x40, 0x60, 0x80),     # 32-pixel grid line
+        }
+        for pixel in range(max(expected_grid) + 1):
+            if pixel in expected_grid:
+                rgb = (ctx.get(hdmi.pixel_r), ctx.get(hdmi.pixel_g), ctx.get(hdmi.pixel_b))
+                assert rgb == expected_grid[pixel], f"grid RGB mismatch at pixel={pixel}: {rgb}"
+            if pixel != max(expected_grid):
+                await ctx.tick()
 
     sim.add_testbench(bench)
     sim.run()
