@@ -287,11 +287,121 @@
       "bridgeConnectedPostFault": true,
       "bridgeAlertActivePostFault": false,
       "result": "PASS"
+    },
+    {
+      "id": "trial-4-relocated-upper-namespace-portability",
+      "name": "Relocated upper-Namespace (0x10000) and slot-layout portability trial",
+      "layoutProfile": "relocated-upper",
+      "runTag": "20261209c004a1b2",
+      "ideVersion": "19ef1f2c",
+      "imageSha256": "32b7847325ff70fd65ba41cb8a1570cd667d2764f1491b5ae78556107bdebacb",
+      "lazyPayloadSha256": "3026a835848490d1c276230e67ce11619ea72c6a54e571f712e446c923ccaaff",
+      "lazyPacketSha256": "b83ab0541dab08797685f1907926984d3a0d4cc38295cb8b88142aa94aff3581",
+      "roles": {
+        "namespace_base": 65536,
+        "system_slot": 10,
+        "sr_slot": 6
+      },
+      "relocatedBindings": {
+        "example.PocketV1": {
+          "filename": "example.PocketV1.1.dca1d286.lump",
+          "portableSha256": "89d179d9c2b56809a579ae80a95d9e6d54d7d2f37535c27ad20457227f758b36",
+          "localizedDerivativeSha256": "8e12baf9ec28cd9d1d4370b9a0155f989e1218c822369250fb75f68c1f68a5f8",
+          "slot": 9,
+          "version": 13,
+          "heapBaseOffset": 128,
+          "residency": "Resident",
+          "deviceAuthority": "none"
+        },
+        "calculator.Pocket": {
+          "filename": "calculator.Pocket.1.cb5251ef.lump",
+          "portableSha256": "a575c4067088a80691730080f0ca933c6e3bb3f1ae086a89bd52dc207d08b544",
+          "localizedDerivativeSha256": "42664acd340860861af3bb8de1be114f236d3e58bdc75b0f0be9294b90d9940c",
+          "lazyPayloadSha256": "3026a835848490d1c276230e67ce11619ea72c6a54e571f712e446c923ccaaff",
+          "drx1PacketSha256": "b83ab0541dab08797685f1907926984d3a0d4cc38295cb8b88142aa94aff3581",
+          "drx1PacketBytes": 32816,
+          "slot": 11,
+          "version": 19,
+          "heapBaseOffset": 160,
+          "residency": "Lazy (DRX1 -> 0x17800, 8,192 words, session=11/request=7/ticket=3)",
+          "deviceAuthority": "none"
+        }
+      },
+      "epoch": 10,
+      "commands": {
+        "load": {
+          "artifact_identity": "genesis-framed-v1:32b7847325ff70fd65ba41cb8a1570cd667d2764f1491b5ae78556107bdebacb:root=00010000:system=10:sr=6",
+          "artifact_sha256": "32b7847325ff70fd65ba41cb8a1570cd667d2764f1491b5ae78556107bdebacb",
+          "artifact_size": 131072,
+          "error": "",
+          "genesis_action": "install",
+          "genesis_epoch": 10,
+          "genesis_state": "ready",
+          "id": 1,
+          "ok": true,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "target_device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5"
+        },
+        "start": {
+          "artifact_identity": "genesis-framed-v1:32b7847325ff70fd65ba41cb8a1570cd667d2764f1491b5ae78556107bdebacb:root=00010000:system=10:sr=6",
+          "artifact_sha256": "32b7847325ff70fd65ba41cb8a1570cd667d2764f1491b5ae78556107bdebacb",
+          "artifact_size": 131072,
+          "error": "",
+          "genesis_action": "start",
+          "genesis_epoch": 10,
+          "genesis_state": "running",
+          "id": 2,
+          "ok": true,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "target_device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5"
+        },
+        "lazy": {
+          "artifact_identity": "genesis-framed-v1:lazy:b83ab0541dab08797685f1907926984d3a0d4cc38295cb8b88142aa94aff3581",
+          "artifact_sha256": "b83ab0541dab08797685f1907926984d3a0d4cc38295cb8b88142aa94aff3581",
+          "artifact_size": 32816,
+          "error": "",
+          "genesis_action": "lazy",
+          "genesis_epoch": 10,
+          "genesis_image_sha256": "32b7847325ff70fd65ba41cb8a1570cd667d2764f1491b5ae78556107bdebacb",
+          "genesis_lazy": "ram-verified",
+          "genesis_packet_sha256": "b83ab0541dab08797685f1907926984d3a0d4cc38295cb8b88142aa94aff3581",
+          "genesis_state": "running",
+          "id": 3,
+          "ok": true,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "target_device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5"
+        }
+      },
+      "uartEvents": [
+        {
+          "console": "PKTP|20261209c004a1b2|ARMED\n",
+          "device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5",
+          "seq": 1,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "ts": 1796845049.0396943
+        },
+        {
+          "console": "PKTP|20261209c004a1b2|RECEIPT\nPKTP|20261209c004a1b2|RELEASED\nPKTP|20261209c004a1b2|RESULT|status=0|text=386.5\n",
+          "device_uid": "unidentified-489f93b707ac4675944deb5fe57d03d5",
+          "seq": 2,
+          "session_id": "9edfdd2f4ed04d75a1f34da9644329d3",
+          "ts": 1796845078.7202842
+        }
+      ],
+      "observedLines": [
+        "PKTP|20261209c004a1b2|ARMED",
+        "PKTP|20261209c004a1b2|RECEIPT",
+        "PKTP|20261209c004a1b2|RELEASED",
+        "PKTP|20261209c004a1b2|RESULT|status=0|text=386.5"
+      ],
+      "bridgeConnectedPostRun": true,
+      "bridgeAlertActivePostRun": false,
+      "result": "PASS"
     }
   ],
   "evidenceLimits": [
     "Board identity uses the temporary open-bridge connection label rather than a hardware-attested UID; bitstream identity is operator-confirmed genesis-framed-v1 without independent JTAG readback.",
     "genesis-framed-v1 has no post-HARDFAULT debugger/snapshot readback channel over UART; Trial 3 Hard Fault is established by FAULT_TEST_START followed by permanent absence of UNEXPECTED_RETURN with healthy transport and ram-verified DRX1 receipt, while the board catastrophic LED is physical-only.",
-    "Single Artix-7 Wukong V3 board, single primary Namespace, fixed slot layout; does not qualify cross-board portability, rebinding across time/place, multi-Namespace operation, or general Lazy loader policy."
+    "Trial 4 physically qualified rebinding the exact immutable portable LUMPs into a distinct upper Namespace base (0x10000), different slot assignments (Slots 9/11/10/6), different versions, non-zero CR5 heap offsets (128/160), and a relocated DRX1 destination (0x17800) on the connected Artix-7 Wukong V3 board. Execution on a second distinct physical FPGA board, active multi-Namespace operation, and general Lazy loader policy remain separate review work."
   ]
 }

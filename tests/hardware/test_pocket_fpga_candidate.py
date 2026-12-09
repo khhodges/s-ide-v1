@@ -19,13 +19,15 @@ from hardware.gen_rtlil import install_elaboration_caches
 from hardware.genesis_lazy_testbench import PreloadedNative
 from hardware.integrity32 import integrity32
 from scripts.prepare_pocket_fpga_candidate import (
-    APPROVED_ARTIFACTS, CALLER_SLOT, DEFAULT_RUN_TAG, LUMPS_DIR, NS_WORDS,
-    POCKET_SLOT, POCKET_TARGET_BASE, POCKET_TARGET_WORDS, SR_SLOT, SYSTEM_SLOT,
-    build, write_bundle,
+    APPROVED_ARTIFACTS, CALLER_SLOT, DEFAULT_RUN_TAG, LAYOUT_PROFILES, LUMPS_DIR,
+    NS_WORDS, POCKET_SLOT, POCKET_TARGET_BASE, POCKET_TARGET_WORDS, SR_SLOT,
+    SYSTEM_SLOT, build, resolve_layout, write_bundle,
 )
 from server.genesis_image_install import _approved_lazy_packet
 from shared.genesis_framing import Decoder, Frame, Kind, encode
 from shared.genesis_image import IMAGE_BYTES, PROTOCOL, image_metadata
+
+RELOCATED_RUN_TAG = "20261209c004a1b2"
 
 
 @pytest.fixture(scope="module")
@@ -33,8 +35,14 @@ def candidate():
     return build(DEFAULT_RUN_TAG)
 
 
-def _entry(raw, slot):
-    return struct.unpack_from("<4I", raw, 4 * (NS_WORDS - (slot + 1) * 4))
+@pytest.fixture(scope="module")
+def relocated_candidate():
+    return build(RELOCATED_RUN_TAG, layout="relocated-upper")
+
+
+def _entry(raw, slot, namespace_base=0):
+    base_word = namespace_base // 4
+    return struct.unpack_from("<4I", raw, 4 * (base_word + NS_WORDS - (slot + 1) * 4))
 
 
 def test_exact_saved_inputs_and_portable_vs_localized_separation(candidate):
@@ -121,10 +129,82 @@ def test_capacity_genesis_metadata_and_bundle_admission(candidate, tmp_path):
         write_bundle(out, DEFAULT_RUN_TAG)
 
 
-def test_genesis_rtl_replay_lazy_pocket_and_uart_text_output(candidate):
+def test_relocated_upper_layout_rebinds_immutable_lumps_without_mutation(candidate, relocated_candidate):
+    """Rebinding into upper 64 KiB Namespace + distinct slots/versions/heap preserves portable bytes."""
+    raw1, pay1, pkt1, _b1, r1 = candidate
+    raw2, pay2, pkt2, b2, r2 = relocated_candidate
+    cfg = resolve_layout("relocated-upper")
+
+    assert len(raw2) == IMAGE_BYTES == 131072
+    assert len(pay2) == POCKET_TARGET_WORDS * 4 == 32768
+    assert r2["layoutProfile"] == "relocated-upper"
+    assert r2["genesisImage"]["namespaceBase"] == 0x10000
+    assert r2["genesisImage"]["systemSlot"] == cfg["system_slot"] == 10
+    assert r2["genesisImage"]["srSlot"] == cfg["sr_slot"] == 6
+    assert ":root=00010000:system=10:sr=6" in r2["genesisImage"]["artifactIdentity"]
+
+    # Portable originals in server/lumps/ remain byte-for-byte identical.
+    for name, spec in APPROVED_ARTIFACTS.items():
+        saved = (LUMPS_DIR / spec["filename"]).read_bytes()
+        assert hashlib.sha256(saved).hexdigest() == spec["binary_hash"]
+
+    by_name1 = {item["name"]: item for item in r1["artifactSelections"]}
+    by_name2 = {item["name"]: item for item in r2["artifactSelections"]}
+    for name in ("example.PocketV1", "calculator.Pocket"):
+        assert by_name2[name]["portableBinarySha256"] == by_name1[name]["portableBinarySha256"]
+        assert by_name2[name]["localizedDerivativeSha256"] != by_name1[name]["localizedDerivativeSha256"]
+        assert by_name2[name]["deviceAuthority"] == "none"
+    assert hashlib.sha256(pay2).hexdigest() != hashlib.sha256(pay1).hexdigest()
+    assert hashlib.sha256(pkt2).hexdigest() != hashlib.sha256(pkt1).hexdigest()
+
+    # Relocated C-list in upper Namespace uses Slot 9 (caller) and Slot 11 (pocket) with new versions.
+    caller_desc = _entry(raw2, cfg["caller_slot"], namespace_base=cfg["namespace_base"])
+    caller_words = struct.unpack_from(f"<{((caller_desc[1] & 0x1FFFFF) + 1)}I", raw2, caller_desc[0] * 4)
+    assert (caller_words[0] & 255) == 2
+    assert (caller_words[-2] & 0xFFFF) == cfg["caller_slot"]
+    assert ((caller_words[-2] >> 16) & 511) == cfg["versions"]["caller"]
+    assert (caller_words[-1] & 0xFFFF) == cfg["pocket_slot"]
+    assert ((caller_words[-1] >> 16) & 511) == cfg["versions"]["pocket"]
+
+    # Relocated Lazy target at 0x17800 is initially absent (cw=0 valid absent header + zeroed body).
+    target_base = cfg["pocket_target_base"]
+    absent_header = struct.unpack_from("<I", raw2, target_base)[0]
+    assert (absent_header >> 27) == 31 and ((absent_header >> 10) & 0x1FFF) == 0
+    assert not any(raw2[target_base + 4:target_base + len(pay2)])
+
+    # Relocated CR5 heap reservations use distinct non-zero base offsets.
+    res_by_name = {item["name"]: item for item in r2["heapAllocations"]["reservations"]}
+    assert res_by_name["example.PocketV1"]["baseOffset"] == cfg["caller_heap_base"] == 128
+    assert res_by_name["calculator.Pocket"]["baseOffset"] == cfg["pocket_heap_base"] == 160
+    assert r2["footprint"]["capacityChecksPassed"] is True
+
+    # Genesis image metadata & DRX1 packet admission accept the upper Namespace layout.
+    metadata = image_metadata(
+        raw2, namespace_base=cfg["namespace_base"],
+        system_slot=cfg["system_slot"], sr_slot=cfg["sr_slot"],
+    )
+    assert metadata["namespace_base"] == 0x10000
+    assert metadata["artifact_sha256"] == r2["genesisImage"]["artifactSha256"]
+    validated_packet, _ = _approved_lazy_packet(
+        b2["lazy_packet_base64"], b2["lazy_packet_sha256"], metadata,
+    )
+    assert validated_packet == pkt2
+
+
+def _run_genesis_rtl_replay(candidate_tuple, cfg):
     """Replay exact candidate bytes + DRX1 Lazy packet on the existing Genesis RTL."""
-    raw, payload, packet, _bundle, report = candidate
-    metadata = image_metadata(raw, namespace_base=0, system_slot=SYSTEM_SLOT, sr_slot=SR_SLOT)
+    raw, payload, packet, _bundle, report = candidate_tuple
+    ns_base = cfg["namespace_base"]
+    ns_base_word = ns_base // 4
+    system_slot = cfg["system_slot"]
+    sr_slot = cfg["sr_slot"]
+    pocket_slot = cfg["pocket_slot"]
+    pocket_target_base = cfg["pocket_target_base"]
+    pocket_version = cfg["versions"]["pocket"]
+    prefix = cfg["record_prefix"]
+    run_tag = report["runTag"]
+
+    metadata = image_metadata(raw, namespace_base=ns_base, system_slot=system_slot, sr_slot=sr_slot)
 
     top = PreloadedNative(raw)
     install_elaboration_caches()
@@ -138,7 +218,7 @@ def test_genesis_rtl_replay_lazy_pocket_and_uart_text_output(candidate):
 
     observed_app_bytes = bytearray()
     decoder = Decoder()
-    descriptor_at = 4 * (NS_WORDS - (POCKET_SLOT + 1) * 4)
+    descriptor_at = 4 * (ns_base_word + NS_WORDS - (pocket_slot + 1) * 4)
     publications = []
     localized_writes = []
 
@@ -164,13 +244,13 @@ def test_genesis_rtl_replay_lazy_pocket_and_uart_text_output(candidate):
                         observed_app_bytes.append(frame_obj.body[0])
             if ctx.get(mem.commit):
                 addr, val = ctx.get(mem.commit_address), ctx.get(mem.commit_data)
-                if ctx.get(r.inspection_held) and POCKET_TARGET_BASE <= addr < POCKET_TARGET_BASE + len(payload):
+                if ctx.get(r.inspection_held) and pocket_target_base <= addr < pocket_target_base + len(payload):
                     localized_writes.append((addr, val))
                 if descriptor_at <= addr < descriptor_at + 16:
                     if addr == descriptor_at + 8 and val:
                         expected_seal = integrity32(
-                            POCKET_TARGET_BASE // 4,
-                            (POCKET_TARGET_WORDS - 1) | (7 << 21),
+                            pocket_target_base // 4,
+                            (POCKET_TARGET_WORDS - 1) | (pocket_version << 21),
                         )
                         assert val == expected_seal
                         publications.append(val)
@@ -187,8 +267,8 @@ def test_genesis_rtl_replay_lazy_pocket_and_uart_text_output(candidate):
         ctx.set(md.image_epoch, 1)
         ctx.set(md.namespace, int(metadata["boot_namespace"], 16))
         ctx.set(md.thread_gt, metadata["boot_thread_gt"])
-        ctx.set(md.system_slot, SYSTEM_SLOT)
-        ctx.set(md.sr_slot, SR_SLOT)
+        ctx.set(md.system_slot, system_slot)
+        ctx.set(md.sr_slot, sr_slot)
         ctx.set(md.start, 1)
         await tick()
         ctx.set(md.start, 0)
@@ -204,13 +284,13 @@ def test_genesis_rtl_replay_lazy_pocket_and_uart_text_output(candidate):
         await tick()
         ctx.set(bridge.start, 0)
 
-        # Wait for calculator.System to emit ARMED and arm GenesisReceiver for Slot 5.
+        # Wait for calculator.System to emit ARMED and arm GenesisReceiver for pocket_slot.
         for _ in range(40000):
             if ctx.get(w.owned):
                 break
             await tick()
         assert ctx.get(w.owned), f"Receiver never armed; uart={observed_app_bytes!r}"
-        assert f"PKT1|{DEFAULT_RUN_TAG}|ARMED\n".encode("ascii") in observed_app_bytes
+        assert f"{prefix}|{run_tag}|ARMED\n".encode("ascii") in observed_app_bytes
 
         # Stream exact canonical DRX1 Lazy packet (32,768-byte calculator.Pocket payload).
         # Use a 1-clock idle gap between bytes (real UART is ~434 clocks/byte) so
@@ -268,3 +348,13 @@ def test_genesis_rtl_replay_lazy_pocket_and_uart_text_output(candidate):
 
     sim.add_testbench(bench)
     sim.run()
+
+
+def test_genesis_rtl_replay_lazy_pocket_and_uart_text_output(candidate):
+    """Replay exact primary candidate bytes + DRX1 Lazy packet on the existing Genesis RTL."""
+    _run_genesis_rtl_replay(candidate, resolve_layout("primary"))
+
+
+def test_genesis_rtl_replay_relocated_upper_layout(relocated_candidate):
+    """Replay relocated upper-Namespace (0x10000) + different-slot candidate on the existing Genesis RTL."""
+    _run_genesis_rtl_replay(relocated_candidate, resolve_layout("relocated-upper"))

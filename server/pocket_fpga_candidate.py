@@ -145,7 +145,7 @@ def inspect(value):
         rows.append(row)
 
     warnings = [
-        "Disposable Genesis V2 FPGA software-image candidate — physically qualified on Artix-7 Wukong V3 (2026-12-09; single-board bounded run, not cross-board portability).",
+        "Disposable Genesis V2 FPGA software-image candidate — physically qualified on Artix-7 Wukong V3 (2026-12-09), including relocated upper-Namespace (0x10000) and slot-layout portability (Trial 4); second physical board remains separate.",
         "calculator.Pocket (32,768 bytes) is Lazy: absent in the initial 128 KiB image and delivered via the bundled DRX1 packet.",
         "Output isolation: calculator.Pocket.Display and example.PocketV1 retain ZERO MMIO/device authority. Only calculator.System holds ARTIX7_MMIO_V1 to emit returned Text over GenesisUART (0x40000040/0x40000044).",
         "Portable library bytes in server/lumps/ remain unmodified; destination-local bindings are separate derivatives.",

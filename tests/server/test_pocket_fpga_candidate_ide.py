@@ -102,6 +102,11 @@ def test_ide_inspection_shows_selections_bindings_heap_footprint_and_output_isol
     assert "PKT1|20261209c001cafe|RESULT|status=0|text=386.5" in by_trial["trial-1-reviewed-success"]["observedLines"]
     assert "PKT2|DIV0=0x3" in by_trial["trial-2-intermediates-and-numeric-error"]["observedLines"]
     assert by_trial["trial-3-integrity-hard-fault"]["unexpectedReturnSeen"] is False
+    t4 = by_trial["trial-4-relocated-upper-namespace-portability"]
+    assert t4["result"] == "PASS" and t4["epoch"] == 10
+    assert t4["roles"] == {"namespace_base": 65536, "system_slot": 10, "sr_slot": 6}
+    assert t4["commands"]["lazy"]["genesis_lazy"] == "ram-verified"
+    assert "PKTP|20261209c004a1b2|RESULT|status=0|text=386.5" in t4["observedLines"]
 
     # Slot artifacts and capability graph endpoints serve exact candidate bytes.
     app = Flask(__name__)

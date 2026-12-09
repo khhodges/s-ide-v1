@@ -89,6 +89,64 @@ POCKET_INLINE_NAME = "calc.Pocket"
 DRX_SESSION, DRX_REQUEST, DRX_TICKET = 9, 4, 1
 VERSIONS = dict(root=7, thread=11, caller=3, sr=7, pocket=7, system=3)
 
+LAYOUT_PROFILES = {
+    "primary": {
+        "profile_id": "primary",
+        "namespace_base": 0,
+        "caller_slot": CALLER_SLOT,
+        "sr_slot": SR_SLOT,
+        "pocket_slot": POCKET_SLOT,
+        "system_slot": SYSTEM_SLOT,
+        "ram_range_slot": RAM_RANGE_SLOT,
+        "m_bit_slot": M_BIT_SLOT,
+        "mmio_slot": MMIO_SLOT,
+        "peer_ref_slot": PEER_REF_SLOT,
+        "pocket_target_base": POCKET_TARGET_BASE,
+        "caller_heap_base": APPROVED_ARTIFACTS["example.PocketV1"]["heap_base"],
+        "pocket_heap_base": APPROVED_ARTIFACTS["calculator.Pocket"]["heap_base"],
+        "drx_session": DRX_SESSION,
+        "drx_request": DRX_REQUEST,
+        "drx_ticket": DRX_TICKET,
+        "versions": dict(VERSIONS),
+        "ram_range_version": 46,
+        "record_prefix": "PKT1",
+    },
+    "relocated-upper": {
+        "profile_id": "relocated-upper",
+        "namespace_base": 0x10000,  # Upper 64 KiB (word 16384..32767); idle peer at 0x00000
+        "caller_slot": 9,
+        "sr_slot": 6,
+        "pocket_slot": 11,
+        "system_slot": 10,
+        "ram_range_slot": 20,
+        "m_bit_slot": 21,
+        "mmio_slot": 22,
+        "peer_ref_slot": 23,
+        "pocket_target_base": 0x17800,  # Word 24064..32255 (1 KiB aligned, < table word 32512)
+        "caller_heap_base": 128,
+        "pocket_heap_base": 160,
+        "drx_session": 11,
+        "drx_request": 7,
+        "drx_ticket": 3,
+        "versions": dict(root=13, thread=19, caller=13, sr=17, pocket=19, system=9),
+        "ram_range_version": 53,
+        "record_prefix": "PKTP",
+    },
+}
+
+
+def resolve_layout(layout="primary"):
+    """Resolve a named or dict layout profile without mutating global defaults."""
+    if isinstance(layout, str):
+        if layout not in LAYOUT_PROFILES:
+            raise ValueError(f"Unknown Pocket FPGA layout profile: {layout}")
+        return copy.deepcopy(LAYOUT_PROFILES[layout])
+    if isinstance(layout, dict):
+        merged = copy.deepcopy(LAYOUT_PROFILES["primary"])
+        merged.update(copy.deepcopy(layout))
+        return merged
+    raise TypeError("layout must be a profile name or mapping")
+
 
 def _load_approved_artifact(name):
     """Read and authenticate one exact saved LUMP from server/lumps/ without mutation."""
@@ -122,23 +180,30 @@ def _load_approved_artifact(name):
     return raw, words, api, contract
 
 
-def _localize_calculator_artifacts():
+def _localize_calculator_artifacts(layout=None):
     """Produce destination-local derivatives for example.PocketV1 and calculator.Pocket.
 
     Immutable library bytes in server/lumps/ are never modified.
     """
+    cfg = resolve_layout("primary" if layout is None else layout)
+    caller_slot = cfg["caller_slot"]
+    pocket_slot = cfg["pocket_slot"]
+    versions = cfg["versions"]
+    caller_heap_base = cfg["caller_heap_base"]
+    pocket_heap_base = cfg["pocket_heap_base"]
+
     caller_raw, caller_words, caller_api, caller_contract = _load_approved_artifact("example.PocketV1")
     pocket_raw, pocket_words, pocket_api, pocket_contract = _load_approved_artifact("calculator.Pocket")
 
     targets = [
         {
-            "slot": CALLER_SLOT, "name": "example.PocketV1", "seq": VERSIONS["caller"],
+            "slot": caller_slot, "name": "example.PocketV1", "seq": versions["caller"],
             "type": "Inform", "rights": ["E"], "methods": caller_api.get("methods", []),
             "filename": APPROVED_ARTIFACTS["example.PocketV1"]["filename"],
             "binary_hash": APPROVED_ARTIFACTS["example.PocketV1"]["binary_hash"],
         },
         {
-            "slot": POCKET_SLOT, "name": "calculator.Pocket", "seq": VERSIONS["pocket"],
+            "slot": pocket_slot, "name": "calculator.Pocket", "seq": versions["pocket"],
             "type": "Inform", "rights": ["E"], "methods": pocket_api.get("methods", []),
             "filename": APPROVED_ARTIFACTS["calculator.Pocket"]["filename"],
             "binary_hash": APPROVED_ARTIFACTS["calculator.Pocket"]["binary_hash"],
@@ -146,21 +211,21 @@ def _localize_calculator_artifacts():
     ]
 
     caller_heap_res = {
-        "threadSlot": 1, "threadName": "Boot.Thread", "slot": CALLER_SLOT,
+        "threadSlot": 1, "threadName": "Boot.Thread", "slot": caller_slot,
         "name": "example.PocketV1",
         "filename": APPROVED_ARTIFACTS["example.PocketV1"]["filename"],
         "binaryHash": APPROVED_ARTIFACTS["example.PocketV1"]["binary_hash"],
-        "baseOffset": APPROVED_ARTIFACTS["example.PocketV1"]["heap_base"],
+        "baseOffset": caller_heap_base,
         "words": APPROVED_ARTIFACTS["example.PocketV1"]["heap_words"],
         "heapWords": 962,
         "policy": "initialize",
     }
     pocket_heap_res = {
-        "threadSlot": 1, "threadName": "Boot.Thread", "slot": POCKET_SLOT,
+        "threadSlot": 1, "threadName": "Boot.Thread", "slot": pocket_slot,
         "name": "calculator.Pocket",
         "filename": APPROVED_ARTIFACTS["calculator.Pocket"]["filename"],
         "binaryHash": APPROVED_ARTIFACTS["calculator.Pocket"]["binary_hash"],
-        "baseOffset": APPROVED_ARTIFACTS["calculator.Pocket"]["heap_base"],
+        "baseOffset": pocket_heap_base,
         "words": APPROVED_ARTIFACTS["calculator.Pocket"]["heap_words"],
         "heapWords": 962,
         "policy": "initialize",
@@ -168,12 +233,12 @@ def _localize_calculator_artifacts():
 
     caller_bound_words, caller_report = bind_symbolic(
         caller_words, caller_contract,
-        owner={"slot": CALLER_SLOT, "seq": VERSIONS["caller"], "name": "example.PocketV1"},
+        owner={"slot": caller_slot, "seq": versions["caller"], "name": "example.PocketV1"},
         targets=targets, heap_reservation=caller_heap_res,
     )
     pocket_bound_words, pocket_report = bind_symbolic(
         pocket_words, pocket_contract,
-        owner={"slot": POCKET_SLOT, "seq": VERSIONS["pocket"], "name": "calculator.Pocket"},
+        owner={"slot": pocket_slot, "seq": versions["pocket"], "name": "calculator.Pocket"},
         targets=targets, heap_reservation=pocket_heap_res,
     )
 
@@ -194,7 +259,7 @@ def _localize_calculator_artifacts():
         raise ValueError(f"Unexpected calculator.Pocket API-only word count: {len(pocket_local_words)}")
 
     # Keep calculator.Pocket's single SELF C-list word zero in the DRX1 Lazy payload;
-    # ide.SecurityRegulator localizes it to gt(POCKET_SLOT, E, 7) during inspection
+    # ide.SecurityRegulator localizes it to gt(pocket_slot, E, versions["pocket"]) during inspection
     # before seal-last descriptor publication.
     pocket_lazy_words = list(pocket_local_words)
     if (pocket_lazy_words[0] & 255) != 1:
@@ -203,7 +268,7 @@ def _localize_calculator_artifacts():
 
     # Collect fresh-context CR5 heap initial writes from both contracts.
     heap_writes = []
-    for contract, base_offset in ((caller_contract, 0), (pocket_contract, 24)):
+    for contract, base_offset in ((caller_contract, caller_heap_base), (pocket_contract, pocket_heap_base)):
         cursor = base_offset
         for req in contract["tuples"]["requirements"]:
             for field in req["fields"]:
@@ -232,39 +297,53 @@ def _localize_calculator_artifacts():
     }
 
 
-def _sr_source_for_pocket(namespace, payload_bytes):
+def _sr_source_for_pocket(namespace, payload_bytes, layout=None):
     """Build SecurityRegulator source verified against the exact calculator.Pocket payload."""
+    cfg = resolve_layout("primary" if layout is None else layout)
+    pocket_slot = cfg["pocket_slot"]
+    pocket_target_base = cfg["pocket_target_base"]
+    pocket_version = cfg["versions"]["pocket"]
+    drx_session = cfg["drx_session"]
+    drx_request = cfg["drx_request"]
+    drx_ticket = cfg["drx_ticket"]
+
     count = len(payload_bytes) // 4
     if count != POCKET_TARGET_WORDS:
         raise ValueError("calculator.Pocket payload must be 8,192 words (32 KiB)")
     digest = hashlib.sha256(payload_bytes).digest()
     hashes = [int.from_bytes(digest[i:i + 4], "big") for i in range(0, 32, 4)]
-    own_gt = make_gt(GT_TYPE_INFORM, PERM_MASK_E, POCKET_SLOT, VERSIONS["pocket"])
-    slot_offset = NS_WORDS - (POCKET_SLOT + 1) * 4
+    own_gt = make_gt(GT_TYPE_INFORM, PERM_MASK_E, pocket_slot, pocket_version)
+    slot_offset = NS_WORDS - (pocket_slot + 1) * 4
 
     checks = {
         **{i + 1: (namespace >> (32 * i)) & 0xFFFFFFFF for i in range(4)},
-        5: POCKET_SLOT, 7: POCKET_TARGET_BASE, 8: count, 9: count, 10: count,
-        11: DRX_SESSION, 12: 0, 13: DRX_REQUEST, 14: DRX_TICKET, 15: 0,
+        5: pocket_slot, 7: pocket_target_base, 8: count, 9: count, 10: count,
+        11: drx_session, 12: 0, 13: drx_request, 14: drx_ticket, 15: 0,
         **{16 + i: word for i, word in enumerate(hashes)},
         **{24 + i: word for i, word in enumerate(hashes)},
     }
+    def rx_args():
+        return "\n".join(
+            constant("DR2", value) + f"DWRITE DR2, CR2, #{i}"
+            for i, value in enumerate([drx_session, 0, drx_request, drx_ticket, 0], 1)
+        )
+
     body = "LOAD CR3, CR6, #3\n LOAD CR2, CR6, #4\n LOAD CR11, CR6, #2\n"
     body += "DREAD DR2, CR3, #0\n BFEXT DR2, DR2, #3, #1\n MCMP DR2, #1\n BRANCHNE trial_bad\n"
     for index, value in checks.items():
         body += f"DREAD DR2, CR3, #{index}\n" + constant("DR3", value)
         body += "MCMP DR2, DR3\n BRANCHNE trial_bad\n"
-    # Verify Slot 5 holds the exact inline-name absent descriptor before residency.
+    # Verify target slot holds the exact inline-name absent descriptor before residency.
     for i, value in enumerate(name_words(POCKET_INLINE_NAME)):
         body += constant("DR15", slot_offset + i) + "DREAD DR2, CR11, #0, DR15\n"
         body += constant("DR3", value) + "MCMP DR2, DR3\n BRANCHNE trial_bad\n"
-    body += rx_arguments() + "\n" + rx_command(1, "begin_result")
+    body += rx_args() + "\n" + rx_command(1, "begin_result")
     # Localize calculator.Pocket's single C-list row (SELF E at word count-1).
-    body += rx_arguments() + "\n" + constant("DR2", count - 1)
+    body += rx_args() + "\n" + constant("DR2", count - 1)
     body += "DWRITE DR2, CR2, #7\n" + constant("DR2", own_gt) + "DWRITE DR2, CR2, #8\n"
     body += rx_command(3, "write_result_0")
-    body += constant("DR4", POCKET_TARGET_BASE // 4)
-    body += constant("DR8", (count - 1) | (VERSIONS["pocket"] << 21))
+    body += constant("DR4", pocket_target_base // 4)
+    body += constant("DR8", (count - 1) | (pocket_version << 21))
     body += constant("DR9", slot_offset)
     body += "_PublishBinding()\ntrial_bad:\n IADD DR1, DR0, #1\n RETURNAL #2\n"
 
@@ -283,7 +362,7 @@ def _sr_source_for_pocket(namespace, payload_bytes):
     if sr.count(old) != 1:
         raise ValueError("tracked SR publish tail changed; requalify the candidate")
     sr = sr.replace(old, "DWRITE DR6, CR11, #2, DR9\n    _EndFixedInspection()")
-    end = rx_arguments() + "\n" + constant("DR2", 2) + "DWRITE DR2, CR2, #0\n" + rx_poll("CR2", "end_result")
+    end = rx_args() + "\n" + constant("DR2", 2) + "DWRITE DR2, CR2, #0\n" + rx_poll("CR2", "end_result")
     end += 'MCMP DR1, #0\n BRANCHEQ end_good\n HARDFAULT "published but inspection not ended"\nend_good:\n RETURNAL #2\n'
     sr = sr.rsplit("}", 1)[0] + f"\nprivate method _EndFixedInspection() {{\n{end}}}\n}}\n"
     return receiver_source(sr, {"CR2": 1, "CR3": 0})
@@ -329,25 +408,33 @@ def _emit_text_from_registers_source():
     return code
 
 
-def _system_source_for_pocket(run_tag, payload_bytes):
+def _system_source_for_pocket(run_tag, payload_bytes, layout=None):
     """Build resident bootstrap + Lazy receiver setup + explicitly bound UART Text observer.
 
     Holds ARTIX7_MMIO_V1 (GenesisReceiver + GenesisUART), NO M_BIT_DEV authority.
     Neither example.PocketV1 nor calculator.Pocket receives any MMIO authority.
     """
+    cfg = resolve_layout("primary" if layout is None else layout)
+    pocket_slot = cfg["pocket_slot"]
+    pocket_target_base = cfg["pocket_target_base"]
+    drx_session = cfg["drx_session"]
+    drx_request = cfg["drx_request"]
+    drx_ticket = cfg["drx_ticket"]
+    prefix = cfg["record_prefix"]
+
     count = len(payload_bytes) // 4
     digest = hashlib.sha256(payload_bytes).digest()
     hashes = [int.from_bytes(digest[i:i + 4], "big") for i in range(0, 32, 4)]
     setup_values = [
-        POCKET_SLOT, DRX_SESSION, 0, DRX_REQUEST, DRX_TICKET, 0,
-        POCKET_TARGET_BASE, count, count,
+        pocket_slot, drx_session, 0, drx_request, drx_ticket, 0,
+        pocket_target_base, count, count,
     ] + hashes
 
     src = """abstraction calculator.System {
 capabilities { SELF E, ide.SecurityRegulator E, test.Unused, test.Evidence R, test.Setup RW, example.PocketV1 E }
 method Run() {
 """
-    src += uart_source(f"PKT1|{run_tag}|ARMED\n", "armed")
+    src += uart_source(f"{prefix}|{run_tag}|ARMED\n", "armed")
     src += " LOAD CR3, CR6, #4\n"
     for idx, value in enumerate(setup_values, 1):
         src += constant("DR2", value) + f" DWRITE DR2, CR3, #{idx}\n"
@@ -358,24 +445,24 @@ method Run() {
     src += " DREAD DR2, CR2, #0\n"
     src += " BFEXT DR3, DR2, #4, #1\n MCMP DR3, #0\n BRANCHNE system_bad\n"
     src += " BFEXT DR2, DR2, #3, #1\n MCMP DR2, #1\n BRANCHNE wait_receipt\n"
-    src += uart_source(f"PKT1|{run_tag}|RECEIPT\n", "receipt")
+    src += uart_source(f"{prefix}|{run_tag}|RECEIPT\n", "receipt")
     src += " LOAD CR11, CR6, #1\n CALL CR11, #10\n MCMP DR1, #0\n BRANCHNE system_bad\n"
     src += " LOAD CR3, CR6, #4\n"
     src += constant("DR2", 2) + " DWRITE DR2, CR3, #0\n"
     src += rx_poll("CR3", "release_result")
     src += " MCMP DR1, #0\n BRANCHNE system_bad\n"
-    src += uart_source(f"PKT1|{run_tag}|RELEASED\n", "released")
+    src += uart_source(f"{prefix}|{run_tag}|RELEASED\n", "released")
     # Invoke exact localized example.PocketV1.Calculate() via normal CALL.
     # Display returns Text in DR2..DR7 + DR8 without holding any device GT.
     src += " LOAD CR1, CR6, #5\n CALL CR1, #0\n"
     src += " MCMP DR1, #0\n BRANCHNE calc_error\n"
     src += " MCMP DR8, #0\n BRANCHEQ system_bad\n"
     src += " MCMP DR8, #16\n BRANCHHI system_bad\n"
-    src += uart_source(f"PKT1|{run_tag}|RESULT|status=0|text=", "result_hdr")
+    src += uart_source(f"{prefix}|{run_tag}|RESULT|status=0|text=", "result_hdr")
     src += _emit_text_from_registers_source()
     src += " IADD DR15, DR0, #99\ncalc_done:\n BRANCH calc_done\n"
     src += "calc_error:\n"
-    src += uart_source(f"PKT1|{run_tag}|ERR\n", "calc_err")
+    src += uart_source(f"{prefix}|{run_tag}|ERR\n", "calc_err")
     src += " IADD DR15, DR0, #98\ncalc_err_done:\n BRANCH calc_err_done\n"
     src += 'system_bad:\n HARDFAULT "calculator FPGA candidate failed"\n'
     src += "}\n}\n"
@@ -391,12 +478,37 @@ idle:
 }"""
 
 
-def build(run_tag=DEFAULT_RUN_TAG):
+def build(run_tag=DEFAULT_RUN_TAG, layout="primary"):
     """Compose the disposable 128 KiB Genesis V2 calculator candidate and DRX1 packet."""
     if not re.fullmatch(r"[0-9a-f]{16}", run_tag):
         raise ValueError("Run tag must be exactly 16 lowercase hex digits")
 
-    localized = _localize_calculator_artifacts()
+    cfg = resolve_layout(layout)
+    ns_base_bytes = cfg["namespace_base"]
+    if ns_base_bytes not in (0, NS_WORDS * 4):
+        raise ValueError("namespace_base must select the lower (0) or upper (65536) 64 KiB Namespace")
+    ns_base_word = ns_base_bytes // 4
+    peer_base = NS_WORDS if ns_base_word == 0 else 0
+
+    caller_slot = cfg["caller_slot"]
+    sr_slot = cfg["sr_slot"]
+    pocket_slot = cfg["pocket_slot"]
+    system_slot = cfg["system_slot"]
+    ram_range_slot = cfg["ram_range_slot"]
+    m_bit_slot = cfg["m_bit_slot"]
+    mmio_slot = cfg["mmio_slot"]
+    peer_ref_slot = cfg["peer_ref_slot"]
+    pocket_target_base = cfg["pocket_target_base"]
+    caller_heap_base = cfg["caller_heap_base"]
+    pocket_heap_base = cfg["pocket_heap_base"]
+    drx_session = cfg["drx_session"]
+    drx_request = cfg["drx_request"]
+    drx_ticket = cfg["drx_ticket"]
+    versions = cfg["versions"]
+    ram_range_version = cfg["ram_range_version"]
+    prefix = cfg["record_prefix"]
+
+    localized = _localize_calculator_artifacts(cfg)
     pocket_payload_bytes = struct.pack(
         f"<{len(localized['pocket']['lazy_words'])}I", *localized["pocket"]["lazy_words"]
     )
@@ -407,11 +519,15 @@ def build(run_tag=DEFAULT_RUN_TAG):
         f"<{len(localized['pocket']['local_words'])}I", *localized["pocket"]["local_words"]
     )
 
-    root_descriptor = descriptor(0, SLOTS * 4, VERSIONS["root"])
-    namespace_id = (0x02000000 | (VERSIONS["root"] << 16)) | (root_descriptor[1] << 64)
+    root_descriptor = descriptor(ns_base_word, SLOTS * 4, versions["root"])
+    namespace_id = (
+        (0x02000000 | (versions["root"] << 16))
+        | (ns_base_bytes << 32)
+        | (root_descriptor[1] << 64)
+    )
 
-    system_source = _system_source_for_pocket(run_tag, pocket_payload_bytes)
-    sr_source = _sr_source_for_pocket(namespace_id, pocket_payload_bytes)
+    system_source = _system_source_for_pocket(run_tag, pocket_payload_bytes, cfg)
+    sr_source = _sr_source_for_pocket(namespace_id, pocket_payload_bytes, cfg)
     system_words = compile_words(system_source)
     sr_words = compile_words(sr_source)
     peer_words = compile_words(IDLE_PEER_SOURCE)
@@ -446,93 +562,97 @@ def build(run_tag=DEFAULT_RUN_TAG):
             entry_gt, 0x1000 | (0x7FFF << 13) | (caps_at - 1),
             entry_gt, gt(1, rights=0, version=version),
         ]
-        layout = thread_layout(size, 32)
-        if not layout["valid"]:
+        layout_info = thread_layout(size, 32)
+        if not layout_info["valid"]:
             raise ValueError("Invalid Thread layout")
         for offset, value in heap_writes:
-            if not 0 <= offset < layout["heap_words"]:
+            if not 0 <= offset < layout_info["heap_words"]:
                 raise ValueError(f"Heap offset {offset} outside Boot.Thread heap")
             body[THREAD_HEAP_OFFSET + offset] = value & 0xFFFFFFFF
-        put(location, body, "Boot.Thread", "primary" if ns_base == 0 else "peer")
+        put(location, body, "Boot.Thread", "primary" if ns_base == ns_base_word else "peer")
         entry(ns_base, 1, descriptor(location, size, version))
-        return layout
+        return layout_info
 
-    system_gt = gt(SYSTEM_SLOT, version=VERSIONS["system"])
-    sr_gt = gt(SR_SLOT, version=VERSIONS["sr"])
-    caller_gt = gt(CALLER_SLOT, version=VERSIONS["caller"])
+    system_gt = gt(system_slot, version=versions["system"])
+    sr_gt = gt(sr_slot, version=versions["sr"])
+    caller_gt = gt(caller_slot, version=versions["caller"])
 
-    system_at = 16 + THREAD_WORDS
+    system_at = ns_base_word + 16 + THREAD_WORDS
     sr_at = system_at + len(system_words)
     caller_at = sr_at + len(sr_words)
-    if caller_at + len(localized["caller"]["local_words"]) > POCKET_TARGET_BASE // 4:
+    pocket_target_word = pocket_target_base // 4
+    if pocket_target_base % 1024 != 0:
+        raise ValueError("Lazy pocket_target_base must be 1 KiB aligned")
+    if pocket_target_word < ns_base_word + 16 or pocket_target_word + POCKET_TARGET_WORDS > ns_base_word + table_start:
+        raise ValueError("Lazy calculator.Pocket reservation escapes primary Namespace bounds")
+    if caller_at + len(localized["caller"]["local_words"]) > pocket_target_word:
         raise ValueError("Resident allocations overlap the reserved Lazy calculator.Pocket region")
 
-    peer_base = NS_WORDS
     peer_at = peer_base + 16 + 256
 
-    primary_header = encode_namespace_header(0, NS_WORDS, SLOTS, system_at * 4)
+    primary_header = encode_namespace_header(ns_base_bytes, NS_WORDS, SLOTS, system_at * 4)
     peer_header = encode_namespace_header(peer_base * 4, NS_WORDS, SLOTS, peer_at * 4)
-    for base, hdr, label in ((0, primary_header, "primary"), (peer_base, peer_header, "peer")):
+    for base, hdr, label in ((ns_base_word, primary_header, "primary"), (peer_base, peer_header, "peer")):
         put(base, hdr, "Namespace V2 header", label)
         put(base + table_start, [0] * (SLOTS * 4), "Namespace table", label)
-        entry(base, 0, descriptor(base, SLOTS * 4, VERSIONS["root"]))
+        entry(base, 0, descriptor(base, SLOTS * 4, versions["root"]))
 
     boot_thread_layout = build_thread(
-        0, 16, THREAD_WORDS, system_gt, VERSIONS["thread"],
+        ns_base_word, ns_base_word + 16, THREAD_WORDS, system_gt, versions["thread"],
         heap_writes=localized["heap_writes"],
     )
-    build_thread(peer_base, peer_base + 16, 256, system_gt, VERSIONS["thread"])
+    build_thread(peer_base, peer_base + 16, 256, system_gt, versions["thread"])
 
-    # Resident SYSTEM (Slot 7) and SecurityRegulator (Slot 4).
-    system_caps = [system_gt, sr_gt, 0, gt(MMIO_SLOT, PERM_MASK_R | PERM_MASK_W),
-                   gt(MMIO_SLOT, PERM_MASK_R | PERM_MASK_W), caller_gt]
-    sr_caps = [sr_gt, gt(M_BIT_SLOT, PERM_MASK_W),
-               gt(RAM_RANGE_SLOT, PERM_MASK_R | PERM_MASK_W, 46),
-               gt(MMIO_SLOT, PERM_MASK_R | PERM_MASK_W),
-               gt(MMIO_SLOT, PERM_MASK_R | PERM_MASK_W)]
+    # Resident SYSTEM and SecurityRegulator.
+    system_caps = [system_gt, sr_gt, 0, gt(mmio_slot, PERM_MASK_R | PERM_MASK_W),
+                   gt(mmio_slot, PERM_MASK_R | PERM_MASK_W), caller_gt]
+    sr_caps = [sr_gt, gt(m_bit_slot, PERM_MASK_W),
+               gt(ram_range_slot, PERM_MASK_R | PERM_MASK_W, ram_range_version),
+               gt(mmio_slot, PERM_MASK_R | PERM_MASK_W),
+               gt(mmio_slot, PERM_MASK_R | PERM_MASK_W)]
     for body_src, caps, at, slot, version, label in (
-        (system_words, system_caps, system_at, SYSTEM_SLOT, VERSIONS["system"], "calculator.System"),
-        (sr_words, sr_caps, sr_at, SR_SLOT, VERSIONS["sr"], "ide.SecurityRegulator"),
+        (system_words, system_caps, system_at, system_slot, versions["system"], "calculator.System"),
+        (sr_words, sr_caps, sr_at, sr_slot, versions["sr"], "ide.SecurityRegulator"),
     ):
         body = list(body_src)
         if (body[0] & 255) != len(caps):
             raise ValueError(f"{label}: C-list length {body[0] & 255} != {len(caps)}")
         body[-len(caps):] = caps
         put(at, body, label, "primary")
-        entry(0, slot, descriptor(at, len(body), version))
+        entry(ns_base_word, slot, descriptor(at, len(body), version))
 
-    # Resident localized example.PocketV1 (Slot 3) — ZERO device/MMIO authority.
+    # Resident localized example.PocketV1 — ZERO device/MMIO authority.
     caller_body = list(localized["caller"]["local_words"])
     put(caller_at, caller_body, "example.PocketV1", "primary")
-    entry(0, CALLER_SLOT, descriptor(caller_at, len(caller_body), VERSIONS["caller"]))
+    entry(ns_base_word, caller_slot, descriptor(caller_at, len(caller_body), versions["caller"]))
 
-    # Lazy calculator.Pocket (Slot 5) — initially absent in RAM; valid cw=0 absent header.
+    # Lazy calculator.Pocket — initially absent in RAM; valid cw=0 absent header.
     absent_header = struct.unpack_from("<I", pocket_payload_bytes)[0] & ~(0x1FFF << 10)
-    put(POCKET_TARGET_BASE // 4, [absent_header], "calculator.Pocket (absent; Lazy reserved)",
+    put(pocket_target_word, [absent_header], "calculator.Pocket (absent; Lazy reserved)",
         "primary", allocated=POCKET_TARGET_WORDS)
-    entry(0, POCKET_SLOT, name_words(POCKET_INLINE_NAME))
+    entry(ns_base_word, pocket_slot, name_words(POCKET_INLINE_NAME))
 
     # Hardware / RAM authority descriptors.
-    entry(0, RAM_RANGE_SLOT, descriptor(0, NS_WORDS, 46))
-    entry(0, M_BIT_SLOT, descriptor(0xFFFFFF1C, 1))
-    entry(0, MMIO_SLOT, descriptor(0x40000000, 1024))
-    entry(0, PEER_REF_SLOT, descriptor(peer_base, SLOTS * 4, VERSIONS["root"]))
+    entry(ns_base_word, ram_range_slot, descriptor(ns_base_word, NS_WORDS, ram_range_version))
+    entry(ns_base_word, m_bit_slot, descriptor(0xFFFFFF1C, 1))
+    entry(ns_base_word, mmio_slot, descriptor(0x40000000, 1024))
+    entry(ns_base_word, peer_ref_slot, descriptor(peer_base, SLOTS * 4, versions["root"]))
 
     # Idle peer Namespace.
     peer_body = list(peer_words)
     peer_body[-1] = system_gt
     put(peer_at, peer_body, "test.System (idle)", "peer")
-    entry(peer_base, SYSTEM_SLOT, descriptor(peer_at, len(peer_body), VERSIONS["system"]))
-    entry(peer_base, PEER_REF_SLOT, descriptor(0, SLOTS * 4, VERSIONS["root"]))
+    entry(peer_base, system_slot, descriptor(peer_at, len(peer_body), versions["system"]))
+    entry(peer_base, peer_ref_slot, descriptor(ns_base_word, SLOTS * 4, versions["root"]))
 
     raw = struct.pack(f"<{len(words)}I", *words)
-    metadata = image_metadata(raw, namespace_base=0, system_slot=SYSTEM_SLOT, sr_slot=SR_SLOT)
+    metadata = image_metadata(raw, namespace_base=ns_base_bytes, system_slot=system_slot, sr_slot=sr_slot)
     peer_metadata = image_metadata(raw, namespace_base=peer_base * 4)
 
     packet = direct_frame(
         namespace=int(metadata["boot_namespace"], 16),
-        slot=POCKET_SLOT, session=DRX_SESSION, request=DRX_REQUEST,
-        ticket=DRX_TICKET, payload=pocket_payload_bytes,
+        slot=pocket_slot, session=drx_session, request=drx_request,
+        ticket=drx_ticket, payload=pocket_payload_bytes,
     )
     # Cross-check packet admission against the exact server validator.
     _approved_lazy_packet(
@@ -545,9 +665,9 @@ def build(run_tag=DEFAULT_RUN_TAG):
             "artifact_sha256": sha(raw),
             "lazy_packet_base64": base64.b64encode(packet).decode("ascii"),
             "lazy_packet_sha256": sha(packet),
-            "namespace_base": 0,
-            "system_slot": SYSTEM_SLOT,
-            "sr_slot": SR_SLOT,
+            "namespace_base": ns_base_bytes,
+            "system_slot": system_slot,
+            "sr_slot": sr_slot,
         },
         f"Pocket Calculator FPGA Candidate — {run_tag}",
     )
@@ -564,6 +684,7 @@ def build(run_tag=DEFAULT_RUN_TAG):
     report = {
         "format": "church.pocket-fpga-candidate/v1",
         "status": "candidate-prepared-untested-on-hardware",
+        "layoutProfile": cfg["profile_id"],
         "runTag": run_tag,
         "boardProfile": {
             "board": "Artix-7 Wukong V3 (XC7A100T)",
@@ -578,24 +699,24 @@ def build(run_tag=DEFAULT_RUN_TAG):
         },
         "outputInterface": {
             "peripheral": "GenesisUART (hardware/genesis_uart.py)",
-            "mmioAperture": {"slot": MMIO_SLOT, "name": "ARTIX7_MMIO_V1", "baseHex": "0x40000000", "limitHex": "0x000003FF"},
+            "mmioAperture": {"slot": mmio_slot, "name": "ARTIX7_MMIO_V1", "baseHex": "0x40000000", "limitHex": "0x000003FF"},
             "uartTxHex": hex(UART_TX),
             "uartStatusHex": hex(UART_STATUS),
             "wireFraming": "GenesisSerial Frame.application(byte) -> wukong_bridge.py --protocol genesis",
-            "boundObserver": {"slot": SYSTEM_SLOT, "name": "calculator.System"},
+            "boundObserver": {"slot": system_slot, "name": "calculator.System"},
             "displayDeviceAuthority": "NONE — calculator.Pocket.Display and example.PocketV1 hold zero MMIO/device capabilities",
             "expectedRecords": [
-                f"PKT1|{run_tag}|ARMED",
-                f"PKT1|{run_tag}|RECEIPT",
-                f"PKT1|{run_tag}|RELEASED",
-                f"PKT1|{run_tag}|RESULT|status=0|text=386.5",
+                f"{prefix}|{run_tag}|ARMED",
+                f"{prefix}|{run_tag}|RECEIPT",
+                f"{prefix}|{run_tag}|RELEASED",
+                f"{prefix}|{run_tag}|RESULT|status=0|text=386.5",
             ],
         },
         "artifactSelections": [
             {
                 "name": "example.PocketV1",
-                "slot": CALLER_SLOT,
-                "version": VERSIONS["caller"],
+                "slot": caller_slot,
+                "version": versions["caller"],
                 "policy": "Resident",
                 "savedFilename": APPROVED_ARTIFACTS["example.PocketV1"]["filename"],
                 "savedRevision": APPROVED_ARTIFACTS["example.PocketV1"]["revision"],
@@ -611,8 +732,8 @@ def build(run_tag=DEFAULT_RUN_TAG):
             },
             {
                 "name": "calculator.Pocket",
-                "slot": POCKET_SLOT,
-                "version": VERSIONS["pocket"],
+                "slot": pocket_slot,
+                "version": versions["pocket"],
                 "policy": "Lazy",
                 "savedFilename": APPROVED_ARTIFACTS["calculator.Pocket"]["filename"],
                 "savedRevision": APPROVED_ARTIFACTS["calculator.Pocket"]["revision"],
@@ -628,12 +749,12 @@ def build(run_tag=DEFAULT_RUN_TAG):
                 "localizedTupleAccesses": len(localized["pocket"]["contract"]["tuples"]["accesses"]),
                 "lazyDelivery": {
                     "protocol": "DRX1",
-                    "targetSlot": POCKET_SLOT,
-                    "byteAddress": POCKET_TARGET_BASE,
+                    "targetSlot": pocket_slot,
+                    "byteAddress": pocket_target_base,
                     "words": POCKET_TARGET_WORDS,
-                    "session": DRX_SESSION,
-                    "request": DRX_REQUEST,
-                    "ticket": DRX_TICKET,
+                    "session": drx_session,
+                    "request": drx_request,
+                    "ticket": drx_ticket,
                     "packetSha256": sha(packet),
                     "srLocalizesSelfRow": POCKET_TARGET_WORDS - 1,
                 },
@@ -642,10 +763,10 @@ def build(run_tag=DEFAULT_RUN_TAG):
         "residentDependencies": [
             {"slot": 0, "name": "Boot.NS", "role": "Primary Namespace V2 header + 64-slot table", "bytes": 64 + 1024},
             {"slot": 1, "name": "Boot.Thread", "role": "Entry Thread (32-word stack + 962-word CR5 heap)", "bytes": THREAD_WORDS * 4},
-            {"slot": SYSTEM_SLOT, "name": "calculator.System", "role": "Genesis SYSTEM role: Lazy setup + example.PocketV1 caller + GenesisUART Text observer (no M authority)", "bytes": len(system_words) * 4},
-            {"slot": SR_SLOT, "name": "ide.SecurityRegulator", "role": "Genesis SR role: exclusive M_BIT_DEV holder; verifies/localizes/publishes Lazy calculator.Pocket", "bytes": len(sr_words) * 4},
-            {"slot": CALLER_SLOT, "name": "example.PocketV1", "role": "Resident localized v1 caller (invokes Lazy calculator.Pocket)", "bytes": len(caller_body) * 4},
-            {"slot": 15, "name": "Peer Namespace (idle)", "role": "Structurally valid inactive peer Namespace (64 KiB region)", "bytes": peer_live_bytes},
+            {"slot": system_slot, "name": "calculator.System", "role": "Genesis SYSTEM role: Lazy setup + example.PocketV1 caller + GenesisUART Text observer (no M authority)", "bytes": len(system_words) * 4},
+            {"slot": sr_slot, "name": "ide.SecurityRegulator", "role": "Genesis SR role: exclusive M_BIT_DEV holder; verifies/localizes/publishes Lazy calculator.Pocket", "bytes": len(sr_words) * 4},
+            {"slot": caller_slot, "name": "example.PocketV1", "role": "Resident localized v1 caller (invokes Lazy calculator.Pocket)", "bytes": len(caller_body) * 4},
+            {"slot": peer_ref_slot, "name": "Peer Namespace (idle)", "role": "Structurally valid inactive peer Namespace (64 KiB region)", "bytes": peer_live_bytes},
         ],
         "heapAllocations": {
             "threadSlot": 1,
@@ -658,14 +779,14 @@ def build(run_tag=DEFAULT_RUN_TAG):
             "freeHeapWords": boot_thread_layout["heap_words"] - 102,
             "reservations": [
                 {
-                    "slot": CALLER_SLOT, "name": "example.PocketV1",
-                    "baseOffset": 0, "endOffset": 23, "words": 24,
+                    "slot": caller_slot, "name": "example.PocketV1",
+                    "baseOffset": caller_heap_base, "endOffset": caller_heap_base + 23, "words": 24,
                     "policy": "initialize", "initializedWords": 24,
                     "summary": "7 R1 Decimal10 fields (pv0..pv6 = checked zero 0x32000000,0) + pvstate(1) + pvwork(9)",
                 },
                 {
-                    "slot": POCKET_SLOT, "name": "calculator.Pocket",
-                    "baseOffset": 24, "endOffset": 101, "words": 78,
+                    "slot": pocket_slot, "name": "calculator.Pocket",
+                    "baseOffset": pocket_heap_base, "endOffset": pocket_heap_base + 77, "words": 78,
                     "policy": "initialize", "initializedWords": 78,
                     "summary": "native0(64) + native1(14) arithmetic/formatting scratch",
                 },
@@ -693,9 +814,9 @@ def build(run_tag=DEFAULT_RUN_TAG):
             "artifactSha256": sha(raw),
             "artifactSize": len(raw),
             "artifactIdentity": metadata["artifact_identity"],
-            "namespaceBase": 0,
-            "systemSlot": SYSTEM_SLOT,
-            "srSlot": SR_SLOT,
+            "namespaceBase": ns_base_bytes,
+            "systemSlot": system_slot,
+            "srSlot": sr_slot,
             "namespaceIdentity": metadata["boot_namespace"],
             "peerNamespaceIdentity": peer_metadata["boot_namespace"],
             "metadataHex": metadata["metadata_bytes"].hex(),
@@ -705,11 +826,11 @@ def build(run_tag=DEFAULT_RUN_TAG):
         "regions": sorted(regions, key=lambda r: r["startWord"]),
         "physicalRunChecklist": [
             "1. Confirm target board is Artix-7 Wukong V3 running the existing genesis-framed-v1 bitstream with bridge v34 (--protocol genesis). Do not flash or rebuild the bitstream.",
-            "2. Select the reviewed church-genesis-image-bundle/v1 JSON in Builder > Testing > Install Image and confirm exact image SHA-256, namespace_base=0, system_slot=7, sr_slot=4, and bundled DRX1 packet SHA-256.",
+            f"2. Select the reviewed church-genesis-image-bundle/v1 JSON in Builder > Testing > Install Image and confirm exact image SHA-256, namespace_base={ns_base_bytes}, system_slot={system_slot}, sr_slot={sr_slot}, and bundled DRX1 packet SHA-256.",
             "3. Wait for correlated READY acknowledgement with a fresh nonzero image epoch. Confirm execution remains stopped before START.",
-            f"4. Issue separate START for that exact READY epoch. Expect application UART frame: PKT1|{run_tag}|ARMED",
-            f"5. Deliver the retained DRX1 Lazy packet for that exact RUNNING epoch. Expect RAM-verified receipt and UART frames: PKT1|{run_tag}|RECEIPT then PKT1|{run_tag}|RELEASED",
-            f"6. Observe native calculator execution and UART Text output: PKT1|{run_tag}|RESULT|status=0|text=386.5 (no fault LEDs, no unexpected protocol errors).",
+            f"4. Issue separate START for that exact READY epoch. Expect application UART frame: {prefix}|{run_tag}|ARMED",
+            f"5. Deliver the retained DRX1 Lazy packet for that exact RUNNING epoch. Expect RAM-verified receipt and UART frames: {prefix}|{run_tag}|RECEIPT then {prefix}|{run_tag}|RELEASED",
+            f"6. Observe native calculator execution and UART Text output: {prefix}|{run_tag}|RESULT|status=0|text=386.5 (no fault LEDs, no unexpected protocol errors).",
             "7. Fault-observation rule: any HARDFAULT, LED catastrophic/install-error indication, missing stage record, wrong status, or text != 386.5 fails acceptance; stop immediately and retain raw UART/bridge logs without retrying.",
         ],
         "evidenceBoundary": "Offline software candidate & RTL/simulator replay only; no physical upload, START, reset, live activation, or bitstream rebuild performed.",
@@ -726,11 +847,11 @@ def build(run_tag=DEFAULT_RUN_TAG):
     return raw, pocket_payload_bytes, packet, bundle, report
 
 
-def write_bundle(output, run_tag=DEFAULT_RUN_TAG):
+def write_bundle(output, run_tag=DEFAULT_RUN_TAG, layout="primary"):
     output = Path(output)
     if output.exists() or output.is_symlink():
         raise ValueError("Choose a new output directory; existing candidates are immutable")
-    raw, payload, packet, bundle, report = build(run_tag)
+    raw, payload, packet, bundle, report = build(run_tag, layout=layout)
     output.mkdir(parents=True, exist_ok=False)
     (output / "image.bin").write_bytes(raw)
     (output / "calculator.Pocket.le.bin").write_bytes(payload)
@@ -745,9 +866,10 @@ def write_bundle(output, run_tag=DEFAULT_RUN_TAG):
     return report_copy
 
 
-def build_inspection_capsule(run_tag=DEFAULT_RUN_TAG):
+def build_inspection_capsule(run_tag=DEFAULT_RUN_TAG, layout="primary"):
     """Build the compressed, integrity-pinned read-only IDE inspection capsule."""
-    raw, payload, packet, _bundle, report = build(run_tag)
+    cfg = resolve_layout(layout)
+    raw, payload, packet, _bundle, report = build(run_tag, layout=cfg)
     report_copy = copy.deepcopy(report)
     authored = report_copy.pop("sources")
     report_copy["sourceHashes"] = {k: sha(v.encode()) for k, v in authored.items()}
@@ -761,14 +883,14 @@ def build_inspection_capsule(run_tag=DEFAULT_RUN_TAG):
         "lazyPacketSha256": sha(packet),
         "candidateReport": report_copy,
         "sources": {
-            "7": {"name": "calculator.System", "source": authored["system"], "sha256": sha(authored["system"].encode())},
-            "4": {"name": "ide.SecurityRegulator", "source": authored["sr"], "sha256": sha(authored["sr"].encode())},
+            str(cfg["system_slot"]): {"name": "calculator.System", "source": authored["system"], "sha256": sha(authored["system"].encode())},
+            str(cfg["sr_slot"]): {"name": "ide.SecurityRegulator", "source": authored["sr"], "sha256": sha(authored["sr"].encode())},
         },
     }
 
 
-def write_inspection_capsule(capsule_path, run_tag=DEFAULT_RUN_TAG):
-    capsule = build_inspection_capsule(run_tag)
+def write_inspection_capsule(capsule_path, run_tag=DEFAULT_RUN_TAG, layout="primary"):
+    capsule = build_inspection_capsule(run_tag, layout=layout)
     path = Path(capsule_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(capsule, indent=2) + "\n")
@@ -780,19 +902,21 @@ if __name__ == "__main__":
     parser.add_argument("--output", help="Immutable output directory for the candidate bundle")
     parser.add_argument("--capsule", help="Path to write the IDE read-only inspection capsule JSON")
     parser.add_argument("--run-tag", default=DEFAULT_RUN_TAG)
+    parser.add_argument("--layout", default="primary", choices=sorted(LAYOUT_PROFILES))
     args = parser.parse_args()
     if args.output:
-        print(json.dumps(write_bundle(args.output, args.run_tag), indent=2))
+        print(json.dumps(write_bundle(args.output, args.run_tag, layout=args.layout), indent=2))
     elif args.capsule:
-        cap = write_inspection_capsule(args.capsule, args.run_tag)
+        cap = write_inspection_capsule(args.capsule, args.run_tag, layout=args.layout)
         print(json.dumps({
             "capsule": args.capsule,
+            "layout": args.layout,
             "imageSha256": cap["imageSha256"],
             "payloadSha256": cap["payloadSha256"],
             "lazyPacketSha256": cap["lazyPacketSha256"],
             "footprint": cap["candidateReport"]["footprint"],
         }, indent=2))
     else:
-        _, _, _, _, rep = build(args.run_tag)
+        _, _, _, _, rep = build(args.run_tag, layout=args.layout)
         rep.pop("sources", None)
         print(json.dumps(rep, indent=2))
