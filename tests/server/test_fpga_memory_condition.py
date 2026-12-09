@@ -211,3 +211,59 @@ def test_build_fpga_memory_condition_states():
     assert conf["lifecycle"] == "running"
     assert conf["epoch"] == 7
     assert conf["namespaceCount"] == 2
+
+
+def test_parse_compact_pocket_candidate_with_provenance():
+    from server.pocket_fpga_candidate import COMPACT_CAPSULE
+    raw, payload, capsule = read_capsule(COMPACT_CAPSULE)
+    report = capsule["candidateReport"]
+    provenance = [a["runtimeProvenance"] for a in report["artifactSelections"]]
+    meta = image_metadata(raw, namespace_base=0, system_slot=7, sr_slot=4)
+    ns_int = int(meta["boot_namespace"], 16)
+    drx_packet = direct_frame(
+        namespace=ns_int, slot=5, session=9, request=4, ticket=1, payload=payload,
+    )
+    packet_sha = hashlib.sha256(drx_packet).hexdigest()
+
+    # After confirmed RAM-verified Lazy delivery with matching provenance:
+    parsed = parse_genesis_image_memory(
+        raw,
+        namespace_base=0,
+        system_slot=7,
+        sr_slot=4,
+        lazy_packet=drx_packet,
+        lazy_receipt={
+            "lazy_packet_sha256": packet_sha,
+            "ram_verified": True,
+            "epoch": 11,
+            "destination_byte": 0x7400,
+            "received_ts": time.time(),
+        },
+        runtime_provenance=provenance,
+    )
+    ns1 = {e["slot"]: e for e in parsed["namespaces"][0]["entries"]}
+    # Slot 3 (example.PocketV1): stripped of embedded JSON, name & provenance recovered by exact hash!
+    assert ns1[3]["bytes"] == 2048
+    assert ns1[3]["packaging"] == "compact-runtime"
+    assert ns1[3]["name"] == "example.PocketV1"
+    assert ns1[3]["provenance"]["savedFilename"] == "example.PocketV1.1.dca1d286.lump"
+    assert ns1[3]["provenance"]["bytesSavedVsApiOnly"] == 6144
+    # Slot 5 (calculator.Pocket): 16 KiB compact Lazy payload, RAM-verified at 0x7400!
+    assert ns1[5]["bytes"] == 16384
+    assert ns1[5]["packaging"] == "compact-runtime"
+    assert ns1[5]["name"] == "calculator.Pocket (Lazy)"
+    assert ns1[5]["provenance"]["savedFilename"] == "calculator.Pocket.1.cb5251ef.lump"
+    assert ns1[5]["provenance"]["bytesSavedVsApiOnly"] == 16384
+    assert parsed["lazyLoads"][0]["packaging"] == "compact-runtime"
+    assert parsed["lazyLoads"][0]["bytes"] == 16384
+
+    # Fail-closed provenance check: tampered hash must NOT attach provenance.
+    tampered = [dict(p, runtimeLittleEndianSha256="0" * 64, lazyPayloadSha256="0" * 64) for p in provenance]
+    unmatched = parse_genesis_image_memory(
+        raw, namespace_base=0, system_slot=7, sr_slot=4,
+        lazy_packet=drx_packet, runtime_provenance=tampered,
+    )
+    ns1_unmatched = {e["slot"]: e for e in unmatched["namespaces"][0]["entries"]}
+    assert ns1_unmatched[3]["packaging"] == "compact-runtime"
+    assert ns1_unmatched[3]["provenance"] is None
+    assert unmatched["lazyLoads"][0]["provenance"] is None

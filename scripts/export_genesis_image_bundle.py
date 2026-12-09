@@ -27,6 +27,10 @@ def export_bundle(request, name):
         if type(value) is not int or value < 0:
             raise ValueError(f"{key} must be an explicit nonnegative integer")
         result[key] = value
+    if "runtime_provenance" in request and request["runtime_provenance"] is not None:
+        if not isinstance(request["runtime_provenance"], list):
+            raise ValueError("runtime_provenance must be a list of provenance records")
+        result["runtime_provenance"] = request["runtime_provenance"]
     return result
 
 

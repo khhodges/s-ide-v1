@@ -180,6 +180,7 @@ def register(app, backend):
                     raise ValueError("Selected restart image changed; refresh board status")
                 packet = selected.get("lazy_packet")
                 packet_digest = selected.get("lazy_packet_sha256")
+                runtime_provenance = selected.get("runtime_provenance")
             elif action == "install":
                 raw = base64.b64decode(data.get("source_image_base64", ""), validate=True)
                 if data.get("system_slot") is None or data.get("sr_slot") is None:
@@ -192,6 +193,9 @@ def register(app, backend):
                     packet, packet_digest = _approved_lazy_packet(
                         data.get("lazy_packet_base64", ""),
                         data.get("lazy_packet_sha256", ""), prepared)
+                runtime_provenance = data.get("runtime_provenance")
+                if runtime_provenance is not None and not isinstance(runtime_provenance, list):
+                    raise ValueError("runtime_provenance must be a list of provenance records")
             else:
                 saved = backend._wukong_genesis_ready
                 if not saved:
@@ -270,6 +274,8 @@ def register(app, backend):
             if action == "install" and packet is not None:
                 pending.update(
                     lazy_packet=packet, lazy_packet_sha256=packet_digest)
+            if action == "install" and runtime_provenance is not None:
+                pending["runtime_provenance"] = runtime_provenance
             backend._wukong_genesis_pending = pending
             backend._wukong_pending_cmd = command
         return jsonify(ok=True, queued=True, id=command_id, action=action, **identity)

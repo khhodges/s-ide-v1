@@ -19,10 +19,12 @@ from hardware.gen_rtlil import install_elaboration_caches
 from hardware.genesis_lazy_testbench import PreloadedNative
 from hardware.integrity32 import integrity32
 from scripts.prepare_pocket_fpga_candidate import (
-    APPROVED_ARTIFACTS, CALLER_SLOT, DEFAULT_RUN_TAG, LAYOUT_PROFILES, LUMPS_DIR,
-    NS_WORDS, POCKET_SLOT, POCKET_TARGET_BASE, POCKET_TARGET_WORDS, SR_SLOT,
+    APPROVED_ARTIFACTS, CALLER_COMPACT_WORDS, CALLER_SLOT, DEFAULT_RUN_TAG,
+    LAYOUT_PROFILES, LUMPS_DIR, NS_WORDS, POCKET_COMPACT_TARGET_WORDS,
+    POCKET_SLOT, POCKET_TARGET_BASE, POCKET_TARGET_WORDS, SR_SLOT,
     SYSTEM_SLOT, build, resolve_layout, write_bundle,
 )
+from server.design_simulation import api_only, runtime_only
 from server.genesis_image_install import _approved_lazy_packet
 from shared.genesis_framing import Decoder, Frame, Kind, encode
 from shared.genesis_image import IMAGE_BYTES, PROTOCOL, image_metadata
@@ -38,6 +40,11 @@ def candidate():
 @pytest.fixture(scope="module")
 def relocated_candidate():
     return build(RELOCATED_RUN_TAG, layout="relocated-upper")
+
+
+@pytest.fixture(scope="module")
+def compact_candidate():
+    return build(DEFAULT_RUN_TAG, packaging="compact-runtime")
 
 
 def _entry(raw, slot, namespace_base=0):
@@ -250,7 +257,7 @@ def _run_genesis_rtl_replay(candidate_tuple, cfg):
                     if addr == descriptor_at + 8 and val:
                         expected_seal = integrity32(
                             pocket_target_base // 4,
-                            (POCKET_TARGET_WORDS - 1) | (pocket_version << 21),
+                            ((len(payload) // 4) - 1) | (pocket_version << 21),
                         )
                         assert val == expected_seal
                         publications.append(val)
@@ -358,3 +365,161 @@ def test_genesis_rtl_replay_lazy_pocket_and_uart_text_output(candidate):
 def test_genesis_rtl_replay_relocated_upper_layout(relocated_candidate):
     """Replay relocated upper-Namespace (0x10000) + different-slot candidate on the existing Genesis RTL."""
     _run_genesis_rtl_replay(relocated_candidate, resolve_layout("relocated-upper"))
+
+
+def test_compact_runtime_derivative_contract_and_savings(compact_candidate):
+    """Verify code-plus-C-list compaction, power-of-two sizing, and cryptographic provenance."""
+    raw, payload, packet, bundle, report = compact_candidate
+    assert len(raw) == IMAGE_BYTES == 131072
+    assert len(payload) == POCKET_COMPACT_TARGET_WORDS * 4 == 16384
+    assert report["packaging"] == "compact-runtime"
+
+    # Immutable library files remain untouched.
+    for name, spec in APPROVED_ARTIFACTS.items():
+        saved = (LUMPS_DIR / spec["filename"]).read_bytes()
+        assert hashlib.sha256(saved).hexdigest() == spec["binary_hash"]
+
+    # Footprint drops calculator from 40 KiB to 18 KiB (22 KiB saved; 25+ KiB free in Primary NS).
+    fp = report["footprint"]
+    assert fp["capacityChecksPassed"] is True
+    assert fp["calculatorTotalBytes"] == 18432
+    assert fp["apiOnlyCalculatorBytes"] == 40960
+    assert fp["bytesSavedByCompaction"] == 22528
+    assert fp["primaryFreeHeadroomBytes"] >= 25536
+
+    by_name = {item["name"]: item for item in report["artifactSelections"]}
+    caller = by_name["example.PocketV1"]
+    pocket = by_name["calculator.Pocket"]
+    assert caller["sizeBytes"] == CALLER_COMPACT_WORDS * 4 == 2048
+    assert pocket["sizeBytes"] == POCKET_COMPACT_TARGET_WORDS * 4 == 16384
+    assert pocket["lazyDelivery"]["words"] == 4096
+    assert pocket["lazyDelivery"]["srLocalizesSelfRow"] == 4095
+
+    # Verify exact C-list relocation and zeroed middle words (no 0xAB API frame) in RAM bytes.
+    caller_desc = _entry(raw, CALLER_SLOT)
+    caller_alloc = (caller_desc[1] & 0x1FFFFF) + 1
+    assert caller_alloc == 512
+    caller_words = struct.unpack_from(f"<{caller_alloc}I", raw, caller_desc[0] * 4)
+    caller_cw, caller_cc = (caller_words[0] >> 10) & 8191, caller_words[0] & 255
+    assert caller_cc == 2
+    assert (caller_words[-2] & 0xFFFF) == CALLER_SLOT
+    assert (caller_words[-1] & 0xFFFF) == POCKET_SLOT
+    assert all(w == 0 for w in caller_words[caller_cw + 1 : caller_alloc - caller_cc])
+
+    pocket_words = struct.unpack(f"<{POCKET_COMPACT_TARGET_WORDS}I", payload)
+    pocket_cw, pocket_cc = (pocket_words[0] >> 10) & 8191, pocket_words[0] & 255
+    assert pocket_cc == 1 and pocket_words[-1] == 0
+    assert all(w == 0 for w in pocket_words[pocket_cw + 1 : POCKET_COMPACT_TARGET_WORDS - pocket_cc])
+
+    # Verify cryptographic provenance links runtime hashes back to immutable portable originals.
+    for item in (caller, pocket):
+        prov = item["runtimeProvenance"]
+        assert prov["format"] == "church.runtime-derivative-provenance/v1"
+        assert prov["packaging"] == "compact-runtime"
+        assert prov["portableBinarySha256"] == item["portableBinarySha256"]
+        assert prov["runtimeLittleEndianSha256"] == item["localizedDerivativeSha256"]
+        assert len(prov["bindingPlanSha256"]) == 64
+        assert prov["bytesSavedVsApiOnly"] > 0
+    assert pocket["runtimeProvenance"]["lazyPayloadSha256"] == hashlib.sha256(payload).hexdigest()
+    assert len(bundle.get("runtime_provenance", [])) == 2
+
+    # Direct runtime_only() idempotence & parity check on an immutable saved LUMP.
+    portable_caller = (LUMPS_DIR / APPROVED_ARTIFACTS["example.PocketV1"]["filename"]).read_bytes()
+    api_ver = api_only(portable_caller)
+    rt_ver = runtime_only(api_ver)
+    assert len(rt_ver) == 2048
+    assert runtime_only(rt_ver) == rt_ver
+
+
+def test_genesis_rtl_replay_compact_runtime_pocket_and_uart_text_output(compact_candidate):
+    """Replay the 18 KiB compact-runtime calculator candidate + 16 KiB DRX1 Lazy packet on unchanged Genesis RTL."""
+    _run_genesis_rtl_replay(compact_candidate, resolve_layout("primary"))
+
+
+def test_genesis_rtl_replay_compact_runtime_integrity_fault(compact_candidate):
+    """Corrupting 1 bit of the 16 KiB compact DRX1 payload must trigger digest_error and block publication."""
+    raw, payload, packet, _bundle, report = compact_candidate
+    cfg = resolve_layout("primary")
+    metadata = image_metadata(raw, namespace_base=0, system_slot=SYSTEM_SLOT, sr_slot=SR_SLOT)
+
+    # Corrupt 1 bit inside the 16 KiB compact payload while keeping canonical DRX1 framing.
+    bad_payload = bytearray(payload)
+    bad_payload[128] ^= 0x01
+    from hardware.direct_receive_protocol import frame as direct_frame
+    bad_packet = direct_frame(
+        namespace=int(metadata["boot_namespace"], 16),
+        slot=POCKET_SLOT,
+        session=cfg["drx_session"],
+        request=cfg["drx_request"],
+        ticket=cfg["drx_ticket"],
+        payload=bytes(bad_payload),
+    )
+
+    top = PreloadedNative(raw)
+    install_elaboration_caches()
+    sim = Simulator(top)
+    sim.add_clock(1e-6)
+    runtime, rx = top.model_runtime, top.sim_genesis_rx
+    a, bridge, core = runtime.admission, runtime.bridge, runtime.core
+    r = runtime.direct.ingress.receiver
+    w, mem = r.window, a.memory
+    descriptor_at = 4 * (NS_WORDS - (POCKET_SLOT + 1) * 4)
+    publications = []
+
+    async def bench(ctx):
+        async def tick(count=1):
+            for _ in range(count):
+                if ctx.get(mem.commit):
+                    addr, val = ctx.get(mem.commit_address), ctx.get(mem.commit_data)
+                    if addr == descriptor_at + 8 and val:
+                        publications.append(val)
+                await ctx.tick()
+
+        md = a.metadata
+        ctx.set(md.held, 1)
+        ctx.set(md.image_verified, 1)
+        ctx.set(md.image_epoch, 1)
+        ctx.set(md.namespace, int(metadata["boot_namespace"], 16))
+        ctx.set(md.thread_gt, metadata["boot_thread_gt"])
+        ctx.set(md.system_slot, SYSTEM_SLOT)
+        ctx.set(md.sr_slot, SR_SLOT)
+        ctx.set(md.start, 1)
+        await tick()
+        ctx.set(md.start, 0)
+        for _ in range(500):
+            if ctx.get(md.valid):
+                break
+            await tick()
+        assert ctx.get(md.valid) and not ctx.get(md.fault)
+        await tick(3)
+        ctx.set(md.held, 0)
+        ctx.set(bridge.held, 0)
+        ctx.set(bridge.start, 1)
+        await tick()
+        ctx.set(bridge.start, 0)
+
+        for _ in range(40000):
+            if ctx.get(w.owned):
+                break
+            await tick()
+        assert ctx.get(w.owned)
+
+        wire_bad = encode(Frame.lazy(1, 1, bad_packet))
+        for byte in wire_bad:
+            ctx.set(rx.data, byte)
+            ctx.set(rx.valid, 1)
+            await tick()
+            ctx.set(rx.valid, 0)
+            await tick(1)
+
+        for _ in range(80000):
+            if ctx.get(r.digest_error) and ctx.get(core.fault_valid):
+                break
+            await tick()
+
+        assert ctx.get(r.digest_error) == 1, "Corrupted 16 KiB compact payload must fail RAM SHA-256 verification"
+        assert len(publications) == 0, "Corrupted compact Lazy payload must never be published by SR"
+        assert ctx.get(core.debug_dr_words[15]) != 99, "Corrupted compact Lazy payload must never reach completion"
+
+    sim.add_testbench(bench)
+    sim.run()

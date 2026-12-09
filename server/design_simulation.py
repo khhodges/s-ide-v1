@@ -105,6 +105,71 @@ def api_only(raw):
     return struct.pack(f">{size}I", *out)
 
 
+def runtime_only(raw):
+    """Strip build-time API/source frames from an already-bound executable LUMP.
+
+    Preserves the exact LUMP header (with updated power-of-two allocation),
+    patched executable code words (1..cw), zero-filled middle words, and exact
+    tail C-list words (-cc:). Input bytes must already be authenticated and
+    destination-localized; immutable portable LUMPs are never modified.
+    """
+    words = _validate_body(raw, executable=True)
+    cw, cc = (words[0] >> 10) & 8191, words[0] & 255
+    needed = 1 + cw + cc
+    size = max(64, 1 << (needed - 1).bit_length())
+    if size > 32768:
+        raise ValueError(f"Compact runtime LUMP requires {size} words, exceeding 32,768-word limit.")
+    out = list(words[:1 + cw]) + [0] * (size - 1 - cw)
+    out[0] = (words[0] & ~(15 << 23)) | ((size.bit_length() - 7) << 23)
+    if cc:
+        out[-cc:] = words[-cc:]
+    return struct.pack(f">{size}I", *out)
+
+
+def runtime_derivative_provenance(
+    portable_raw,
+    bound_api_raw,
+    runtime_raw_be,
+    *,
+    name,
+    saved_filename=None,
+    binding_plan=None,
+    lazy_payload_le=None,
+):
+    """Build an explicit cryptographic provenance record for a stripped runtime LUMP."""
+    import json
+    words = _validate_body(runtime_raw_be, executable=True)
+    cw, cc = (words[0] >> 10) & 8191, words[0] & 255
+    runtime_raw_le = struct.pack(f"<{len(words)}I", *words)
+    plan_obj = copy.deepcopy(binding_plan) if binding_plan is not None else {}
+    plan_json = json.dumps(plan_obj, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    record = {
+        "format": "church.runtime-derivative-provenance/v1",
+        "packaging": "compact-runtime",
+        "name": name,
+        "savedFilename": saved_filename,
+        "portableBinarySha256": hashlib.sha256(portable_raw).hexdigest(),
+        "portableBytes": len(portable_raw),
+        "boundApiSha256": hashlib.sha256(bound_api_raw).hexdigest(),
+        "boundApiBytes": len(bound_api_raw),
+        "runtimeBinarySha256": hashlib.sha256(runtime_raw_be).hexdigest(),
+        "runtimeLittleEndianSha256": hashlib.sha256(runtime_raw_le).hexdigest(),
+        "runtimeBytes": len(runtime_raw_be),
+        "bytesSavedVsApiOnly": len(bound_api_raw) - len(runtime_raw_be),
+        "bytesSavedVsPortable": len(portable_raw) - len(runtime_raw_be),
+        "allocatedWords": len(words),
+        "codeWords": cw,
+        "clistCount": cc,
+        "metadataStripped": True,
+        "bindingPlan": plan_obj,
+        "bindingPlanSha256": hashlib.sha256(plan_json).hexdigest(),
+    }
+    if lazy_payload_le is not None:
+        record["lazyPayloadSha256"] = hashlib.sha256(lazy_payload_le).hexdigest()
+        record["lazyPayloadBytes"] = len(lazy_payload_le)
+    return record
+
+
 def stage(cfg, document, directory, entry_slot, *, saved_bound_bodies=None):
     require_no_unbound_peers(document)
     from server import boot_image

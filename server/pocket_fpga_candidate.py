@@ -15,10 +15,14 @@ import zlib
 from shared.namespace_header import unpack_namespace_word0
 
 CAPSULE = Path(__file__).with_name("namespace-inspections") / "pocket-fpga-candidate.json"
+COMPACT_CAPSULE = Path(__file__).with_name("namespace-inspections") / "pocket-fpga-compact-candidate.json"
 QUALIFICATION_EVIDENCE = Path(__file__).resolve().parents[1] / "docs/reviews/pocket-fpga-qualification-evidence.json"
 NAME = "PocketFPGACandidate"
 IMAGE_HASH = "6ec4661feb02a27fa666116d6eedbd2196484e9c9c12bd3aa9b3c76ace184b55"
 PAYLOAD_HASH = "1da4ea8a7a91e9e079cbe2e609f970ae45d24db0a79990e13b4faa2a90d215bf"
+COMPACT_NAME = "PocketFPGACompactCandidate"
+COMPACT_IMAGE_HASH = "e2d0215076375933b00ecc1486cafaeeb1f7c13482c430c4aec5e6b1d59eb6d5"
+COMPACT_PAYLOAD_HASH = "80bc9188bfbd9e9716e7fe6541ae9c4037cdbcb8bfab76d02ff85696eacf4dd5"
 LABELS = {
     0: "PocketFPGACandidate",
     1: "Boot.Thread",
@@ -37,42 +41,82 @@ def identifier():
     return hashlib.sha256(f"{IMAGE_HASH}:pocket-fpga-candidate".encode()).hexdigest()[:32]
 
 
+def compact_identifier():
+    return hashlib.sha256(f"{COMPACT_IMAGE_HASH}:pocket-fpga-compact-candidate".encode()).hexdigest()[:32]
+
+
+def _spec_for(value):
+    if value == identifier():
+        return dict(
+            id=value, name=NAME, capsule=CAPSULE, image_hash=IMAGE_HASH,
+            payload_hash=PAYLOAD_HASH, payload_bytes=32768, packaging="api-only",
+            include_qualification=True,
+        )
+    if value == compact_identifier():
+        return dict(
+            id=value, name=COMPACT_NAME, capsule=COMPACT_CAPSULE,
+            image_hash=COMPACT_IMAGE_HASH, payload_hash=COMPACT_PAYLOAD_HASH,
+            payload_bytes=16384, packaging="compact-runtime",
+            include_qualification=False,
+        )
+    return None
+
+
 def contains(value):
-    return value == identifier()
+    return _spec_for(value) is not None
 
 
 def catalog():
-    if not CAPSULE.is_file():
-        return []
-    return [dict(id=identifier(), name=NAME, profile="ascending",
-                 inspectionOnly=True, tested=False)]
+    entries = []
+    if CAPSULE.is_file():
+        entries.append(dict(id=identifier(), name=NAME, profile="ascending",
+                            inspectionOnly=True, tested=False))
+    if COMPACT_CAPSULE.is_file():
+        entries.append(dict(id=compact_identifier(), name=COMPACT_NAME, profile="ascending",
+                            inspectionOnly=True, tested=False))
+    return entries
 
 
-def read_capsule(path=CAPSULE):
-    capsule = json.loads(Path(path).read_text())
+def read_capsule(path=CAPSULE, *, expected_image_hash=None, expected_payload_hash=None, expected_payload_bytes=None):
+    path = Path(path)
+    is_compact = path.resolve() == COMPACT_CAPSULE.resolve()
+    img_hash = expected_image_hash or (COMPACT_IMAGE_HASH if is_compact else IMAGE_HASH)
+    pay_hash = expected_payload_hash or (COMPACT_PAYLOAD_HASH if is_compact else PAYLOAD_HASH)
+    pay_bytes = expected_payload_bytes or (16384 if is_compact else 32768)
+
+    capsule = json.loads(path.read_text())
     if capsule.get("format") != "church.pocket-fpga-inspection/v1":
         raise ValueError("Unknown Pocket FPGA candidate inspection capsule")
     packed_img = base64.b64decode(capsule["imageZlibBase64"], validate=True)
     dec_img = zlib.decompressobj()
     raw = dec_img.decompress(packed_img, 131073)
     if (len(raw) != 131072 or not dec_img.eof or dec_img.unused_data
-            or hashlib.sha256(raw).hexdigest() != IMAGE_HASH
-            or capsule.get("imageSha256") != IMAGE_HASH):
+            or hashlib.sha256(raw).hexdigest() != img_hash
+            or capsule.get("imageSha256") != img_hash):
         raise ValueError("Pocket FPGA candidate image integrity verification failed")
     packed_pay = base64.b64decode(capsule["payloadZlibBase64"], validate=True)
     dec_pay = zlib.decompressobj()
-    payload = dec_pay.decompress(packed_pay, 32769)
-    if (len(payload) != 32768 or not dec_pay.eof or dec_pay.unused_data
-            or hashlib.sha256(payload).hexdigest() != PAYLOAD_HASH
-            or capsule.get("payloadSha256") != PAYLOAD_HASH):
+    payload = dec_pay.decompress(packed_pay, pay_bytes + 1)
+    if (len(payload) != pay_bytes or not dec_pay.eof or dec_pay.unused_data
+            or hashlib.sha256(payload).hexdigest() != pay_hash
+            or capsule.get("payloadSha256") != pay_hash):
         raise ValueError("Pocket FPGA candidate Lazy payload integrity verification failed")
     return raw, payload, capsule
 
 
 def inspect(value):
-    if not contains(value):
+    spec = _spec_for(value)
+    if spec is None:
         raise ValueError("Unknown Pocket FPGA candidate inspection")
-    raw, payload, capsule = read_capsule()
+    raw, payload, capsule = read_capsule(
+        spec["capsule"],
+        expected_image_hash=spec["image_hash"],
+        expected_payload_hash=spec["payload_hash"],
+        expected_payload_bytes=spec["payload_bytes"],
+    )
+    cand_name = spec["name"]
+    img_hash = spec["image_hash"]
+    packaging = spec["packaging"]
     report = capsule["candidateReport"]
     words = struct.unpack_from("<16384I", raw, 0)
     header = unpack_namespace_word0(words[0])
@@ -110,9 +154,10 @@ def inspect(value):
             byte_address = None if peer_ref else (location if hardware else location * 4)
             limit = None if peer_ref else (authority & 0x1FFFFF)
             sequence = 0 if peer_ref else ((authority >> 21) & 511)
+        row_label = cand_name if slot == 0 else LABELS.get(slot, f"Slot {slot}")
         row = dict(
             slot=slot,
-            name=LABELS.get(slot, f"Slot {slot}"),
+            name=row_label,
             kind=kind,
             policy="Lazy" if lazy_pocket else "Hardware" if hardware else "Resident",
             location=None if peer_ref else (byte_address // 4 if lazy_pocket else location),
@@ -123,7 +168,7 @@ def inspect(value):
             sequence=sequence,
             rawWords=list(descriptor),
             residency=(
-                "Absent in initial image; delivered via DRX1 Lazy packet (32,768 B)" if lazy_pocket else
+                f"Absent in initial image; delivered via DRX1 Lazy packet ({len(payload):,} B)" if lazy_pocket else
                 "Device mapping (explicitly bound to calculator.System/SR only)" if hardware else
                 "RAM authority range (SR-only); not another allocation" if memory_range else
                 "Inactive peer Namespace reference" if peer_ref else
@@ -132,40 +177,54 @@ def inspect(value):
             boot=not lazy_pocket and not hardware and not peer_ref and byte_address == words[4],
         )
         if slot in artifact_by_slot:
-            row["savedSelection"] = artifact_by_slot[slot]
+            sel = artifact_by_slot[slot]
+            row["savedSelection"] = sel
+            row["packaging"] = sel.get("packaging", packaging)
+            if "runtimeProvenance" in sel:
+                row["runtimeProvenance"] = sel["runtimeProvenance"]
         if kind == "lump":
             body = payload if lazy_pocket else raw[byte_address:byte_address + allocated * 4]
             row["diagnosticArtifact"] = dict(
                 namespace=value, slot=slot,
                 token=f"pocket-fpga-{value}-{slot}",
-                filename=f"{NAME}.{slot}.snapshot.lump",
+                filename=f"{cand_name}.{slot}.snapshot.lump",
                 abstraction=row["name"],
                 binary_hash=hashlib.sha256(body).hexdigest(),
             )
         rows.append(row)
 
-    warnings = [
-        "Disposable Genesis V2 FPGA software-image candidate — physically qualified on Artix-7 Wukong V3 (2026-12-09), including relocated upper-Namespace (0x10000) and slot-layout portability (Trial 4); second physical board remains separate.",
-        "calculator.Pocket (32,768 bytes) is Lazy: absent in the initial 128 KiB image and delivered via the bundled DRX1 packet.",
-        "Output isolation: calculator.Pocket.Display and example.PocketV1 retain ZERO MMIO/device authority. Only calculator.System holds ARTIX7_MMIO_V1 to emit returned Text over GenesisUART (0x40000040/0x40000044).",
-        "Portable library bytes in server/lumps/ remain unmodified; destination-local bindings are separate derivatives.",
-    ]
+    if packaging == "compact-runtime":
+        fp = report["footprint"]
+        warnings = [
+            f"Memory-saving compact runtime Genesis V2 candidate — strips build-time API/relocation JSON from localized calculator derivatives (calculator footprint {fp['calculatorTotalBytes']:,} B vs {fp['apiOnlyCalculatorBytes']:,} B; saves {fp['bytesSavedByCompaction']:,} B; {fp['primaryFreeHeadroomBytes']:,} B free in Primary Namespace). Zero bitstream changes; offline RTL verified, physical run separate.",
+            f"calculator.Pocket ({len(payload):,} bytes, compact-runtime) is Lazy: absent in the initial 128 KiB image and delivered via the bundled DRX1 packet.",
+            "Output isolation: calculator.Pocket.Display and example.PocketV1 retain ZERO MMIO/device authority. Only calculator.System holds ARTIX7_MMIO_V1 to emit returned Text over GenesisUART (0x40000040/0x40000044).",
+            "Portable library bytes in server/lumps/ remain unmodified; every stripped runtime derivative carries explicit cryptographic provenance linking its runtime hash back to the immutable portable original and exact binding plan.",
+        ]
+    else:
+        warnings = [
+            "Disposable Genesis V2 FPGA software-image candidate — physically qualified on Artix-7 Wukong V3 (2026-12-09), including relocated upper-Namespace (0x10000) and slot-layout portability (Trial 4); second physical board remains separate.",
+            "calculator.Pocket (32,768 bytes) is Lazy: absent in the initial 128 KiB image and delivered via the bundled DRX1 packet.",
+            "Output isolation: calculator.Pocket.Display and example.PocketV1 retain ZERO MMIO/device authority. Only calculator.System holds ARTIX7_MMIO_V1 to emit returned Text over GenesisUART (0x40000040/0x40000044).",
+            "Portable library bytes in server/lumps/ remain unmodified; destination-local bindings are separate derivatives.",
+        ]
     physical_qualification = (
         json.loads(QUALIFICATION_EVIDENCE.read_text())
-        if QUALIFICATION_EVIDENCE.is_file() else None
+        if spec["include_qualification"] and QUALIFICATION_EVIDENCE.is_file() else None
     )
     return dict(
-        ok=True, id=value, name=NAME, rows=rows, layoutRows=rows,
-        layoutSource="frozen-image", fingerprint=IMAGE_HASH,
-        objectEditorFingerprint=IMAGE_HASH,
+        ok=True, id=value, name=cand_name, packaging=packaging, rows=rows, layoutRows=rows,
+        layoutSource="frozen-image", fingerprint=img_hash,
+        objectEditorFingerprint=img_hash,
         capacityWords=16384, capacitySource="Genesis V2 primary Namespace (64 KiB of 128 KiB envelope)",
-        baseWord=0, image=None, imageSha256=IMAGE_HASH,
+        baseWord=0, image=None, imageSha256=img_hash,
         imageBytes=len(raw), inspectionOnly=True, releaseApproved=False,
         readOnly=True,
         hardwareError="Read-only candidate inspection; uploading, START, and live activation are out of scope here.",
         warnings=warnings,
         physicalQualification=physical_qualification,
         candidateSummary=dict(
+            packaging=packaging,
             boardProfile=report["boardProfile"],
             outputInterface=report["outputInterface"],
             artifactSelections=report["artifactSelections"],
@@ -177,7 +236,8 @@ def inspect(value):
             evidenceBoundary=report["evidenceBoundary"],
         ),
         metadata=dict(
-            namespaceName=NAME,
+            namespaceName=cand_name,
+            packaging=packaging,
             namespaceBaseByte=0,
             namespaceTableWord=table,
             bootEntryByte=words[4],
@@ -185,7 +245,7 @@ def inspect(value):
             lazyPacketSha256=capsule["lazyPacketSha256"],
             systemSlot=7,
             srSlot=4,
-            source=f"Pocket Calculator FPGA Candidate — {report['runTag']}",
+            source=f"{cand_name} — {report['runTag']}",
         ),
     )
 
@@ -204,11 +264,19 @@ def editor_view(value):
 
 
 def slot_artifact(value, slot):
+    spec = _spec_for(value)
+    if spec is None:
+        raise ValueError("Unknown Pocket FPGA candidate inspection")
     view = inspect(value)
     row = next((r for r in view["rows"] if r["slot"] == slot), None)
     if not row or row["kind"] != "lump":
         raise ValueError("This slot is not a candidate code LUMP")
-    raw, payload, capsule = read_capsule()
+    raw, payload, capsule = read_capsule(
+        spec["capsule"],
+        expected_image_hash=spec["image_hash"],
+        expected_payload_hash=spec["payload_hash"],
+        expected_payload_bytes=spec["payload_bytes"],
+    )
     separate = slot == 5
     body = payload if separate else raw[row["byteAddress"]:row["byteAddress"] + row["sizeBytes"]]
     words = list(struct.unpack(f"<{len(body) // 4}I", body))
@@ -225,12 +293,15 @@ def slot_artifact(value, slot):
     src_entry = capsule.get("sources", {}).get(str(slot))
     source_text = src_entry["source"] if src_entry else ""
     source_sha = src_entry["sha256"] if src_entry else None
-    return dict(
+    result = dict(
         ok=True, **row["diagnosticArtifact"], words=words,
-        namespaceName=NAME, imageSha256=IMAGE_HASH,
+        namespaceName=spec["name"], imageSha256=spec["image_hash"],
+        packaging=row.get("packaging", spec["packaging"]),
         inspectionOnly=True, byte_count=len(body), raw_tail_hex="",
         source_snapshot=source_text, source_sha256=source_sha,
         source_provenance=(
+            "Compact runtime derivative (code + C-list only) of exact approved saved library artifact (immutable portable original in server/lumps/)."
+            if slot in (3, 5) and spec["packaging"] == "compact-runtime" else
             "Localized derivative of exact approved saved library artifact (immutable portable original in server/lumps/)."
             if slot in (3, 5) else
             "Retained resident bootstrap/runtime source for this disposable FPGA candidate."
@@ -244,13 +315,24 @@ def slot_artifact(value, slot):
             "Exact localized candidate image body; not a live RAM readback."
         ),
     )
+    if "runtimeProvenance" in row:
+        result["runtime_provenance"] = row["runtimeProvenance"]
+    return result
 
 
 def graph(value):
     from hardware.thread_design import thread_layout
     from server.testing_build_dna import decode_gt
+    spec = _spec_for(value)
+    if spec is None:
+        raise ValueError("Unknown Pocket FPGA candidate inspection")
     view = inspect(value)
-    raw, _payload, _capsule = read_capsule()
+    raw, _payload, _capsule = read_capsule(
+        spec["capsule"],
+        expected_image_hash=spec["image_hash"],
+        expected_payload_hash=spec["payload_hash"],
+        expected_payload_bytes=spec["payload_bytes"],
+    )
     entries = {r["slot"]: dict(zip(("w0", "w1", "w2", "w3"), r["rawWords"]))
                for r in view["rows"] if r["kind"] != "namespace-reference"}
     nodes, edges = [], []
@@ -267,7 +349,7 @@ def graph(value):
             binaryHash=hashlib.sha256(body).hexdigest() if body else None,
             availability="in-image" if resident else "descriptor-only",
             rawDescriptor=row["rawWords"], initialDataRegisters=[],
-            nameSource="Pocket FPGA candidate inspection label",
+            nameSource=f"{spec['name']} inspection label",
         )
         nodes.append(node)
         if kind not in ("thread", "lump") or len(body) < 4:
@@ -288,8 +370,8 @@ def graph(value):
                 edges.append(decode_gt(words[offset], node["id"], register, entries, len(edges)))
     return dict(
         status="available",
-        reason="Exact prepared Pocket FPGA candidate image, not live RAM.",
-        imageHash=IMAGE_HASH, imageKind="diagnostic-image", imageLayout="namespace-header-v2",
+        reason=f"Exact prepared {spec['name']} image, not live RAM.",
+        imageHash=spec["image_hash"], imageKind="diagnostic-image", imageLayout="namespace-header-v2",
         nodes=nodes, edges=edges, issues=view["warnings"], metadataWords=None,
-        scope="Selected Pocket FPGA candidate Namespace only; no live hardware installation.",
+        scope=f"Selected {spec['name']} Namespace only; no live hardware installation.",
     )

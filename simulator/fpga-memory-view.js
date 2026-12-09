@@ -118,10 +118,17 @@
             const hdrText = lz.lumpHeader
                 ? `cw=${lz.lumpHeader.cw}, cc=${lz.lumpHeader.cc}, typ=${lz.lumpHeader.typ}`
                 : '—';
+            const compactBadge = lz.packaging === 'compact-runtime'
+                ? '<span class="fmv-tag fmv-tag-teal">COMPACT RUNTIME</span>'
+                : '';
+            const prov = lz.provenance && typeof lz.provenance === 'object' ? lz.provenance : null;
+            const provHtml = prov
+                ? `<div><span class="fmv-k">Portable Original</span><span class="fmv-v fmv-mono" title="${esc(prov.portableBinarySha256 || '')}">${esc(prov.savedFilename || prov.name || '—')} (${esc(shortHash(prov.portableBinarySha256))})${prov.bytesSavedVsApiOnly > 0 ? ' · saved ' + esc(fmtBytes(prov.bytesSavedVsApiOnly)) : ''}</span></div>`
+                : '';
             return `
                 <div class="fmv-lazy-row">
                     <div class="fmv-lazy-top">
-                        <strong>${esc(lz.name)}</strong>
+                        <div><strong>${esc(lz.name)}</strong> ${compactBadge}</div>
                         <span class="fmv-pill ${badgeCls}">${esc(badgeText)}</span>
                     </div>
                     <div class="fmv-meta-grid">
@@ -130,6 +137,7 @@
                         <div><span class="fmv-k">Size</span><span class="fmv-v fmv-mono">${esc(lz.words)} words (${esc(fmtBytes(lz.bytes))})</span></div>
                         <div><span class="fmv-k">LUMP Header</span><span class="fmv-v fmv-mono">${esc(hdrText)}</span></div>
                         <div><span class="fmv-k">Packet SHA-256</span><span class="fmv-v fmv-mono" title="${esc(lz.packetSha256)}">${esc(shortHash(lz.packetSha256))}</span></div>
+                        ${provHtml}
                         ${lz.epoch != null ? `<div><span class="fmv-k">Confirmed Epoch</span><span class="fmv-v fmv-mono">${esc(lz.epoch)}</span></div>` : ''}
                     </div>
                     ${lz.error ? `<div class="fmv-err">${esc(lz.error)}</div>` : ''}
@@ -155,8 +163,13 @@
                 e.isSystem ? '<span class="fmv-tag fmv-tag-gold">SYSTEM</span>' : '',
                 e.isSR ? '<span class="fmv-tag fmv-tag-indigo">SR</span>' : '',
                 e.kind === 'lazy-lump' ? '<span class="fmv-tag fmv-tag-green">LAZY</span>' : '',
+                e.packaging === 'compact-runtime' ? '<span class="fmv-tag fmv-tag-teal">COMPACT</span>' : '',
                 e.kind === 'mmio' ? '<span class="fmv-tag fmv-tag-slate">MMIO</span>' : '',
             ].filter(Boolean).join(' ');
+            const prov = e.provenance && typeof e.provenance === 'object' ? e.provenance : null;
+            const provSubline = prov
+                ? `<div class="fmv-muted fmv-mono" style="font-size:0.7rem;margin-top:0.12rem;" title="Portable SHA-256: ${esc(prov.portableBinarySha256 || '')}">Portable: ${esc(prov.savedFilename || prov.name || '—')} (${esc(shortHash(prov.portableBinarySha256))})${prov.bytesSavedVsApiOnly > 0 ? ' · saved ' + esc(fmtBytes(prov.bytesSavedVsApiOnly)) : ''}</div>`
+                : '';
 
             const byteRange = e.kind === 'mmio'
                 ? hex(e.startByte, 8)
@@ -176,7 +189,7 @@
             return `
                 <tr class="${e.kind === 'lazy-lump' ? 'fmv-row-lazy' : ''}">
                     <td class="fmv-mono">${esc(e.slot)}</td>
-                    <td><strong>${esc(e.name)}</strong> ${roleBadges}</td>
+                    <td><strong>${esc(e.name)}</strong> ${roleBadges}${provSubline}</td>
                     <td>${esc(e.residency)}</td>
                     <td class="fmv-mono">${esc(byteRange)}</td>
                     <td class="fmv-mono">${esc(wordRange)}</td>
@@ -277,6 +290,7 @@
                 .fmv-tag-gold{background:rgba(240,192,64,0.18);color:#fde68a;border:1px solid rgba(240,192,64,0.35);}
                 .fmv-tag-indigo{background:rgba(99,102,241,0.18);color:#c7d2fe;border:1px solid rgba(99,102,241,0.35);}
                 .fmv-tag-green{background:rgba(34,197,94,0.18);color:#86efac;border:1px solid rgba(34,197,94,0.4);}
+                .fmv-tag-teal{background:rgba(20,184,166,0.18);color:#5eead4;border:1px solid rgba(20,184,166,0.4);}
                 .fmv-tag-slate{background:rgba(148,163,184,0.16);color:#cbd5e1;border:1px solid rgba(148,163,184,0.35);}
                 .fmv-lazy-row{padding:0.6rem 0.75rem;border-radius:7px;background:#0d1117;border:1px solid #263042;margin-bottom:0.5rem;}
                 .fmv-lazy-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.45rem;}

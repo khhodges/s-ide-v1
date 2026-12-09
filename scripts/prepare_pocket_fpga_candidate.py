@@ -33,7 +33,7 @@ from scripts.prepare_minimal_lazy_image import (
     receiver_source, replace_exact, sha,
 )
 from scripts.prepare_minimal_lazy_uart import uart_source
-from server.design_simulation import api_only
+from server.design_simulation import api_only, runtime_derivative_provenance, runtime_only
 from server.genesis_image_install import _approved_lazy_packet
 from server.lump_approvals import (
     compiler_record_verification_key, is_trusted_compiler_record, read_approvals,
@@ -82,9 +82,14 @@ M_BIT_SLOT = 13
 MMIO_SLOT = 14
 PEER_REF_SLOT = 15
 
-# Lazy destination reservation for calculator.Pocket (8,192 words = 32,768 bytes).
-POCKET_TARGET_BASE = 0x7400  # Word 7424..15615 (1 KiB aligned, < table word 16128)
+# Lazy destination reservation for calculator.Pocket:
+# - api-only: 8,192 words = 32,768 bytes (32 KiB)
+# - compact-runtime: 4,096 words = 16,384 bytes (16 KiB)
+POCKET_TARGET_BASE = 0x7400  # Word 7424 (1 KiB aligned, < table word 16128)
 POCKET_TARGET_WORDS = 8192
+POCKET_COMPACT_TARGET_WORDS = 4096
+CALLER_COMPACT_WORDS = 512
+PACKAGING_MODES = ("api-only", "compact-runtime")
 POCKET_INLINE_NAME = "calc.Pocket"
 DRX_SESSION, DRX_REQUEST, DRX_TICKET = 9, 4, 1
 VERSIONS = dict(root=7, thread=11, caller=3, sr=7, pocket=7, system=3)
@@ -180,11 +185,18 @@ def _load_approved_artifact(name):
     return raw, words, api, contract
 
 
-def _localize_calculator_artifacts(layout=None):
+def _localize_calculator_artifacts(layout=None, packaging="api-only"):
     """Produce destination-local derivatives for example.PocketV1 and calculator.Pocket.
 
     Immutable library bytes in server/lumps/ are never modified.
+    packaging="api-only" preserves build-time API JSON (8 KiB + 32 KiB).
+    packaging="compact-runtime" strips build-time API/relocation JSON to the
+    minimum power-of-two code-plus-C-list runtime envelope (2 KiB + 16 KiB)
+    while recording explicit cryptographic provenance back to the immutable
+    portable original and exact binding plan.
     """
+    if packaging not in PACKAGING_MODES:
+        raise ValueError(f"Unknown packaging mode: {packaging!r} (expected one of {PACKAGING_MODES})")
     cfg = resolve_layout("primary" if layout is None else layout)
     caller_slot = cfg["caller_slot"]
     pocket_slot = cfg["pocket_slot"]
@@ -249,14 +261,32 @@ def _localize_calculator_artifacts(layout=None):
     if len(caller_report["calls"]) != 6 or any(c["status"] != "bound" for c in caller_report["calls"]):
         raise ValueError("example.PocketV1 named calls did not all bind cleanly")
 
-    # Apply API-only packaging (preserves code + API + C-list, strips embedded source).
+    # Apply API-only packaging first (preserves code + API + C-list, strips embedded source).
     caller_api_raw_be = api_only(struct.pack(f">{len(caller_bound_words)}I", *caller_bound_words))
     pocket_api_raw_be = api_only(struct.pack(f">{len(pocket_bound_words)}I", *pocket_bound_words))
-    caller_local_words = list(struct.unpack(f">{len(caller_api_raw_be) // 4}I", caller_api_raw_be))
-    pocket_local_words = list(struct.unpack(f">{len(pocket_api_raw_be) // 4}I", pocket_api_raw_be))
 
-    if len(pocket_local_words) != POCKET_TARGET_WORDS:
-        raise ValueError(f"Unexpected calculator.Pocket API-only word count: {len(pocket_local_words)}")
+    if packaging == "compact-runtime":
+        caller_final_be = runtime_only(caller_api_raw_be)
+        pocket_final_be = runtime_only(pocket_api_raw_be)
+        expected_pocket_words = POCKET_COMPACT_TARGET_WORDS
+    else:
+        caller_final_be = caller_api_raw_be
+        pocket_final_be = pocket_api_raw_be
+        expected_pocket_words = POCKET_TARGET_WORDS
+
+    caller_local_words = list(struct.unpack(f">{len(caller_final_be) // 4}I", caller_final_be))
+    pocket_local_words = list(struct.unpack(f">{len(pocket_final_be) // 4}I", pocket_final_be))
+
+    if len(pocket_local_words) != expected_pocket_words:
+        raise ValueError(
+            f"Unexpected calculator.Pocket {packaging} word count: "
+            f"{len(pocket_local_words)} (expected {expected_pocket_words})"
+        )
+    if packaging == "compact-runtime" and len(caller_local_words) != CALLER_COMPACT_WORDS:
+        raise ValueError(
+            f"Unexpected example.PocketV1 compact-runtime word count: "
+            f"{len(caller_local_words)} (expected {CALLER_COMPACT_WORDS})"
+        )
 
     # Keep calculator.Pocket's single SELF C-list word zero in the DRX1 Lazy payload;
     # ide.SecurityRegulator localizes it to gt(pocket_slot, E, versions["pocket"]) during inspection
@@ -265,6 +295,43 @@ def _localize_calculator_artifacts(layout=None):
     if (pocket_lazy_words[0] & 255) != 1:
         raise ValueError("calculator.Pocket must have exactly one C-list entry (SELF E)")
     pocket_lazy_words[-1] = 0
+
+    caller_provenance = None
+    pocket_provenance = None
+    if packaging == "compact-runtime":
+        caller_binding_plan = {
+            "slot": caller_slot,
+            "version": versions["caller"],
+            "policy": "Resident",
+            "namespaceBase": cfg["namespace_base"],
+            "heapReservation": caller_heap_res,
+            "boundCalls": len(caller_report["calls"]),
+            "localizedTupleAccesses": len(caller_contract["tuples"]["accesses"]),
+        }
+        pocket_binding_plan = {
+            "slot": pocket_slot,
+            "version": versions["pocket"],
+            "policy": "Lazy",
+            "namespaceBase": cfg["namespace_base"],
+            "lazyByteAddress": cfg["pocket_target_base"],
+            "heapReservation": pocket_heap_res,
+            "boundCalls": 0,
+            "localizedTupleAccesses": len(pocket_contract["tuples"]["accesses"]),
+        }
+        pocket_lazy_le = struct.pack(f"<{len(pocket_lazy_words)}I", *pocket_lazy_words)
+        caller_provenance = runtime_derivative_provenance(
+            caller_raw, caller_api_raw_be, caller_final_be,
+            name="example.PocketV1",
+            saved_filename=APPROVED_ARTIFACTS["example.PocketV1"]["filename"],
+            binding_plan=caller_binding_plan,
+        )
+        pocket_provenance = runtime_derivative_provenance(
+            pocket_raw, pocket_api_raw_be, pocket_final_be,
+            name="calculator.Pocket",
+            saved_filename=APPROVED_ARTIFACTS["calculator.Pocket"]["filename"],
+            binding_plan=pocket_binding_plan,
+            lazy_payload_le=pocket_lazy_le,
+        )
 
     # Collect fresh-context CR5 heap initial writes from both contracts.
     heap_writes = []
@@ -276,22 +343,27 @@ def _localize_calculator_artifacts(layout=None):
                 cursor += field["size"]
 
     return {
+        "packaging": packaging,
         "caller": {
             "portable_raw": caller_raw,
+            "api_only_bytes": len(caller_api_raw_be),
             "local_words": caller_local_words,
             "report": caller_report,
             "heap_reservation": caller_heap_res,
             "api": caller_api,
             "contract": caller_contract,
+            "provenance": caller_provenance,
         },
         "pocket": {
             "portable_raw": pocket_raw,
+            "api_only_bytes": len(pocket_api_raw_be),
             "local_words": pocket_local_words,
             "lazy_words": pocket_lazy_words,
             "report": pocket_report,
             "heap_reservation": pocket_heap_res,
             "api": pocket_api,
             "contract": pocket_contract,
+            "provenance": pocket_provenance,
         },
         "heap_writes": heap_writes,
     }
@@ -308,8 +380,10 @@ def _sr_source_for_pocket(namespace, payload_bytes, layout=None):
     drx_ticket = cfg["drx_ticket"]
 
     count = len(payload_bytes) // 4
-    if count != POCKET_TARGET_WORDS:
-        raise ValueError("calculator.Pocket payload must be 8,192 words (32 KiB)")
+    if count not in (POCKET_TARGET_WORDS, POCKET_COMPACT_TARGET_WORDS):
+        raise ValueError(
+            f"calculator.Pocket payload must be 4,096 words (16 KiB) or 8,192 words (32 KiB); got {count}"
+        )
     digest = hashlib.sha256(payload_bytes).digest()
     hashes = [int.from_bytes(digest[i:i + 4], "big") for i in range(0, 32, 4)]
     own_gt = make_gt(GT_TYPE_INFORM, PERM_MASK_E, pocket_slot, pocket_version)
@@ -478,10 +552,12 @@ idle:
 }"""
 
 
-def build(run_tag=DEFAULT_RUN_TAG, layout="primary"):
+def build(run_tag=DEFAULT_RUN_TAG, layout="primary", packaging="api-only"):
     """Compose the disposable 128 KiB Genesis V2 calculator candidate and DRX1 packet."""
     if not re.fullmatch(r"[0-9a-f]{16}", run_tag):
         raise ValueError("Run tag must be exactly 16 lowercase hex digits")
+    if packaging not in PACKAGING_MODES:
+        raise ValueError(f"Unknown packaging mode: {packaging!r} (expected one of {PACKAGING_MODES})")
 
     cfg = resolve_layout(layout)
     ns_base_bytes = cfg["namespace_base"]
@@ -508,9 +584,10 @@ def build(run_tag=DEFAULT_RUN_TAG, layout="primary"):
     ram_range_version = cfg["ram_range_version"]
     prefix = cfg["record_prefix"]
 
-    localized = _localize_calculator_artifacts(cfg)
+    localized = _localize_calculator_artifacts(cfg, packaging=packaging)
+    pocket_target_words = len(localized["pocket"]["lazy_words"])
     pocket_payload_bytes = struct.pack(
-        f"<{len(localized['pocket']['lazy_words'])}I", *localized["pocket"]["lazy_words"]
+        f"<{pocket_target_words}I", *localized["pocket"]["lazy_words"]
     )
     caller_local_bytes = struct.pack(
         f"<{len(localized['caller']['local_words'])}I", *localized["caller"]["local_words"]
@@ -583,7 +660,7 @@ def build(run_tag=DEFAULT_RUN_TAG, layout="primary"):
     pocket_target_word = pocket_target_base // 4
     if pocket_target_base % 1024 != 0:
         raise ValueError("Lazy pocket_target_base must be 1 KiB aligned")
-    if pocket_target_word < ns_base_word + 16 or pocket_target_word + POCKET_TARGET_WORDS > ns_base_word + table_start:
+    if pocket_target_word < ns_base_word + 16 or pocket_target_word + pocket_target_words > ns_base_word + table_start:
         raise ValueError("Lazy calculator.Pocket reservation escapes primary Namespace bounds")
     if caller_at + len(localized["caller"]["local_words"]) > pocket_target_word:
         raise ValueError("Resident allocations overlap the reserved Lazy calculator.Pocket region")
@@ -629,7 +706,7 @@ def build(run_tag=DEFAULT_RUN_TAG, layout="primary"):
     # Lazy calculator.Pocket — initially absent in RAM; valid cw=0 absent header.
     absent_header = struct.unpack_from("<I", pocket_payload_bytes)[0] & ~(0x1FFF << 10)
     put(pocket_target_word, [absent_header], "calculator.Pocket (absent; Lazy reserved)",
-        "primary", allocated=POCKET_TARGET_WORDS)
+        "primary", allocated=pocket_target_words)
     entry(ns_base_word, pocket_slot, name_words(POCKET_INLINE_NAME))
 
     # Hardware / RAM authority descriptors.
@@ -659,18 +736,27 @@ def build(run_tag=DEFAULT_RUN_TAG, layout="primary"):
         base64.b64encode(packet).decode("ascii"), sha(packet), metadata,
     )
 
-    bundle = export_bundle(
-        {
-            "source_image_base64": base64.b64encode(raw).decode("ascii"),
-            "artifact_sha256": sha(raw),
-            "lazy_packet_base64": base64.b64encode(packet).decode("ascii"),
-            "lazy_packet_sha256": sha(packet),
-            "namespace_base": ns_base_bytes,
-            "system_slot": system_slot,
-            "sr_slot": sr_slot,
-        },
-        f"Pocket Calculator FPGA Candidate — {run_tag}",
+    runtime_provenance_records = [
+        p for p in (localized["caller"]["provenance"], localized["pocket"]["provenance"])
+        if p is not None
+    ]
+    bundle_request = {
+        "source_image_base64": base64.b64encode(raw).decode("ascii"),
+        "artifact_sha256": sha(raw),
+        "lazy_packet_base64": base64.b64encode(packet).decode("ascii"),
+        "lazy_packet_sha256": sha(packet),
+        "namespace_base": ns_base_bytes,
+        "system_slot": system_slot,
+        "sr_slot": sr_slot,
+    }
+    if runtime_provenance_records:
+        bundle_request["runtime_provenance"] = runtime_provenance_records
+    bundle_label = (
+        f"Pocket Calculator FPGA Compact Candidate — {run_tag}"
+        if packaging == "compact-runtime"
+        else f"Pocket Calculator FPGA Candidate — {run_tag}"
     )
+    bundle = export_bundle(bundle_request, bundle_label)
 
     primary_live_bytes = sum(
         r["bytes"] for r in regions
@@ -680,11 +766,71 @@ def build(run_tag=DEFAULT_RUN_TAG, layout="primary"):
     lazy_reserved_bytes = len(pocket_payload_bytes)
     primary_allocated_bytes = primary_live_bytes + lazy_reserved_bytes
     total_allocated_bytes = primary_allocated_bytes + peer_live_bytes
+    calculator_total_bytes = len(caller_local_bytes) + len(pocket_payload_bytes)
+    api_only_calculator_bytes = (
+        localized["caller"]["api_only_bytes"] + localized["pocket"]["api_only_bytes"]
+    )
+    bytes_saved_by_compaction = api_only_calculator_bytes - calculator_total_bytes
+
+    caller_selection = {
+        "name": "example.PocketV1",
+        "slot": caller_slot,
+        "version": versions["caller"],
+        "policy": "Resident",
+        "packaging": packaging,
+        "savedFilename": APPROVED_ARTIFACTS["example.PocketV1"]["filename"],
+        "savedRevision": APPROVED_ARTIFACTS["example.PocketV1"]["revision"],
+        "canonicalToken": APPROVED_ARTIFACTS["example.PocketV1"]["token"],
+        "portableBinarySha256": APPROVED_ARTIFACTS["example.PocketV1"]["binary_hash"],
+        "localizedDerivativeSha256": sha(caller_local_bytes),
+        "sizeBytes": len(caller_local_bytes),
+        "codeWords": (caller_body[0] >> 10) & 8191,
+        "clistCount": caller_body[0] & 255,
+        "deviceAuthority": "none",
+        "boundCalls": len(localized["caller"]["report"]["calls"]),
+        "localizedTupleAccesses": len(localized["caller"]["contract"]["tuples"]["accesses"]),
+    }
+    if localized["caller"]["provenance"] is not None:
+        caller_selection["runtimeProvenance"] = localized["caller"]["provenance"]
+
+    pocket_selection = {
+        "name": "calculator.Pocket",
+        "slot": pocket_slot,
+        "version": versions["pocket"],
+        "policy": "Lazy",
+        "packaging": packaging,
+        "savedFilename": APPROVED_ARTIFACTS["calculator.Pocket"]["filename"],
+        "savedRevision": APPROVED_ARTIFACTS["calculator.Pocket"]["revision"],
+        "canonicalToken": APPROVED_ARTIFACTS["calculator.Pocket"]["token"],
+        "portableBinarySha256": APPROVED_ARTIFACTS["calculator.Pocket"]["binary_hash"],
+        "localizedDerivativeSha256": sha(pocket_full_local_bytes),
+        "lazyPayloadSha256": sha(pocket_payload_bytes),
+        "sizeBytes": len(pocket_payload_bytes),
+        "codeWords": (localized["pocket"]["lazy_words"][0] >> 10) & 8191,
+        "clistCount": localized["pocket"]["lazy_words"][0] & 255,
+        "deviceAuthority": "none",
+        "boundCalls": 0,
+        "localizedTupleAccesses": len(localized["pocket"]["contract"]["tuples"]["accesses"]),
+        "lazyDelivery": {
+            "protocol": "DRX1",
+            "targetSlot": pocket_slot,
+            "byteAddress": pocket_target_base,
+            "words": pocket_target_words,
+            "session": drx_session,
+            "request": drx_request,
+            "ticket": drx_ticket,
+            "packetSha256": sha(packet),
+            "srLocalizesSelfRow": pocket_target_words - 1,
+        },
+    }
+    if localized["pocket"]["provenance"] is not None:
+        pocket_selection["runtimeProvenance"] = localized["pocket"]["provenance"]
 
     report = {
         "format": "church.pocket-fpga-candidate/v1",
         "status": "candidate-prepared-untested-on-hardware",
         "layoutProfile": cfg["profile_id"],
+        "packaging": packaging,
         "runTag": run_tag,
         "boardProfile": {
             "board": "Artix-7 Wukong V3 (XC7A100T)",
@@ -712,54 +858,7 @@ def build(run_tag=DEFAULT_RUN_TAG, layout="primary"):
                 f"{prefix}|{run_tag}|RESULT|status=0|text=386.5",
             ],
         },
-        "artifactSelections": [
-            {
-                "name": "example.PocketV1",
-                "slot": caller_slot,
-                "version": versions["caller"],
-                "policy": "Resident",
-                "savedFilename": APPROVED_ARTIFACTS["example.PocketV1"]["filename"],
-                "savedRevision": APPROVED_ARTIFACTS["example.PocketV1"]["revision"],
-                "canonicalToken": APPROVED_ARTIFACTS["example.PocketV1"]["token"],
-                "portableBinarySha256": APPROVED_ARTIFACTS["example.PocketV1"]["binary_hash"],
-                "localizedDerivativeSha256": sha(caller_local_bytes),
-                "sizeBytes": len(caller_local_bytes),
-                "codeWords": (caller_body[0] >> 10) & 8191,
-                "clistCount": caller_body[0] & 255,
-                "deviceAuthority": "none",
-                "boundCalls": len(localized["caller"]["report"]["calls"]),
-                "localizedTupleAccesses": len(localized["caller"]["contract"]["tuples"]["accesses"]),
-            },
-            {
-                "name": "calculator.Pocket",
-                "slot": pocket_slot,
-                "version": versions["pocket"],
-                "policy": "Lazy",
-                "savedFilename": APPROVED_ARTIFACTS["calculator.Pocket"]["filename"],
-                "savedRevision": APPROVED_ARTIFACTS["calculator.Pocket"]["revision"],
-                "canonicalToken": APPROVED_ARTIFACTS["calculator.Pocket"]["token"],
-                "portableBinarySha256": APPROVED_ARTIFACTS["calculator.Pocket"]["binary_hash"],
-                "localizedDerivativeSha256": sha(pocket_full_local_bytes),
-                "lazyPayloadSha256": sha(pocket_payload_bytes),
-                "sizeBytes": len(pocket_payload_bytes),
-                "codeWords": (localized["pocket"]["lazy_words"][0] >> 10) & 8191,
-                "clistCount": localized["pocket"]["lazy_words"][0] & 255,
-                "deviceAuthority": "none",
-                "boundCalls": 0,
-                "localizedTupleAccesses": len(localized["pocket"]["contract"]["tuples"]["accesses"]),
-                "lazyDelivery": {
-                    "protocol": "DRX1",
-                    "targetSlot": pocket_slot,
-                    "byteAddress": pocket_target_base,
-                    "words": POCKET_TARGET_WORDS,
-                    "session": drx_session,
-                    "request": drx_request,
-                    "ticket": drx_ticket,
-                    "packetSha256": sha(packet),
-                    "srLocalizesSelfRow": POCKET_TARGET_WORDS - 1,
-                },
-            },
-        ],
+        "artifactSelections": [caller_selection, pocket_selection],
         "residentDependencies": [
             {"slot": 0, "name": "Boot.NS", "role": "Primary Namespace V2 header + 64-slot table", "bytes": 64 + 1024},
             {"slot": 1, "name": "Boot.Thread", "role": "Entry Thread (32-word stack + 962-word CR5 heap)", "bytes": THREAD_WORDS * 4},
@@ -804,6 +903,9 @@ def build(run_tag=DEFAULT_RUN_TAG, layout="primary"):
             "totalLazyReservedBytes": lazy_reserved_bytes,
             "totalAllocatedBytes": total_allocated_bytes,
             "totalUnallocatedBytes": IMAGE_BYTES - total_allocated_bytes,
+            "calculatorTotalBytes": calculator_total_bytes,
+            "apiOnlyCalculatorBytes": api_only_calculator_bytes,
+            "bytesSavedByCompaction": bytes_saved_by_compaction,
             "capacityChecksPassed": (
                 primary_allocated_bytes <= NS_WORDS * 4
                 and total_allocated_bytes <= IMAGE_BYTES
@@ -847,11 +949,11 @@ def build(run_tag=DEFAULT_RUN_TAG, layout="primary"):
     return raw, pocket_payload_bytes, packet, bundle, report
 
 
-def write_bundle(output, run_tag=DEFAULT_RUN_TAG, layout="primary"):
+def write_bundle(output, run_tag=DEFAULT_RUN_TAG, layout="primary", packaging="api-only"):
     output = Path(output)
     if output.exists() or output.is_symlink():
         raise ValueError("Choose a new output directory; existing candidates are immutable")
-    raw, payload, packet, bundle, report = build(run_tag, layout=layout)
+    raw, payload, packet, bundle, report = build(run_tag, layout=layout, packaging=packaging)
     output.mkdir(parents=True, exist_ok=False)
     (output / "image.bin").write_bytes(raw)
     (output / "calculator.Pocket.le.bin").write_bytes(payload)
@@ -866,16 +968,22 @@ def write_bundle(output, run_tag=DEFAULT_RUN_TAG, layout="primary"):
     return report_copy
 
 
-def build_inspection_capsule(run_tag=DEFAULT_RUN_TAG, layout="primary"):
+def build_inspection_capsule(run_tag=DEFAULT_RUN_TAG, layout="primary", packaging="api-only"):
     """Build the compressed, integrity-pinned read-only IDE inspection capsule."""
     cfg = resolve_layout(layout)
-    raw, payload, packet, _bundle, report = build(run_tag, layout=cfg)
+    raw, payload, packet, _bundle, report = build(run_tag, layout=cfg, packaging=packaging)
     report_copy = copy.deepcopy(report)
     authored = report_copy.pop("sources")
     report_copy["sourceHashes"] = {k: sha(v.encode()) for k, v in authored.items()}
+    capsule_name = (
+        "PocketFPGACompactCandidate"
+        if packaging == "compact-runtime"
+        else "PocketFPGACandidate"
+    )
     return {
         "format": "church.pocket-fpga-inspection/v1",
-        "name": "PocketFPGACandidate",
+        "name": capsule_name,
+        "packaging": packaging,
         "imageSha256": sha(raw),
         "imageZlibBase64": base64.b64encode(zlib.compress(raw, 9)).decode("ascii"),
         "payloadSha256": sha(payload),
@@ -889,8 +997,8 @@ def build_inspection_capsule(run_tag=DEFAULT_RUN_TAG, layout="primary"):
     }
 
 
-def write_inspection_capsule(capsule_path, run_tag=DEFAULT_RUN_TAG, layout="primary"):
-    capsule = build_inspection_capsule(run_tag, layout=layout)
+def write_inspection_capsule(capsule_path, run_tag=DEFAULT_RUN_TAG, layout="primary", packaging="api-only"):
+    capsule = build_inspection_capsule(run_tag, layout=layout, packaging=packaging)
     path = Path(capsule_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(capsule, indent=2) + "\n")
@@ -903,20 +1011,22 @@ if __name__ == "__main__":
     parser.add_argument("--capsule", help="Path to write the IDE read-only inspection capsule JSON")
     parser.add_argument("--run-tag", default=DEFAULT_RUN_TAG)
     parser.add_argument("--layout", default="primary", choices=sorted(LAYOUT_PROFILES))
+    parser.add_argument("--packaging", default="api-only", choices=list(PACKAGING_MODES))
     args = parser.parse_args()
     if args.output:
-        print(json.dumps(write_bundle(args.output, args.run_tag, layout=args.layout), indent=2))
+        print(json.dumps(write_bundle(args.output, args.run_tag, layout=args.layout, packaging=args.packaging), indent=2))
     elif args.capsule:
-        cap = write_inspection_capsule(args.capsule, args.run_tag, layout=args.layout)
+        cap = write_inspection_capsule(args.capsule, args.run_tag, layout=args.layout, packaging=args.packaging)
         print(json.dumps({
             "capsule": args.capsule,
             "layout": args.layout,
+            "packaging": args.packaging,
             "imageSha256": cap["imageSha256"],
             "payloadSha256": cap["payloadSha256"],
             "lazyPacketSha256": cap["lazyPacketSha256"],
             "footprint": cap["candidateReport"]["footprint"],
         }, indent=2))
     else:
-        _, _, _, _, rep = build(args.run_tag, layout=args.layout)
+        _, _, _, _, rep = build(args.run_tag, layout=args.layout, packaging=args.packaging)
         rep.pop("sources", None)
         print(json.dumps(rep, indent=2))

@@ -136,3 +136,54 @@ def test_ide_inspection_shows_selections_bindings_heap_footprint_and_output_isol
         e.get("source") in ("slot-3", "slot-5") and e.get("targetSlot") == 14
         for e in dna["edges"]
     )
+
+
+def test_compact_candidate_capsule_and_ide_inspection(backend):
+    raw, payload, capsule = pocket_candidate.read_capsule(pocket_candidate.COMPACT_CAPSULE)
+    assert len(raw) == 131072
+    assert len(payload) == 16384
+    assert hashlib.sha256(raw).hexdigest() == pocket_candidate.COMPACT_IMAGE_HASH
+    assert hashlib.sha256(payload).hexdigest() == pocket_candidate.COMPACT_PAYLOAD_HASH
+    assert capsule["packaging"] == "compact-runtime"
+
+    cid = pocket_candidate.compact_identifier()
+    entries = viewer_catalog(backend.NS_STATE_PATH)
+    entry = next(item for item in entries if item["id"] == cid)
+    assert entry["name"] == "PocketFPGACompactCandidate"
+    assert entry["inspectionOnly"] is True
+
+    with pytest.raises(ValueError, match="not an editable"):
+        resolve_store("ascending", cid, backend.LUMPS_DIR, backend.NS_STATE_PATH)
+
+    view = pocket_candidate.editor_view(cid)
+    ins = view["inspection"]
+    assert ins["name"] == "PocketFPGACompactCandidate"
+    assert ins["packaging"] == "compact-runtime"
+    assert ins["physicalQualification"] is None  # Offline verified only; not yet run on physical hardware
+    fp = ins["candidateSummary"]["footprint"]
+    assert fp["calculatorTotalBytes"] == 18432
+    assert fp["bytesSavedByCompaction"] == 22528
+    assert fp["primaryFreeHeadroomBytes"] >= 25536
+
+    rows_by_slot = {r["slot"]: r for r in ins["rows"]}
+    assert rows_by_slot[3]["sizeBytes"] == 2048
+    assert rows_by_slot[3]["packaging"] == "compact-runtime"
+    assert rows_by_slot[3]["runtimeProvenance"]["portableBinarySha256"] != rows_by_slot[3]["runtimeProvenance"]["runtimeLittleEndianSha256"]
+    assert rows_by_slot[5]["sizeBytes"] == 16384
+    assert rows_by_slot[5]["packaging"] == "compact-runtime"
+    assert rows_by_slot[5]["runtimeProvenance"]["lazyPayloadSha256"] == pocket_candidate.COMPACT_PAYLOAD_HASH
+
+    app = Flask(__name__)
+    register(app, backend)
+    install(app, backend._artifact_revision_store)
+    client = app.test_client()
+
+    dev_catalog = client.get("/api/development-image/catalog").get_json()
+    assert any(e["id"] == cid and e["name"] == "PocketFPGACompactCandidate" for e in dev_catalog["entries"])
+    slot3 = client.get(f"/api/namespace/diagnostic/{cid}/slot/3").get_json()
+    assert slot3["byte_count"] == 2048
+    assert slot3["packaging"] == "compact-runtime"
+    assert slot3["runtime_provenance"]["savedFilename"] == "example.PocketV1.1.dca1d286.lump"
+    slot5 = client.get(f"/api/namespace/diagnostic/{cid}/slot/5").get_json()
+    assert slot5["byte_count"] == 16384
+    assert slot5["runtime_provenance"]["savedFilename"] == "calculator.Pocket.1.cb5251ef.lump"

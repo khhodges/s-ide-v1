@@ -163,7 +163,47 @@ def _decode_outform_ascii(location, authority, seal):
     return None
 
 
-def _parse_drx1_packet(packet_bytes, receipt=None):
+def _detect_lump_packaging(raw_slice, lump_hdr):
+    """Classify an executable LUMP's packaging directly from its exact RAM bytes.
+
+    Returns 'compact-runtime' when build-time 0xAB API/source frames are absent
+    and all words between the code section and tail C-list are zero; returns
+    'api-only' when a 0xAB API frame is present at word cw+1.
+    """
+    if not lump_hdr or not raw_slice or len(raw_slice) < 4:
+        return None
+    n_words = len(raw_slice) // 4
+    cw = lump_hdr["cw"]
+    cc = lump_hdr["cc"]
+    lump_size = lump_hdr["lumpSize"]
+    if n_words < lump_size or cw + 1 > lump_size - cc:
+        return None
+    words = struct.unpack_from(f"<{lump_size}I", raw_slice, 0)
+    mid_start = cw + 1
+    mid_end = lump_size - cc
+    if mid_start < mid_end and (words[mid_start] >> 24) == 0xAB:
+        return "api-only"
+    if all(words[i] == 0 for i in range(mid_start, mid_end)):
+        return "compact-runtime"
+    return "executable"
+
+
+def _index_runtime_provenance(runtime_provenance):
+    """Index optional cryptographic runtime provenance records by exact LE/Lazy hash."""
+    by_hash = {}
+    if not isinstance(runtime_provenance, list):
+        return by_hash
+    for item in runtime_provenance:
+        if not isinstance(item, dict):
+            continue
+        for key in ("runtimeLittleEndianSha256", "lazyPayloadSha256"):
+            digest = item.get(key)
+            if isinstance(digest, str) and len(digest) == 64:
+                by_hash[digest] = item
+    return by_hash
+
+
+def _parse_drx1_packet(packet_bytes, receipt=None, provenance_by_hash=None):
     """Decode a reviewed DRX1 Lazy packet and correlate with any receipt."""
     if not isinstance(packet_bytes, (bytes, bytearray)) or len(packet_bytes) < 48:
         return None
@@ -179,7 +219,14 @@ def _parse_drx1_packet(packet_bytes, receipt=None):
     payload_sha256 = hashlib.sha256(payload).hexdigest()
     first_word = struct.unpack_from("<I", payload, 0)[0] if len(payload) >= 4 else 0
     lump_hdr = _parse_lump_header(first_word)
+    packaging = _detect_lump_packaging(payload, lump_hdr)
+    provenance = (provenance_by_hash or {}).get(payload_sha256)
     embedded_name = _extract_embedded_name(payload)
+    resolved_name = (
+        embedded_name
+        or (provenance.get("name") if isinstance(provenance, dict) else None)
+        or f"Lazy Slot {slot}"
+    )
 
     status = "retained-not-delivered"
     error_msg = None
@@ -204,8 +251,10 @@ def _parse_drx1_packet(packet_bytes, receipt=None):
         "bytes": len(payload),
         "packetSha256": packet_sha256,
         "payloadSha256": payload_sha256,
-        "name": embedded_name or f"Lazy Slot {slot}",
+        "name": resolved_name,
         "lumpHeader": lump_hdr,
+        "packaging": packaging,
+        "provenance": provenance,
         "status": status,
         "ramVerified": status == "ram-verified",
         "error": error_msg,
@@ -225,6 +274,7 @@ def parse_genesis_image_memory(
     lazy_packet=None,
     lazy_receipt=None,
     lazy_destination_byte=None,
+    runtime_provenance=None,
 ):
     """Parse exact 128 KiB Genesis image bytes into 1+ Namespaces and regions."""
     if not isinstance(raw, (bytes, bytearray)) or len(raw) != IMAGE_BYTES:
@@ -256,8 +306,13 @@ def parse_genesis_image_memory(
     discovered.sort(key=lambda item: item["baseWord"])
     ns_by_base = {ns["baseWord"]: idx + 1 for idx, ns in enumerate(discovered)}
 
-    # 2. Decode any DRX1 Lazy packet.
-    lazy_info = _parse_drx1_packet(lazy_packet, lazy_receipt) if lazy_packet else None
+    # 2. Index optional cryptographic runtime provenance & decode any DRX1 Lazy packet.
+    provenance_by_hash = _index_runtime_provenance(runtime_provenance)
+    lazy_info = (
+        _parse_drx1_packet(lazy_packet, lazy_receipt, provenance_by_hash=provenance_by_hash)
+        if lazy_packet
+        else None
+    )
 
     # 3. Parse every occupied Namespace table entry for each Namespace.
     namespaces_out = []
@@ -305,6 +360,8 @@ def parse_genesis_image_memory(
             residency = "Resident"
             label = f"Slot {slot}"
             lump_hdr = None
+            packaging = None
+            provenance = None
             start_word = location if is_in_ram else None
             end_word = (location + alloc_words) if is_in_ram else None
             start_byte = (location * 4) if is_in_ram else (location if is_mmio else None)
@@ -349,13 +406,17 @@ def parse_genesis_image_memory(
                     kind = "lump"
                     residency = "Resident"
                     byte_slice = raw[location * 4 : min(IMAGE_BYTES, (location + alloc_words) * 4)]
+                    packaging = _detect_lump_packaging(byte_slice, lump_hdr)
+                    slice_sha = hashlib.sha256(byte_slice).hexdigest()
+                    provenance = provenance_by_hash.get(slice_sha)
                     embedded = _extract_embedded_name(byte_slice)
+                    resolved = embedded or (provenance.get("name") if isinstance(provenance, dict) else None)
                     if ns["isPrimary"] and system_slot is not None and slot == system_slot:
-                        label = f"{embedded} (SYSTEM)" if embedded else f"SYSTEM (Slot {slot})"
+                        label = f"{resolved} (SYSTEM)" if resolved else f"SYSTEM (Slot {slot})"
                     elif ns["isPrimary"] and sr_slot is not None and slot == sr_slot:
-                        label = f"{embedded} (SecurityRegulator)" if embedded else f"SecurityRegulator (Slot {slot})"
-                    elif embedded:
-                        label = embedded
+                        label = f"{resolved} (SecurityRegulator)" if resolved else f"SecurityRegulator (Slot {slot})"
+                    elif resolved:
+                        label = resolved
                     else:
                         label = f"Resident LUMP (Slot {slot})"
                 else:
@@ -393,6 +454,8 @@ def parse_genesis_image_memory(
                 "limit": limit if not outform_name else None,
                 "sealValid": seal_ok if not outform_name else None,
                 "lumpHeader": lump_hdr,
+                "packaging": packaging,
+                "provenance": provenance,
                 "isSystem": bool(ns["isPrimary"] and system_slot is not None and slot == system_slot),
                 "isSR": bool(ns["isPrimary"] and sr_slot is not None and slot == sr_slot),
                 "rawLocation": location,
@@ -465,6 +528,8 @@ def parse_genesis_image_memory(
                         target_slot_entry["words"] = lazy_info["words"]
                         target_slot_entry["bytes"] = lazy_info["bytes"]
                         target_slot_entry["lumpHeader"] = lazy_info["lumpHeader"]
+                        target_slot_entry["packaging"] = lazy_info.get("packaging")
+                        target_slot_entry["provenance"] = lazy_info.get("provenance")
                     else:
                         ns_slots.append({
                             "slot": lazy_info["slot"],
@@ -481,6 +546,8 @@ def parse_genesis_image_memory(
                             "limit": lazy_info["words"] - 1,
                             "sealValid": True,
                             "lumpHeader": lazy_info["lumpHeader"],
+                            "packaging": lazy_info.get("packaging"),
+                            "provenance": lazy_info.get("provenance"),
                             "isSystem": False,
                             "isSR": False,
                             "rawLocation": dest_word,
@@ -673,6 +740,7 @@ def build_fpga_memory_condition(backend):
             sr_slot=prepared.get("sr_slot"),
             lazy_packet=active.get("lazy_packet"),
             lazy_receipt=lazy_receipt,
+            runtime_provenance=active.get("runtime_provenance"),
         )
         return {
             **base_payload,
