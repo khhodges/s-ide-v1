@@ -94,8 +94,126 @@
         state.replVarSlots = { ans: 0 };
         state.replNextSlot = 1;
 
+        // Attach this live booted simulator to the IDE's global `sim` so the top
+        // Thread Strip, CR12/CR14 panels, and Dashboard reflect the live sessions.
+        sim.simulationConfiguration = {
+            profile: base.profile || 'ascending',
+            designId: base.designId,
+            imageHash: base.imageHash,
+            slotCount: base.slotCount
+        };
+        applySessionToLiveSim();
+        if (typeof root._attachMathSessionSimulator === 'function') {
+            root._attachMathSessionSimulator(sim);
+        }
+
         emit();
         return sim;
+    }
+
+    function applySessionToLiveSim() {
+        const sim = state.liveSim;
+        if (!sim || !state.baseInfo) return;
+        const isHp35 = state.activeSession === 'hp35';
+        const isRepl = state.activeSession === 'repl';
+        if (sim.cr && sim.cr[5]) {
+            if (isHp35) {
+                sim.cr[5].word1 = state.hp35HeapAddr >>> 0;
+                sim.cr[5].word2 = HP35_HEAP_WORDS;
+            } else if (isRepl) {
+                sim.cr[5].word1 = state.replHeapAddr >>> 0;
+                sim.cr[5].word2 = REPL_HEAP_WORDS;
+            }
+        }
+        if (typeof root.updateThreadControl === 'function') root.updateThreadControl();
+        if (typeof root.updateDashboard === 'function') root.updateDashboard();
+    }
+
+    function threadDisplay() {
+        if (!state.liveSim || !state.baseInfo) return null;
+        const sim = state.liveSim;
+        const pocketNs = sim.readNSEntry ? sim.readNSEntry(state.baseInfo.pocketSlot) : null;
+        const pocketBase = pocketNs ? (pocketNs.word0_location >>> 0) : 0;
+        const callerBase = state.baseInfo.callerBase >>> 0;
+        const flags = sim.flags || { N: false, Z: false, C: false, V: false };
+        const hp35X = readHp35HeapSummary().x || '0';
+        const replSummary = readReplHeapSummary();
+        const replAns = replSummary.ans ? replSummary.ans.text : '0';
+
+        // Discover actual configured thread slots from NamespaceDesignV1 if available
+        const docRows = (root.NamespaceDesignV1?.state?.document?.rows || []).filter(r => r && r.kind === 'thread');
+        const bootSlot = (docRows[0] && docRows[0].slot) || 2;
+        const t2Slot = (docRows[1] && docRows[1].slot) || 5;
+        const t3Slot = (docRows[2] && docRows[2].slot) || 6;
+
+        return {
+            current: true,
+            label: `Simulation · CHANGE ×${state.changeCount}`,
+            rows: [
+                {
+                    slot: bootSlot,
+                    name: 'Boot.Thread',
+                    sessionKey: 'boot',
+                    active: state.activeSession === 'boot',
+                    lifecycleStatus: state.activeSession === 'boot' ? 'running' : 'ready',
+                    runtimeUnavailable: false,
+                    nia: 0,
+                    physicalAddress: callerBase + 1,
+                    gtPetName: 'example.PocketV1',
+                    indicatorFlags: { ...flags }
+                },
+                {
+                    slot: t2Slot,
+                    name: `Thread.2 · HP-35 (X=${hp35X})`,
+                    sessionKey: 'hp35',
+                    active: state.activeSession === 'hp35',
+                    lifecycleStatus: state.activeSession === 'hp35' ? 'running' : 'ready',
+                    runtimeUnavailable: false,
+                    nia: 1,
+                    physicalAddress: pocketBase + 1,
+                    gtPetName: 'calculator.Pocket',
+                    indicatorFlags: { ...flags }
+                },
+                {
+                    slot: t3Slot,
+                    name: `Thread.3 · REPL (ans=${replAns})`,
+                    sessionKey: 'repl',
+                    active: state.activeSession === 'repl',
+                    lifecycleStatus: state.activeSession === 'repl' ? 'running' : 'ready',
+                    runtimeUnavailable: false,
+                    nia: 1,
+                    physicalAddress: pocketBase + 1,
+                    gtPetName: 'calculator.Pocket',
+                    indicatorFlags: { ...flags }
+                }
+            ]
+        };
+    }
+
+    async function selectThreadFromStrip(row) {
+        if (!row) return false;
+        const rowName = String(row.name || '');
+        let targetSession = row.sessionKey || null;
+        if (!targetSession) {
+            if (/Thread\.2|HP-35/i.test(rowName)) targetSession = 'hp35';
+            else if (/Thread\.3|REPL/i.test(rowName)) targetSession = 'repl';
+            else if (/Boot\.Thread/i.test(rowName)) targetSession = 'boot';
+        }
+        if (!targetSession) return false;
+
+        await ensureLiveSessionSim();
+        switchSession(targetSession);
+
+        if (targetSession === 'hp35') {
+            if (typeof root.switchView === 'function') root.switchView('repl');
+            if (typeof root.switchMathMode === 'function') root.switchMathMode('hp35');
+        } else if (targetSession === 'repl') {
+            if (typeof root.switchView === 'function') root.switchView('repl');
+            if (typeof root.switchMathMode === 'function') root.switchMathMode('interactive');
+        } else if (targetSession === 'boot') {
+            if (typeof root.switchView === 'function') root.switchView('dashboard');
+        }
+        return true;
     }
 
     // Write HP-35 stack [X, Y, Z, T] + memory into HP35.Session's private CR5 Heap
@@ -169,14 +287,19 @@
     }
 
     function switchSession(targetSession) {
-        const normalized = (targetSession === 'interactive' || targetSession === 'repl') ? 'repl' : 'hp35';
+        const normalized = targetSession === 'boot' ? 'boot'
+            : (targetSession === 'interactive' || targetSession === 'repl') ? 'repl' : 'hp35';
         if (state.activeSession !== normalized) {
-            const prev = state.activeSession === 'hp35' ? 'HP35.Session' : 'REPL.Session';
-            const next = normalized === 'hp35' ? 'HP35.Session' : 'REPL.Session';
+            const labelOf = (k) => k === 'boot' ? 'Boot.Thread' : k === 'repl' ? 'REPL.Session' : 'HP35.Session';
+            const prev = labelOf(state.activeSession);
+            const next = labelOf(normalized);
             state.activeSession = normalized;
             state.changeCount++;
             state.lastChangeNote = `CHANGE #${state.changeCount}: ${prev} → ${next} (heaps isolated)`;
+            applySessionToLiveSim();
             emit();
+        } else if (state.liveSim) {
+            applySessionToLiveSim();
         }
         return getSnapshot();
     }
@@ -534,6 +657,8 @@
         ensureLiveSessionSim,
         syncHp35Heap,
         switchSession,
+        selectThreadFromStrip,
+        threadDisplay,
         setMode,
         refreshFpgaStatus,
         executeReplCommand,

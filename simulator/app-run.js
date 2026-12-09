@@ -1296,10 +1296,20 @@ function updateThreadControl() {
     }
 }
 
+window._attachMathSessionSimulator = function _attachMathSessionSimulator(candidate) {
+    if (!candidate) return;
+    if (typeof sim !== 'undefined') sim = candidate;
+    if (typeof repl !== 'undefined' && repl) repl.sim = candidate;
+    if (typeof updateThreadControl === 'function') updateThreadControl();
+    if (typeof updateDashboard === 'function') updateDashboard();
+    if (typeof updateLedStrip === 'function') updateLedStrip();
+};
+
 function updateThreadIdentityStrip() {
     const strip = document.getElementById('threadIdentityStrip');
     if (!strip) return;
-    const selectedDisplay = window.DesignSimulation?.threadDisplay?.();
+    const mathDisplay = window.MathSessionBridge?.threadDisplay?.();
+    const selectedDisplay = mathDisplay || window.DesignSimulation?.threadDisplay?.();
     let allRows = selectedDisplay ? selectedDisplay.rows :
         sim && typeof sim.threadStatusRows === 'function' ? sim.threadStatusRows(10) : [];
     const hardwareDisplay = _threadHardwareFaultDisplay(allRows);
@@ -1329,10 +1339,14 @@ function updateThreadIdentityStrip() {
             `${selected ? ' is-selected' : ''}`;
         if (row.hardwareFault) card.setAttribute('aria-current', 'true');
         card.dataset.threadSlot = String(row.slot);
+        const isMathSessionRow = !!(window.MathSessionBridge &&
+            typeof window.MathSessionBridge.selectThreadFromStrip === 'function' &&
+            (row.sessionKey || /^(Boot\.Thread|Thread\.[23])/.test(String(row.name || ''))));
         card.setAttribute('role', 'button');
         card.setAttribute('tabindex', '0');
-        card.setAttribute('aria-haspopup', 'dialog');
-        card.setAttribute('aria-disabled', String(!!row.runtimeUnavailable));
+        card.setAttribute('aria-haspopup', isMathSessionRow ? 'false' : 'dialog');
+        card.setAttribute('aria-disabled', String(!!row.runtimeUnavailable && !isMathSessionRow));
+        if (isMathSessionRow) card.style.cursor = 'pointer';
         if (row.active) card.setAttribute('aria-current', 'true');
         const niaText = Number.isInteger(row.nia)
             ? `0x${(row.nia >>> 0).toString(16).toUpperCase().padStart(4, '0')}`
@@ -1363,14 +1377,28 @@ function updateThreadIdentityStrip() {
         // normal click can be lost when replacement occurs between pointer
         // down and pointer up, so activate while the current card still exists.
         card.addEventListener('pointerdown', (event) => {
-            if (row.runtimeUnavailable) return;
             if (event.button !== 0) return;
+            const isMathSessionRow = !event.shiftKey && window.MathSessionBridge &&
+                typeof window.MathSessionBridge.selectThreadFromStrip === 'function' &&
+                (row.sessionKey || /^(Boot\.Thread|Thread\.[23])/.test(String(row.name || '')));
+            if (isMathSessionRow) {
+                window.MathSessionBridge.selectThreadFromStrip(row);
+                return;
+            }
+            if (row.runtimeUnavailable) return;
             openThreadContextModal(row.slot, card);
         });
         card.addEventListener('keydown', (event) => {
-            if (row.runtimeUnavailable) return;
             if (event.key !== 'Enter' && event.key !== ' ') return;
             event.preventDefault();
+            const isMathSessionRow = !event.shiftKey && window.MathSessionBridge &&
+                typeof window.MathSessionBridge.selectThreadFromStrip === 'function' &&
+                (row.sessionKey || /^(Boot\.Thread|Thread\.[23])/.test(String(row.name || '')));
+            if (isMathSessionRow) {
+                window.MathSessionBridge.selectThreadFromStrip(row);
+                return;
+            }
+            if (row.runtimeUnavailable) return;
             openThreadContextModal(row.slot, card);
         });
 
