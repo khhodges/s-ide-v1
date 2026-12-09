@@ -21,10 +21,17 @@ from hardware.readiness import GENESIS_SOURCES, ROOT, WUKONG_SOURCES, source_fin
 def fake_export(monkeypatch, path, profile=None):
     def board(**kwargs):
         return SimpleNamespace(genesis_runtime=kwargs.get("genesis_runtime", False),
-                               led=[None, None], **{name: None for name in (
+                               led=[None, None],
+                               eth_txd=[None] * 8,
+                               eth_rxd=[None] * 8,
+                               **{name: None for name in (
                                    "clk", "rst_n", "uart_tx_pin", "uart_rx_pin",
                                    "sd_cs_n", "sd_clk", "sd_mosi", "sd_miso",
-                                   "sd_card_detect_n")})
+                                   "sd_card_detect_n",
+                                   "eth_tx_en", "eth_tx_er", "eth_gtx_clk", "eth_txclk",
+                                   "eth_rx_dv", "eth_rx_er", "eth_rxclk",
+                                   "eth_col", "eth_crs",
+                                   "eth_mdc", "eth_mdio", "eth_rst_n")})
 
     def lower(_, destination, **kwargs):
         Path(destination).write_text("module church_wukong_xc7a100t(); endmodule\n")
@@ -158,7 +165,10 @@ from hardware.wukong_top import ChurchWukongXC7A100T
 install_elaboration_caches();gc.disable();capture_inputs()
 kwargs,_=build_inputs(GENESIS_NAME);top=ChurchWukongXC7A100T(**kwargs)
 rtlil.convert(top,ports=[top.clk,top.rst_n,*top.led,top.uart_tx_pin,top.uart_rx_pin,
- top.sd_cs_n,top.sd_clk,top.sd_mosi,top.sd_miso,top.sd_card_detect_n],emit_src=False)
+ top.sd_cs_n,top.sd_clk,top.sd_mosi,top.sd_miso,top.sd_card_detect_n,
+ *top.eth_txd,top.eth_tx_en,top.eth_tx_er,top.eth_gtx_clk,top.eth_txclk,
+ *top.eth_rxd,top.eth_rx_dv,top.eth_rx_er,top.eth_rxclk,
+ top.eth_col,top.eth_crs,top.eth_mdc,top.eth_mdio,top.eth_rst_n],emit_src=False)
 root=Path.cwd();files=set()
 for module in sys.modules.values():
  filename=getattr(module,"__file__",None)
@@ -175,6 +185,7 @@ print(json.dumps(sorted(files)))
     observed = set(json.loads(result.stdout))
     assert not observed - set(GENESIS_SOURCES), sorted(observed - set(GENESIS_SOURCES))
     assert {"hardware/genesis_sd.py", "hardware/sd_spi.py",
+            "hardware/genesis_eth.py", "hardware/eth_gmii_mac.py",
             "docs/phase-2/cooperative-retry/candidate_direct_memory.py"} <= observed
     assert "server/app.py" not in observed
     assert len(set(GENESIS_SOURCES)) == len(GENESIS_SOURCES)
@@ -188,9 +199,19 @@ print(json.dumps(sorted(files)))
 def test_candidate_tcl_selects_constraints_and_fails_closed_without_vendor_tools(bundle, failure):
     tcl = shutil.which("tclsh")
     assert tcl, "Tcl interpreter is required for offline candidate script tests"
-    pins = dict(clk="M21", rst_n="M6", led0="G21", led1="G20",
-                uart_tx_pin="E3", uart_rx_pin="F3", sd_clk="L4", sd_mosi="J8",
-                sd_miso="M5", sd_cs_n="J6", sd_card_detect_n="N6")
+    pins = dict(
+        clk="M21", rst_n="M6", led0="G21", led1="G20",
+        uart_tx_pin="E3", uart_rx_pin="F3", sd_clk="L4", sd_mosi="J8",
+        sd_miso="M5", sd_cs_n="J6", sd_card_detect_n="N6",
+        eth_txd0="R2", eth_txd1="P1", eth_txd2="N2", eth_txd3="N1",
+        eth_txd4="M1", eth_txd5="L2", eth_txd6="K2", eth_txd7="K1",
+        eth_tx_en="T2", eth_tx_er="J1", eth_gtx_clk="U1", eth_txclk="M2",
+        eth_rxd0="M4", eth_rxd1="N3", eth_rxd2="N4", eth_rxd3="P3",
+        eth_rxd4="R3", eth_rxd5="T3", eth_rxd6="T4", eth_rxd7="T5",
+        eth_rx_dv="L3", eth_rx_er="U5", eth_rxclk="P4",
+        eth_col="U4", eth_crs="U2",
+        eth_mdc="H2", eth_mdio="H1", eth_rst_n="R1",
+    )
     harness = r"""
 set failure {%s}
 set pins [dict create %s]
@@ -200,7 +221,7 @@ set argv {}
 rename source real_source
 proc source {path} {
  if {[file tail $path] eq "guarded_25mhz_clock_checks.tcl"} {
-  proc assert_25mhz_clocks {} {incr ::clock_checks}
+  proc assert_genesis_25mhz_and_eth_clocks {} {incr ::clock_checks}
  } else {uplevel 1 [list real_source $path]}
 }
 proc exec {args} {
@@ -241,7 +262,8 @@ proc get_property {key object} {
   IOSTANDARD {return LVCMOS33}
   DIRECTION {
    if {$::failure eq "wrong-direction" && $object eq "sd_miso"} {return OUT}
-   if {$object in {clk rst_n uart_rx_pin sd_miso sd_card_detect_n}} {return IN}
+   if {$object eq "eth_mdio"} {return INOUT}
+   if {$object in {clk rst_n uart_rx_pin sd_miso sd_card_detect_n eth_txclk eth_rxd0 eth_rxd1 eth_rxd2 eth_rxd3 eth_rxd4 eth_rxd5 eth_rxd6 eth_rxd7 eth_rx_dv eth_rx_er eth_rxclk eth_col eth_crs}} {return IN}
    return OUT
   }
   IS_ENABLED {return [expr {$::failure ne "disabled-drc"}]}
@@ -288,7 +310,8 @@ puts "MESSAGE=$message"
         assert "BITSTREAM" in result.stdout and "CLOCK_CHECKS=2" in result.stdout
         assert "SYSTEMVERILOG" in result.stdout
         for filename in ("church_wukong_xc7a100t.v", "wukong_xc7a100t.xdc",
-                         "genesis_wukong_v3_sd_candidate.xdc"):
+                         "genesis_wukong_v3_sd_candidate.xdc",
+                         "genesis_wukong_v3_eth_candidate.xdc"):
             assert filename in result.stdout
     text = (bundle / "build.tcl").read_text()
     assert not any(command in text for command in (

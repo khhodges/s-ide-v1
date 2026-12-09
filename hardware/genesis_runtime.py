@@ -9,7 +9,7 @@ The legacy production profile retains its debugger and upload protocol.
 from importlib import import_module
 from types import SimpleNamespace
 
-from amaranth import ClockDomain, ClockSignal, Module, ResetInserter, Signal
+from amaranth import ClockDomain, ClockSignal, Instance, Module, ResetInserter, Signal
 
 from .uart_rx import UartRx
 from .uart_tx import UartTx
@@ -28,10 +28,12 @@ def elaborate_board(board, platform):
 
     m = Module()
     m.domains += ClockDomain("sync", reset_less=True)
+    m.domains += ClockDomain("eth_tx", reset_less=True)
+    m.domains += ClockDomain("eth_rx", reset_less=True)
     if not board.sim_mode:
         if board.clock_mode != "mmcm-25mhz":
             raise ValueError("Genesis hardware requires the approved 25 MHz clock")
-        clock = m.submodules.clock25 = WukongClock25()
+        clock = m.submodules.clock25 = WukongClock25(enable_125mhz=True)
         m.d.comb += [clock.clk_in.eq(board.clk),
                      ClockSignal("sync").eq(clock.clk_out)]
     port = runtime_module("candidate_memory").Port
@@ -45,6 +47,37 @@ def elaborate_board(board, platform):
     route = m.submodules.route = GenesisSerial(
         runtime.admission.transport, app_uart, clock_hz=board.clk_freq,
         lazy=runtime.direct, metadata=runtime.admission.metadata)
+    if not board.sim_mode:
+        # Wukong V3 GMII/MII clock routing and MDIO IOBUF (Bank 34).
+        mii_txclk_ibuf = Signal()
+        mii_txclk_bufg = Signal()
+        rxclk_ibuf = Signal()
+        rxclk_bufg = Signal()
+        m.submodules.eth_txclk_ibuf = Instance(
+            "IBUF", i_I=board.eth_txclk, o_O=mii_txclk_ibuf)
+        m.submodules.eth_txclk_bufg = Instance(
+            "BUFG", i_I=mii_txclk_ibuf, o_O=mii_txclk_bufg)
+        m.submodules.eth_txclk_mux = Instance(
+            "BUFGMUX", i_I0=mii_txclk_bufg, i_I1=clock.clk_125_out,
+            i_S=devices.eth.gmii_mode, o_O=ClockSignal("eth_tx"))
+        m.submodules.eth_gtx_oddr = Instance(
+            "ODDR", p_DDR_CLK_EDGE="SAME_EDGE",
+            i_C=clock.clk_125_out, i_CE=1,
+            i_D1=devices.eth.gmii_mode, i_D2=0, i_R=0, i_S=0,
+            o_Q=board.eth_gtx_clk)
+        m.submodules.eth_rxclk_ibuf = Instance(
+            "IBUF", i_I=board.eth_rxclk, o_O=rxclk_ibuf)
+        m.submodules.eth_rxclk_bufg = Instance(
+            "BUFG", i_I=rxclk_ibuf, o_O=rxclk_bufg)
+        m.d.comb += ClockSignal("eth_rx").eq(rxclk_bufg)
+        m.submodules.eth_mdio_iobuf = Instance(
+            "IOBUF", i_I=devices.eth.mdio_o, i_T=~devices.eth.mdio_oe,
+            o_O=devices.eth.mdio_i, io_IO=board.eth_mdio)
+    else:
+        m.d.comb += [
+            devices.eth.mdio_i.eq(board.sim_eth_mdio_i),
+            board.eth_gtx_clk.eq(0),
+        ]
     if board.sim_genesis_bytes:
         # Only the UART bit timing is replaced; installation bytes, actual
         # banked RAM hashing, binding and native execution remain real.
@@ -81,10 +114,21 @@ def elaborate_board(board, platform):
         board.sd_cs_n.eq(devices.sd.cs_n), board.sd_clk.eq(devices.sd.sck),
         board.sd_mosi.eq(devices.sd.mosi), devices.sd.miso.eq(board.sd_miso),
         devices.sd.card_present.eq(~board.sd_card_detect_n),
+        *[board.eth_txd[i].eq(devices.eth.txd[i]) for i in range(8)],
+        board.eth_tx_en.eq(devices.eth.tx_en),
+        board.eth_tx_er.eq(devices.eth.tx_er),
+        *[devices.eth.rxd[i].eq(board.eth_rxd[i]) for i in range(8)],
+        devices.eth.rx_dv.eq(board.eth_rx_dv),
+        devices.eth.rx_er.eq(board.eth_rx_er),
+        devices.eth.col.eq(board.eth_col),
+        devices.eth.crs.eq(board.eth_crs),
+        board.eth_mdc.eq(devices.eth.mdc),
+        board.eth_rst_n.eq(devices.eth.phy_rst_n),
     ]
     board.model_leds = leds
     board.model_uart = app_uart
     board.model_sd = devices.sd
+    board.model_eth = devices.eth
     board.model_runtime = runtime
     board.model_core = runtime.core
     if board.sim_mode:

@@ -16,12 +16,14 @@ BUILD_FILES = {
     "guarded_25mhz_clock_checks.tcl": "hardware/guarded_25mhz_clock_checks.tcl",
     "wukong_xc7a100t.xdc": "hardware/wukong_xc7a100t.xdc",
     "genesis_wukong_v3_sd_candidate.xdc": "hardware/genesis_wukong_v3_sd_candidate.xdc",
+    "genesis_wukong_v3_eth_candidate.xdc": "hardware/genesis_wukong_v3_eth_candidate.xdc",
     "verify.py": "hardware/genesis_build_verify.py",
 }
 RTL_FILES = {"church_wukong_xc7a100t.il", "church_wukong_xc7a100t.v"}
 QUALIFICATION = [
     "Vendor resource fit, timing and DRC not established",
     "SD I/O timing and fitted-socket insertion polarity not qualified",
+    "Wukong V3 GMII/MII Ethernet I/O timing and physical PHY link not qualified",
     "Physical board acceptance and final release approval remain separate",
 ]
 METADATA_KEYS = {

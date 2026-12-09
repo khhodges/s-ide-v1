@@ -43,12 +43,13 @@ What you will see:
 """
 
 from amaranth import *
+from amaranth.hdl import IOPort
 from amaranth.lib.fifo import SyncFIFOBuffered
 from hardware.uart_packet_arbiter import UartPacketArbiter
 
 
 class WukongClock25(Elaboratable):
-    """Artix-7 50 MHz board input -> 25 MHz global user clock.
+    """Artix-7 50 MHz board input -> 25 MHz user clock + 125 MHz GMII TX clock.
 
     Explicit buffers here are MMCM feedback/output resources, not the legacy
     direct SRCC-to-BUFG path described above.
@@ -56,9 +57,11 @@ class WukongClock25(Elaboratable):
     a separate acceptance gate, not supplied by the Amaranth simulator.
     """
 
-    def __init__(self):
+    def __init__(self, *, enable_125mhz=False):
+        self.enable_125mhz = enable_125mhz
         self.clk_in = Signal()
         self.clk_out = Signal()
+        self.clk_125_out = Signal()
         self.locked = Signal()
 
     def elaborate(self, platform):
@@ -67,18 +70,28 @@ class WukongClock25(Elaboratable):
         feedback_raw = Signal()
         feedback = Signal()
         divided = Signal()
-        m.submodules.input_buffer = Instance("IBUF", i_I=self.clk_in, o_O=buffered)
-        m.submodules.mmcm = Instance(
-            "MMCME2_BASE",
+        mmcm_kwargs = dict(
             p_BANDWIDTH="OPTIMIZED", p_CLKIN1_PERIOD=20.0,
             p_DIVCLK_DIVIDE=1, p_CLKFBOUT_MULT_F=20.0,
             p_CLKOUT0_DIVIDE_F=40.0, p_CLKOUT0_DUTY_CYCLE=0.5,
             p_CLKOUT0_PHASE=0.0, p_STARTUP_WAIT="FALSE",
             i_CLKIN1=buffered, i_CLKFBIN=feedback, i_RST=0, i_PWRDWN=0,
-            o_CLKFBOUT=feedback_raw, o_CLKOUT0=divided, o_LOCKED=self.locked)
+            o_CLKFBOUT=feedback_raw, o_CLKOUT0=divided, o_LOCKED=self.locked,
+        )
+        if self.enable_125mhz:
+            divided_125 = Signal()
+            mmcm_kwargs.update(
+                p_CLKOUT1_DIVIDE=8, p_CLKOUT1_DUTY_CYCLE=0.5,
+                p_CLKOUT1_PHASE=0.0, o_CLKOUT1=divided_125,
+            )
+        m.submodules.input_buffer = Instance("IBUF", i_I=self.clk_in, o_O=buffered)
+        m.submodules.mmcm = Instance("MMCME2_BASE", **mmcm_kwargs)
         m.submodules.feedback_buffer = Instance("BUFG", i_I=feedback_raw, o_O=feedback)
         m.submodules.user_buffer = Instance(
             "BUFGCE", i_I=divided, i_CE=self.locked, o_O=self.clk_out)
+        if self.enable_125mhz:
+            m.submodules.eth125_buffer = Instance(
+                "BUFGCE", i_I=divided_125, i_CE=self.locked, o_O=self.clk_125_out)
         return m
 from amaranth.lib.memory import Memory as LibMemory
 
@@ -547,6 +560,23 @@ class ChurchWukongXC7A100T(Elaboratable):
         self.sd_mosi = Signal(init=1)
         self.sd_miso = Signal(init=1)
         self.sd_card_detect_n = Signal(init=1)
+        # Genesis Wukong V3 Bank-34 GMII/MII Ethernet logical ports (28 pins).
+        self.eth_txd = [Signal(name=f"eth_txd{i}") for i in range(8)]
+        self.eth_tx_en = Signal()
+        self.eth_tx_er = Signal()
+        self.eth_gtx_clk = Signal()
+        self.eth_txclk = Signal()
+        self.eth_rxd = [Signal(name=f"eth_rxd{i}") for i in range(8)]
+        self.eth_rx_dv = Signal()
+        self.eth_rx_er = Signal()
+        self.eth_rxclk = Signal()
+        self.eth_col = Signal()
+        self.eth_crs = Signal()
+        self.eth_mdc = Signal()
+        self.eth_mdio = IOPort(1, name="eth_mdio")
+        self.eth_rst_n = Signal(init=0)
+        # Simulation-only MDIO input seam (hardware builds use IOBUF on eth_mdio).
+        self.sim_eth_mdio_i = Signal(init=1)
         # Test-only input. It is ignored in hardware builds (sim_mode=False)
         # and lets the full-top UART regression exercise the real fault capture
         # and recovery sequencer without corrupting production boot memory.

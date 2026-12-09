@@ -471,6 +471,14 @@ def generate_rtlil_wukong(output_dir="build", *, profile=None):
     if top.genesis_runtime:
         ports += [top.sd_cs_n, top.sd_clk, top.sd_mosi, top.sd_miso,
                   top.sd_card_detect_n]
+        ports += (
+            list(top.eth_txd)
+            + [top.eth_tx_en, top.eth_tx_er, top.eth_gtx_clk, top.eth_txclk]
+            + list(top.eth_rxd)
+            + [top.eth_rx_dv, top.eth_rx_er, top.eth_rxclk,
+               top.eth_col, top.eth_crs,
+               top.eth_mdc, top.eth_mdio, top.eth_rst_n]
+        )
 
     print(f"  [gen_rtlil] Starting convert() at {time.strftime('%H:%M:%S')} — shape cache + gc disabled")
     sys.stdout.flush()

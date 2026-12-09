@@ -13,8 +13,8 @@ add_files -norecurse church_wukong_xc7a100t.v
 # Amaranth/Yosys retains immediate assertions. Parse their real language;
 # never remove assertions or change the frozen RTL to bypass elaboration.
 set_property file_type SystemVerilog [get_files church_wukong_xc7a100t.v]
-# Both are required. Never silently fall back to the historical port set.
-foreach constraint {wukong_xc7a100t.xdc genesis_wukong_v3_sd_candidate.xdc} {
+# All three are required. Never silently fall back to the historical port set.
+foreach constraint {wukong_xc7a100t.xdc genesis_wukong_v3_sd_candidate.xdc genesis_wukong_v3_eth_candidate.xdc} {
     add_files -fileset constrs_1 -norecurse $constraint
     set_property is_enabled true [get_files $constraint]
 }
@@ -23,7 +23,12 @@ update_compile_order -fileset sources_1
 
 proc assert_genesis_io {} {
     set pins [dict create clk M21 rst_n M6 led0 G21 led1 G20 uart_tx_pin E3 uart_rx_pin F3 \
-        sd_clk L4 sd_mosi J8 sd_miso M5 sd_cs_n J6 sd_card_detect_n N6]
+        sd_clk L4 sd_mosi J8 sd_miso M5 sd_cs_n J6 sd_card_detect_n N6 \
+        eth_txd0 R2 eth_txd1 P1 eth_txd2 N2 eth_txd3 N1 eth_txd4 M1 eth_txd5 L2 eth_txd6 K2 eth_txd7 K1 \
+        eth_tx_en T2 eth_tx_er J1 eth_gtx_clk U1 eth_txclk M2 \
+        eth_rxd0 M4 eth_rxd1 N3 eth_rxd2 N4 eth_rxd3 P3 eth_rxd4 R3 eth_rxd5 T3 eth_rxd6 T4 eth_rxd7 T5 \
+        eth_rx_dv L3 eth_rx_er U5 eth_rxclk P4 eth_col U4 eth_crs U2 \
+        eth_mdc H2 eth_mdio H1 eth_rst_n R1]
     if {[lsort [get_property NAME [get_ports -quiet *]]] ne [lsort [dict keys $pins]]} {
         error "Unexpected Genesis physical ports"
     }
@@ -34,7 +39,10 @@ proc assert_genesis_io {} {
             error "Incorrect Genesis pin/standard for $name"
         }
         set expected OUT
-        if {$name in {clk rst_n uart_rx_pin sd_miso sd_card_detect_n}} {set expected IN}
+        if {$name in {clk rst_n uart_rx_pin sd_miso sd_card_detect_n eth_txclk \
+            eth_rxd0 eth_rxd1 eth_rxd2 eth_rxd3 eth_rxd4 eth_rxd5 eth_rxd6 eth_rxd7 \
+            eth_rx_dv eth_rx_er eth_rxclk eth_col eth_crs}} {set expected IN}
+        if {$name eq "eth_mdio"} {set expected INOUT}
         if {[get_property DIRECTION $port] ne $expected} {error "Wrong direction for $name"}
     }
     foreach rule {NSTD-1 UCIO-1} {
@@ -44,7 +52,7 @@ proc assert_genesis_io {} {
             error "Genesis requires enabled Error-severity $rule"
         }
     }
-    assert_25mhz_clocks
+    assert_genesis_25mhz_and_eth_clocks
 }
 proc completed {name} {
     if {[get_property PROGRESS [get_runs $name]] ne "100%"} {
