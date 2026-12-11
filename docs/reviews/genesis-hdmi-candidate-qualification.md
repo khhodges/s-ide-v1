@@ -2,19 +2,24 @@
 
 ## Status
 
-Preflight is complete; physical qualification has not started. The uploaded
-candidate and image bundle are identified, and the matching local Genesis
-simulation and command tests pass. The operator selected Board 1. I interpret
-that as the original handoff board, whose retained operator UID is
-`20250619ac5c01`; this is an operator-assigned identity, not silicon attestation.
-The official IDE status endpoint currently reports no live bridge or target
-session. A second read-only check after the operator chose to reconnect also
-reported no active session, so no hardware command was sent.
+Non-HDMI physical foundation qualification **PASSED** on Board 1 (operator UID
+`20250619ac5c01`, session `0d877a32c14549e599f48fe2bfd3f0d8`, COM4 @ 57600 baud,
+`wukong_bridge.py` v34, `genesis-framed-v1`). All non-HDMI stages (QUERY,
+INSPECT, install without implicit START, explicit START, whole-image replacement
+across epochs 1 → 2, retained restart to epoch 3, and physical fresh-allocation
+Lazy Load at epoch 4 with `ram-verified` and post-release INSPECT readback)
+completed with zero hard faults.
+
+Staging the final HDMI test image (`cmd 16`, SHA-256
+`fb540467bc4b8d45935e3e5a95ac3160c22a0e3c5e99d2f845ace9be7fe54955`) was consumed
+by the bridge but did not return an acknowledgement within 120 seconds
+(`upload_in_flight: true`). Awaiting the PowerShell bridge console output before
+taking any recovery or HDMI START action.
 
 The operator selected the already-programmed-BIT path. This authorizes runtime
 image replacement and test starts, but not FPGA programming or persistent MCS
 flash. The selected BIT currently on the board has not been independently
-confirmed.
+confirmed by JTAG readback.
 
 ## Candidate identity
 
@@ -35,14 +40,14 @@ build receipt; its timing and DRC statements remain owner-supplied claims.
 
 ## Foundation feature matrix
 
-| Feature | Local evidence | Physical status |
+| Feature | Local evidence | Physical status (Board 1, `20250619ac5c01`) |
 | --- | --- | --- |
-| Genesis install and separate START | `hardware/test_genesis_image_commands.py`: 14 passed; validates command separation, exact image/session correlation, and no implicit start | Not run |
-| Whole-image replacement | `hardware/test_genesis_runtime_image.py`: 1 passed; exercises two image epochs plus bad-digest and interrupted-transfer rejection in simulation | Not run |
-| Fresh-allocation Lazy Load | `hardware/test_genesis_lazy_native.py`: 2 passed; native setup, direct receipt, publication, release, target execution and completion in simulation | Not run; this does not prove physical behavior or resumption of a previously suspended CALL |
-| Other non-HDMI foundation functions | The uploaded README and image bundle identify the HDMI monitor test, but do not include a complete feature/build manifest | Not yet inventoried against the exact built source |
-| Live reuse and retirement | Existing safety evidence does not close all alias-root cases required for general reuse | Not qualified; do not attempt destructive reuse |
-| HDMI console | Existing offline RTL coverage is separate from physical evidence | Reserved for the final physical stage |
+| Read-only QUERY & INSPECT | Covered in `hardware/test_genesis_image_commands.py` | **PASSED** (`id=1, 2`): initial `state=idle`, `epoch=0`, `hard_fault=false`, clean live header readback |
+| Genesis install and separate START | `hardware/test_genesis_image_commands.py`: 14 passed | **PASSED** (`id=3, 4, 5, 6`): Image 1 (`dbeb2010…`) installed in 24.8s to `READY` (`epoch=1`, no implicit start), `INSPECT` confirmed `header_tag_valid=true`, `binding_valid=true`, `boot_entry_byte=16384`; explicit `START` entered `RUNNING` (`epoch=1`, `hard_fault=false`) |
+| Whole-image replacement & retained restart | `hardware/test_genesis_runtime_image.py`: 1 passed | **PASSED** (`id=7, 8, 9, 10`): distinct Image 2 (`afa3cb16…`) replaced running Image 1 in 25.9s (`READY` → `RUNNING`, `epoch=2`, `hard_fault=false`); `genesis-restart` reloaded retained Image 2 in 24.9s (`READY` → `RUNNING`, `epoch=3`, `hard_fault=false`) |
+| Fresh-allocation Lazy Load | `hardware/test_genesis_lazy_native.py`: 2 passed | **PASSED** (`id=11–15`): Lazy image (`5d678799…`, `system_slot=7, sr_slot=4`) installed to `epoch=4` (25.6s) and started (`RUNNING`); pre-lazy `INSPECT` confirmed `receiver_owned=true, lazy_verified=false`; DRX1 packet (`418360bd…`, 304 bytes) delivered in 1.5s with `genesis_lazy=ram-verified`; post-lazy `INSPECT` confirmed `receiver_owned=false, lazy_verified=true, last_lazy_slot=5, last_lazy_base=32768, last_lazy_words=64 (256B), hard_fault=false` |
+| Live reuse and retirement | Existing safety evidence does not close all alias-root cases required for general reuse | Not qualified; not attempted |
+| HDMI console | Existing offline RTL coverage is separate from physical evidence | **PENDING**: staging install (`id=16`) consumed by bridge without ACK after 120s; awaiting bridge window output |
 
 These simulations use the current local RTL and Genesis command path. They do
 not prove that the uploaded BIT is installed or that any behavior works on a
