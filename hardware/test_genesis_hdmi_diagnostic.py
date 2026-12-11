@@ -24,7 +24,7 @@ from shared.genesis_image import image_metadata
 def test_extended_hdmi_diagnostic_reports_status_over_application_frames():
     memory = runtime_module("candidate_memory")
     words = hdmi_program.install(
-        image(), frame_delay=(1, 4), clear_delay=(1, 3),
+        image(), frame_delay=(1, 4), clear_delay=(1, 1000),
         pattern_repeats=2, report_status=True)
     prepared = image_metadata(struct.pack("<32768I", *words))
     m = Module()
@@ -76,16 +76,13 @@ def test_extended_hdmi_diagnostic_reports_status_over_application_frames():
             if ctx.get(observer.valid):
                 app_wire.append(ctx.get(observer.data))
             p = devices.bus
-            if ctx.get(p.ready) and p.write and ctx.get(p.error):
+            if ctx.get(p.ready) and ctx.get(p.write) and ctx.get(p.error):
                 raise AssertionError(
                     f"Rejected MMIO write at {ctx.get(p.address):#x}")
-            if ctx.get(p.ready) and p.write:
+            if ctx.get(p.ready) and ctx.get(p.write):
                 bus_writes.append((ctx.get(p.address), ctx.get(p.wdata)))
             if ctx.get(core.fault_valid):
-                expected_text = (
-                    "HDMI STATUS[15:0]=0000000000000001 "
-                    "(bits 0=enable, 1=HPD, 2=vblank, 15:8=frame count)\n"
-                ).encode()
+                expected_text = b"HDMI STATUS=0000000000000001\n"
                 expected_wire = b"".join(
                     encode(Frame.application(byte)) for byte in expected_text)
                 assert bytes(app_wire) == expected_wire

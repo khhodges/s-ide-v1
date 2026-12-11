@@ -3650,3 +3650,17 @@ mtime_ms = 1797007202615
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/a6c37834-125b-4c8f-b9a2-e415b978d1d6/03cb3020-6bb8-4c73-b423-42befca159d6"
 storage_version_token = "1797007211027534"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "bc2RQS33GnTA1E3U_q0R8"
+uri = "file://generated-artifacts/genesis-hdmi-diagnostic-v2/hdmi-monitor-diagnostic-bundle.zip"
+type = "unspecified"
+title = "HDMI Monitor Diagnostic Bundle (Software-Only)"
+description = "Unzip and select hdmi-monitor-diagnostic.genesis-bundle.json in Builder > Testing > Install Image. Holds color bars and HDMI OK text for ~32s each and prints HDMI STATUS[15:0] over UART before the deliberate BOUNDS fault."
+logical_id = "e9111151-3a0d-4dfa-8a14-9e19c334e763"
+content_hash = "sha256:747f1511e1f755c071bed6a59e97d7b71cf46bab33d236e0554da332742a02f8"
+size = 1406
+mtime_ms = 1797010830279
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/e9111151-3a0d-4dfa-8a14-9e19c334e763/6d4f998d-0cfa-43fd-9b29-0fa3509f4017"
+storage_version_token = "1797010831626193"
+content_type = "application/octet-stream"
