@@ -154,6 +154,67 @@ const BuildApprovalView = {
         if (input) input.value = '';
     },
 
+    _loginHref() {
+        const nextPath = (typeof location !== 'undefined' && location.pathname)
+            ? (location.pathname + (location.search || '')) : '/';
+        return '/auth/replit/login?next=' + encodeURIComponent(nextPath);
+    },
+
+    async _refreshOperatorAuth() {
+        try {
+            const response = await fetch('/api/operator-auth/status', {
+                headers: this._authHeaders ? this._authHeaders() : {},
+                cache: 'no-store',
+            });
+            if (!response.ok) return null;
+            const info = await response.json();
+            this._operatorAuth = info;
+            const statusEl = document.getElementById('baOwnerAuthStatus');
+            const signInLink = document.getElementById('baReplitSignInLink');
+            const signOutBtn = document.getElementById('baOwnerSignOutBtn');
+            const manualDetails = document.getElementById('baManualTokenDetails');
+            const pairSignInWrap = document.getElementById('baPairSignInWrap');
+            const pairSignInLink = document.getElementById('baPairSignInLink');
+            const loginHref = this._loginHref();
+            if (signInLink) signInLink.href = loginHref;
+            if (pairSignInLink) pairSignInLink.href = loginHref;
+
+            if (info.authenticated) {
+                if (statusEl) {
+                    statusEl.textContent = info.mode === 'session'
+                        ? ('Signed in as owner (' + (info.username || 'Replit') + ') — automatic security active')
+                        : (info.mode === 'dev' ? 'Local development mode' : 'IDE access verified');
+                }
+                if (signInLink) signInLink.hidden = true;
+                if (signOutBtn) signOutBtn.hidden = info.mode !== 'session';
+                if (manualDetails) manualDetails.hidden = info.mode === 'session' || info.mode === 'dev';
+                if (pairSignInWrap) pairSignInWrap.hidden = true;
+            } else {
+                if (statusEl) {
+                    statusEl.textContent = info.replit_auth_available
+                        ? 'Sign in once with Replit to unlock automatic bridge & build access.'
+                        : 'IDE access required';
+                }
+                if (signInLink) signInLink.hidden = !info.replit_auth_available;
+                if (signOutBtn) signOutBtn.hidden = true;
+                if (manualDetails) manualDetails.hidden = false;
+                if (pairSignInWrap) pairSignInWrap.hidden = !info.replit_auth_available;
+            }
+            return info;
+        } catch (_) {
+            return null;
+        }
+    },
+
+    async signOutOwner() {
+        try {
+            await fetch('/auth/replit/logout', { method: 'POST', cache: 'no-store' });
+        } catch (_) {}
+        this._operatorAuth = null;
+        await this._refreshOperatorAuth();
+        this.refresh(false);
+    },
+
     async openBridgePairing() {
         const dialog = document.getElementById('baBridgePairing');
         document.getElementById('baPairServer').textContent = 'Connecting to: ' + location.origin;
@@ -167,6 +228,8 @@ const BuildApprovalView = {
         document.getElementById('baPairCommand').value = '';
         document.getElementById('baPairCommand').hidden = true;
         document.getElementById('baPairCopy').hidden = true;
+        const signInWrap = document.getElementById('baPairSignInWrap');
+        if (signInWrap) signInWrap.hidden = true;
         this._bridgeSecurityDisabled = null;
         dialog.showModal();
         clearInterval(this._reconnectTimer);
@@ -179,16 +242,30 @@ const BuildApprovalView = {
             if (!dialog.open) return;
             this._bridgeSecurityDisabled = policy.security_disabled;
             const open = this._bridgeSecurityDisabled;
+            let authInfo = null;
+            if (!open && typeof this._refreshOperatorAuth === 'function') {
+                authInfo = await this._refreshOperatorAuth();
+                if (!dialog.open) return;
+            }
+            const signedIn = Boolean(authInfo && authInfo.authenticated);
+            const canReplitSignIn = Boolean(authInfo && authInfo.replit_auth_available);
             document.getElementById('baBridgeSecurityNotice').textContent = open ?
                 'TEMPORARY OPEN BRIDGE TEST: pairing and connection authorization are disabled. Anyone who can reach this IDE can send bridge-control requests. FPGA capability checks are unchanged.' :
-                'Use the IDE access token entered above to create a one-time connection command.';
+                (signedIn
+                    ? 'Automatic owner security is active. Create a one-time connection command below.'
+                    : (canReplitSignIn
+                        ? 'Sign in with Replit once so bridge security runs automatically — no manual token needed.'
+                        : 'Use your IDE access authorization to create a one-time connection command.'));
+            if (signInWrap) signInWrap.hidden = open || signedIn || !canReplitSignIn;
             document.getElementById('baReconnectHeading').hidden = open;
             document.getElementById('baReconnectList').hidden = open;
-            document.getElementById('baBridgeStartDetails').open = open;
-            document.getElementById('baPairUid').placeholder = open ? 'Optional — leave blank for an unidentified board' : 'Physical board UID';
+            document.getElementById('baBridgeStartDetails').open = open || signedIn;
+            document.getElementById('baPairUid').placeholder = open ? 'Optional — leave blank for an unidentified board' : 'Physical board UID (e.g. 20250619ac5c01 for Board 1)';
             status.textContent = open ?
                 'Choose the serial port and protocol, then create a command. No token, pairing code or known board UID is needed.' :
-                'Leave your existing PowerShell bridge running. Approve its waiting request above.';
+                (signedIn
+                    ? 'Choose the serial port, Board UID, and protocol, then click Create connection command.'
+                    : 'Sign in with Replit above, then create a connection command.');
             document.getElementById('baPairCreate').disabled = false;
             if (!open) {
                 this.refreshBridgeReconnect();
@@ -207,7 +284,10 @@ const BuildApprovalView = {
                 headers: this._authHeaders(), cache: 'no-store'});
             const data = await response.json();
             if (!response.ok) throw Error(response.status === 401
-                ? 'Enter your IDE access token to reconnect the running bridge.' : data.error);
+                ? (this._operatorAuth?.replit_auth_available
+                    ? 'Sign in with Replit above to check for a running bridge.'
+                    : 'Authorize IDE access to reconnect the running bridge.')
+                : data.error);
             panel.replaceChildren();
             if (!data.requests.length) {
                 panel.textContent = 'No running bridge is waiting for approval. Leave PowerShell running; this list refreshes automatically.';
@@ -297,9 +377,16 @@ const BuildApprovalView = {
                 body: JSON.stringify({device_uid: uid}),
             });
             const data = await response.json();
-            if (!response.ok) throw new Error(response.status === 401 ?
-                'IDE access token rejected. Correct the token above, then try again.' :
-                (data.error || 'Could not create pairing command.'));
+            if (!response.ok) {
+                if (response.status === 401 && this._operatorAuth?.replit_auth_available) {
+                    const wrap = document.getElementById('baPairSignInWrap');
+                    if (wrap) wrap.hidden = false;
+                    throw new Error('Sign in with Replit above (one click) to create a connection command.');
+                }
+                throw new Error(response.status === 401 ?
+                    'IDE access token rejected. Sign in with Replit or correct the manual token, then try again.' :
+                    (data.error || 'Could not create pairing command.'));
+            }
             document.getElementById('baTokenStatus').textContent = 'IDE access verified';
             const quote = value => "'" + String(value).replace(/'/g, "''") + "'";
             output.value = [
@@ -490,8 +577,9 @@ const BuildApprovalView = {
         const status = document.getElementById('baTokenStatus');
         const tok = this._getBuildToken();
         if (input) input.value = tok;
-        if (status) status.textContent = tok ? 'Token entered — checking' : 'Token required';
+        if (status) status.textContent = tok ? 'Token entered — checking' : 'Checking owner session…';
 
+        this._refreshOperatorAuth();
         this.refresh(false);
         this._loadReleaseContext();
         this._checkBuildStatus();
@@ -523,10 +611,18 @@ const BuildApprovalView = {
             });
             if (res.status === 401 || res.status === 403 || res.status === 503) {
                 const tokenStatus = document.getElementById('baTokenStatus');
-                if (tokenStatus) tokenStatus.textContent = 'IDE access not verified';
-                if (body) body.innerHTML =
-                    '<div class="ba-error">🔑 Paste your <strong>REPORT_TOKEN</strong> into the ' +
-                    '"IDE access token" field above to load the NS map.</div>';
+                if (tokenStatus) tokenStatus.textContent = 'Sign in required';
+                if (body) {
+                    if (this._operatorAuth?.replit_auth_available) {
+                        body.innerHTML =
+                            '<div class="ba-error">Sign in once with your Replit owner account so security runs automatically. ' +
+                            '<a class="ba-approve-btn" style="display:inline-block;margin-left:0.5rem;text-decoration:none;padding:0.3rem 0.75rem;" href="' +
+                            this._esc(this._loginHref()) + '">Sign in with Replit</a></div>';
+                    } else {
+                        body.innerHTML =
+                            '<div class="ba-error">🔑 Sign in with Replit or expand <strong>Manual token fallback</strong> above to load the NS map.</div>';
+                    }
+                }
                 this._renderIssueComments(null);
                 return;
             }

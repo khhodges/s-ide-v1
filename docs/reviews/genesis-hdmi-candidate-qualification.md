@@ -65,10 +65,24 @@ existing physical HDMI task as the final stage.
 ## Physical-operation gate
 
 No physical tests have been performed. Board 1 is mapped to its retained
-operator UID, but the official IDE currently has no live Genesis bridge session
-to confirm that target. Reconnect through the IDE using a fresh pairing command
-before any runtime image is replaced. Do not reuse the earlier expired or
-consumed pairing code. The latest connection dialog rejected the entered IDE
-access token before it created a command. Its UID field shows the recorded
-second-board UID, which conflicts with the selected Board 1 target. Resolve both
-the deployment token and board selection before continuing. HDMI remains last.
+operator UID (`20250619ac5c01`), and the official IDE currently has no live
+Genesis bridge session to confirm that target.
+
+To remove the manual `REPORT_TOKEN` prompt that blocked bridge pairing in the
+IDE screenshot, the workspace now includes automatic sole-owner Replit OIDC
+authentication (`server/operator_auth.py`), wired into `_optional_report_token_check`,
+`_ba_check_report_token`, and the Build Approval / Connect bridge UI while
+preserving fail-closed authorization, same-origin CSRF checks, and exact board
+UID binding. The Connect bridge dialog also offers Board 1 (`20250619ac5c01`)
+and Board 2 (`058ad4112e1085c`) presets so Board 1 can be selected explicitly.
+
+Next steps before running physical tests on Board 1:
+1. Publish the updated IDE to `https://lab.cloomc.org`.
+2. Sign in once with Replit in `https://lab.cloomc.org` (security then runs
+   automatically for 30 days with no manual token entry).
+3. Open Connect bridge, confirm Board UID `20250619ac5c01` (Board 1) and
+   protocol `Genesis`, click Create connection command, and run it in PowerShell.
+4. Once `https://lab.cloomc.org/hardware/wukong/status` confirms a live Genesis
+   session bound to Board 1 (`20250619ac5c01`), execute the non-HDMI foundation
+   checks first (runtime image replacement and fresh-allocation Lazy Load),
+   keeping the HDMI monitor check as the final stage.

@@ -643,6 +643,10 @@ app = Flask(__name__)
 from experimental_downloads import downloads as experimental_downloads_blueprint
 app.register_blueprint(experimental_downloads_blueprint)
 app.secret_key = os.environ.get("SESSION_SECRET", "dev-secret-key")
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = bool(os.environ.get("REPLIT_DEPLOYMENT"))
+app.config["PERMANENT_SESSION_LIFETIME"] = 30 * 24 * 60 * 60
 
 # Save diagnostics are intentionally append-only and metadata-only. They give
 # a failed browser save a server-side correlation point without persisting
@@ -5716,21 +5720,26 @@ def namespace_boot_marker_post():
 
 
 def _optional_report_token_check():
-    """Require REPORT_TOKEN only when it is configured in the environment.
+    """Require owner session or REPORT_TOKEN when REPORT_TOKEN is configured.
 
     IDE-internal mutation endpoints call this so they are protected in
     production deployments (where REPORT_TOKEN is set) while remaining
-    usable in local dev sessions that omit the token.  Clients should send
-    'Authorization: Bearer <token>' when the token is available.
+    usable in local dev sessions that omit the token.  Authenticated browser
+    sessions belonging to the Repl owner are accepted automatically (with
+    same-origin CSRF checks); automated callers may still supply
+    'Authorization: Bearer <token>'.
     """
     token = os.environ.get('REPORT_TOKEN', '').strip()
     if not token:
         return True, None          # auth not configured — allow (dev mode)
     auth = request.headers.get('Authorization', '')
-    if auth == f'Bearer {token}':
+    if hmac.compare_digest(auth, f'Bearer {token}'):
+        return True, None
+    from server.operator_auth import is_authorized as _operator_session_authorized
+    if _operator_session_authorized():
         return True, None
     err = jsonify({'ok': False, 'error':
-                   'Unauthorized — supply REPORT_TOKEN via Authorization: Bearer header.'})
+                   'Unauthorized — sign in with Replit or supply REPORT_TOKEN via Authorization: Bearer header.'})
     return False, (err, 401)
 
 
@@ -25530,6 +25539,8 @@ from server.guarded_runtime_reload import register as _register_guarded_runtime_
 _register_guarded_runtime_reload(app, sys.modules[__name__])
 from server.genesis_image_install import register as _register_genesis_image_install
 _register_genesis_image_install(app, sys.modules[__name__])
+from server.operator_auth import register as _register_operator_auth
+_register_operator_auth(app)
 from server.bridge_pairing import register as _register_bridge_pairing
 _register_bridge_pairing(app, _optional_report_token_check)
 from server.uart_profile_install import register as _register_uart_profile_install
@@ -26009,13 +26020,16 @@ def _ba_check_report_token():
     # Bearer header only — no query-string token support.
     # Query-string tokens appear in server logs, proxy logs, and browser history,
     # which is unacceptable for a credential that authorises privileged SSH access.
-    if auth_header == f"Bearer {report_token}":
+    if hmac.compare_digest(auth_header, f"Bearer {report_token}"):
+        return True, None
+    from server.operator_auth import is_authorized as _operator_session_authorized
+    if _operator_session_authorized():
         return True, None
 
     err = jsonify({
         'ok': False,
         'error': (
-            'Unauthorized — supply REPORT_TOKEN via Authorization: Bearer header.'
+            'Unauthorized — sign in with Replit or supply REPORT_TOKEN via Authorization: Bearer header.'
         )
     })
     return False, (err, 401)

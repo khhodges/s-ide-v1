@@ -1690,24 +1690,37 @@
             <iframe id="testingIframe" style="width:100%; height:100%; border:none;" title="FPGA Status — Testing"></iframe>
         </div>
         <div id="buildApprovalPanel" style="display:none;" class="ti60-connect-panel ba-panel">
-            <form class="ba-token-row" onsubmit="event.preventDefault()" aria-label="Build authorization">
-                <label for="baBuildTokenInput">&#x1F511; IDE access token</label>
-                <input id="baBuildTokenInput" type="password" class="ba-token-input"
-                       placeholder="Paste REPORT_TOKEN to unlock build actions&hellip;"
-                       autocomplete="off"
-                       oninput="if(typeof BuildApprovalView!=='undefined')BuildApprovalView._onTokenInput(this.value)">
+            <div id="baOwnerAuthBar" class="ba-token-row" aria-label="Owner access">
+                <span id="baOwnerAuthStatus" class="ba-token-status"></span>
+                <a id="baReplitSignInLink" class="ba-refresh-btn" href="/auth/replit/login" hidden>Sign in with Replit</a>
+                <button id="baOwnerSignOutBtn" type="button" class="ba-refresh-btn" hidden onclick="if(typeof BuildApprovalView!=='undefined')BuildApprovalView.signOutOwner()">Sign out</button>
                 <span id="baTokenStatus" class="ba-token-status"></span>
-            </form>
+            </div>
+            <details id="baManualTokenDetails" class="ba-advanced" style="margin-bottom:0.5rem;">
+                <summary>Manual token fallback (optional)</summary>
+                <form class="ba-token-row" onsubmit="event.preventDefault()" aria-label="Build authorization">
+                    <label for="baBuildTokenInput">&#x1F511; IDE access token</label>
+                    <input id="baBuildTokenInput" type="password" class="ba-token-input"
+                           placeholder="Paste REPORT_TOKEN only if not signed in&hellip;"
+                           autocomplete="off"
+                           oninput="if(typeof BuildApprovalView!=='undefined')BuildApprovalView._onTokenInput(this.value)">
+                </form>
+            </details>
             <dialog id="baBridgePairing" style="background:#171b30;color:#eee;border:1px solid #68718c;border-radius:8px;max-width:640px;width:90%;margin:auto;padding:1.4rem;max-height:85vh;overflow-y:auto">
                 <h3>Connect your physical FPGA</h3>
                 <p id="baBridgeSecurityNotice" role="status">Checking bridge connection mode…</p>
+                <p id="baPairSignInWrap" hidden><a id="baPairSignInLink" class="ba-approve-btn" href="/auth/replit/login" style="display:inline-block;text-decoration:none;padding:0.45rem 0.9rem;">Sign in with Replit</a></p>
                 <p id="baPairServer" style="overflow-wrap:anywhere"></p>
                 <p>This connects to the IDE shown here. Connecting does not install an image or reflash the FPGA.</p>
                 <h4 id="baReconnectHeading">Reconnect without stopping PowerShell</h4>
                 <div id="baReconnectList" role="status" aria-live="polite">Checking for a running bridge…</div>
                 <details id="baBridgeStartDetails"><summary>Start a bridge</summary>
                 <label>Serial port <input id="baPairPort" value="auto" placeholder="COM4"></label>
-                <label>Board UID <input id="baPairUid" autocomplete="off" placeholder="Optional during the open bridge test"></label>
+                <label>Board UID <input id="baPairUid" list="baKnownBoardUids" autocomplete="off" placeholder="Optional during the open bridge test"></label>
+                <datalist id="baKnownBoardUids">
+                    <option value="20250619ac5c01">Board 1 (original handoff Wukong)</option>
+                    <option value="058ad4112e1085c">Board 2 (second Wukong)</option>
+                </datalist>
                 <label>Protocol <select id="baPairProtocol">
                     <option value="auto">Auto — old UCV4 console monitor</option>
                     <option value="ucv4">UCV4 — old bitstream, console monitor</option>
