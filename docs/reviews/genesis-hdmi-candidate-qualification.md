@@ -16,10 +16,13 @@ by the bridge but did not return an acknowledgement within 120 seconds
 (`upload_in_flight: true`). Awaiting the PowerShell bridge console output before
 taking any recovery or HDMI START action.
 
-The operator selected the already-programmed-BIT path. This authorizes runtime
-image replacement and test starts, but not FPGA programming or persistent MCS
-flash. The selected BIT currently on the board has not been independently
-confirmed by JTAG readback.
+The candidate bitstream (`f8173fa7f55c234a4f5b3c127eb10f1b7c62105a15feec4ff1ff927347c940b0`)
+was subsequently converted to SPIx4 `.mcs` (`9fa90a80f07619059d2ce482d5df4db73ab2b49e199c1d87d8e707d3c1b8f115`,
+10,521,876 bytes, validated by `scripts/validate_mcs.py`) and programmed +
+verified into Board 1's on-board Micron N25Q064 SPI NOR flash via Vivado
+Hardware Manager (`localhost:3121/xilinx_tcf/Xilinx/20250619ac5c01`,
+`Mfg ID: 20, Memory Type: ba, Memory Capacity: 17`, `Program/Verify Operation
+successful`, 3m 46s).
 
 ## Candidate identity
 
