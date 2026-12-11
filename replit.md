@@ -6,6 +6,7 @@ S-IDE v1 is a simplified entry-point IDE built on the Church Machine codebase, p
 ## User Preferences
 - Always write full HTTP URLs (e.g. `https://lab.cloomc.org/fpga`), never bare paths like `/fpga`
 - **Core design principle**: Every improvement must logically abstract implementation details — hide complexity, expose only what matters, make the system easy to understand and use. Raw technical values (addresses, hex words, register numbers) should always be translated into human-readable pet names, labels, or plain-English descriptions wherever they appear in the UI.
+- Security controls should run automatically and stay invisible during normal workflows. Do not make the sole operator enter tokens or approve routine reconnections; preserve fail-closed authorization and exact target/session checks, and show an actionable recovery path only when trust cannot be established.
 - Church Gold dark theme
 - Mobile-responsive for parent mode on handsets
 - All feature flags True for Wukong A7 build

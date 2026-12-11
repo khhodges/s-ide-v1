@@ -29,6 +29,16 @@ authority. Preserve automatic authentication across lifecycle events; unknown
 authority remains rejected. The existing manual recovery implementation is not
 the approved product behavior.
 
+On 2026-12-11 the user reiterated that security should be invisible, not
+blocking, and stated they are the sole operator. The manual `REPORT_TOKEN`
+prompt is friction to remove, not a reason to disable authentication.
+**Why:** Normal authorized hardware work should not require the operator to
+manage internal credentials, while the public bridge endpoint still needs
+enforced authority.
+**How to apply:** Prefer automatic trusted IDE authentication and durable bridge
+reconnection. Keep UID/session binding and fail-closed behavior for unknown
+authority; never expose credentials or silently authorize by UID.
+
 Bridge process restarts and downloaded-script upgrades must preserve pairing,
 not only IDE server restarts.
 **Why:** The user again rejected manual reconnection after an update instructed
