@@ -270,8 +270,13 @@ def install(app, store_factory, authorize=None, evidence_factory=InspectionEvide
             result = {"ok": True, "installed": INSTALLED}
             from server.named_diagnostic_namespaces import contains, graph as diagnostic_graph, catalog as diagnostic_catalog
             from server import pocket_fpga_candidate as pocket_candidate
-            if contains(ns_id) or pocket_candidate.contains(ns_id):
-                graph_fn = pocket_candidate.graph if pocket_candidate.contains(ns_id) else diagnostic_graph
+            from server import hdmi_diagnostic_namespace as hdmi_diagnostic
+            if contains(ns_id) or pocket_candidate.contains(ns_id) or hdmi_diagnostic.contains(ns_id):
+                graph_fn = (
+                    pocket_candidate.graph if pocket_candidate.contains(ns_id)
+                    else hdmi_diagnostic.graph if hdmi_diagnostic.contains(ns_id)
+                    else diagnostic_graph
+                )
                 result.update(graph_fn(ns_id), namespaceRevisionId=ns_id,
                               inspectionOnly=True, releaseApproved=False,
                               association="unassociated", bitstream=None)
@@ -309,8 +314,9 @@ def install(app, store_factory, authorize=None, evidence_factory=InspectionEvide
                      "imageAvailable": any(k in r["files"] for k in ("boot-image.bin", "simulation.bin"))}
                     for r in records(store, "namespace", issues)]
                 result["issues"] = issues
-                result["namespaces"].extend(dict(id=item["id"], label=item["name"], imageAvailable=True)
-                                            for item in diagnostic_catalog() + pocket_candidate.catalog())
+                result["namespaces"].extend(
+                    dict(id=item["id"], label=item["name"], imageAvailable=True)
+                    for item in diagnostic_catalog() + pocket_candidate.catalog() + hdmi_diagnostic.catalog())
                 try:
                     evidence = evidence_factory()
                     result["bitstreams"].append(evidence.summary())

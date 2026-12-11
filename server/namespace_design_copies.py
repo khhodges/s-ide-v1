@@ -26,14 +26,16 @@ def catalog(legacy):
 def viewer_catalog(legacy):
     from server.named_diagnostic_namespaces import catalog as diagnostic_catalog
     from server.pocket_fpga_candidate import catalog as pocket_candidate_catalog
-    return sorted(catalog(legacy) + diagnostic_catalog() + pocket_candidate_catalog(),
+    from server.hdmi_diagnostic_namespace import catalog as hdmi_diagnostic_catalog
+    return sorted(catalog(legacy) + diagnostic_catalog() + pocket_candidate_catalog() + hdmi_diagnostic_catalog(),
                   key=lambda item: item["name"].casefold())
 
 
 def resolve_store(profile, identifier, lumps, legacy):
     from server.named_diagnostic_namespaces import contains
     from server.pocket_fpga_candidate import contains as contains_pocket_candidate
-    if contains(identifier) or contains_pocket_candidate(identifier):
+    from server.hdmi_diagnostic_namespace import contains as contains_hdmi_diagnostic
+    if contains(identifier) or contains_pocket_candidate(identifier) or contains_hdmi_diagnostic(identifier):
         raise ValueError("This Namespace is an exact diagnostic inspection, not an editable design. No bytes were changed.")
     if profile not in ("ascending", "phase1"):
         raise ValueError("Unknown Namespace design profile")

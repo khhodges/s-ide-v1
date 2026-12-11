@@ -1,0 +1,23 @@
+{
+  "format": "church.hdmi-diagnostic-inspection/v1",
+  "name": "HDMIMonitorDiagnostic",
+  "imageSha256": "ea17e9f6e865733a62a6ea0dfc08f2f06c894ebf953ee7112489467d09e39b4e",
+  "imageBytes": 131072,
+  "namespaceBase": 0,
+  "systemSlot": 6,
+  "srSlot": 9,
+  "diagnostic": {
+    "frame_delay": [
+      12000,
+      4000
+    ],
+    "display_repeats": 4,
+    "clear_delay": [
+      1,
+      1000
+    ],
+    "status_output": "HDMI STATUS[15:0] as 16 binary digits; bits 0=enable, 1=HPD, 2=vblank, 15:8=frame count",
+    "final_fault": "intentional BOUNDS after the text observation window"
+  },
+  "imageZlibBase64": "eNrt2zFrEwEUB/B3SdrGVujZxYqDERdxqp3EIl6xQ6rUClUHh9JP4CdwCCJkzDeQgLMc6FBx0IJDR8FVKB0dlS52qnft4dITAoIO+f3I8c+997gcLyTbRdI6XOxu3I/Ss+LIIiZjdGefx2H8pR9pDAP4bybj/N2D70ezZSYx07ARAAAAAAAAAAAAAAAAAAD495rtxmH5sG8aF6c6cWUqydp59M4MWtmNfP/pfD5cT/MkO7edxIt3yc6F7dZxLm1PFTlbzSbZfP7tzum5xnI77xT97no7Xyhypcq1Kler7FS5XuW9Kq89OclR7iXtXe4/6F3vd8t7iulBGnP9KGYbRW+lprZWU1utqXVqahs1tYc1teUR5x6N+Bm3ampp3NxNi/1f6s18Xtg53U96S7vlrtrF++naPVzNt8rvMFof/RrGQ/mMfzMmFlvFYRswxlq9n/77AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYEzNRdyOaA42X+2NNJ9GHMV+4+3m+9r5rHglMYyvH16f9CcimyjPX+Z7f7hccb2t5NPjN7/7R839ONj8cnz+C9YMtUY="
+}

@@ -138,20 +138,24 @@ def inventory(backend):
     entries = catalog(records, backend._BUILD_SNAPSHOTS_DIR, backend.NS_STATE_PATH)
     from server.named_diagnostic_namespaces import catalog as diagnostic_catalog
     from server.pocket_fpga_candidate import catalog as pocket_candidate_catalog
+    from server.hdmi_diagnostic_namespace import catalog as hdmi_diagnostic_catalog
     entries.extend(dict(id=item["id"], name=item["name"],
                         selection_key="namespace:copy:" + item["id"],
                         preparation="Exact diagnostic inspection")
-                   for item in diagnostic_catalog() + pocket_candidate_catalog())
+                   for item in diagnostic_catalog() + pocket_candidate_catalog() + hdmi_diagnostic_catalog())
     return entries, {r["revision_id"]: r for r in records}, warnings
 
 
 def inspect(backend, identifier):
     from server.named_diagnostic_namespaces import contains, inspect as inspect_diagnostic
     from server import pocket_fpga_candidate as pocket_candidate
+    from server import hdmi_diagnostic_namespace as hdmi_diagnostic
     if contains(identifier):
         return inspect_diagnostic(identifier)
     if pocket_candidate.contains(identifier):
         return pocket_candidate.inspect(identifier)
+    if hdmi_diagnostic.contains(identifier):
+        return hdmi_diagnostic.inspect(identifier)
     from server.testing_dna_evidence import NS_ID
     if identifier == NS_ID:
         return inspect_frozen(backend, identifier)
@@ -267,8 +271,11 @@ def register(app, backend):
         try:
             from server.named_diagnostic_namespaces import slot_artifact
             from server import pocket_fpga_candidate as pocket_candidate
+            from server import hdmi_diagnostic_namespace as hdmi_diagnostic
             result = (pocket_candidate.slot_artifact(identifier, slot)
                       if pocket_candidate.contains(identifier)
+                      else hdmi_diagnostic.slot_artifact(identifier, slot)
+                      if hdmi_diagnostic.contains(identifier)
                       else slot_artifact(identifier, slot))
             response = jsonify(result)
         except (OSError, ValueError, KeyError, TypeError) as error:
@@ -282,8 +289,9 @@ def register(app, backend):
         try:
             from server.named_diagnostic_namespaces import contains
             from server.pocket_fpga_candidate import contains as contains_pocket_candidate
+            from server.hdmi_diagnostic_namespace import contains as contains_hdmi_diagnostic
             diagnostic_id = request.args.get("design", "")
-            if contains(diagnostic_id) or contains_pocket_candidate(diagnostic_id):
+            if contains(diagnostic_id) or contains_pocket_candidate(diagnostic_id) or contains_hdmi_diagnostic(diagnostic_id):
                 return redirect("/development-image/?namespace=" + diagnostic_id +
                                 "&selection=namespace:copy:" + diagnostic_id)
             with backend._namespace_commit_guard():

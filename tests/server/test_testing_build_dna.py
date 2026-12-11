@@ -93,9 +93,10 @@ def test_tamper_is_not_a_graph(evidence):
     # inspections remain selectable and do not substitute for that build.
     from server.named_diagnostic_namespaces import catalog as diagnostics
     from server.pocket_fpga_candidate import catalog as pocket_candidates
+    from server.hdmi_diagnostic_namespace import catalog as hdmi_diagnostics
     assert catalog["issues"]
     assert {item["id"] for item in catalog["namespaces"]} == {
-        item["id"] for item in diagnostics() + pocket_candidates()
+        item["id"] for item in diagnostics() + pocket_candidates() + hdmi_diagnostics()
     }
 
 

@@ -5476,14 +5476,17 @@ def namespace_design_v1():
         from server.namespace_design_copies import resolve_store
         from server.named_diagnostic_namespaces import contains, editor_view
         from server import pocket_fpga_candidate as pocket_candidate
+        from server import hdmi_diagnostic_namespace as hdmi_diagnostic
         identifier = request.args.get("design", "")
-        if contains(identifier) or pocket_candidate.contains(identifier):
+        if contains(identifier) or pocket_candidate.contains(identifier) or hdmi_diagnostic.contains(identifier):
             if request.method != "GET":
                 return jsonify(ok=False, error="Diagnostic Namespace inspection is read-only. No bytes were changed.",
                                dataChanged=False), 409
             return jsonify(
                 pocket_candidate.editor_view(identifier)
                 if pocket_candidate.contains(identifier)
+                else hdmi_diagnostic.editor_view(identifier)
+                if hdmi_diagnostic.contains(identifier)
                 else editor_view(identifier)
             )
         store = resolve_store(profile, request.args.get("design", ""), LUMPS_DIR, NS_STATE_PATH)
