@@ -3636,3 +3636,17 @@ mtime_ms = 1796920072742
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/576fac16-f409-42de-8d21-b3b171b5b142/86b6ca28-6b2e-488b-a778-6914aeeee026"
 storage_version_token = "1796920078897194"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "TLHWTw8xL3Q0p3cOQ_Co3"
+uri = "file://generated-artifacts/genesis-hdmi-candidate-EXPERIMENTAL/genesis-hdmi-candidate-EXPERIMENTAL-mcs.zip"
+type = "unspecified"
+title = "Genesis HDMI Candidate SPI Flash Package (.mcs + Vivado Tcl)"
+description = "Vivado-identical 10,521,876-byte SPIx4 .mcs converted from genesis-hdmi-candidate-EXPERIMENTAL.bit (SHA-256 9fa90a80f07619059d2ce482d5df4db73ab2b49e199c1d87d8e707d3c1b8f115) plus flash_genesis_hdmi.tcl for Wukong A7 Micron N25Q064."
+logical_id = "a6c37834-125b-4c8f-b9a2-e415b978d1d6"
+content_hash = "sha256:8524bc55a5f919255cc424bc7f12d4aa8a8fb713a666c0d5d69189f26a0e3bb7"
+size = 2421701
+mtime_ms = 1797007202615
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/a6c37834-125b-4c8f-b9a2-e415b978d1d6/03cb3020-6bb8-4c73-b423-42befca159d6"
+storage_version_token = "1797007211027534"
+content_type = "application/octet-stream"
