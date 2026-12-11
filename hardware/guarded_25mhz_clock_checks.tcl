@@ -74,11 +74,16 @@ proc assert_genesis_25mhz_and_eth_clocks {} {
     require_clock_period [get_clocks -quiet -of_objects [get_pins $mmcm/CLKOUT0]] 40.0 "User clock"
     require_clock_period [get_clocks -quiet -of_objects [get_pins $mmcm/CLKOUT1]] 8.0 "GMII 125 MHz clock"
     require_clock_period [get_clocks -quiet -of_objects [get_pins $mmcm/CLKFBOUT]] 20.0 "Feedback clock"
-    # Separate BUFGCE clock gates from BUFGMUX (Vivado expands both to BUFGCTRL).
+    # Separate BUFGCE clock gates from the BUFGMUX_CTRL Ethernet TX clock
+    # selector (Vivado expands both to BUFGCTRL).
     set ce_gates [get_cells -hier -quiet -filter {REF_NAME == BUFGCE || (REF_NAME == BUFGCTRL && XILINX_LEGACY_PRIM == BUFGCE)}]
     if {[llength $ce_gates] != 2} {error "Expected exactly two BUFGCE MMCM clock gates (25 MHz + 125 MHz)"}
-    set mux_gates [get_cells -hier -quiet -filter {REF_NAME == BUFGMUX || (REF_NAME == BUFGCTRL && XILINX_LEGACY_PRIM == BUFGMUX)}]
-    if {[llength $mux_gates] != 1} {error "Expected exactly one BUFGMUX for Ethernet TX clock selection"}
+    # Plain BUFGMUX selects through CE, which glitches on a setup/hold
+    # violation; the asynchronous MII/GMII select must use the S pins.
+    set legacy_mux [get_cells -hier -quiet -filter {REF_NAME == BUFGMUX || (REF_NAME == BUFGCTRL && XILINX_LEGACY_PRIM == BUFGMUX)}]
+    if {[llength $legacy_mux]} {error "Ethernet TX clock select must use BUFGMUX_CTRL, not CE-switched BUFGMUX"}
+    set mux_gates [get_cells -hier -quiet -filter {REF_NAME == BUFGMUX_CTRL || (REF_NAME == BUFGCTRL && XILINX_LEGACY_PRIM == BUFGMUX_CTRL)}]
+    if {[llength $mux_gates] != 1} {error "Expected exactly one BUFGMUX_CTRL for Ethernet TX clock selection"}
     set found25 0
     set found125 0
     foreach gate $ce_gates {

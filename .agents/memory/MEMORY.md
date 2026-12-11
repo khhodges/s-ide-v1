@@ -33,6 +33,7 @@
 - [Dot pet name identity architecture](dot-pet-name-identity.md) — petname.Abstraction#n is global identity; two seals (identity_hash + binary_hash); self Inform GT at c-list row 0
 - [ns-state.json rich NS-entry format](ns-state-dot-name-format.md) — one rich object per occupied slot (name, slot, location, type, f, g, limit, seq, seal, boot?); no flat-name list or top-level boot_entry
 - [Hardware trace protocols](hardware-trace-index.md) — Church-first defaults, breakpoint detail, protocol generations, framing and disassembly limits.
+- [Yosys equivalence limits](yosys-roundtrip-equivalence.md) — preserve RAM semantics, one-to-one state matching; owner accepts lock-step sim comparison as the export gate.
 - [Amaranth sync-domain self-deadlocking reset](amaranth-sync-reset-deadlock.md) — rst_sr in sync domain driving ResetSignal("sync") locks reset HIGH forever; use reset_less=True + GSR instead
 - [Sapphire/Ti60 build lessons](sapphire-ti60-index.md) — ROM bus conflicts, Efinity BRAM initialization, MAP placeholders, and full firmware pipeline constraints.
 - [Shared fetch dedup for concurrent UI lookups](shared-fetch-dedup-for-concurrent-ui-lookups.md) — two independent render paths fetching the same detail endpoint for the same entity will double-fire it; dedupe via shared in-flight-promise cache
@@ -156,3 +157,4 @@
 - [VTS design scope](vts-design-scope.md) — virtualize time and space is frontier work; backward compatibility with prior designs is not a fundamental requirement.
 - [Heap-first application data](heap-data-architecture.md) — ordinary data belongs in CR5 Heap, not standalone resident RW data GTs; diagnostic shortcuts must not define the architecture.
 - [Native register budgets](native-register-budget-evidence.md) — inspect pseudo expansions and test forbidden-register sentinels at rejection, not only after RETURN.
+- [Asynchronous clock-mux select](async-clock-mux-select.md) — async clock selects need BUFGMUX_CTRL (S pins); never false-path a CE-switched BUFGMUX hold failure.

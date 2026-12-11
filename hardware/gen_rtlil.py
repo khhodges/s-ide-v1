@@ -479,6 +479,11 @@ def generate_rtlil_wukong(output_dir="build", *, profile=None):
                top.eth_col, top.eth_crs,
                top.eth_mdc, top.eth_mdio, top.eth_rst_n]
         )
+        ports += (
+            [top.hdmi_clk_p, top.hdmi_clk_n]
+            + list(top.hdmi_d_p) + list(top.hdmi_d_n)
+            + [top.hdmi_hpd, top.hdmi_scl, top.hdmi_sda, top.hdmi_cec]
+        )
 
     print(f"  [gen_rtlil] Starting convert() at {time.strftime('%H:%M:%S')} — shape cache + gc disabled")
     sys.stdout.flush()

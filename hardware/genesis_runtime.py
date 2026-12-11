@@ -14,6 +14,7 @@ from amaranth import ClockDomain, ClockSignal, Instance, Module, ResetInserter, 
 from .uart_rx import UartRx
 from .uart_tx import UartTx
 from .genesis_peripherals import GenesisPeripherals
+from .hdmi_tmds import HdmiOserdesPhy
 from .genesis_break_rx import GenesisBreakRX
 from .genesis_serial import GenesisSerial
 
@@ -39,7 +40,7 @@ def elaborate_board(board, platform):
     port = runtime_module("candidate_memory").Port
     devices = GenesisPeripherals(
         port("device_mmio"), port_factory=port, clock_hz=board.clk_freq)
-    leds, app_uart = devices.leds, devices.uart
+    leds, app_uart, hdmi = devices.leds, devices.uart, devices.hdmi
     runtime = m.submodules.runtime = runtime_module(
         "candidate_core").CandidateRuntimeCoreTop(
              clock_hz=board.clk_freq, boot_metadata_frame=True, peripherals=devices,
@@ -57,8 +58,13 @@ def elaborate_board(board, platform):
             "IBUF", i_I=board.eth_txclk, o_O=mii_txclk_ibuf)
         m.submodules.eth_txclk_bufg = Instance(
             "BUFG", i_I=mii_txclk_ibuf, o_O=mii_txclk_bufg)
+        # BUFGMUX_CTRL selects with the S pins, which UG472 specifies as
+        # glitch-free even when S changes asynchronously to both inputs.
+        # Plain BUFGMUX selects through CE and can glitch on a setup/hold
+        # violation; the select here comes from the 25 MHz MMIO domain and is
+        # asynchronous to the PHY TX_CLK.
         m.submodules.eth_txclk_mux = Instance(
-            "BUFGMUX", i_I0=mii_txclk_bufg, i_I1=clock.clk_125_out,
+            "BUFGMUX_CTRL", i_I0=mii_txclk_bufg, i_I1=clock.clk_125_out,
             i_S=devices.eth.gmii_mode, o_O=ClockSignal("eth_tx"))
         m.submodules.eth_gtx_oddr = Instance(
             "ODDR", p_DDR_CLK_EDGE="SAME_EDGE",
@@ -73,10 +79,33 @@ def elaborate_board(board, platform):
         m.submodules.eth_mdio_iobuf = Instance(
             "IOBUF", i_I=devices.eth.mdio_o, i_T=~devices.eth.mdio_oe,
             o_O=devices.eth.mdio_i, io_IO=board.eth_mdio)
+        # The prototype currently uses HPD only. Keep DDC and CEC pads
+        # high-impedance until their open-drain controllers are implemented.
+        for name, pad in (
+                ("scl", board.hdmi_scl), ("sda", board.hdmi_sda),
+                ("cec", board.hdmi_cec)):
+            m.submodules[f"hdmi_{name}_iobuf"] = Instance(
+                "IOBUF", i_I=0, i_T=1, io_IO=pad)
+        phy = m.submodules.hdmi_phy = HdmiOserdesPhy()
+        m.d.comb += [
+            phy.pixel_clk.eq(ClockSignal("sync")),
+            phy.tmds_5x_clk.eq(clock.clk_125_out),
+            phy.rst.eq(0),
+            *[phy.tmds_d[i].eq(signal) for i, signal in enumerate(
+                (hdmi.tmds_d0, hdmi.tmds_d1, hdmi.tmds_d2))],
+            board.hdmi_clk_p.eq(phy.hdmi_clk_p),
+            board.hdmi_clk_n.eq(phy.hdmi_clk_n),
+            *[board.hdmi_d_p[i].eq(phy.hdmi_d_p[i]) for i in range(3)],
+            *[board.hdmi_d_n[i].eq(phy.hdmi_d_n[i]) for i in range(3)],
+            hdmi.hpd_in.eq(board.hdmi_hpd),
+        ]
     else:
         m.d.comb += [
             devices.eth.mdio_i.eq(board.sim_eth_mdio_i),
             board.eth_gtx_clk.eq(0),
+            board.hdmi_clk_p.eq(0), board.hdmi_clk_n.eq(0),
+            *[pad.eq(0) for pad in board.hdmi_d_p + board.hdmi_d_n],
+            hdmi.hpd_in.eq(0),
         ]
     if board.sim_genesis_bytes:
         # Only the UART bit timing is replaced; installation bytes, actual
@@ -129,6 +158,7 @@ def elaborate_board(board, platform):
     board.model_uart = app_uart
     board.model_sd = devices.sd
     board.model_eth = devices.eth
+    board.model_hdmi = hdmi
     board.model_runtime = runtime
     board.model_core = runtime.core
     if board.sim_mode:

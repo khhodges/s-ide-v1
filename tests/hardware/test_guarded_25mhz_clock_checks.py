@@ -89,3 +89,59 @@ puts "MOCK_CLOCK_CHECK_PASS"
     script.write_text(f'set scenario {scenario}\nsource {{{ROOT / "hardware/guarded_25mhz_clock_checks.tcl"}}}\n' + mock)
     result = subprocess.run(["tclsh", str(script)], capture_output=True, text=True)
     assert (result.returncode == 0) == (scenario in ("valid", "native")), result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("scenario", ["ctrl", "legacy", "missing", "both"])
+def test_genesis_ethernet_tx_clock_select_requires_glitch_free_mux(tmp_path, scenario):
+    """Plain BUFGMUX switches through CE and can glitch on an asynchronous select."""
+    mock = r'''
+proc get_ports {args} {return input}
+proc get_cells {args} {
+    set filter [lindex $args end]
+    if {[string match "*MMCME2*" $filter]} {return mmcm}
+    if {[string match "*BUFGCE*" $filter]} {return {gate25 gate125}}
+    if {[string match "*BUFGMUX_CTRL*" $filter]} {
+        if {$::scenario in {ctrl both}} {return mux}
+        return {}
+    }
+    if {[string match "*BUFGMUX*" $filter]} {
+        if {$::scenario in {legacy both}} {return mux}
+        return {}
+    }
+    error "Unexpected cell filter $filter"
+}
+proc get_pins {p} {return $p}
+proc get_nets {args} {
+    switch [lindex $args end] {
+        gate25/I - mmcm/CLKOUT0 {return n25}
+        gate125/I - mmcm/CLKOUT1 {return n125}
+        gate25/CE - gate125/CE - mmcm/LOCKED {return locked}
+        default {error "Unexpected pin [lindex $args end]"}
+    }
+}
+proc get_clocks {args} {
+    switch [lindex $args end] {
+        input {return input}
+        mmcm/CLKFBOUT {return feedback}
+        mmcm/CLKOUT0 - gate25/O {return user}
+        mmcm/CLKOUT1 - gate125/O {return fast}
+        default {error "Unexpected clock pin [lindex $args end]"}
+    }
+}
+proc get_property {key object} {
+    if {$key eq "PERIOD"} {
+        return [dict get {input 20.0 feedback 20.0 user 40.0 fast 8.0} $object]
+    }
+    if {$key eq "REF_NAME"} {return BUFGCE}
+    return [dict get {CLKIN1_PERIOD 20.0 DIVCLK_DIVIDE 1 CLKFBOUT_MULT_F 20.0
+                      CLKOUT0_DIVIDE_F 40.0 CLKOUT1_DIVIDE 8} $key]
+}
+if {[catch {assert_genesis_25mhz_and_eth_clocks} problem]} {puts stderr $problem; exit 1}
+puts "MOCK_GENESIS_CLOCK_CHECK_PASS"
+'''
+    script = tmp_path / "check.tcl"
+    script.write_text(f'set scenario {scenario}\nsource {{{ROOT / "hardware/guarded_25mhz_clock_checks.tcl"}}}\n' + mock)
+    result = subprocess.run(["tclsh", str(script)], capture_output=True, text=True)
+    assert (result.returncode == 0) == (scenario == "ctrl"), result.stdout + result.stderr
+    if scenario in ("legacy", "both"):
+        assert "BUFGMUX_CTRL, not CE-switched BUFGMUX" in result.stderr

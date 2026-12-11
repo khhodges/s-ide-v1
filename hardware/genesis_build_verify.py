@@ -17,6 +17,7 @@ BUILD_FILES = {
     "wukong_xc7a100t.xdc": "hardware/wukong_xc7a100t.xdc",
     "genesis_wukong_v3_sd_candidate.xdc": "hardware/genesis_wukong_v3_sd_candidate.xdc",
     "genesis_wukong_v3_eth_candidate.xdc": "hardware/genesis_wukong_v3_eth_candidate.xdc",
+    "genesis_wukong_v3_hdmi_proposal.xdc": "hardware/genesis_wukong_v3_hdmi_proposal.xdc",
     "verify.py": "hardware/genesis_build_verify.py",
 }
 RTL_FILES = {"church_wukong_xc7a100t.il", "church_wukong_xc7a100t.v"}
@@ -24,6 +25,8 @@ QUALIFICATION = [
     "Vendor resource fit, timing and DRC not established",
     "SD I/O timing and fitted-socket insertion polarity not qualified",
     "Wukong V3 GMII/MII Ethernet I/O timing and physical PHY link not qualified",
+    "HDMI synthesis, routed BRAM36 fit, OSERDESE2 timing and DRC not established",
+    "Physical HDMI monitor lock, text output and HPD acceptance remain separate",
     "Physical board acceptance and final release approval remain separate",
 ]
 METADATA_KEYS = {

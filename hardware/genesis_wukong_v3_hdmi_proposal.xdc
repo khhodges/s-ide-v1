@@ -1,4 +1,4 @@
-## PROPOSED Genesis Wukong V3 HDMI pin overlay — NOT YET ACTIVE IN PRODUCTION BUILD.
+## Genesis Wukong V3 HDMI pin overlay for the engineering candidate build.
 ## Source: QMTECH XC7A100T_200T Wukong Board V3.0 schematic, sheet 6 (U16 TPD12S016, P3 HDMI_TYPEA).
 ## Review: docs/phase-2/wukong-v3-hdmi-review.md
 ##
@@ -6,7 +6,8 @@
 ## base (M21/M6/G21/G20/E3/F3), microSD (L4/J8/M5/J6/N6, reserved M7/H6),
 ## or GMII/MII Ethernet (28 Bank-34 pins).
 ##
-## Pin assignments only: not synthesis, OSERDESE2 placement, timing, or physical qualification.
+## The candidate build checks port identity and runs synthesis/implementation.
+## This file alone does not establish routed timing or physical qualification.
 
 ## TMDS differential outputs (Bank 35, VCCO = 3.3 V -> TMDS_33 via OSERDESE2 + OBUFDS)
 set_property -dict { PACKAGE_PIN D4 IOSTANDARD TMDS_33 } [get_ports { hdmi_clk_p }];

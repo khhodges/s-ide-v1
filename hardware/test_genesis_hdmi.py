@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 
 import pytest
-from amaranth import Module
+from amaranth import Elaboratable, Module, Signal
 from amaranth.back import rtlil
 from amaranth.sim import Simulator
 
@@ -25,6 +25,7 @@ from hardware.genesis_hdmi import (
     GenesisHdmi,
 )
 from hardware.genesis_runtime import runtime_module
+from hardware.genesis_peripherals import GenesisPeripherals
 from hardware.hdmi_tmds import (
     H_ACTIVE,
     H_FP,
@@ -467,6 +468,46 @@ def test_hdmi_oserdes_phy_elaborates_cleanly_to_rtlil():
     assert '"TMDS_33"' in text
 
 
+def test_genesis_peripherals_route_hdmi_mmio_and_reject_unmapped_addresses():
+    """Exercise HDMI through the production peripheral decoder, not only standalone."""
+    port_cls = runtime_module("candidate_memory").Port
+
+    class InertPeripheral(Elaboratable):
+        def __init__(self, name):
+            self.bus = port_cls(name)
+            self.enabled = Signal()
+            self.reset = Signal()
+
+        def elaborate(self, platform):
+            m = Module()
+            p = self.bus
+            m.d.comb += [
+                p.ready.eq(self.enabled & ~self.reset & (p.read | p.write)),
+                p.error.eq(0), p.rvalid.eq(0), p.rerror.eq(0), p.rdata.eq(0),
+            ]
+            return m
+
+    bus = port_cls("device_mmio")
+    peripherals = GenesisPeripherals(
+        bus, port_factory=port_cls, sd=InertPeripheral("sd"),
+        eth=InertPeripheral("eth"))
+    m = Module()
+    m.submodules.peripherals = peripherals
+    sim = Simulator(m)
+    sim.add_clock(40e-9)
+
+    async def bench(ctx):
+        ctx.set(peripherals.enabled, 1)
+        value, error = await _mmio_read(ctx, bus, HDMI_CAPABILITIES)
+        assert error == 0 and value == HDMI_CAP_VALUE
+        assert await _mmio_write(ctx, bus, HDMI_CTRL, 1) == 0
+        _, error = await _mmio_read(ctx, bus, 0x40000518)
+        assert error == 1
+
+    sim.add_testbench(bench)
+    sim.run()
+
+
 def test_wukong_v3_hdmi_pins_unique_and_non_overlapping_with_genesis():
     """Verify all 12 proposed Bank-35 HDMI pins have zero conflicts with UART, SD, and Ethernet."""
     def parse_xdc(relative):
@@ -503,3 +544,6 @@ def test_wukong_v3_hdmi_pins_unique_and_non_overlapping_with_genesis():
     )
     assert len(all_pkg_pins) == 53
     assert len(all_pkg_pins) == len(set(all_pkg_pins)), "Duplicate FPGA package pin detected!"
+    build = (ROOT / "hardware/genesis_candidate_build.tcl").read_text()
+    assert "genesis_wukong_v3_hdmi_proposal.xdc" in build
+    assert "assert_genesis_hdmi_resources" in build

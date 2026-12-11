@@ -3594,3 +3594,45 @@ mtime_ms = 1796677831978
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/42551de3-ac2c-4c0c-803b-242e696a7bd6/3a25ec5f-4cfc-4868-a04c-d19738c1bb78"
 storage_version_token = "1796678289500678"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "oDhm2NDajfHmuOVzbqJeK"
+uri = "file://generated-artifacts/task-4193-genesis-hdmi/simcompare/full/frame_2.png"
+type = "image"
+title = "Netlist HDMI frame: color bars"
+description = "Frame decoded from the synthesized netlist simulation (640x480)."
+logical_id = "0d49a412-0d0b-4cfb-a16f-bd92a99b8641"
+content_hash = "sha256:f0048ae2674f12823083d6a6a42b24eb5d4a36f6f8d37000145cb9753590446a"
+size = 1037
+mtime_ms = 1796912517834
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/0d49a412-0d0b-4cfb-a16f-bd92a99b8641/4662ec4d-9b09-405f-98d8-da9c75f4fab4"
+storage_version_token = "1796914465197858"
+content_type = "image/png"
+
+[[outputs]]
+id = "90c1tb_KKK34dtc0tIx0q"
+uri = "file://generated-artifacts/task-4193-genesis-hdmi/simcompare/full/frame_5_zoom.png"
+type = "image"
+title = "Netlist HDMI frame: text console (zoomed)"
+description = "Top-left of the 80x30 text console written by the native program: HDMI OK plus a green-on-blue accent."
+logical_id = "f906e30e-053c-42f2-956b-88d33a7c6941"
+content_hash = "sha256:cc04585a418dd4e6912ef4d271bf0efe11333980c20aa9e5baeff980cd1ddaf6"
+size = 558
+mtime_ms = 1796913712487
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/f906e30e-053c-42f2-956b-88d33a7c6941/16f49887-a14b-46a1-a495-aeb3a70b7704"
+storage_version_token = "1796914465633713"
+content_type = "image/png"
+
+[[outputs]]
+id = "DsjaoD43ZEY9f6CaEb4Xe"
+uri = "file://generated-artifacts/task-4193-genesis-hdmi/genesis-hdmi-board-test.zip"
+type = "unspecified"
+title = "Genesis HDMI board test kit"
+description = "Experimental routed bitstream, HDMI monitor test image bundle, and step-by-step instructions for Wukong V3."
+logical_id = "576fac16-f409-42de-8d21-b3b171b5b142"
+content_hash = "sha256:5b7d6def4e66be150176e87b1ae9ca3158294b51ca22abf554d4c94a7a1c3624"
+size = 1260197
+mtime_ms = 1796920072742
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:31592a69-0a64-402e-9237-89b7ce66a127/576fac16-f409-42de-8d21-b3b171b5b142/86b6ca28-6b2e-488b-a778-6914aeeee026"
+storage_version_token = "1796920078897194"
+content_type = "application/octet-stream"

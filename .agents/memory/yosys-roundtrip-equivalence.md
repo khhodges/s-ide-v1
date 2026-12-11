@@ -17,6 +17,17 @@ analyze collision reachability before abstracting memories as common proof
 boundaries. Never ignore collision-mask differences to obtain a passing result.
 External clock primitives and assertion predicates need explicit proof scope.
 
+Clocked RAM ports can also block Yosys's built-in multi-clock SMT route.
+
+**Why:** Yosys 0.51's `clk2fflogic` and SMT2 backend reject clocked memory read
+ports. Expanding a large RAM to individual flops is not a safe default
+workaround, and omitting clock conversion would weaken the multi-clock model.
+
+**How to apply:** Preserve clocked RAM behavior and all FPGA primitive
+boundaries. Use a proof engine or harness that models both memory ports and
+clock domains explicitly; do not claim equivalence from a partially lowered
+miter or from matching memory metadata.
+
 RAM read-port indices are not stable through Verilog round-trip and memory
 normalization.
 
@@ -68,6 +79,18 @@ need explicit inductive preservation proofs. Claim equivalence only after every
 state constraint and observable output is covered; isolated passing output
 functions do not establish equal executions while the state relation is open.
 
+Source-line and width matching for anonymous registers must be globally
+one-to-one, not merely unique on the candidate side.
+
+**Why:** Generated one-bit registers can all share a source location. Reusing a
+single candidate register for several reference bits creates incompatible state
+classes even when the rest of the proof model is valid.
+
+**How to apply:** Prefer exact Q-net aliases. Use source/width candidates only
+when the source group is unique on both sides and the candidate register is not
+already paired. Leave ambiguous state unresolved until a separate transition or
+observable-cone proof establishes its relation.
+
 For large initialized memories, a verifier-only `write_verilog -extmem` export
 can avoid expensive conversion of thousands of individual initializer writes.
 
@@ -78,3 +101,17 @@ budget, while compact initialization converted quickly. The backend may use
 **How to apply:** Compare every initialization word, including unknown bits,
 and verify that remaining logic and attributes are unchanged before using the
 compact representation. Keep its extra files isolated from production bundles.
+
+The owner accepted a lock-step simulation comparison as the export-behavior
+gate before Vivado implementation (2026-12-10). Formal equivalence was not
+required for that gate.
+
+**Why:** Whole-design formal proof stalled on unmapped core state. That state
+is not HDMI state. The current production flow already trusts Yosys
+optimization without an independent proof.
+
+**How to apply:** Run both exports byte-exact with shared primitive models and
+identical stimulus. Compare all pins every few ns, offset from clock edges.
+Injecting bulk upload bytes at the UART receiver output is acceptable when
+the command path still uses real UART bit timing. Report the result as
+scenario evidence, never as formal equivalence.

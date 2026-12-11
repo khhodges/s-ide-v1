@@ -443,3 +443,18 @@ def test_rx_fifo_overflow_emits_eof_bad_and_preserves_next_valid_frame():
     sim.add_testbench(bench)
     sim.run()
 
+
+
+def test_wukong_v3_ethernet_xdc_defines_phy_clocks_and_glitch_free_select_exception():
+    """PHY clocks are defined, and only the glitch-free S select arc is excluded."""
+    text = (ROOT / "hardware/genesis_wukong_v3_eth_candidate.xdc").read_text()
+    assert re.search(r"create_clock -name eth_rxclk -period 8\.000 \[get_ports eth_rxclk\]", text)
+    assert re.search(r"create_clock -name eth_txclk -period 40\.000 \[get_ports eth_txclk\]", text)
+    assert "set_clock_groups -physically_exclusive -group [get_clocks eth_tx_mii] -group [get_clocks eth_tx_gmii]" in text
+    assert "set_clock_groups -asynchronous" not in text
+    false_paths = re.findall(r"^set_false_path .*$", text, re.M)
+    assert false_paths == [
+        "set_false_path -to [get_pins -filter {REF_PIN_NAME =~ S*} -of_objects [get_cells eth_txclk_mux]]"]
+    assert text.count("set_bus_skew 8.000") == 4
+    runtime = (ROOT / "hardware/genesis_runtime.py").read_text()
+    assert '"BUFGMUX_CTRL", i_I0=mii_txclk_bufg' in runtime and '"BUFGMUX",' not in runtime

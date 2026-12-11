@@ -575,6 +575,16 @@ class ChurchWukongXC7A100T(Elaboratable):
         self.eth_mdc = Signal()
         self.eth_mdio = IOPort(1, name="eth_mdio")
         self.eth_rst_n = Signal(init=0)
+        # Genesis Wukong V3 HDMI Bank-35 interface. DDC/CEC remain
+        # high-impedance in the prototype; HPD is the only sideband consumed.
+        self.hdmi_clk_p = Signal(name="hdmi_clk_p")
+        self.hdmi_clk_n = Signal(name="hdmi_clk_n")
+        self.hdmi_d_p = [Signal(name=f"hdmi_d{i}_p") for i in range(3)]
+        self.hdmi_d_n = [Signal(name=f"hdmi_d{i}_n") for i in range(3)]
+        self.hdmi_hpd = Signal(name="hdmi_hpd")
+        self.hdmi_scl = IOPort(1, name="hdmi_scl")
+        self.hdmi_sda = IOPort(1, name="hdmi_sda")
+        self.hdmi_cec = IOPort(1, name="hdmi_cec")
         # Simulation-only MDIO input seam (hardware builds use IOBUF on eth_mdio).
         self.sim_eth_mdio_i = Signal(init=1)
         # Test-only input. It is ignored in hardware builds (sim_mode=False)
