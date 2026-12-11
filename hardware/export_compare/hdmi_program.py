@@ -13,6 +13,7 @@ import struct
 
 from hardware.boot_rom import encode_church, encode_turing, make_gt
 from hardware.genesis_hdmi import HDMI_CTRL
+from hardware.genesis_uart import UART_STATUS, UART_TX
 from hardware.hw_types import (
     ChurchOpcode, CondCode, GT_TYPE_INFORM, PERM_MASK_R, PERM_MASK_W, TuringOpcode,
 )
@@ -48,20 +49,66 @@ def _write(value, register):
     ]
 
 
-def body(frame_delay=(1, 4), clear_delay=(1, 4)):
+def _uart_write(value):
+    """Write one application byte, waiting until the typed serial path is free."""
+    return [
+        encode_turing(TuringOpcode.IADD, dr_dst=1, imm=value),
+        encode_turing(TuringOpcode.DWRITE, dr_dst=1, dr_src=4),
+        encode_turing(TuringOpcode.DREAD, dr_dst=2, dr_src=4,
+                      imm=((UART_STATUS - UART_TX) // 4) << 4),
+        encode_turing(TuringOpcode.ISUB, dr_dst=2, dr_src=2, imm=0),
+        encode_turing(TuringOpcode.BRANCH, CondCode.NE, imm=-2),
+    ]
+
+
+def _status_report():
+    """Emit the raw HDMI STATUS word as 16 readable bits over Genesis APP frames."""
+    words = []
+    for value in b"HDMI STATUS[15:0]=":
+        words += _uart_write(value)
+    for bit in range(15, -1, -1):
+        # Isolate one status bit, then convert it to ASCII '0' or '1'.
+        words += [
+            encode_turing(TuringOpcode.SHR, dr_dst=1, dr_src=4, imm=bit),
+            encode_turing(TuringOpcode.SHL, dr_dst=1, dr_src=1, imm=31),
+            encode_turing(TuringOpcode.SHR, dr_dst=1, dr_src=1, imm=31),
+            encode_turing(TuringOpcode.IADD, dr_dst=1, dr_src=1, imm=ord("0")),
+            encode_turing(TuringOpcode.DWRITE, dr_dst=1, dr_src=4),
+            encode_turing(TuringOpcode.DREAD, dr_dst=2, dr_src=4,
+                          imm=((UART_STATUS - UART_TX) // 4) << 4),
+            encode_turing(TuringOpcode.ISUB, dr_dst=2, dr_src=2, imm=0),
+            encode_turing(TuringOpcode.BRANCH, CondCode.NE, imm=-2),
+        ]
+    for value in b" (bits 0=enable, 1=HPD, 2=vblank, 15:8=frame count)\\n":
+        words += _uart_write(value)
+    return words
+
+
+def body(frame_delay=(1, 4), clear_delay=(1, 4), *, pattern_repeats=1,
+         report_status=False):
+    if type(pattern_repeats) is not int or not 1 <= pattern_repeats <= 16:
+        raise ValueError("pattern_repeats must be an integer from 1 through 16")
     words = [2, encode_church(ChurchOpcode.LOAD, cr_dst=3, cr_src=6, imm=1 << 4)]
+    if report_status:
+        words += [encode_church(ChurchOpcode.LOAD, cr_dst=4, cr_src=6, imm=2 << 4)]
     words += _write(1, CTRL)                       # enable, mode 0 = color bars
-    words += _delay(*frame_delay)
+    for _ in range(pattern_repeats):
+        words += _delay(*frame_delay)
     words += _write(1 | 3 << 1 | 1 << 3, CTRL)     # enable, text mode, clear screen
     words += _delay(*clear_delay)
     words += _write(CURSOR_VALUE, CURSOR)
     for ch in TEXT:
         words += _write(ord(ch) | CHAR_COLOR << 8, CHAR)
     words += _write(ACCENT, CHAR)
-    words += _delay(*frame_delay)
+    for _ in range(pattern_repeats):
+        words += _delay(*frame_delay)
     words += [
         encode_turing(TuringOpcode.DREAD, dr_dst=4, dr_src=3, imm=_off(STATUS)),
         encode_turing(TuringOpcode.DREAD, dr_dst=6, dr_src=3, imm=_off(CAPS)),
+    ]
+    if report_status:
+        words += _status_report()
+    words += [
         encode_turing(TuringOpcode.IADD, dr_dst=5, imm=SENTINEL),
         # Deliberate fault: one word past the six-register descriptor.
         encode_turing(TuringOpcode.DWRITE, dr_dst=1, dr_src=3, imm=_off(6)),
@@ -70,18 +117,35 @@ def body(frame_delay=(1, 4), clear_delay=(1, 4)):
     return words
 
 
-def install(raw, **delays):
-    """Return image words with the HDMI program and descriptor installed."""
+def install(raw, *, pattern_repeats=1, report_status=False, **delays):
+    """Return image words with HDMI test code and selected capabilities installed."""
     words = list(struct.unpack("<32768I", raw))
     entry = words[4] // 4
-    gt = make_gt(GT_TYPE_INFORM, PERM_MASK_R | PERM_MASK_W, 3, 5)
-    authority = 5 << 21 | (CAPS)   # limit = last valid word offset
-    at = len(words) - 4 * 4        # V2 slot 3
-    words[at:at + 4] = [HDMI_CTRL, authority, integrity32(HDMI_CTRL, authority), 0]
-    program = body(**delays)
+    hdmi_gt = make_gt(GT_TYPE_INFORM, PERM_MASK_R | PERM_MASK_W, 3, 5)
+    hdmi_authority = 5 << 21 | CAPS   # limit = last valid word offset
+    hdmi_at = len(words) - 4 * 4      # V2 slot 3
+    words[hdmi_at:hdmi_at + 4] = [
+        HDMI_CTRL, hdmi_authority, integrity32(HDMI_CTRL, hdmi_authority), 0]
+
+    if report_status:
+        # UART is a separate, narrowly-bounded Inform GT; it does not widen
+        # the HDMI authority across unrelated MMIO registers.
+        uart_gt = make_gt(GT_TYPE_INFORM, PERM_MASK_R | PERM_MASK_W, 4, 5)
+        uart_authority = 5 << 21 | 1  # UART_TX and UART_STATUS only
+        uart_at = len(words) - 5 * 4  # V2 slot 4
+        words[uart_at:uart_at + 4] = [
+            UART_TX, uart_authority, integrity32(UART_TX, uart_authority), 0]
+    else:
+        uart_gt = None
+
+    program = body(pattern_repeats=pattern_repeats, report_status=report_status,
+                   **delays)
     assert len(program) < 254
     egt = words[entry + 255]
     words[entry] = 31 << 27 | 2 << 23 | len(program) << 10 | 2
     words[entry + 1:entry + 1 + len(program)] = program
-    words[entry + 254:entry + 256] = [egt, gt]
+    if report_status:
+        words[entry + 253:entry + 256] = [egt, hdmi_gt, uart_gt]
+    else:
+        words[entry + 254:entry + 256] = [egt, hdmi_gt]
     return words
