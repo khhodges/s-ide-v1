@@ -300,6 +300,60 @@ def test_genesis_hdmi_font_rom_contains_96_distinct_printable_glyphs():
     assert any(_GLYPH_TABLE[0x7F])  # DEL is a visible marker, not another blank.
 
 
+def test_genesis_hdmi_renders_every_ascii_glyph_pixel_through_text_pipeline():
+    """Compare all 96 rendered text glyphs, including lowercase and DEL, pixel by pixel."""
+    port_cls = runtime_module("candidate_memory").Port
+    bus = port_cls("hdmi_ascii_glyphs")
+    hdmi = GenesisHdmi(
+        bus,
+        timing_kwargs=dict(h_active=640, h_fp=0, h_sync=0, h_bp=0,
+                           v_active=32, v_fp=0, v_sync=0, v_bp=0),
+    )
+    sim = Simulator(hdmi)
+    sim.add_clock(40e-9)
+
+    async def bench(ctx):
+        ctx.set(hdmi.enabled, 1)
+
+        # The text buffer is 80 columns wide, so render the ASCII range in two rows.
+        assert await _mmio_write(ctx, bus, HDMI_CURSOR, 0) == 0
+        for code in range(0x20, 0x70):
+            assert await _mmio_write(ctx, bus, HDMI_CHAR, (0x0F << 8) | code) == 0
+        assert await _mmio_write(ctx, bus, HDMI_CURSOR, 1 << 8) == 0
+        for code in range(0x70, 0x80):
+            assert await _mmio_write(ctx, bus, HDMI_CHAR, (0x0F << 8) | code) == 0
+
+        assert await _mmio_write(ctx, bus, HDMI_CTRL, 1 | (HDMI_MODE_TEXT << 1)) == 0
+        # The text RAM and font ROM are both synchronous; align to output pixel (0, 0).
+        await ctx.tick()
+        await ctx.tick()
+
+        for y in range(32):
+            glyph_row = (y % 16) // 2
+            for x in range(640):
+                code = 0x20 + x // 8 if y < 16 else (
+                    0x70 + x // 8 if x < 16 * 8 else 0x20
+                )
+                bit = (_GLYPH_TABLE[code][glyph_row] >> (7 - (x % 8))) & 1
+                expected = (0xFF, 0xFF, 0xFF) if bit else (0, 0, 0)
+                actual = (
+                    ctx.get(hdmi.pixel_r),
+                    ctx.get(hdmi.pixel_g),
+                    ctx.get(hdmi.pixel_b),
+                )
+                assert ctx.get(hdmi.pixel_de) == 1, (
+                    f"pixel data enable missing at x={x}, y={y}, code=0x{code:02X}"
+                )
+                assert actual == expected, (
+                    f"render mismatch at x={x}, y={y}, code=0x{code:02X}, "
+                    f"glyph row={glyph_row}: expected {expected}, got {actual}"
+                )
+                await ctx.tick()
+
+    sim.add_testbench(bench)
+    sim.run()
+
+
 def test_genesis_hdmi_clear_screen_sweep_blanks_first_and_last_text_rows():
     """Verify the complete clear sweep removes glyphs at its first and final rows."""
     port_cls = runtime_module("candidate_memory").Port
