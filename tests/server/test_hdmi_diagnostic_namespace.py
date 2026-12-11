@@ -38,8 +38,15 @@ def test_hdmi_diagnostic_appears_in_testing_build_dna(tmp_path):
 
     cat = client.get("/api/testing/build-dna").get_json()
     ns_id = hdmi_diag.identifier()
-    assert any(n["id"] == ns_id and n["label"] == "HDMIMonitorDiagnostic"
-               for n in cat["namespaces"])
+    hdmi_entry = next((n for n in cat["namespaces"] if n["id"] == ns_id), None)
+    assert hdmi_entry is not None
+    assert hdmi_entry["label"] == "HDMIMonitorDiagnostic"
+    assert hdmi_entry["featured"] is True
+    assert isinstance(hdmi_entry.get("createdAt"), str) and hdmi_entry["createdAt"].endswith("Z")
+    # Key named frozen images must come before non-featured historical snapshots.
+    featured_flags = [bool(n.get("featured")) for n in cat["namespaces"]]
+    if False in featured_flags:
+        assert all(featured_flags[:featured_flags.index(False)])
 
     graph = client.get(f"/api/testing/build-dna?namespace={ns_id}").get_json()
     assert graph["ok"] and graph["status"] == "available"

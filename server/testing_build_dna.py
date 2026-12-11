@@ -1,4 +1,5 @@
 """Read-only build DNA from integrity-checked immutable revisions, never live state."""
+from datetime import datetime, timezone
 import hashlib
 import json
 import os
@@ -28,6 +29,34 @@ def summary(record):
         "hardwareVersion": meta.get("hardware_version"),
         "sourceCommit": meta.get("source_commit"),
     }
+
+
+def _iso_utc_from_path(path):
+    try:
+        return datetime.fromtimestamp(os.path.getmtime(path), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except OSError:
+        return None
+
+
+def _namespace_created_at(store, record):
+    rid = record["revision_id"]
+    files = record.get("files") or {}
+    for fname, key in (("build-provenance.json", "generated_at_utc"), ("namespace.json", "generated_at")):
+        if fname in files:
+            try:
+                data = json.loads(read_bytes(store, "namespace", rid, fname).decode("utf-8"))
+                val = data.get(key)
+                if isinstance(val, str) and val.strip():
+                    return val.strip()
+            except (OSError, ValueError, UnicodeError, KeyError):
+                pass
+    if hasattr(store, "root"):
+        rev_dir = os.path.join(store.root, "namespace", rid)
+        for candidate in (os.path.join(rev_dir, "revision.json"), rev_dir):
+            ts = _iso_utc_from_path(candidate)
+            if ts:
+                return ts
+    return None
 
 
 def records(store, kind, issues):
@@ -309,21 +338,44 @@ def install(app, store_factory, authorize=None, evidence_factory=InspectionEvide
                     if is_bitstream(read_bytes(store, "bitstream", r["revision_id"], "bitstream.bit")):
                         valid_bits.append(summary(r))
                 result["bitstreams"] = valid_bits
-                result["namespaces"] = [
-                    {"id": r["revision_id"], "label": f"{r['metadata'].get('purpose', 'Frozen Namespace')} · {r['revision_id'][:12]}",
-                     "imageAvailable": any(k in r["files"] for k in ("boot-image.bin", "simulation.bin"))}
-                    for r in records(store, "namespace", issues)]
-                result["issues"] = issues
-                result["namespaces"].extend(
-                    dict(id=item["id"], label=item["name"], imageAvailable=True)
-                    for item in diagnostic_catalog() + pocket_candidate.catalog() + hdmi_diagnostic.catalog())
+                from server import named_diagnostic_namespaces as named_diag
+                featured_namespaces = []
+                for item, capsule_path in (
+                    [(i, hdmi_diagnostic.CAPSULE) for i in hdmi_diagnostic.catalog()]
+                    + [(i, pocket_candidate.COMPACT_CAPSULE if i["name"] == pocket_candidate.COMPACT_NAME else pocket_candidate.CAPSULE)
+                       for i in pocket_candidate.catalog()]
+                    + [(i, named_diag.CAPSULE) for i in diagnostic_catalog()]
+                ):
+                    featured_namespaces.append({
+                        "id": item["id"],
+                        "label": item["name"],
+                        "imageAvailable": True,
+                        "featured": True,
+                        "createdAt": _iso_utc_from_path(capsule_path),
+                    })
                 try:
                     evidence = evidence_factory()
                     result["bitstreams"].append(evidence.summary())
-                    result["namespaces"].insert(0, {"id": NS_ID, "label": "Amoeba retry — receipt-backed experimental image (inspection only)",
-                                                    "imageAvailable": True})
+                    featured_namespaces.append({
+                        "id": NS_ID,
+                        "label": "Amoeba retry — receipt-backed experimental image (inspection only)",
+                        "imageAvailable": True,
+                        "featured": True,
+                        "createdAt": _iso_utc_from_path(getattr(evidence, "archive", "")),
+                    })
                 except (OSError, ValueError, KeyError, TypeError, tarfile.TarError):
                     issues.append("Experimental archive unavailable or failed verification; no image substituted.")
+                featured_namespaces.sort(key=lambda n: (n.get("createdAt") or "", n.get("label") or ""), reverse=True)
+                historical_namespaces = [
+                    {"id": r["revision_id"],
+                     "label": f"{r['metadata'].get('purpose', 'Frozen Namespace')} · {r['revision_id'][:12]}",
+                     "imageAvailable": any(k in r["files"] for k in ("boot-image.bin", "simulation.bin")),
+                     "featured": False,
+                     "createdAt": _namespace_created_at(store, r)}
+                    for r in records(store, "namespace", issues)]
+                historical_namespaces.sort(key=lambda n: (n.get("createdAt") or "", n.get("id") or ""), reverse=True)
+                result["namespaces"] = featured_namespaces + historical_namespaces
+                result["issues"] = issues
             response = jsonify(result)
             response.headers["Cache-Control"] = "no-store"
             return response

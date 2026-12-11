@@ -49,6 +49,17 @@ def test_development_image_production_build_has_explicit_base_and_port():
     assert "vite build" in build
 
 
+def test_replitignore_does_not_strip_development_image_dist():
+    """Flask serves artifacts/development-image/dist/public/ at /development-image/."""
+    lines = [
+        line.strip()
+        for line in (ROOT / ".replitignore").read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    assert "/artifacts/development-image/dist/" not in lines
+    assert "artifacts/development-image/dist/" not in lines
+
+
 def test_root_publish_uses_an_always_on_vm_for_stateful_wukong_relay():
     """Prevent process-local Wukong incident state from being republished on Autoscale.
 

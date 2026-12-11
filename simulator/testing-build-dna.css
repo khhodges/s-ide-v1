@@ -9,6 +9,10 @@
 .tbd-lbl, .tbd-sub { font-size:10px; text-transform:uppercase; letter-spacing:.8px; color:#5a6b82; }
 .tbd-sub { margin:8px 0 4px; }
 .tbd-panel select, .tbd-dialog input[type=search] { background:#0d1320; color:#e8f0fe; border:1px solid #2d3f5a; border-radius:5px; padding:4px 8px; font:inherit; max-width:100%; min-width:200px; }
+.tbd-panel select.tbd-sort { min-width:140px; }
+.tbd-workspace .tbd-field-sort { flex:0 0 auto; }
+.tbd-word-total { cursor:pointer; }
+.tbd-word-total:hover rect, .tbd-word-total:focus rect { fill:#24485c; stroke:#99f6e4; }
 .tbd-workspace select { background:#0d1320; color:#e8f0fe; border:1px solid #2d3f5a; border-radius:5px; padding:4px 8px; font:inherit; max-width:100%; }
 .tbd-workspace { box-sizing:border-box; width:100vw; height:100dvh; max-width:none; max-height:none; margin:0; padding:10px; border:0; background:#0a0e17; color:#c8d6e5; }
 .tbd-workspace[open] { display:flex; flex-direction:column; gap:8px; }

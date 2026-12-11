@@ -3,6 +3,7 @@
   'use strict';
   var API = '/api/testing/build-dna';
   var STORE = 'tbd_selected_bitstream';
+  var NS_SORT_STORE = 'tbd_namespace_sort';
   var SVGNS = 'http://www.w3.org/2000/svg';
 
   // ---------- pure helpers (Node-testable) ----------
@@ -264,6 +265,21 @@
     ui.nsSel = el('select'); ui.nsSel.id = 'tbdNamespace';
     l2.appendChild(ui.nsSel);
     controls.appendChild(l2);
+    var lSort = el('label', 'tbd-field tbd-field-sort');
+    lSort.appendChild(el('span', 'tbd-lbl', 'Order'));
+    ui.nsSort = el('select', 'tbd-sort'); ui.nsSort.id = 'tbdNamespaceSort';
+    ui.nsSort.setAttribute('aria-label', 'Sort frozen Namespaces');
+    [['featured', 'Key images first'], ['newest', 'Date: newest first'], ['oldest', 'Date: oldest first']].forEach(function (opt) {
+      var o = el('option', null, opt[1]); o.value = opt[0]; ui.nsSort.appendChild(o);
+    });
+    var savedSort = 'featured';
+    try {
+      var storedSort = localStorage.getItem(NS_SORT_STORE);
+      if (storedSort === 'featured' || storedSort === 'newest' || storedSort === 'oldest') savedSort = storedSort;
+    } catch (_) {}
+    ui.nsSort.value = savedSort;
+    lSort.appendChild(ui.nsSort);
+    controls.appendChild(lSort);
     ui.nsBtn = el('button', 'tbd-btn tbd-btn-warn', 'DNA');
     ui.nsBtn.setAttribute('aria-label', 'Open Namespace DNA');
     ui.nsBtn.type = 'button'; ui.nsBtn.disabled = true;
@@ -287,6 +303,10 @@
     ui.nsSel.addEventListener('change', function () {
       ui.nsBtn.disabled = !ui.nsSel.value;
       root.NamespaceSelection?.remember(ui.nsSel.value);
+    });
+    ui.nsSort.addEventListener('change', function () {
+      try { localStorage.setItem(NS_SORT_STORE, ui.nsSort.value); } catch (_) {}
+      if (state.catalog) populateNamespaceSelect(ui.nsSel.value);
     });
     ui.viewBtn.addEventListener('click', function () { if (ui.bsSel.value) loadGraph('bitstream', ui.bsSel.value); });
     ui.nsBtn.addEventListener('click', function () { if (ui.nsSel.value) loadGraph('namespace', ui.nsSel.value); });
@@ -313,6 +333,7 @@
     ui.bsSel.disabled = true;
     ui.viewBtn.disabled = true;
     ui.nsSel.disabled = true;
+    if (ui.nsSort) ui.nsSort.disabled = true;
     ui.nsBtn.disabled = true;
     ui.headState.textContent = saved ? 'Remembered · installed unverified' : 'No bitstream selected';
     ui.headState.className = 'tbd-pill tbd-pill-dim';
@@ -352,12 +373,73 @@
     });
   }
 
+  function formatShortDate(iso) {
+    if (!iso || typeof iso !== 'string') return '';
+    var m = iso.match(/^(\d{4}-\d{2}-\d{2})/);
+    return m ? m[1] : '';
+  }
+
+  function sortNamespaces(list, mode) {
+    var items = (list || []).slice();
+    function cmpTime(a, b, asc) {
+      var ta = a.createdAt || '', tb = b.createdAt || '';
+      if (ta !== tb) {
+        if (!ta) return 1;
+        if (!tb) return -1;
+        return asc ? ta.localeCompare(tb) : tb.localeCompare(ta);
+      }
+      return String(a.label || a.id).localeCompare(String(b.label || b.id));
+    }
+    if (mode === 'newest') return items.sort(function (a, b) { return cmpTime(a, b, false); });
+    if (mode === 'oldest') return items.sort(function (a, b) { return cmpTime(a, b, true); });
+    return items.sort(function (a, b) {
+      var fa = a.featured ? 1 : 0, fb = b.featured ? 1 : 0;
+      if (fa !== fb) return fb - fa;
+      return cmpTime(a, b, false);
+    });
+  }
+
+  function populateNamespaceSelect(preferredId) {
+    var c = state.catalog;
+    if (!c) return;
+    var mode = (ui.nsSort && ui.nsSort.value) || 'featured';
+    var sorted = sortNamespaces(c.namespaces || [], mode);
+    ui.nsSel.textContent = '';
+    var n0 = el('option', null, '— choose Namespace —'); n0.value = '';
+    ui.nsSel.appendChild(n0);
+    function makeOption(n) {
+      var dateTag = formatShortDate(n.createdAt);
+      var text = (n.label || n.id) + (dateTag ? ' · ' + dateTag : '') + (n.imageAvailable ? '' : ' (image unavailable)');
+      var o = el('option', null, text);
+      o.value = n.id; o.disabled = !n.imageAvailable;
+      return o;
+    }
+    var hasFeatured = mode === 'featured' && sorted.some(function (n) { return !!n.featured; });
+    var hasHistorical = mode === 'featured' && sorted.some(function (n) { return !n.featured; });
+    if (hasFeatured && hasHistorical) {
+      var gFeat = el('optgroup'); gFeat.label = 'Key frozen images';
+      var gHist = el('optgroup'); gHist.label = 'Historical snapshots';
+      sorted.forEach(function (n) { (n.featured ? gFeat : gHist).appendChild(makeOption(n)); });
+      ui.nsSel.appendChild(gFeat);
+      ui.nsSel.appendChild(gHist);
+    } else {
+      sorted.forEach(function (n) { ui.nsSel.appendChild(makeOption(n)); });
+    }
+    if (preferredId && sorted.some(function (n) { return n.id === preferredId && n.imageAvailable; })) {
+      ui.nsSel.value = preferredId;
+    } else {
+      ui.nsSel.value = '';
+    }
+    ui.nsBtn.disabled = !ui.nsSel.value;
+  }
+
   function fillSelects() {
     var c = state.catalog;
     (c.bitstreams || []).forEach(function (b) { b.label = root.NamespaceSelection?.name(b.id, b.label || b.id) || b.label; });
     (c.namespaces || []).forEach(function (n) { n.label = root.NamespaceSelection?.name(n.id, n.label || n.id) || n.label; });
     ui.bsSel.disabled = false;
     ui.nsSel.disabled = false;
+    if (ui.nsSort) ui.nsSort.disabled = false;
     ui.bsSel.textContent = '';
     var none = el('option', null, '— none selected —'); none.value = '';
     ui.bsSel.appendChild(none);
@@ -378,15 +460,7 @@
     var valid = saved && (c.bitstreams || []).some(function (b) { return b.id === saved; });
     if (saved && !valid) { try { localStorage.removeItem(STORE); } catch (_) {} setStatus('Previously selected bitstream no longer in catalog; selection cleared.', 'warn'); }
     ui.bsSel.value = valid ? saved : '';
-    ui.nsSel.textContent = '';
-    var n0 = el('option', null, '— choose Namespace —'); n0.value = '';
-    ui.nsSel.appendChild(n0);
-    (c.namespaces || []).forEach(function (n) {
-      var o = el('option', null, (n.label || n.id) + (n.imageAvailable ? '' : ' (image unavailable)'));
-      o.value = n.id; o.disabled = !n.imageAvailable; ui.nsSel.appendChild(o);
-    });
-    if (shared && (c.namespaces || []).some(function (n) { return n.id === shared && n.imageAvailable; })) ui.nsSel.value = shared;
-    ui.nsBtn.disabled = !ui.nsSel.value;
+    populateNamespaceSelect(shared);
     if (shared && !ui.bsSel.value && !ui.nsSel.value) setStatus('Remembered Namespace is unavailable. No replacement was selected.', 'warn');
   }
 
@@ -481,7 +555,7 @@
       workspace.addEventListener('keydown', function (event) { event.stopPropagation(); });
       workspace.addEventListener('close', function () {
         Object.keys(viewers).forEach(function (key) { viewers[key].close(); });
-        if (controlsHome) controlsHome.replaceWith(ui.controls);
+        if (controlsHome && controlsHome.isConnected) controlsHome.replaceWith(ui.controls);
         var navigate = afterWorkspaceClose;
         afterWorkspaceClose = null;
         if (navigate) navigate();
@@ -496,6 +570,24 @@
       workspace.insertBefore(ui.controls, panes);
       workspace.showModal();
     }
+  }
+  function openMemoryGlass(revision) {
+    if (!revision) return;
+    var destination = '/simulator/#development-image?namespace=' + encodeURIComponent(revision);
+    var host = dialogHost().defaultView;
+    function navigate() {
+      if (host.DevelopmentImageView && typeof host.DevelopmentImageView.show === 'function') {
+        host.DevelopmentImageView.show(revision);
+      } else {
+        host.location.assign(destination);
+      }
+    }
+    // A dialog's close event is asynchronous. Finish teardown first and
+    // do not restore focus to the Testing iframe after changing pages.
+    if (workspace && workspace.open) {
+      afterWorkspaceClose = navigate;
+      workspace.close();
+    } else navigate();
   }
   function loadGraph(kind, id) {
     openWorkspace();
@@ -541,17 +633,7 @@
     ui.glassBtn.addEventListener('click', function () {
       var revision = state.graph && (state.graph.namespaceRevisionId ||
         (state.mode === 'namespace' ? state.graphId : null));
-      if (!revision) return;
-      var host = dialogHost().defaultView;
-      function navigate() {
-        if (host.DevelopmentImageView && typeof host.DevelopmentImageView.show === 'function')
-          host.DevelopmentImageView.show(revision);
-        else host.location.assign('/simulator/#development-image?namespace=' + encodeURIComponent(revision));
-      }
-      if (workspace && workspace.open) {
-        afterWorkspaceClose = navigate;
-        workspace.close();
-      } else navigate();
+      openMemoryGlass(revision);
     });
     tools.appendChild(ui.glassBtn);
     [['−', 'Zoom out', function () { zoomAt(1 / 1.25); }], ['+', 'Zoom in', function () { zoomAt(1.25); }], ['Fit', 'Fit graph to view', fit]].forEach(function (s) {
@@ -718,26 +800,12 @@
       var total = objectWordTotal(nodes);
       var revision = g.namespaceRevisionId || (kind === 'namespace' ? id : null);
       if (revision) {
-        var destination = '/simulator/#development-image?namespace=' + encodeURIComponent(revision);
         var link = svg('a', {href: '/simulator/#development-image?namespace=' + encodeURIComponent(revision),
           class: 'tbd-word-total', tabindex: '0', 'aria-label': 'Open Memory Glass: ' + total.total + ' object words'});
         function openGlass(event) {
           event.preventDefault();
           event.stopPropagation();
-          var host = dialogHost().defaultView;
-          function navigate() {
-            if (host.DevelopmentImageView && typeof host.DevelopmentImageView.show === 'function') {
-              host.DevelopmentImageView.show(revision);
-            } else {
-              host.location.assign(destination);
-            }
-          }
-          // A dialog's close event is asynchronous. Finish teardown first and
-          // do not restore focus to the Testing iframe after changing pages.
-          if (workspace && workspace.open) {
-            afterWorkspaceClose = navigate;
-            workspace.close();
-          } else navigate();
+          openMemoryGlass(revision);
         }
         link.addEventListener('click', openGlass);
         link.addEventListener('keydown', function (event) {
