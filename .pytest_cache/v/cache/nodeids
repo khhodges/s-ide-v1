@@ -87,5 +87,6 @@
   "hardware/test_wukong_thread_scheduler_contract.py::test_full_core_thread_switch_resume_nia_contract[True]",
   "hardware/test_wukong_thread_scheduler_contract.py::test_m6_contract_has_synchronizer_debounce_and_fetch_quiesce",
   "hardware/test_wukong_thread_scheduler_contract.py::test_pending_scheduler_request_cannot_cross_fault_or_debug_hold[debug]",
-  "hardware/test_wukong_thread_scheduler_contract.py::test_pending_scheduler_request_cannot_cross_fault_or_debug_hold[fault]"
+  "hardware/test_wukong_thread_scheduler_contract.py::test_pending_scheduler_request_cannot_cross_fault_or_debug_hold[fault]",
+  "tests/server/test_save_bind_run_browser.py::test_save_bind_run_browser"
 ]
