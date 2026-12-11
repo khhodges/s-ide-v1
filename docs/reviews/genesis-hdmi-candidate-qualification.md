@@ -8,7 +8,8 @@ simulation and command tests pass. The operator selected Board 1. I interpret
 that as the original handoff board, whose retained operator UID is
 `20250619ac5c01`; this is an operator-assigned identity, not silicon attestation.
 The official IDE status endpoint currently reports no live bridge or target
-session, so no hardware command was sent.
+session. A second read-only check after the operator chose to reconnect also
+reported no active session, so no hardware command was sent.
 
 The operator selected the already-programmed-BIT path. This authorizes runtime
 image replacement and test starts, but not FPGA programming or persistent MCS
