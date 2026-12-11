@@ -69,45 +69,67 @@ build receipt; its timing and DRC statements remain owner-supplied claims.
 | Live reuse and retirement | Existing safety evidence does not close all alias-root cases required for general reuse | Not qualified; not attempted |
 | HDMI console | Existing offline RTL coverage is separate from physical evidence | **FAILED (physical video)**: staged to `READY` (`id=18–19`, no signal before START); ran twice (epoch 1 `id=20–22`, epoch 2 `id=23–27`) with exact ~16s CPU timing (`hard_fault=false` at t+3s & t+10s, intentional BOUNDS `hard_fault=true` by t+20s), but physical HDMI monitor stayed **"no signal"** throughout |
 
-These simulations use the current local RTL and Genesis command path. They do
-not prove that the uploaded BIT is installed or that any behavior works on a
-physical board.
+This was a bounded engineering-candidate qualification, not full release
+acceptance: the critical foundation sequence was not repeated three times, no
+invalid-image negative transfer was sent to the board, and live reuse/retirement
+remains unqualified and unattempted. The HDMI test was run twice because the
+first run's observed result was uncertain; both runs ended at the intended
+BOUNDS fault with no physical display signal.
 
-## Final HDMI stage
+The local simulations establish RTL behavior only. Physical runtime evidence is
+recorded above; the Vivado flash-programming receipt and subsequent JTAG-free
+Genesis QUERY establish persistent boot and board command operation, but cannot
+measure HDMI electrical output.
 
-The attached HDMI image bundle specifies this expected sequence after START:
+## HDMI failure diagnosis
 
-1. Eight vertical color bars for about eight seconds.
-2. White “HDMI OK” text and a green asterisk on a blue cell for about eight
-   seconds.
-3. An intentional BOUNDS hard fault.
-4. The monitor reports 640×480 at approximately 60 Hz.
+The HDMI image sequence completed on the physical board twice, and the operator
+reported that the monitor stayed at “no signal.” The observed `hard_fault=false`
+at approximately 3 and 10 seconds followed by `hard_fault=true` at approximately
+20 seconds is consistent with the program reaching its deliberate final
+out-of-bounds access. It does **not**, by itself, prove that the HDMI MMIO writes
+were accepted or that the FPGA emitted TMDS edges.
 
-Record monitor lock, reported mode, text readability, flicker, dropouts, and
-signal loss. Run this only after the non-HDMI physical checks pass, using the
-existing physical HDMI task as the final stage.
+Static RTL review found the intended path connected: the Genesis HDMI
+peripheral drives three 10-bit TMDS words into four OSERDESE2 master/slave
+channel pairs and four TMDS_33 OBUFDS outputs; the forwarded clock uses the
+10-bit clock pattern. The candidate runtime connects the common-MMCM 25 MHz
+pixel clock and 125 MHz serializer clock. The candidate build selects the
+Bank-35 HDMI XDC overlay and checks the expected pins, I/O standards, primitive
+counts, and serializer clock periods. The reviewed pin map matches the retained
+Wukong V3 schematic evidence in `docs/phase-2/wukong-v3-hdmi-review.md`.
 
-## Physical-operation gate
+These static and synthesis/route checks do not establish that the board
+connector produced a valid differential clock or data signal. The deployed
+status endpoint has no HDMI HPD, pixel-clock, or TMDS-output telemetry; after the
+intentional fault it reported `fault_candidate=missing_trace` and
+`total_trace_posts=0`. The test program reads HDMI STATUS and CAPABILITIES, but
+does not export those values over the bridge. Therefore the exact failure point
+is unresolved; the available evidence does not justify changing RTL, pin
+assignments, or MMCM settings yet.
 
-No physical tests have been performed. Board 1 is mapped to its retained
-operator UID (`20250619ac5c01`), and the official IDE currently has no live
-Genesis bridge session to confirm that target.
+Next discriminating checks, before another FPGA rebuild or flash operation:
 
-To remove the manual `REPORT_TOKEN` prompt that blocked bridge pairing in the
-IDE screenshot, the workspace now includes automatic sole-owner Replit OIDC
-authentication (`server/operator_auth.py`), wired into `_optional_report_token_check`,
-`_ba_check_report_token`, and the Build Approval / Connect bridge UI while
-preserving fail-closed authorization, same-origin CSRF checks, and exact board
-UID binding. The Connect bridge dialog also offers Board 1 (`20250619ac5c01`)
-and Board 2 (`058ad4112e1085c`) presets so Board 1 can be selected explicitly.
+1. Verify the monitor is on the correct HDMI input and test that input/cable
+   with a known-good source; connect the Wukong directly without adapters.
+2. With the candidate running, check the connector's HDMI +5 V and HPD level,
+   then use suitable high-bandwidth differential measurement equipment to
+   verify the TMDS clock pair and data pairs at the board connector. Do not probe
+   differential TMDS pins with ordinary grounded oscilloscope clips.
+3. If +5 V and HPD are present but the TMDS clock is absent, investigate the
+   MMCM/BUFG and OSERDESE2 clock path. If the clock is present, capture the
+   differential lanes and compare their rate, polarity, and control periods
+   against the expected DVI/TMDS link before changing RTL.
 
-Next steps before running physical tests on Board 1:
-1. Publish the updated IDE to `https://lab.cloomc.org`.
-2. Sign in once with Replit in `https://lab.cloomc.org` (security then runs
-   automatically for 30 days with no manual token entry).
-3. Open Connect bridge, confirm Board UID `20250619ac5c01` (Board 1) and
-   protocol `Genesis`, click Create connection command, and run it in PowerShell.
-4. Once `https://lab.cloomc.org/hardware/wukong/status` confirms a live Genesis
-   session bound to Board 1 (`20250619ac5c01`), execute the non-HDMI foundation
-   checks first (runtime image replacement and fresh-allocation Lazy Load),
-   keeping the HDMI monitor check as the final stage.
+**Physical HDMI qualification remains failed** until the monitor locks to
+640×480 and displays both the color bars and the “HDMI OK” screen.
+
+## Physical-operation and security record
+
+Physical commands targeted Board 1 UID `20250619ac5c01` only. The experimental
+candidate was programmed into the Wukong V3 Micron N25Q064 SPI NOR; no JTAG
+programming or persistent flash writes were sent from the IDE. The remote
+Genesis bridge remained bound to Board 1 for software image tests. Bridge
+authorization used the previously deployed owner-only Replit sign-in flow;
+authorization remained fail-closed and no manual-token security bypass was
+introduced.
