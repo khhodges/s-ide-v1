@@ -158,3 +158,4 @@
 - [Heap-first application data](heap-data-architecture.md) — ordinary data belongs in CR5 Heap, not standalone resident RW data GTs; diagnostic shortcuts must not define the architecture.
 - [Native register budgets](native-register-budget-evidence.md) — inspect pseudo expansions and test forbidden-register sentinels at rejection, not only after RETURN.
 - [Asynchronous clock-mux select](async-clock-mux-select.md) — async clock selects need BUFGMUX_CTRL (S pins); never false-path a CE-switched BUFGMUX hold failure.
+- [OSERDESE2 post-lock reset](oserdes-post-lock-reset.md) — Artix-7 10:1 DDR MASTER/SLAVE OSERDESE2 requires a synchronous CLKDIV RST pulse after MMCM lock; tying RST to 0 causes physical no-signal.

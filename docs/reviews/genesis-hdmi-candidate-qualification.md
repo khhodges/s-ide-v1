@@ -124,6 +124,29 @@ Next discriminating checks, before another FPGA rebuild or flash operation:
 **Physical HDMI qualification remains failed** until the monitor locks to
 640×480 and displays both the color bars and the “HDMI OK” screen.
 
+### Follow-up software-only diagnostic (2026-12-11, deferred to next bitstream)
+
+A software-only extended diagnostic bundle (`ea17e9f6…`, ~32 s holds per
+pattern, emitting `HDMI STATUS[15:0]` over framed Genesis APP UART output via a
+separate 2-register UART Inform GT) was installed into RAM and run on Board 1
+without modifying or reflashing the FPGA:
+
+- Observed live UART output: `HDMI STATUS=0100101000000011` (`0x4A03`):
+  - `bit 0` (`enable`) = `1`
+  - `bit 1` (`HPD`) = `1` (monitor physically detected through Bank-35 `A3` and `U16` `TPD12S016`)
+  - `bit 2` (`vblank`) = `0`
+  - `bits 15:8` (`frame_count`) = `0x4A` (`74` mod 256, proving the 25 MHz pixel clock and VESA timing generator are advancing frames)
+- Physical monitor remained at "no signal."
+- **Root cause identified for the next bitstream:** `hardware/genesis_runtime.py`
+  hardwires `phy.rst.eq(0)` on `HdmiOserdesPhy`. Per Xilinx UG471, 7-series
+  cascaded 10:1 DDR `OSERDESE2` MASTER/SLAVE pairs require a synchronous `RST`
+  pulse on `CLKDIV` after both `CLK` (125 MHz) and `CLKDIV` (25 MHz) are locked
+  and running (`BUFGCE` enables both clocks after GSR ends). Without a post-lock
+  `RST` pulse, the serializers never initialize/align their shift registers.
+- **Disposition:** Operator deferred the RTL `phy.rst` fix and Vivado rebuild to
+  the next bitstream; current focus returns to testing IDE commands against the
+  live FPGA.
+
 ## Physical-operation and security record
 
 Physical commands targeted Board 1 UID `20250619ac5c01` only. The experimental
