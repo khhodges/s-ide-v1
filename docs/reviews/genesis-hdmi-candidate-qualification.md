@@ -68,4 +68,7 @@ No physical tests have been performed. Board 1 is mapped to its retained
 operator UID, but the official IDE currently has no live Genesis bridge session
 to confirm that target. Reconnect through the IDE using a fresh pairing command
 before any runtime image is replaced. Do not reuse the earlier expired or
-consumed pairing code. HDMI remains last.
+consumed pairing code. The latest connection dialog rejected the entered IDE
+access token before it created a command. Its UID field shows the recorded
+second-board UID, which conflicts with the selected Board 1 target. Resolve both
+the deployment token and board selection before continuing. HDMI remains last.
