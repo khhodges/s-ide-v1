@@ -92,14 +92,33 @@ function hp35SetMode(mode) {
     );
     if (mode === 'fpga') {
         hp35RefreshFpgaStatus();
+        hp35StartFpgaPoll();
+    } else {
+        hp35StopFpgaPoll();
     }
     renderHP35Display();
 }
 
-async function hp35RefreshFpgaStatus() {
+let hp35FpgaPollTimer = null;
+function hp35StartFpgaPoll() {
+    hp35StopFpgaPoll();
+    hp35FpgaPollTimer = setInterval(() => {
+        if (hp35State.mode !== 'fpga') { hp35StopFpgaPoll(); return; }
+        if (!hp35State.busy && !(hp35State.fpgaStatus && hp35State.fpgaStatus.reconnecting)) {
+            hp35RefreshFpgaStatus(true);
+        }
+    }, 5000);
+}
+function hp35StopFpgaPoll() {
+    if (hp35FpgaPollTimer) { clearInterval(hp35FpgaPollTimer); hp35FpgaPollTimer = null; }
+}
+
+async function hp35RefreshFpgaStatus(silent) {
     if (!window.HP35PocketBridge) return;
-    hp35State.fpgaStatus = { loading: true };
-    renderHP35Display();
+    if (!silent) {
+        hp35State.fpgaStatus = { loading: true };
+        renderHP35Display();
+    }
     try {
         hp35State.fpgaStatus = await window.HP35PocketBridge.fetchFpgaStatus();
     } catch (e) {
@@ -126,13 +145,18 @@ async function hp35ReconnectWaitingBridge(idx) {
             reconnectNote: `Access restored for ${row.device_uid}. Leave PowerShell running \u2014 refreshing status shortly\u2026`
         };
         renderHP35Display();
-        setTimeout(() => { if (hp35State.mode === 'fpga') hp35RefreshFpgaStatus(); }, 2500);
+        setTimeout(() => { if (hp35State.mode === 'fpga') hp35RefreshFpgaStatus(true); }, 2500);
     } catch (e) {
-        hp35State.fpgaStatus = {
-            ...fp,
-            reconnecting: false,
-            reconnectError: e.message || String(e)
-        };
+        const fresh = await bridge.fetchFpgaStatus().catch(() => null);
+        if (fresh && fresh.bridgeConnected) {
+            hp35State.fpgaStatus = fresh;
+        } else {
+            hp35State.fpgaStatus = {
+                ...(fresh || fp),
+                reconnecting: false,
+                reconnectError: e.message || String(e)
+            };
+        }
         renderHP35Display();
     }
 }
