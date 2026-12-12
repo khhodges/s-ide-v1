@@ -491,6 +491,7 @@
                             <div class="ham-section">
                                 <div class="ham-subhead ham-category ham-section-head">Builder</div>
                                 <div class="ham-group" id="ham-grp-builder">
+                                    <button class="ham-item" id="hamItem-fpga-launcher" style="color:#f3c86b;font-weight:600;" onclick="if(typeof BuildApprovalView!=='undefined')BuildApprovalView.openFpgaLauncher();closeHamburger()">Test on FPGA…</button>
                                     <button class="ham-item" id="hamItem-ti60-connect" onclick="switchView('builder');switchBuilderViewTab('ti60-connect');closeHamburger()">&#x1F50C; Connect Wukong</button>
                                     <button class="ham-item" id="hamItem-builder" onclick="switchView('builder');closeHamburger()">Builder<kbd class="ham-kbd">C+B</kbd></button>
                                     <button class="ham-item" id="hamItem-ide-node" onclick="switchView('ide-node');closeHamburger()">IDE node</button>
@@ -1755,6 +1756,10 @@
                     </div>
                 </details>
                 <p id="baPairStatus" role="status" aria-live="polite" style="margin:0.75rem 0 0;font-size:0.9rem;font-weight:500;color:#f3c86b"></p>
+                <div id="baPairNextActions" hidden style="margin-top:0.85rem;padding-top:0.75rem;border-top:1px solid #323a56;display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap">
+                    <span style="font-size:0.86rem;color:#8be2a8">Board is live — choose what to test next:</span>
+                    <button type="button" class="ba-approve-btn" onclick="BuildApprovalView.closeBridgePairing();BuildApprovalView.openFpgaLauncher()" style="padding:0.45rem 0.9rem;font-weight:600">Choose what to test →</button>
+                </div>
             </dialog>
             <div class="ba-primary" aria-label="Load development image">
                 <label for="baRevisionSelect">Namespace</label>
@@ -3865,7 +3870,7 @@ python3 server/local_bridge.py /dev/ttyUSB2 57600 8766 --ide=https://lab.cloomc.
     <script src="compile-progress.js?v=sha256-f38e2911f69c"></script>
     <script src="app-actions.js?v=sha256-1f195eefda4e"></script>
     <script src="app-heap-record.js?v=sha256-653a8f689f16"></script>
-    <script src="app-build-approval.js?v=sha256-3deb35e4498f"></script>
+    <script src="app-build-approval.js?v=sha256-9e1fd3a58535"></script>
     <script src="app-source-library.js?v=sha256-3277a7eecc9e"></script>
     <script src="app-editor-view-switcher.js?v=sha256-0890f98dcbf5"></script>
     <script src="app-invoke.js?v=sha256-376a499e341a"></script>
@@ -4491,5 +4496,32 @@ python3 server/local_bridge.py /dev/ttyUSB2 57600 8766 --ide=https://lab.cloomc.
         </div>
     </div>
 </div>
+
+<!-- ── Test on FPGA Quick Launcher ──────────────────────────────────────── -->
+<dialog id="fpgaQuickLauncher" aria-labelledby="fpgaLauncherTitle" style="background:#14182a;color:#eee;border:1px solid #d4a64a;border-radius:10px;max-width:560px;width:92%;margin:auto;padding:1.35rem 1.5rem;max-height:85vh;overflow-y:auto;box-shadow:0 16px 40px rgba(0,0,0,0.55)">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;margin-bottom:0.55rem">
+        <h3 id="fpgaLauncherTitle" style="margin:0;color:#f3c86b">What do you want to test on your FPGA?</h3>
+        <button type="button" onclick="BuildApprovalView.closeFpgaLauncher()" style="background:transparent;color:#9aa3bd;border:1px solid #39405c;border-radius:6px;padding:0.25rem 0.65rem;cursor:pointer">Close</button>
+    </div>
+    <div id="fpgaLauncherStatus" role="status" aria-live="polite" style="background:#1c223a;border:1px solid #323a56;border-radius:8px;padding:0.6rem 0.85rem;margin-bottom:0.85rem;font-size:0.88rem;color:#c7cfe2">Checking board connection…</div>
+    <div style="display:flex;flex-direction:column;gap:0.6rem">
+        <button type="button" id="fpgaLaunchHp35" onclick="BuildApprovalView.chooseFpgaAction('hp35')" style="text-align:left;background:#1c223a;color:#eef2ff;border:1px solid #3c4666;border-radius:8px;padding:0.75rem 0.9rem;cursor:pointer">
+            <div style="font-weight:600;color:#f3c86b;font-size:0.95rem">Run the HP-35 Calculator on FPGA</div>
+            <div style="font-size:0.82rem;color:#aeb7cf;margin-top:0.2rem">Open HP-35 in Wukong FPGA mode and check whether the Pocket calculator image is loaded.</div>
+        </button>
+        <button type="button" id="fpgaLaunchLoadImage" onclick="BuildApprovalView.chooseFpgaAction('load-image')" style="text-align:left;background:#1c223a;color:#eef2ff;border:1px solid #3c4666;border-radius:8px;padding:0.75rem 0.9rem;cursor:pointer">
+            <div style="font-weight:600;color:#f3c86b;font-size:0.95rem">Load a Program or Namespace onto FPGA</div>
+            <div style="font-size:0.82rem;color:#aeb7cf;margin-top:0.2rem">Pick a saved Namespace (such as PocketFPGACompactCandidate or a multi-Thread design) and load it into board RAM.</div>
+        </button>
+        <button type="button" id="fpgaLaunchThreads" onclick="BuildApprovalView.chooseFpgaAction('threads')" style="text-align:left;background:#1c223a;color:#eef2ff;border:1px solid #3c4666;border-radius:8px;padding:0.75rem 0.9rem;cursor:pointer">
+            <div style="font-weight:600;color:#f3c86b;font-size:0.95rem">Test Multiple Threads &amp; Check Board Status</div>
+            <div style="font-size:0.82rem;color:#aeb7cf;margin-top:0.2rem">Open Builder → Testing to check M6 Thread-scheduler support, refresh status, and watch Thread switches.</div>
+        </button>
+        <button type="button" id="fpgaLaunchConnect" onclick="BuildApprovalView.chooseFpgaAction('connect')" style="text-align:left;background:#182036;color:#d6dcf0;border:1px solid #323a56;border-radius:8px;padding:0.65rem 0.9rem;cursor:pointer">
+            <div style="font-weight:600;color:#c7d8ff;font-size:0.9rem">Connect or Reconnect FPGA Bridge</div>
+            <div style="font-size:0.8rem;color:#9aa3bd;margin-top:0.15rem">Get the 1-click PowerShell connection command or reconnect an already-running bridge.</div>
+        </button>
+    </div>
+</dialog>
 </body>
 </html>

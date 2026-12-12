@@ -86,5 +86,49 @@ const context = {
     assert.match(cmd, /--device-uid '20250619ac5c01'/);
     assert.match(cmd, /--pair-code 'one-time-test-code'/);
     assert.equal(storage.get('church_lastBridgeUid'), '20250619ac5c01');
-    console.log('PASS bridge pairing defaults: Genesis default, Board 1 prefill, single guarded PowerShell block with Python fallback');
+
+    // 3. Test on FPGA launcher popup exists in menu + HTML and routes all 4 actions.
+    assert.match(html, /id="hamItem-fpga-launcher"[^>]*openFpgaLauncher\(\)/);
+    assert.match(html, /<dialog id="fpgaQuickLauncher"/);
+    const launcherSlice = source.slice(
+        source.indexOf('    async openFpgaLauncher()'),
+        source.indexOf('    async createBridgePairing()')
+    );
+    const calls = [];
+    const lNodes = new Map([
+        ['fpgaQuickLauncher', { open: false, showModal() { this.open = true; }, close() { this.open = false; } }],
+        ['fpgaLauncherStatus', { textContent: '', style: {} }],
+    ]);
+    const launcherCtx = {
+        document: { getElementById: id => lNodes.get(id) || null },
+        window: {
+            switchView: v => calls.push(['view', v]),
+            switchMathMode: m => calls.push(['math', m]),
+            hp35SetMode: m => calls.push(['hp35', m]),
+            switchBuilderViewTab: t => calls.push(['tab', t]),
+        },
+        fetch: async () => ({
+            ok: true,
+            json: async () => ({
+                bridge_connected: true,
+                physical_target: { live: true, device_uid: '20250619ac5c01' },
+                bridge: { serial_port: 'COM4', protocol: 'genesis-framed-v1' },
+            }),
+        }),
+    };
+    const launcherApi = vm.runInNewContext('({' + launcherSlice + '})', launcherCtx);
+    launcherApi.openBridgePairing = () => calls.push(['pair']);
+    await launcherApi.openFpgaLauncher();
+    assert.match(lNodes.get('fpgaLauncherStatus').textContent, /Connected: Board 20250619ac5c01 on COM4 \(Genesis\)/);
+    launcherApi.chooseFpgaAction('hp35');
+    launcherApi.chooseFpgaAction('load-image');
+    launcherApi.chooseFpgaAction('threads');
+    launcherApi.chooseFpgaAction('connect');
+    assert.deepEqual(calls, [
+        ['view', 'repl'], ['math', 'hp35'], ['hp35', 'fpga'],
+        ['view', 'builder'], ['tab', 'build'],
+        ['view', 'builder'], ['tab', 'testing'],
+        ['pair'],
+    ]);
+    console.log('PASS bridge pairing defaults & FPGA launcher popup');
 })().catch(err => { console.error(err); process.exitCode = 1; });

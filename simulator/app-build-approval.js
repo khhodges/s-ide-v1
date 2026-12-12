@@ -228,6 +228,8 @@ const BuildApprovalView = {
         document.getElementById('baPairCommand').value = '';
         document.getElementById('baPairCommand').hidden = true;
         document.getElementById('baPairCopy').hidden = true;
+        const nextActions = document.getElementById('baPairNextActions');
+        if (nextActions) nextActions.hidden = true;
         const signInWrap = document.getElementById('baPairSignInWrap');
         if (signInWrap) signInWrap.hidden = true;
         this._bridgeSecurityDisabled = null;
@@ -339,7 +341,69 @@ const BuildApprovalView = {
         document.getElementById('baPairCommand').value = '';
         document.getElementById('baPairCommand').hidden = true;
         document.getElementById('baPairCopy').hidden = true;
+        const nextActions = document.getElementById('baPairNextActions');
+        if (nextActions) nextActions.hidden = true;
         document.getElementById('baBridgePairing').close();
+    },
+
+    async openFpgaLauncher() {
+        const dialog = document.getElementById('fpgaQuickLauncher');
+        const status = document.getElementById('fpgaLauncherStatus');
+        if (!dialog) return;
+        if (status) {
+            status.style.color = '#c7cfe2';
+            status.textContent = 'Checking board connection…';
+        }
+        if (typeof dialog.showModal === 'function') dialog.showModal();
+        try {
+            const res = await fetch('/hardware/wukong/status', { cache: 'no-store' });
+            if (!res.ok) throw new Error('status unavailable');
+            const live = await res.json();
+            if (!dialog.open || !status) return;
+            if (live.bridge_connected && live.physical_target?.live) {
+                const uid = live.physical_target.device_uid || 'board';
+                const port = live.bridge?.serial_port ? ` on ${live.bridge.serial_port}` : '';
+                const proto = live.bridge?.protocol === 'genesis-framed-v1' ? ' (Genesis)' : '';
+                status.style.color = '#8be2a8';
+                status.textContent = `Connected: Board ${uid}${port}${proto}. Leave PowerShell open while testing.`;
+            } else {
+                status.style.color = '#f3c86b';
+                status.textContent = 'No FPGA board connected yet. Click "Connect or Reconnect FPGA Bridge" below first.';
+            }
+        } catch (_) {
+            if (status && dialog.open) {
+                status.style.color = '#f3c86b';
+                status.textContent = 'Could not read board status. You can still choose an option below.';
+            }
+        }
+    },
+
+    closeFpgaLauncher() {
+        const dialog = document.getElementById('fpgaQuickLauncher');
+        if (dialog && typeof dialog.close === 'function') dialog.close();
+    },
+
+    chooseFpgaAction(action) {
+        this.closeFpgaLauncher();
+        if (action === 'hp35') {
+            if (typeof window.switchView === 'function') window.switchView('repl');
+            if (typeof window.switchMathMode === 'function') window.switchMathMode('hp35');
+            if (typeof window.hp35SetMode === 'function') window.hp35SetMode('fpga');
+            return;
+        }
+        if (action === 'load-image') {
+            if (typeof window.switchView === 'function') window.switchView('builder');
+            if (typeof window.switchBuilderViewTab === 'function') window.switchBuilderViewTab('build');
+            return;
+        }
+        if (action === 'threads') {
+            if (typeof window.switchView === 'function') window.switchView('builder');
+            if (typeof window.switchBuilderViewTab === 'function') window.switchBuilderViewTab('testing');
+            return;
+        }
+        if (action === 'connect') {
+            this.openBridgePairing();
+        }
     },
 
     async createBridgePairing() {
@@ -451,7 +515,9 @@ const BuildApprovalView = {
                     const live = await res.json();
                     if (live.bridge_connected && live.physical_target?.live &&
                             live.physical_target.device_uid === uid) {
-                        status.textContent = `Connected! Board ${uid} is live on this IDE. You can close this window. Pairing has not installed an image.`;
+                        status.textContent = `Connected! Board ${uid} is live on this IDE. Pairing has not installed an image.`;
+                        const nextActions = document.getElementById('baPairNextActions');
+                        if (nextActions) nextActions.hidden = false;
                     } else if (Date.now() >= deadline) {
                         status.textContent = 'No connection confirmed. If unused, create a new command; otherwise check the bridge window for its error.';
                     } else return;
