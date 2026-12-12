@@ -79,10 +79,17 @@ export function requireSelectedBuild(image: PreparedImage) {
     throw Error("The IDE server did not prepare from the exact saved LUMPs selected in this Namespace. Nothing was sent.");
   }
 }
+function authHeaders(token: string): Record<string, string> {
+  const clean = token.trim();
+  return clean
+    ? {"Content-Type": "application/json", Authorization: `Bearer ${clean}`}
+    : {"Content-Type": "application/json"};
+}
+
 export async function prepareExact(image: PreparedImage, token: string) {
   requireSelectedBuild(image);
   const prepared = await request<PreparedImage>("/api/namespace-image/uart-prepare", {
-    method: "POST", headers: {"Content-Type": "application/json", Authorization: `Bearer ${token}`},
+    method: "POST", headers: authHeaders(token),
     body: JSON.stringify({profile: image.profile, namespace_revision_id: image.namespace_revision_id}),
   });
   requireSelectedBuild(prepared);
@@ -97,7 +104,7 @@ export async function prepareExact(image: PreparedImage, token: string) {
 export async function installExact(image: PreparedImage, target: Target, token: string): Promise<Receipt> {
   requireSelectedBuild(image);
   const sent = await request<Receipt & {queued: boolean}>("/api/namespace-image/uart-install", {
-    method: "POST", headers: {"Content-Type": "application/json", Authorization: `Bearer ${token}`},
+    method: "POST", headers: authHeaders(token),
     body: JSON.stringify({
       profile: image.profile, namespace_revision_id: image.namespace_revision_id,
       artifact_sha256: image.artifact_sha256, confirm_runtime_memory_replacement: true,

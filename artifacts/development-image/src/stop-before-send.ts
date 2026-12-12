@@ -14,9 +14,12 @@ export async function stopBeforeSend(target: Target, token: string) {
         throw Error("Board connection changed. Nothing was uploaded. Reopen Send for the current board.");
     };
     checkTarget(await request<BoardStatus>("/hardware/wukong/status", options));
+    const cleanToken = token.trim();
     const stop = await request<{id: number}>("/hardware/wukong/command", {
       ...options, method: "POST",
-      headers: {"Content-Type": "application/json", Authorization: `Bearer ${token}`},
+      headers: cleanToken
+        ? {"Content-Type": "application/json", Authorization: `Bearer ${cleanToken}`}
+        : {"Content-Type": "application/json"},
       body: JSON.stringify({cmd: "h", target_device_uid: target.device_uid,
         target_session_id: target.session_id}),
     });

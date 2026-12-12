@@ -60,13 +60,19 @@ export default function DevelopmentImage({onSwitch}: {onSwitch?: (selectionKey: 
   const [token, setToken] = useState(() => {
     try { return localStorage.getItem("ba_build_token") ?? sessionStorage.getItem("ba_build_token") ?? ""; } catch { return ""; }
   });
+  const [ownerSignedIn, setOwnerSignedIn] = useState(false);
   const [confirmation, setConfirmation] = useState<{image: PreparedImage; target: Target} | null>(null);
   useEffect(() => {
+    let active = true;
+    fetch("/api/build-approval/operator-auth", {cache: "no-store"})
+      .then(res => res.ok ? res.json() : null)
+      .then(data => { if (active) setOwnerSignedIn(Boolean(data?.authenticated && data?.owner)); })
+      .catch(() => {});
     const update = (event: StorageEvent) => {
       if (event.key === "ba_build_token" && event.storageArea === localStorage) setToken(event.newValue || "");
     };
     window.addEventListener("storage", update);
-    return () => window.removeEventListener("storage", update);
+    return () => { active = false; window.removeEventListener("storage", update); };
   }, []);
   const confirmationDialog = useRef<HTMLDialogElement>(null);
   // Explicit Build Approval "Load development image" handoff (never from URL/reload).
@@ -340,13 +346,14 @@ export default function DevelopmentImage({onSwitch}: {onSwitch?: (selectionKey: 
     busy.current = true; setSending(true);
     const frozen = confirmation;
     try {
-      if (!token.trim()) throw Error("IDE hardware authorization is required. Enter the existing IDE access token; nothing was sent.");
+      const authToken = token.trim();
+      if (!ownerSignedIn && !authToken) throw Error("IDE hardware authorization is required. Enter the existing IDE access token; nothing was sent.");
       setSendStatus("Rechecking the exact saved LUMPs against the confirmed image. Nothing has been sent.");
-      const prepared = await prepareExact(frozen.image, token.trim());
+      const prepared = await prepareExact(frozen.image, authToken);
       setSendStatus("Stopping the selected board and waiting for its acknowledgement…");
-      await stopBeforeSend(frozen.target, token.trim());
+      await stopBeforeSend(frozen.target, authToken);
       setSendStatus("Submitting the confirmed image. Do not retry while its delivery is unknown.");
-      const result = await installExact(prepared, frozen.target, token.trim());
+      const result = await installExact(prepared, frozen.target, authToken);
       setReceipt(result);
       setSendStatus(`Command ${result.id} queued — not yet acknowledged; contents unverified.`);
       setConfirmation(null);
@@ -669,16 +676,20 @@ export default function DevelopmentImage({onSwitch}: {onSwitch?: (selectionKey: 
             </li>)}</ul>
           </details>}
           <p>After confirmation, the IDE stops the board, waits for acknowledgement, then sends this image. Bitstream compatibility is your responsibility. An upload acknowledgement is not memory readback.</p>
-          <label htmlFor="hardware-token">IDE hardware access token</label>
-          <input id="hardware-token" type="password" autoComplete="off" value={token} onChange={event => {
-            setToken(event.target.value);
-            try { localStorage.setItem("ba_build_token", event.target.value.trim()); }
-            catch { setError("Browser storage is blocked. The token cannot be remembered."); }
-          }} disabled={sending} />
+          {ownerSignedIn ? (
+            <p style={{color: "#4ade80", fontSize: "0.9rem", margin: "0.5rem 0"}}>Signed in as owner — automatic security active (no token needed).</p>
+          ) : <>
+            <label htmlFor="hardware-token">IDE hardware access token</label>
+            <input id="hardware-token" type="password" autoComplete="off" value={token} onChange={event => {
+              setToken(event.target.value);
+              try { localStorage.setItem("ba_build_token", event.target.value.trim()); }
+              catch { setError("Browser storage is blocked. The token cannot be remembered."); }
+            }} disabled={sending} />
+          </>}
           {sendStatus && <p role="status">{sendStatus}</p>}
           <div className="kiss-dialog-actions">
             <button disabled={sending} onClick={() => setConfirmation(null)}>Cancel</button>
-            <button className="kiss-primary" disabled={sending || !token.trim()} onClick={() => void confirmSend()}>{sending ? "Submitting…" : "Replace runtime memory and send"}</button>
+            <button className="kiss-primary" disabled={sending || (!ownerSignedIn && !token.trim())} onClick={() => void confirmSend()}>{sending ? "Submitting…" : "Replace runtime memory and send"}</button>
           </div>
         </>}
       </dialog>
