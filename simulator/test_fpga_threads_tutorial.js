@@ -88,6 +88,8 @@ async function run() {
     const appTools = fs.readFileSync(path.join(__dirname, 'app-tools.js'), 'utf8');
     assert(indexHtml.includes('tutSelect-fpgathreads'), 'index.html selector button missing');
     assert(indexHtml.includes('fpga_threads_tutorial.js'), 'index.html script tag missing');
+    assert(appShell.includes("let activeTutorial = 'fpgathreads';"), 'app-shell.js default tutorial must be fpgathreads');
+    assert(appShell.includes("if (!startView) startView = 'tutorial';"), 'app-shell.js default startView must be tutorial');
     assert(appShell.includes("activeTutorial === 'fpgathreads'"), 'app-shell.js dispatch missing');
     assert(appTools.includes("which === 'fpgathreads'"), 'app-tools.js selectTutorial branch missing');
 

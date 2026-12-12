@@ -130,7 +130,7 @@ let englishLoopsTutorial = null;
 let englishStringTutorial = null;
 let englishContactTutorial = null;
 let fpgaThreadsTutorial = null;
-let activeTutorial = 'sliderule';
+let activeTutorial = 'fpgathreads';
 let cloomcCompiler = null;
 let currentView = 'home';
 let previousView = null;
@@ -2013,21 +2013,14 @@ function init() {
             }
         }
     } catch(e) {}
-    if (!startView) {
-        try { const saved = localStorage.getItem('church_lastView'); if (saved && views.includes(saved)) startView = saved; } catch(e) {}
-    }
-    if (!startView) startView = 'lumps';
+    if (!startView) startView = 'tutorial';
     // Always arm the guard so slowBoot()'s switchView('dashboard') cannot
-    // override whatever view was chosen here (including the 'home' default).
+    // override whatever view was chosen here (including the 'tutorial' default).
     if (!window._startupDefaultView) window._startupDefaultView = startView;
     switchView(startView);
     if (startView === 'lumps' && !hashParams.lump) {
         window._startupLightningBoltLumpPending = true;
         _openLightningBoltDefaultLump();
-    }
-    if (!hashView && window.FpgaMemoryView && typeof window.FpgaMemoryView.probeDefaultView === 'function') {
-        window._fpgaAutoDefaultCancelled = false;
-        window.FpgaMemoryView.probeDefaultView({ hasExplicitHash: false });
     }
     if (startView === 'builder' && hashParams.tab) {
         const _hashBuilderTab = hashParams.tab;
