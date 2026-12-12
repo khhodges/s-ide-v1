@@ -358,7 +358,7 @@ class FpgaThreadsTutorial {
         html += '</div>';
 
         // Clickable step navigation pills
-        html += '<div style="display:flex;flex-wrap:wrap;gap:0.3rem;margin-top:0.65rem;justify-content:center;">';
+        html += '<div data-tut-own-pills="1" style="display:flex;flex-wrap:wrap;gap:0.3rem;margin-top:0.65rem;justify-content:center;">';
         this.steps.forEach((s, i) => {
             const active = i === stepIdx;
             html += `<button onclick="fpgaThreadsTutorial.goToStep(${i})" style="padding:0.2rem 0.55rem;font-size:0.74rem;border-radius:4px;cursor:pointer;border:1px solid ${active ? '#daa520' : 'rgba(218,165,32,0.28)'};background:${active ? 'rgba(218,165,32,0.24)' : 'rgba(0,0,0,0.22)'};color:${active ? '#f8e3a3' : '#9ca3af'};">${i + 1}. ${s.title.split('—')[0].split(':')[0].trim()}</button>`;

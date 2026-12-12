@@ -140,19 +140,9 @@ ${this._p2Sizes()}
 <li><strong>No type confusion.</strong> The compiler verifies the callee\u2019s interface at compile time. Calling the wrong entry point \u2014 a classic confused-deputy attack \u2014 is a compile error, not a runtime surprise.</li>
 <li><strong>Binding survives C-List reorganisation.</strong> If the IDE reorders C-List slots (e.g. after an update), the name rebinds automatically. By-number code breaks silently; by-name code is always correct.</li>
 </ul>
-<p>By-number and by-address access are still fully protected by the hardware seal and permission check \u2014 they cannot forge a GT \u2014 but they push more responsibility onto the programmer. Reserve them for trusted, performance-critical, or higher-order patterns where name resolution is impossible.</p></div>
-<div class="sr-key-concept"><div class="sr-concept-title">\ud83d\udd11 Fourth Layer \u2014 GT Pass Key (as used by the Mint Abstraction)</div>
-<p>Holding an E-GT to <em>call</em> a method is only one gate. A Programmed Abstraction can demand a second, independent proof of authority by requiring the caller to pass a <strong>GT Pass Key</strong> as an argument (typically in CR1). The method inspects this GT before doing any work:</p>
-<ul style="margin:4px 0 0 0;padding-left:1.2em;line-height:1.7;">
-<li><strong>What the Mint does.</strong> The Mint abstraction issues new Golden Tokens. Its API requires the caller to present a Mint-specific Pass Key GT (carried in CR1) that was issued to authorised minters only at system setup. The Mint checks that the Pass Key\u2019s NS slot and permissions match the expected pattern before creating any GT \u2014 a caller who can reach the Mint\u2019s entry point but does not hold the Pass Key is rejected before a single token is minted.</li>
-<li><strong>Two independent barriers.</strong> An attacker must simultaneously hold (1) an E-GT to call the method and (2) a valid Pass Key GT \u2014 two unforgeable capabilities issued through separate authority chains. Compromising one does not grant the other.</li>
-<li><strong>Audit and revocation.</strong> The Pass Key is a normal GT with a seal and NS entry. The issuer can revoke it by invalidating its NS slot version. All future calls to the Mint by that holder fail immediately, even if the caller still holds a valid E-GT.</li>
-<li><strong>General pattern.</strong> Any Programmed Abstraction can use this pattern for privileged APIs \u2014 set the Pass Key GT as a required argument and reject callers who present the wrong or zero-permission GT. It is a purely software contract enforced by the capability-check logic inside the method, with the hardware seal guaranteeing the GT cannot be forged or replayed from a revoked session.</li>
-</ul></div>
+<p>By-number and by-address access are still checked by the hardware integrity and permission gates, but they push more responsibility onto the programmer. Reserve them for low-level or higher-order patterns where static name binding is not available.</p></div>
 <div class="sr-key-concept"><div class="sr-concept-title">All Three Paths Arrive at the Same Hardware Gate</div>
-<p>Regardless of how the E-GT was obtained, the hardware performs the same validation on <code>CALL</code>: check E\u202f=\u202f1, recompute the CRC-16 seal against the NS entry, derive CR14 and CR6, push the 2-word frame, set PC\u202f=\u202f0. The three paths are only distinguished at the <em>source of the E-GT</em> \u2014 name (compiler), number (C-List index), or address (pre-loaded register). Once the GT is in a CR the call mechanism is identical.</p></div>
-<div class="sr-key-concept"><div class="sr-concept-title">ELOAD = LOAD + CALL in One Instruction</div>
-<p><code>ELOAD CRd, idx</code> reads the GT at C-List[idx] into CRd and immediately calls it in a single atomic operation \u2014 equivalent to <code>LOAD CRd, idx; CALL CRd</code> but without the GT remaining in the register after the call returns. Use <code>LOAD</code> + <code>CALL</code> separately only when you need to inspect or retain the GT.</p></div>`
+<p>Regardless of how the E-GT was obtained, the hardware performs the same validation on <code>CALL</code>: check E\u202f=\u202f1, verify the NS entry\u2019s <code>integrity32(W0, W1)</code> and 9-bit version, derive CR14 and CR6, push the 2-word frame, and enter at PC\u202f=\u202f0. Note: legacy fused <code>ELOADCALL</code> / <code>XLOADCALL</code> opcodes are retired; all calls use standard <code>CALL</code>.</p></div>`
             },
             {
                 title: '\u2460 Code Region \u2014 CR14 (CLOOMC)',
@@ -178,13 +168,13 @@ ${this._p2Sizes()}
 <table class="sr-table"><tr><th>Register</th><th>Field</th><th>Meaning</th></tr>
 <tr><td rowspan="3">CR6</td><td>base</td><td>lump base\u202f+\u202fclistStart (first GT word)</td></tr>
 <tr><td>limit</td><td>clistCount\u202f\u2212\u202f1 \u2014 number of GT slots minus one</td></tr>
-<tr><td>perm</td><td>L (load) \u2014 only used for LOAD, SAVE, ELOAD; never R, W, or X</td></tr>
+<tr><td>perm</td><td>L (load) \u2014 used for LOAD, SAVE, and named CALL lookup through CR6; never R, W, or X</td></tr>
 </table>
-<p>Three instructions access the C-List:</p>
+<p>Three instructions work directly with the C-List:</p>
 <table class="sr-table"><tr><th>Instruction</th><th>Operation</th></tr>
 <tr><td>LOAD CRd, idx</td><td>Read c-list[idx] \u2014 loads the GT at offset idx into CRd</td></tr>
 <tr><td>SAVE CRs, idx</td><td>Write CRs \u2014 stores CRs GT into c-list[idx] (S permission required)</td></tr>
-<tr><td>ELOAD CRd, idx</td><td>Entry-point load \u2014 like LOAD but followed by an inline CALL</td></tr>
+<tr><td>CALL Target.Method</td><td>Named CALL \u2014 resolves the callee E-GT via CR6[Target] and enters the method</td></tr>
 </table>
 <div class="sr-key-concept"><div class="sr-concept-title">The C-List is the Abstraction\u2019s Capability Boundary</div>
 <p>An abstraction can only access the outside world through GTs in its own C-List. It cannot forge a GT, cannot use a GT it was never given, and cannot read another abstraction\u2019s C-List without an L-permissioned GT. This is the mechanism by which the Church Machine enforces the principle of least authority at hardware level.</p></div>`
@@ -196,18 +186,18 @@ ${this._p2Sizes()}
 <table class="sr-table"><tr><th>GT word field</th><th>Value</th></tr>
 <tr><td>NS slot index</td><td>Callee\u2019s namespace slot number</td></tr>
 <tr><td>Permissions</td><td>E\u202f=\u202f1, all others 0</td></tr>
-<tr><td>Seal</td><td>CRC-16 of (location, limit) \u2014 hardware-checked on every use</td></tr>
+<tr><td>Integrity</td><td>NS entry word2 <code>integrity32(W0, W1)</code> + 9-bit version &mdash; hardware-checked on every use</td></tr>
 </table>
 <p>On CALL the hardware performs these steps from the E-GT:</p>
 <ol>
-<li><strong>Validate</strong> \u2014 check E\u202f=\u202f1, check seal (CRC-16 matches NS entry)</li>
+<li><strong>Validate</strong> \u2014 check E\u202f=\u202f1, verify NS entry <code>integrity32</code> and 9-bit version</li>
 <li><strong>Derive CR14</strong> \u2014 base\u202f=\u202fNS slot <code>word0_location</code>, limit\u202f=\u202fNS slot <code>word1 limit[16:0]</code> (= allocSize\u202f\u2212\u202f1, set by IDE), perm\u202f=\u202fRX (hardware-enforced)</li>
 <li><strong>Derive CR6</strong> \u2014 base\u202f=\u202fcallee lump base\u202f+\u202fclistStart, limit\u202f=\u202fclistCount\u202f\u2212\u202f1, L perm</li>
 <li><strong>Set PC\u202f=\u202f0</strong> \u2014 always enters at the first instruction word</li>
 </ol>
 <p>The E-GT is also <strong>saved in the CALL frame</strong> (the 2-word CALL frame\u2019s word\u202f0 is the caller\u2019s E-GT). RETURN uses it to re-derive the caller\u2019s CR6 and CR14 after popping the frame.</p>
-<div class="sr-key-concept"><div class="sr-concept-title">The Seal Prevents Forgery</div>
-<p>The CRC-16/CCITT seal in the GT is computed over <code>(word0_location, limit)</code> when the NS entry is written. The hardware recomputes the seal on every CALL and RETURN. A forged or stale GT that points to wrong memory will have a mismatched seal and cause a <code>SEAL_MISMATCH</code> fault \u2014 no memory access occurs.</p></div>`
+<div class="sr-key-concept"><div class="sr-concept-title">Hardware Integrity &amp; Version Checks</div>
+<p>The NS entry stores public unkeyed <code>integrity32(W0, W1)</code> in word2 and a 9-bit version in word1. The hardware recomputes the check on every CALL and RETURN; a corrupted entry or revoked version faults immediately before any memory access occurs.</p></div>`
             },
             {
                 title: 'CALL \u2014 Entering an Abstraction',
@@ -255,7 +245,7 @@ ${this._p2Sizes()}
 <tr><td>word0_location</td><td>Lump base address in namespace memory</td></tr>
 <tr><td>word1 limit[16:0]</td><td>allocSize \u2212 1 (total lump word count minus one)</td></tr>
 <tr><td>word1 clistCount[25:17]</td><td>Number of C-List GT slots (= C-List size in words)</td></tr>
-<tr><td>word2 seal</td><td>CRC-16/CCITT of (location, limit) \u2014 checked on every CALL and RETURN</td></tr>
+<tr><td>word2 integrity</td><td><code>integrity32(W0, W1)</code> &mdash; checked on every CALL and RETURN</td></tr>
 </table>
 <div class="sr-key-concept"><div class="sr-concept-title">clistStart = allocSize \u2212 clistCount</div>
 <p>The C-List is always packed at the <em>top</em> (highest addresses) of the lump. The Code region occupies word\u202f0 upward. Any unused words between codeEnd and clistStart are <strong>freespace</strong> \u2014 an inert gap that arises from the power-of-2 lump constraint. The hardware derives clistStart from allocSize and clistCount on every CALL entry \u2014 there is no separate pointer stored anywhere.</p></div>`
@@ -265,7 +255,7 @@ ${this._p2Sizes()}
                 type: 'lifecycle',
                 content: `<p>An abstraction moves through these phases from namespace setup to active execution:</p>
 <div class="sr-security-list">
-<div class="sr-sec-item"><span class="sr-sec-num">1</span><strong>Upload.</strong> The IDE writes the abstraction\u2019s lump into namespace memory and creates an NS entry: <code>word0_location</code> = lump base, <code>word1</code> = packed limit and clistCount, <code>word2</code> = CRC-16 seal. The C-List GT words are placed at lump[clistStart\u202f\u2192\u202fallocSize\u22121].</div>
+<div class="sr-sec-item"><span class="sr-sec-num">1</span><strong>Upload.</strong> The IDE writes the abstraction\u2019s lump into namespace memory and creates an NS entry: <code>word0_location</code> = lump base, <code>word1</code> = packed limit, 9-bit version and flags, <code>word2</code> = <code>integrity32(W0, W1)</code>. The C-List GT words are placed at lump[clistStart\u202f\u2192\u202fallocSize\u22121].</div>
 <div class="sr-sec-item"><span class="sr-sec-num">2</span><strong>Boot LOAD_NUC.</strong> The hardware writes <strong>CR14</strong> (code GT: slot 3, Turing X-perm — the boot code domain) and <strong>CR6</strong> (DEMO c-list GT: slot 2, Church E-perm, base = 0x400). PC is set to 0. The 3-instruction boot ROM begins executing.</div>
 <div class="sr-sec-item"><span class="sr-sec-num">3</span><strong>Boot ROM executes 3 instructions.</strong> <code>LOAD CR15, CR15[0]</code> refreshes the Namespace cap. <code>CHANGE CR12, CR15, #1</code> loads Boot.Thread (slot 1), establishing CR0\u2013CR11 including the Application LUMP E-GT in CR0. <code>CALL CR0, CR0</code> enters the IDE-configured Application LUMP.</div>
 <div class="sr-sec-item"><span class="sr-sec-num">4</span><strong>CALL \u2014 Entering any abstraction.</strong> The calling thread presents an E-GT. The hardware validates it, pushes a 2-word frame [E-GT\u202f|\u202fframe\u202fword] onto the thread\u2019s LIFO stack (STO\u202f+=\u202f2), re-derives CR6 and CR14 from the callee\u2019s NS slot, and sets PC\u202f=\u202f0. CR0 (return) and CR1 (first argument) are set by the caller beforehand.</div>
@@ -291,7 +281,7 @@ ${this._p2Sizes()}
 </table>
 <div class="sr-key-concept"><div class="sr-concept-title">Inheritance is a Registry Concept, Not a Hardware Concept</div>
 <p>The Church Machine hardware has no knowledge of parent chains &mdash; it executes the 32-bit instruction words it finds in the lump it was called into. Inheritance lives entirely in the <em>abstraction registry</em>: the IDE-side table that maps abstraction names to metadata and JavaScript simulation handlers.</p>
-<p>At the <strong>assembly level</strong>, Circle\u2019s own C-List holds its own methods (<code>Area</code>\u202f=\u202fslot\u202f0, <code>Circumference</code>\u202f=\u202fslot\u202f1) and a capability to SlideRule (in some later slot). Circle\u2019s <code>Area</code> lump code calls <code>ELOADCALL (SlideRule GT), Multiply</code> &mdash; explicit delegation, not transparent inheritance at the instruction level. The registry inheritance makes this delegation <em>visible and navigable</em> from the IDE without altering the hardware model.</p>
+<p>At the <strong>assembly level</strong>, Circle\u2019s own C-List holds its own methods (<code>Area</code>\u202f=\u202fslot\u202f0, <code>Circumference</code>\u202f=\u202fslot\u202f1) and a capability to SlideRule (in a declared C-List slot). Circle\u2019s <code>Area</code> lump code uses a standard capability-gated <code>CALL SlideRule.Multiply</code> through <code>CR6</code> &mdash; explicit delegation, not transparent inheritance at the instruction level. The registry inheritance makes this delegation <em>visible and navigable</em> from the IDE without altering the hardware model.</p>
 </div>
 <div class="sr-key-concept"><div class="sr-concept-title">Defining a Parent</div>
 <pre class="sr-code sr-code-asm">// In AbstractionRegistry._registerAll():
@@ -323,8 +313,8 @@ this.createAbstraction(46, 'Circle', 3,
 
         let html = '<div class="sr-wrapper">';
         html += '<div class="sr-header">';
-        html += '<h2>Programmed Abstractions \u2014 Legacy Tutorial</h2>';
-        html += '<p class="sr-tagline">Historical design walkthrough \u00b7 non-authoritative field/security descriptions</p>';
+        html += '<h2>Programmed Abstractions</h2>';
+        html += '<p class="sr-tagline">CR14 Code &middot; CR6 C-List &middot; E-GT &middot; CALL / RETURN</p>';
         html += '<div class="sr-controls">';
         html += `<button class="btn btn-tutorial" onclick="abstrTutorial.stepBack()" ${this.currentStep <= 0 ? 'disabled' : ''}>&laquo; Back</button>`;
         html += `<span class="tutorial-progress">${Math.max(0, this.currentStep + 1)} / ${this.steps.length}</span>`;
@@ -333,7 +323,6 @@ this.createAbstraction(46, 'Circle', 3,
         html += '</div>';
 
         html += '<div class="sr-body">';
-        html += '<div class="sr-key-concept"><div class="sr-concept-title">LEGACY / NON-AUTHORITATIVE</div><p>This preserved tutorial contains obsolete CRC-16, namespace-field, boot-slot, and absolute anti-forgery statements. Current GT layout is 16-bit slot, 9-bit sequence, 2-bit type, 1-bit domain, 3-bit permissions, and 1 bind bit. Current NS W2 is public unkeyed <code>integrity32(W0,W1)</code>, not a MAC. Use the live Reference documents and hardware source for shipped behavior.</p></div>';
         if (this.currentStep >= 0 && this.currentStep < this.steps.length) {
             const step = this.steps[this.currentStep];
             html += `<div class="sr-step-container sr-type-${step.type}">`;

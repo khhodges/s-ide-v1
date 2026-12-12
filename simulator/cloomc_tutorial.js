@@ -224,7 +224,7 @@ class CLOOMCTutorial {
         return r;
     end Sqrt;
 }</pre>
-<p><strong>Key characteristics:</strong> All variables declared before <code>begin</code>. Assignment uses <code>:=</code>. Return type declared in the signature. Loop termination is proved by the compiler. The strongly-typed front-end makes it impossible to pass a capability where an integer is expected — type safety extends to the Church domain.</p>
+<p><strong>Key characteristics:</strong> All variables declared before <code>begin</code>. Assignment uses <code>:=</code>. Return type declared in the signature. Loop termination is checked by the compiler. The strongly-typed front-end prevents passing a capability where an integer is expected — type safety extends to the Church domain.</p>
 </div>
 <div class="sr-comp-side sr-comp-side-right">
 <div class="sr-comp-side-panel open">
@@ -345,7 +345,7 @@ ChurchAssembler.setSharedAliases(
     DREAD  acc, pi, #0     ; acc = π (from data region)
     IADD   r,  r,  r       ; r = 2r  (intermediate)
     RETURN                  ; (full Area = π·r² needs more steps)</pre>
-<p>The shared aliases are exactly the project&rsquo;s <strong>calling convention</strong> &mdash; the agreement between caller and callee about which DRs carry which roles. Encoding it in one call instead of hundreds of <code>.pet</code> lines means it is impossible for individual lumps to silently drift from the standard.</p>
+<p>The shared aliases are exactly the project&rsquo;s <strong>calling convention</strong> &mdash; the agreement between caller and callee about which DRs carry which roles. Encoding it in one call instead of hundreds of <code>.pet</code> lines prevents individual lumps from silently drifting from the standard.</p>
 </div>`
             },
             {

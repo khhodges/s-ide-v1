@@ -200,7 +200,7 @@ ${this._memMap(null)}
 <tr><td>word0_location</td><td>${hex(0)}</td><td>Physical memory base \u2014 the namespace starts at word\u202f0</td></tr>
 <tr><td>word1 limit</td><td>${this.TOTAL_WORDS - 1} (= ${hex(this.TOTAL_WORDS - 1)})</td><td>Total physical memory size \u2212\u202f1 \u2014 defines the full namespace extent</td></tr>
 <tr><td>word1 clistCount</td><td><em>N</em> (count of active NS entries)</td><td>NS Table size \u2014 how many 4-word entries exist</td></tr>
-<tr><td>word2 seal</td><td>CRC-16(0, ${this.TOTAL_WORDS - 1})</td><td>Hardware-verified at every mLoad of CR15</td></tr>
+<tr><td>word2 integrity</td><td><code>integrity32(W0, W1)</code></td><td>Public unkeyed 32-bit integrity check verified by hardware on every mLoad of CR15</td></tr>
 </table>
 <p>At boot (B:01) the hardware loads Slot\u202f0 into <strong>CR15</strong> (the Namespace register). From that point on, <code>CR15.limit\u202f=\u202f${this.TOTAL_WORDS - 1}</code> tells every mLoad how large the physical namespace is, and <code>CR15.clistCount\u202f=\u202fN</code> tells the hardware how many NS entries are valid.</p>
 <div class="sr-key-concept"><div class="sr-concept-title">clistCount IS the NS Table Size</div>
@@ -214,8 +214,8 @@ ${this._memMap(null)}
 <table class="sr-table"><tr><th>Offset within entry</th><th>Name</th><th>Contents</th></tr>
 <tr><td>+0</td><td>word0</td><td>Lump base address (<code>word0_location</code>)</td></tr>
 <tr><td>+1</td><td>word1</td><td>Packed metadata: limit, clistCount, flags (see next slide)</td></tr>
-<tr><td>+2</td><td>word2</td><td>GT Seq (gt_seq) + CRC-16 seal</td></tr>
-<tr><td>+3</td><td>word3</td><td><em>Reserved</em> \u2014 always zero; future Navana per-slot GT (must not be executed)</td></tr>
+<tr><td>+2</td><td>word2</td><td><code>integrity32(W0, W1)</code> &mdash; public unkeyed 32-bit integrity word</td></tr>
+<tr><td>+3</td><td>word3</td><td>Non-authoritative cache token (not executed)</td></tr>
 </table>
 <p>The hardware reads these four words on every <strong>mLoad</strong>, every <strong>CALL</strong>, and every <strong>RETURN</strong>. The seal in word2 is re-verified on each use to detect stale or forged capabilities. Word3 is reserved and ignored by current hardware.</p>
 <div class="sr-key-concept"><div class="sr-concept-title">NS Table Capacity</div>
@@ -240,20 +240,20 @@ ${this._memMap(null)}
 <p>For Slot\u202f0, <code>limit\u202f=\u202f${this.TOTAL_WORDS - 1}</code> and <code>clistCount\u202f=\u202fN</code> (live entry count). For any other slot, <code>limit\u202f=\u202f${SLOT - 1}</code> and <code>clistCount</code> is the C-List size for that abstraction or thread.</p></div>`
             },
             {
-                title: 'NS Entry word2 \u2014 GT Seq and CRC-16 Seal',
+                title: 'NS Entry word2 \u2014 Integrity Check &amp; 9-Bit Version',
                 type: 'word2',
-                content: `<p>NS entry word2 provides two security mechanisms: a sequence counter for revocation and a CRC-16 seal for forgery detection.</p>
-<table class="sr-table"><tr><th>Bits</th><th>Field</th><th>Meaning</th></tr>
-<tr><td>[15:0]</td><td>seal</td><td>CRC-16/CCITT (poly 0x1021, init 0xFFFF) computed over <code>(word0_location, limit)</code></td></tr>
-<tr><td>[31:25]</td><td>gt_seq</td><td>7-bit counter. Starts at 0; incremented on every revocation of this slot.</td></tr>
+                content: `<p>Each Namespace entry combines a 9-bit version/sequence counter (in word1) for O(1) revocation with a 32-bit <code>integrity32(W0, W1)</code> word (in word2) for hardware tamper/corruption detection.</p>
+<table class="sr-table"><tr><th>Word / Field</th><th>Role</th><th>Meaning</th></tr>
+<tr><td>word1 version [9 bits]</td><td>gt_seq</td><td>9-bit revocation counter. Hardware never mutates versions; changing a slot's version invalidates all older GTs for that slot.</td></tr>
+<tr><td>word2 [31:0]</td><td>integrity32</td><td>Public unkeyed 32-bit integrity check over <code>(W0, W1)</code>, recomputed by hardware on every mLoad, CALL, and RETURN.</td></tr>
 </table>
-<p>Every GT word that points to a slot carries the slot\u2019s gt_seq at the time the GT was issued. On every mLoad, CALL, or RETURN the hardware checks:</p>
+<p>Every GT word that points to a slot carries the slot\u2019s 9-bit version at the time the GT was issued. On every mLoad, CALL, or RETURN the hardware checks:</p>
 <ol>
-<li><strong>Seal</strong>: recompute CRC-16 from the live NS entry; compare to the stored CRC. Mismatch \u2192 <code>SEAL_MISMATCH</code> fault.</li>
-<li><strong>GT Seq</strong>: compare GT\u2019s gt_seq field to the NS entry\u2019s gt_seq. Mismatch \u2192 <code>VERSION</code> fault (capability revoked).</li>
+<li><strong>Integrity</strong>: recompute <code>integrity32(W0, W1)</code> from the live NS entry; compare to stored word2. Mismatch \u2192 <code>SEAL_MISMATCH</code> fault.</li>
+<li><strong>Version (gt_seq)</strong>: compare the GT\u2019s 9-bit version to the NS entry\u2019s version. Mismatch \u2192 <code>VERSION</code> fault (capability revoked).</li>
 </ol>
 <div class="sr-key-concept"><div class="sr-concept-title">Revocation Is O(1)</div>
-<p>To revoke all capabilities to a slot, the IDE simply increments the version field in word2. Every existing GT for that slot now has a stale version and will fault immediately on use. No scan of memory is required. This is why the Church Machine can revoke a capability instantly regardless of how many GTs reference it.</p></div>`
+<p>To revoke all capabilities to a slot, the system updates the 9-bit version field. Every existing GT for that slot now has a stale version and faults immediately on use &mdash; no scan of memory is required.</p></div>`
             },
             {
                 title: 'CR15 \u2014 The Namespace Register',
@@ -263,11 +263,11 @@ ${this._memMap(null)}
 <tr><td>word0 (GT)</td><td>createGT(0, slot=0, zero perms)</td><td>Inform-type GT, index=0, all perm bits clear</td></tr>
 <tr><td>word1</td><td>NS Slot\u202f0 word0_location</td><td>${hex(0)} \u2014 physical namespace base</td></tr>
 <tr><td>word2</td><td>NS Slot\u202f0 word1_limit</td><td>limit=${this.TOTAL_WORDS - 1} + clistCount=<em>N</em></td></tr>
-<tr><td>word3</td><td>NS Slot\u202f0 word2_seals</td><td>gt_seq + CRC-16 seal</td></tr>
+<tr><td>word3</td><td>NS Slot\u202f0 word2</td><td><code>integrity32(W0, W1)</code> integrity word</td></tr>
 </table>
 <p>CR15 is in the <strong>privileged zone</strong> (CR12\u2013CR15) \u2014 it cannot be used as a source or destination for DREAD/DWRITE. It is loaded once at boot and is per-thread: saved and restored by CHANGE as part of per-thread context.</p>
 <div class="sr-key-concept"><div class="sr-concept-title">Zero Perms \u2014 Inform-type Identity Token</div>
-<p>The GT in CR15 has no permission bits set (no R, W, X, L, S, E). It is purely structural: it proves to the hardware \u2014 via the CRC-16 seal \u2014 that the namespace description it carries is authentic and unmodified. Any code that attempts to use CR15 as a data or code capability will receive a <code>PERM</code> fault.</p></div>`
+<p>The GT in CR15 has no permission bits set (no R, W, X, L, S, E). It is purely structural: hardware verifies its <code>integrity32</code> word on every lookup so the namespace descriptor stays consistent. Any code that attempts to use CR15 as a data or code capability receives a <code>PERM</code> fault.</p></div>`
             },
             {
                 title: 'Calling a Resident Abstraction \u2014 Constants Dot-Notation',
@@ -277,7 +277,7 @@ ${this._memMap(null)}
 <p><code>LOAD CR11, Constants</code> triggers the <strong>mLoad pipeline</strong> against NS entry&nbsp;18:</p>
 <ol style="margin:4px 0 0 0;padding-left:1.2em;line-height:1.9;">
 <li>Hardware reads the 4-word NS entry at <code>${hex(this.NS_TABLE_BASE)}&nbsp;+&nbsp;18&nbsp;\u00d7&nbsp;4</code>.</li>
-<li>word2 <strong>CRC-16 seal</strong> is recomputed over <code>(word0_location, limit)</code> and compared to the stored seal &mdash; mismatch \u2192 <code>SEAL_MISMATCH</code> fault.</li>
+<li>word2 <strong><code>integrity32</code></strong> is recomputed over <code>(W0, W1)</code> and compared to stored word2 &mdash; mismatch \u2192 <code>SEAL_MISMATCH</code> fault.</li>
 <li>word2 <strong>gt_seq</strong> is compared to the issuing sequence counter &mdash; mismatch \u2192 <code>VERSION</code> fault (capability revoked).</li>
 <li>The <strong>E (Execute)</strong> permission bit is checked; Constants holds only E. No R/W bits &mdash; it is a pure callable.</li>
 <li>An <strong>E-GT</strong> (Execute Golden Token) is synthesised and written into <strong>CR11</strong>.</li>
@@ -298,10 +298,10 @@ TPERM  CR11, E           <span style="color:#666">; assert E permission &rarr; f
 CALL   Constants.Pi      <span style="color:#666">; DR1 &larr; 0x40490FDB  (&pi; &asymp; 3.14159)</span>
 CALL   Constants.E       <span style="color:#666">; DR1 &larr; 0x402DF854  (e &asymp; 2.71828)</span>
 CALL   Constants.Phi     <span style="color:#666">; DR1 &larr; 0x3FCFBE77  (&phi; &asymp; 1.61803)</span></pre>
-<p><strong>Style B</strong> &mdash; ELOADCALL fuses load + permission check + call into one instruction (best for one-off calls):</p>
-<pre class="sr-encoding" style="text-align:left;font-size:0.82rem;line-height:1.6;">ELOADCALL CR8, Constants, Pi    <span style="color:#666">; DR1 &larr; &pi;  (NS[18] lookup + call in 1 op)</span>
-ELOADCALL CR8, Constants, E     <span style="color:#666">; DR1 &larr; e</span>
-ELOADCALL CR8, Constants, Phi   <span style="color:#666">; DR1 &larr; &phi; (golden ratio)</span></pre></div>
+<p><strong>Style B</strong> &mdash; Direct named <code>CALL</code> through <code>CR6</code> (the legacy fused <code>ELOADCALL</code> and <code>XLOADCALL</code> opcodes are retired):</p>
+<pre class="sr-encoding" style="text-align:left;font-size:0.82rem;line-height:1.6;">CALL   Constants.Pi      <span style="color:#666">; DR1 &larr; &pi;  (direct CR6[Constants] CALL)</span>
+CALL   Constants.E       <span style="color:#666">; DR1 &larr; e</span>
+CALL   Constants.Phi     <span style="color:#666">; DR1 &larr; &phi; (golden ratio)</span></pre></div>
 <table class="sr-table" style="margin-top:0.5rem">
 <tr><th>Method</th><th>Index</th><th>NS slot</th><th>Value (IEEE 754 hex)</th><th>Decimal</th></tr>
 <tr><td><code>Constants.Pi</code></td><td>0</td><td>NS[18]</td><td><code>0x40490FDB</code></td><td>&pi; &asymp; 3.14159265</td></tr>
@@ -336,8 +336,8 @@ ELOADCALL CR8, Constants, Phi   <span style="color:#666">; DR1 &larr; &phi; (gol
 
         let html = '<div class="sr-wrapper">';
         html += '<div class="sr-header">';
-        html += '<h2>Namespace Abstraction \u2014 Legacy Tutorial</h2>';
-        html += '<p class="sr-tagline">Historical design walkthrough \u00b7 non-authoritative field/security descriptions</p>';
+        html += '<h2>Namespace Abstraction</h2>';
+        html += '<p class="sr-tagline">NS Table layout &middot; 9-bit version &middot; integrity32 &middot; CR15</p>';
         html += '<div class="sr-controls">';
         html += `<button class="btn btn-tutorial" onclick="nsTutorial.stepBack()" ${this.currentStep <= 0 ? 'disabled' : ''}>&laquo; Back</button>`;
         html += `<span class="tutorial-progress">${Math.max(0, this.currentStep + 1)} / ${this.steps.length}</span>`;
@@ -346,7 +346,6 @@ ELOADCALL CR8, Constants, Phi   <span style="color:#666">; DR1 &larr; &phi; (gol
         html += '</div>';
 
         html += '<div class="sr-body">';
-        html += '<div class="sr-key-concept"><div class="sr-concept-title">LEGACY / NON-AUTHORITATIVE</div><p>This preserved tutorial contains obsolete CRC-16, sequence-position, Slot 0, and namespace metadata descriptions. Current NS entries use W0 location, W1 limit/9-bit sequence/GC/far flags, W2 public unkeyed <code>integrity32</code>, and W3 a non-authoritative cache token. Use the live Reference documents and hardware source for shipped behavior.</p></div>';
         if (this.currentStep >= 0 && this.currentStep < this.steps.length) {
             const step = this.steps[this.currentStep];
             html += `<div class="sr-step-container sr-type-${step.type}">`;

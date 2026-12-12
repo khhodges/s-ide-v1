@@ -277,6 +277,24 @@ function _ensureTutorialObjects() {
             window.fpgaThreadsTutorial = fpgaThreadsTutorial;
         }
     }
+    if (typeof window !== 'undefined' && window.TutorialNav && typeof window.TutorialNav.attach === 'function') {
+        const pairs = [
+            ['fpgathreads', fpgaThreadsTutorial],
+            ['sliderule', slideRuleTutorial],
+            ['cloomc', cloomcTutorial],
+            ['security', securityTutorial],
+            ['thread', threadTutorial],
+            ['abstraction', abstrTutorial],
+            ['namespace', nsTutorial],
+            ['secureboot', secureBootTutorial],
+            ['englishloops', englishLoopsTutorial],
+            ['englishstring', englishStringTutorial],
+            ['englishcontact', englishContactTutorial]
+        ];
+        pairs.forEach(([id, inst]) => {
+            if (inst) window.TutorialNav.attach(inst, id);
+        });
+    }
 }
 
 function hideLoadingOverlay() {

@@ -69,7 +69,7 @@ class SecurityTutorial {
 <div class="sr-con-item">
 <div class="sr-con-title">No hardware multiply or divide</div>
 <p>Mul requires 35-instruction shift-and-add (JS) or 8-instruction repeated addition (HS). Division takes 40 instructions.</p>
-<p class="sr-objection"><strong>Objection:</strong> Deliberate design choice. The Tang Nano 20K has limited LUTs (20,736). A hardware multiplier consumes significant area. The ISA can be extended with MUL/DIV while preserving the security model.</p>
+<p class="sr-objection"><strong>Objection:</strong> Deliberate design choice to keep the core ISA minimal and auditable on FPGA (maintained target: QMTECH Wukong Artix-7 XC7A100T). Higher-level arithmetic LUMPs such as <code>calculator.Pocket</code> provide full 10-digit Decimal10 math without enlarging the trusted hardware core.</p>
 </div>
 <div class="sr-con-item">
 <div class="sr-con-title">No floating-point arithmetic</div>
@@ -299,7 +299,7 @@ class SecurityTutorial {
 <p>The architecture is intentionally minimal. It sacrifices raw performance for verifiable security. It sacrifices instruction set richness for auditable simplicity. It sacrifices compiler optimisation for a one-semester learning curve.</p>
 <div class="sr-key-concept">
 <div class="sr-concept-title">The Church Machine's Answer</div>
-<p>"Who can access my data?" is not a policy, not a configuration file, not a permission dialog. It is a hardware gate that checks an unforgeable token on every memory access, every cycle, without exception.</p>
+<p>"Who can access my data?" is not a policy, not a configuration file, not a permission dialog. It is a hardware gate that checks a capability token's bounds, permissions, version, and integrity on every memory access.</p>
 </div>
 <div class="sr-references">
 <div class="sr-ref-title">References</div>

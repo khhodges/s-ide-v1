@@ -11,7 +11,7 @@ class SlideRuleTutorial {
                 type: "intro",
                 content: `<p>The root cause of modern computer insecurity is in the hardware. Conventional processors grant every program <strong>shared access rights to physical memory</strong> &mdash; any running code can read or write any address the hardware can reach. This single design flaw forces the entire industry to build centralised operating systems and privileged monitors that attempt to <em>restrict</em> what programs can do after the fact.</p>
 <p>The result is <strong>ambient authority</strong>: programs run with broad permissions granted by the operating system, and actions are limited by checking identity instead of logical security. A web browser, a text editor, and a cryptocurrency wallet all execute under the same user account, with the same file system access. Because the underlying hardware does not enforce boundaries, every layer of software protection &mdash; access-control lists, process isolation, sandboxes &mdash; is easily bypassed, as the global epidemic of malware proves daily. Lethal autonomous weapons go even further: <strong>lethal autonomous software</strong> is the ultimate threat of the information age.</p>
-<p>The Church Machine takes a different approach, building on the capability-based addressing model first proposed by Dennis and Van Horn (1966) and first implemented in hardware by the Plessey System 250 (PP250) (Halton, 1972). Every memory access &mdash; every read, every write, every function call &mdash; requires an <strong>unforgeable capability token</strong>. There is no operating system. There is no privileged mode. There is no superuser. Authority is not ambient &mdash; it is carried by tokens that the hardware itself validates on every cycle.</p>
+<p>The Church Machine takes a different approach, building on the capability-based addressing model first proposed by Dennis and Van Horn (1966) and first implemented in hardware by the Plessey System 250 (PP250) (Halton, 1972). Every memory access &mdash; every read, every write, every function call &mdash; requires a <strong>hardware-checked capability token</strong>. There is no operating system. There is no privileged mode. There is no superuser. Authority is not ambient &mdash; it is carried by tokens that the hardware validates on every cycle.</p>
 <p>The broader case for why this architectural revolution is necessary is developed in <a href="https://sipantic.blogspot.com/p/industrial-strength-computer-science_7.html" target="_blank" rel="noopener">Hamer-Hodges</a>: <em>Civilizing Cyberspace</em> (2024), <em>The Fate of AI Society</em> (2023), and <em>Winning World War III</em> (2025). These works expose the serious problems posed by <strong>lethal autonomous weapons</strong> &mdash; systems that select and engage targets without meaningful human control &mdash; built on the same fundamentally insecure hardware. Without capability-secured architecture, the danger does not end with weapons: it extends to <strong>lethal autonomous software</strong> throughout the information age, where unsecured programs controlling critical infrastructure, medical systems, transport, and finance inherit the same bypassable protections and can cause catastrophic harm at machine speed.</p>`
             },
             {
@@ -26,7 +26,7 @@ class SlideRuleTutorial {
 <div class="sr-concept-title">CLOOMC++ Language Tutorial</div>
 <p>The <strong>CLOOMC++ Language Tutorial</strong> (select it above) continues where this study ends: it walks through the SlideRule mathematical abstraction implemented in all six front-ends, compares instruction counts and algorithm choices across languages, and explains how the Lump Library and Locator work together to deploy compiled abstractions on demand.</p>
 </div>
-<p class="sr-hardware">Target: Sipeed Tang Nano 20K &mdash; Gowin GW2AR-18 FPGA, QN88 package, 20,736 LUTs, 27 MHz clock. Synthesised with Amaranth HDL and oss-cad-suite.</p>`
+<p class="sr-hardware">Target: QMTECH Wukong A7 &mdash; Xilinx Artix-7 XC7A100T FPGA, 25 MHz Genesis runtime. Synthesised with Amaranth HDL.</p>`
             },
             {
                 title: "The 20-Instruction Set",
@@ -44,9 +44,8 @@ class SlideRuleTutorial {
 <tr><td>5</td><td><span class="sr-instr-tip" data-tooltip="SWITCH — Switch to a different execution context (like a thread switch). The target context is identified by a capability, not an address.">SWITCH</span></td><td>Switch execution context</td></tr>
 <tr><td>6</td><td><span class="sr-instr-tip" data-tooltip="TPERM — Token Permission reduce. Strips permissions from a Golden Token (e.g. remove write, keep read-only). Permissions can only be reduced, never amplified.">TPERM</span></td><td>Reduce token permissions</td></tr>
 <tr><td>7</td><td><span class="sr-instr-tip" data-tooltip="LAMBDA — Invoke a named method within the current abstraction. The Church Machine equivalent of a local function call.">LAMBDA</span></td><td>Invoke a method</td></tr>
-<tr><td>8</td><td><span class="sr-instr-tip" data-tooltip="ELOADCALL — Enter-Load-Call fused instruction. Loads a token and immediately calls the abstraction it points to. Saves one instruction cycle.">ELOADCALL</span></td><td>Fused load-and-call</td></tr>
-<tr><td>9</td><td><span class="sr-instr-tip" data-tooltip="XLOADLAMBDA — Cross-Load-Lambda fused instruction. Loads a token and immediately invokes a method. Combines two operations into one cycle.">XLOADLAMBDA</span></td><td>Fused load-and-lambda</td></tr>
 </table>
+<p style="font-size:0.8rem;color:#94a3b8;margin-top:0.35rem;">Note: The legacy fused opcodes <code>ELOADCALL</code>, <code>XLOADCALL</code>, and <code>XLOADLAMBDA</code> have been retired. All external calls use capability-gated <code>CALL</code> through <code>CR6</code> (or a loaded E-GT) and <code>RETURN</code>.</p>
 </div>
 <div class="sr-col">
 <div class="sr-col-title">Turing Domain (data)</div>
@@ -87,18 +86,17 @@ class SlideRuleTutorial {
             {
                 title: "Security: The C-List as Authority",
                 type: "architecture",
-                content: `<p>A Golden Token (GT) is a 32-bit unforgeable capability — one word stored in a c-list slot:</p>
-<pre class="sr-encoding"> 31      25 24  23 22      16 15           0
-&#x250C;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x252C;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x252C;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x252C;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2510;
-&#x2502;B E S L  &#x2502; typ  &#x2502;  gt_seq   &#x2502;  object_id   &#x2502;
-&#x2502; X W R   &#x2502; [2]  &#x2502;   [7]    &#x2502;    [16]     &#x2502;
-&#x2502;  [7]    &#x2502;      &#x2502;          &#x2502;             &#x2502;
-&#x2514;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2534;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2534;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2534;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2518;</pre>
+                content: `<p>A Golden Token (GT) is a 32-bit hardware-checked capability &mdash; one word stored in a c-list slot:</p>
+<pre class="sr-encoding"> 31   30..28 27  26..25 24      16 15           0
+&#x250C;&#x2500;&#x2500;&#x2500;&#x2500;&#x252C;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x252C;&#x2500;&#x2500;&#x2500;&#x252C;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x252C;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x252C;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2510;
+&#x2502; B  &#x2502;perm  &#x2502; D &#x2502; typ  &#x2502;  gt_seq   &#x2502;  slot_id    &#x2502;
+&#x2502;[1] &#x2502; [3]  &#x2502;[1]&#x2502; [2]  &#x2502;   [9]    &#x2502;    [16]     &#x2502;
+&#x2514;&#x2500;&#x2500;&#x2500;&#x2500;&#x2534;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2534;&#x2500;&#x2500;&#x2500;&#x2534;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2534;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2534;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2518;</pre>
 <table class="sr-table sr-table-wide"><tr><th>Field</th><th>Bits</th><th>Purpose</th></tr>
-<tr><td>Perms (B&thinsp;E&thinsp;S&thinsp;L&thinsp;X&thinsp;W&thinsp;R)</td><td>7</td><td>Capability permissions. Turing domain: R(ead), W(rite), X(ecute). Church domain: L(oad), S(ave), E(nter). B = Bounds (access-size limit). MSB=B (bit&nbsp;31), LSB=R (bit&nbsp;25).</td></tr>
-<tr><td>typ</td><td>2</td><td>00=NULL (invalid), 01=Inform (GT points to an NS entry &rarr; memory lump), 10=Outform (GT resolved by Abstraction Library, e.g. GitHub), 11=Abstract (GT <em>is</em> the value).</td></tr>
-<tr><td>gt_seq</td><td>7</td><td>Revocation counter. Incrementing gt_seq in the NS entry instantly invalidates every derived copy — the next mLoad that presents a stale gt_seq faults.</td></tr>
-<tr><td>object_id</td><td>16</td><td>Index into the namespace (65&thinsp;536 possible entries).</td></tr>
+<tr><td>B + Domain + Perms</td><td>5</td><td>Bit&nbsp;31 = Bind flag (B); Bit&nbsp;27 = Domain selector (Turing R/W/X vs Church L/S/E); Bits&nbsp;30:28 = 3-bit domain-selected permissions.</td></tr>
+<tr><td>typ</td><td>2</td><td>00=NULL (invalid), 01=Inform (points to an NS entry &rarr; memory lump), 10=Outform (external library reference), 11=Abstract.</td></tr>
+<tr><td>gt_seq</td><td>9</td><td>9-bit revocation version counter. Changing the NS entry version invalidates every older copy &mdash; the next access with a stale version faults.</td></tr>
+<tr><td>slot_id</td><td>16</td><td>Index into the namespace (up to 65&thinsp;536 addressable slots).</td></tr>
 </table>
 <div class="sr-key-concept">
 <div class="sr-concept-title">Negotiated Approval Made Concrete</div>
@@ -167,7 +165,7 @@ class SlideRuleTutorial {
 <div class="sr-comp-side-panel open" style="flex:1;min-width:0">
 <div class="sr-comp-side-title">First-Class Variables</div>
 <p>The real advantage of CLOOMC++ is <strong>first-class variables</strong>: Golden Tokens pass complex ideas as secure packages.</p>
-<p>For example, the PP250 statement <code>CALL.Connect(me, to: my_mother)</code> passes two capability tokens &mdash; each an unforgeable, permission-carrying reference &mdash; as ordinary variables.</p>
+<p>For example, the PP250 statement <code>CALL.Connect(me, to: my_mother)</code> passes two capability tokens &mdash; each a hardware-checked, permission-carrying reference &mdash; as ordinary variables.</p>
 <p>No raw pointers, no shared memory, no ambient authority. The compiler ensures every variable is a sealed capability.</p>
 </div>
 <div class="sr-comp-core" style="flex:0 0 auto;padding:0.3rem 1rem">CLOOMC++ Compiler<br><small>Resident Object Model</small></div>
@@ -192,11 +190,11 @@ class SlideRuleTutorial {
             {
                 title: "Try It: Constants Dot-Notation",
                 type: "compiler",
-                content: `<p>The <strong>Constants</strong> abstraction (NS[18]) is always resident. It exposes five read-only mathematical values through named methods. Two calling styles are available — try both in the assembly editor.</p>
+                content: `<p>The <strong>Constants</strong> abstraction exposes read-only mathematical values through named methods. Use <code>LOAD</code> + <code>CALL</code> (or direct named <code>CALL</code> through <code>CR6</code>) in the assembly editor.</p>
 <div class="sr-key-concept">
-<div class="sr-concept-title">Style A &mdash; LOAD then CALL dot-notation (two-step)</div>
-<p>Load the abstraction into a context register <em>once</em>, then call each method by name. The assembler resolves the method name to its numeric index automatically &mdash; no raw offsets needed.</p>
-<pre class="sr-encoding" style="text-align:left;font-size:0.82rem;line-height:1.6;">LOAD   CR11, Constants   <span style="color:#666">; CR11 = Constants E-GT (NS[18])</span>
+<div class="sr-concept-title">Style A &mdash; LOAD then CALL dot-notation (explicit CR binding)</div>
+<p>Load the abstraction's E-GT from your C-List (<code>CR6</code>) into a working register <em>once</em>, then call each method by name. The assembler resolves the method name to its numeric index automatically &mdash; no raw offsets needed.</p>
+<pre class="sr-encoding" style="text-align:left;font-size:0.82rem;line-height:1.6;">LOAD   CR11, Constants   <span style="color:#666">; CR11 = Constants E-GT from CR6</span>
 TPERM  CR11, E           <span style="color:#666">; verify E permission</span>
 CALL   Constants.Pi      <span style="color:#666">; DR1 &larr; 0x40490FDB  (&pi; &asymp; 3.14159)</span>
 CALL   Constants.E       <span style="color:#666">; DR1 &larr; 0x402DF854  (e &asymp; 2.71828)</span>
@@ -204,18 +202,17 @@ CALL   Constants.Phi     <span style="color:#666">; DR1 &larr; 0x3FCFBE77  (&phi
 <p>Use Style A when you call the same abstraction several times in a row &mdash; the single <code>LOAD</code> amortises the namespace lookup cost.</p>
 </div>
 <div class="sr-key-concept">
-<div class="sr-concept-title">Style B &mdash; ELOADCALL (fused, recommended for one-off calls)</div>
-<p><code>ELOADCALL</code> fuses three operations &mdash; load, permission check, and call &mdash; into one instruction word. It is one instruction shorter than the two-step form and is the recommended style when you call a method only once.</p>
-<pre class="sr-encoding" style="text-align:left;font-size:0.82rem;line-height:1.6;">ELOADCALL CR8, Constants, Pi    <span style="color:#666">; DR1 &larr; &pi;  (load+check+call in 1 op)</span>
-ELOADCALL CR8, Constants, E     <span style="color:#666">; DR1 &larr; e</span>
-ELOADCALL CR8, Constants, Phi   <span style="color:#666">; DR1 &larr; &phi; (golden ratio)</span></pre>
-<p>Use CR0&ndash;CR11 as the destination; CR12&ndash;CR15 are reserved for microcode (Thread, Nucleus, Current-Lump, Namespace).</p>
+<div class="sr-concept-title">Style B &mdash; Direct Named CALL through CR6</div>
+<p>For one-off calls, write <code>CALL Constants.Pi</code> directly. The compiler emits a standard <code>CALL</code> referencing the named C-List slot in <code>CR6</code> — the legacy fused instructions <code>ELOADCALL</code> and <code>XLOADCALL</code> are retired and rejected by the current assembler.</p>
+<pre class="sr-encoding" style="text-align:left;font-size:0.82rem;line-height:1.6;">CALL   Constants.Pi      <span style="color:#666">; DR1 &larr; &pi;  (direct CR6[Constants] CALL)</span>
+CALL   Constants.E       <span style="color:#666">; DR1 &larr; e</span>
+CALL   Constants.Phi     <span style="color:#666">; DR1 &larr; &phi; (golden ratio)</span></pre>
+<p>Use CR0&ndash;CR11 for working capabilities; CR12&ndash;CR15 are reserved for hardware context (Thread, Current-Lump, Namespace).</p>
 </div>
 <div class="sr-key-concept">
 <div class="sr-concept-title">Copy-pasteable example &mdash; run it now</div>
-<p>Switch to <strong>Assembly</strong> language, click the <strong>Constants Dot &starf;</strong> tab, then click <strong>Assemble &amp; Run</strong>. The simulator will trace each CALL through the Constants abstraction and display the returned IEEE&nbsp;754 value in DR1 at every step.</p>
-<p>The full source below can also be pasted directly into the editor:</p>
-<pre class="sr-encoding" style="text-align:left;font-size:0.78rem;line-height:1.6;"><span style="color:#f0c050">; Style A: LOAD then CALL dot-notation</span>
+<p>Click <strong>Code Editor</strong> below, switch to <strong>Assembly</strong> language, paste or select the <strong>Constants Dot</strong> example, then click <strong>Assemble &amp; Run</strong>. The simulator traces each CALL through the Constants abstraction and displays the returned IEEE&nbsp;754 value in DR1.</p>
+<pre class="sr-encoding" style="text-align:left;font-size:0.78rem;line-height:1.6;"><span style="color:#f0c050">; LOAD once, then CALL dot-notation</span>
 LOAD   CR11, Constants   <span style="color:#666">; bind CR11 to Constants (E perm)</span>
 TPERM  CR11, E           <span style="color:#666">; verify E permission &rarr; Z=1</span>
 CALL   Constants.Pi      <span style="color:#666">; DR1 &larr; &pi;  (0x40490FDB)</span>
@@ -223,13 +220,6 @@ CALL   Constants.E       <span style="color:#666">; DR1 &larr; e   (0x402DF854)<
 CALL   Constants.Phi     <span style="color:#666">; DR1 &larr; &phi;  (0x3FCFBE77)</span>
 CALL   Constants.Zero    <span style="color:#666">; DR1 &larr; 0.0 (0x00000000)</span>
 CALL   Constants.One     <span style="color:#666">; DR1 &larr; 1.0 (0x3F800000)</span>
-
-<span style="color:#f0c050">; Style B: fused ELOADCALL (one instruction per call)</span>
-ELOADCALL CR8, Constants, Pi    <span style="color:#666">; DR1 &larr; &pi;</span>
-ELOADCALL CR8, Constants, E     <span style="color:#666">; DR1 &larr; e</span>
-ELOADCALL CR8, Constants, Phi   <span style="color:#666">; DR1 &larr; &phi;</span>
-ELOADCALL CR8, Constants, Zero  <span style="color:#666">; DR1 &larr; 0.0</span>
-ELOADCALL CR8, Constants, One   <span style="color:#666">; DR1 &larr; 1.0</span>
 HALT</pre>
 </div>
 <table class="sr-table" style="margin-top:0.5rem">
@@ -251,8 +241,8 @@ HALT</pre>
         let html = '<div class="sr-wrapper">';
 
         html += '<div class="sr-header">';
-        html += '<h2>The Church Machine Study \u2014 Legacy Tutorial</h2>';
-        html += '<p class="sr-tagline">Multi-Language Compilation &bull; Capability Security &bull; Universal Target</p>';
+        html += '<h2>The Church Machine Study &mdash; Slide Rule &amp; ISA</h2>';
+        html += '<p class="sr-tagline">Multi-Language Compilation &bull; Capability Security &bull; Wukong A7 Target</p>';
         html += '<div class="sr-controls">';
         html += `<button class="btn btn-tutorial" onclick="slideRuleTutorial.stepBack()" ${this.currentStep <= 0 ? 'disabled' : ''}>&laquo; Back</button>`;
         html += `<span class="tutorial-progress">${Math.max(0, this.currentStep + 1)} / ${this.steps.length}</span>`;
@@ -263,7 +253,6 @@ HALT</pre>
         html += '</div>';
 
         html += '<div class="sr-body">';
-        html += '<div class="sr-key-concept"><div class="sr-concept-title">LEGACY / NON-AUTHORITATIVE</div><p>This preserved tutorial contains historical Tang Nano target language and absolute token/security claims. Wukong A7 is the current target. Current GTs are checked capability identifiers but are not cryptographically unforgeable; NS W2 uses public unkeyed <code>integrity32</code>. Use current Reference documents and executable tests for shipped behavior.</p></div>';
         if (this.currentStep >= 0 && this.currentStep < this.steps.length) {
             const step = this.steps[this.currentStep];
             html += `<div class="sr-step-container sr-type-${step.type}">`;

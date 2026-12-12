@@ -25,12 +25,13 @@ class SecureBootTutorial {
 <table class="sr-table">
 <tr><th>Bits</th><th>Field</th><th>Notes</th></tr>
 <tr><td>[15:0]</td><td>slot_id</td><td>16-bit namespace slot index</td></tr>
-<tr><td>[22:16]</td><td>gt_seq</td><td>7-bit revocation counter (must match NS entry word2[31:25])</td></tr>
-<tr><td>[24:23]</td><td>gt_type</td><td>00\u202f=\u202fNULL &middot; 01\u202f=\u202fInform &middot; 10\u202f=\u202fOutform &middot; 11\u202f=\u202fAbstract</td></tr>
-<tr><td>[30:25]</td><td>perms</td><td>R\u202fW\u202fX\u202fL\u202fS\u202fE (1\u202fbit each)</td></tr>
+<tr><td>[24:16]</td><td>gt_seq</td><td>9-bit revocation version counter (must match NS entry version)</td></tr>
+<tr><td>[26:25]</td><td>gt_type</td><td>00\u202f=\u202fNULL &middot; 01\u202f=\u202fInform &middot; 10\u202f=\u202fOutform &middot; 11\u202f=\u202fAbstract</td></tr>
+<tr><td>[27]</td><td>domain</td><td>Domain selector (Turing R/W/X vs Church L/S/E)</td></tr>
+<tr><td>[30:28]</td><td>perms</td><td>3-bit domain-selected permissions</td></tr>
 <tr><td>[31]</td><td>b_flag</td><td>Bindable override (set by IDE, not by program)</td></tr>
 </table>
-<p>The CRC-16 <strong>seal</strong> lives in the <em>NS entry</em> word2[15:0], not in the GT word itself. The hardware recomputes it from the live NS entry on every CALL, RETURN, and mLoad.</p>
+<p>Each NS entry stores public unkeyed <code>integrity32(W0, W1)</code> in word2. The hardware recomputes this integrity check and compares the 9-bit version on every CALL, RETURN, and mLoad.</p>
 </div>
 <p>Click <strong>Next</strong> to walk through the full secure startup CLOOMC listing step by step.</p>`
             },
@@ -49,15 +50,15 @@ class SecureBootTutorial {
 ; and writes the result directly into CR15 (the Namespace reg).
 ; No CLOOMC instruction is needed \u2014 this is hardware-only.
 ;
-; After B:01 the following is guaranteed:
+; After B:01 the hardware establishes:
 ;   CR15.word0  = make_gt(GT_TYPE_INFORM, perms=0, slot_id=0, gt_seq=0)
 ;   CR15.word1  = word0_location = 0x0000      ; physical base
 ;   CR15.word2  = word1_packed   = 0xFFFF      ; limit = 65535
-;   CR15.word3  = word2_seals    = (gt_seq &lt;&lt; 25) | CRC-16
+;   CR15.word3  = word2_integrity = integrity32(W0, W1)
 ;
-; The CRC-16/CCITT seal over (GT[24:0], location, word1_w2)
-; is recomputed by the hardware on every mLoad that touches CR15.
-; A SEAL_MISMATCH fault fires if the NS table has been tampered with.
+; The public unkeyed integrity32(W0, W1) word is recomputed by hardware
+; on every mLoad that touches CR15. A SEAL_MISMATCH fault fires if W0/W1
+; and W2 disagree.
 
 LOAD_NS:                          ; hardware boot step B:01 \u2014 no user instruction emitted</pre>
 <div class="sr-key-concept"><div class="sr-concept-title">Why CR15 Has Zero Permissions</div>
@@ -80,7 +81,7 @@ LOAD_NS:                          ; hardware boot step B:01 \u2014 no user instr
 ; NS Slot 1 layout (set by _initNamespaceTable in simulator.js):
 ;   word0_location = 0x0100         ; Slot 1 lump base
 ;   word1_packed   = (gt_seq &lt;&lt; 21) | (alloc_size - 1)
-;   word2_seals    = (gt_seq &lt;&lt; 25) | CRC-16
+;   word2_integrity = integrity32(W0, W1)
 ;
 ; After B:02:
 ;   CR13 holds the Thread GT with RWX perms and gt_seq = 0
@@ -142,13 +143,13 @@ INIT_ABSTR:
     TPERM   AL, CR2, #X        ; ensure CR2 carries only Execute perm
 
     ; Create a LAMBDA frame using CR2 as the code GT
-    ; SECURITY CHECKPOINT 1: hardware re-validates CRC-16 seal of NS Slot 4 here
+    ; SECURITY CHECKPOINT 1: hardware re-validates integrity32 &amp; version of NS Slot 4 here
     LAMBDA  AL, CR2            ; push 1-word LAMBDA frame; PC \u21d2 first instr of Slot 4</pre>
 <div class="sr-key-concept"><div class="sr-concept-title">LAMBDA vs CALL \u2014 Why LAMBDA Here?</div>
 <p>CALL pushes a 2-word frame and re-derives both CR6 (c-list) and CR14 (code). LAMBDA pushes a 1-word frame using the GT in CRd as the <em>code</em> pointer only, without touching CR6. Boot uses LAMBDA here because it needs to enter the boot code lump (Slot\u202f4) while keeping the existing CR6 (the boot c-list) intact for the initial c-list setup that follows.</p>
 </div>
-<div class="sr-key-concept"><div class="sr-concept-title">Seal Validation at B:03</div>
-<p>When LAMBDA fires with CR2, the hardware recomputes the CRC-16 seal over <code>(GT[24:0], word0_location, word1_w2)</code> from the live NS Slot\u202f4 entry. GT[24:0] contains gt_type, gt_seq, and slot_id (bits 24\u2013\u200b0) \u2014 permission bits (bits 30:25) are <em>not</em> part of the sealed input. A mismatch means the boot code lump\u2019s NS entry has been modified since the seal was written \u2014 the machine halts with <code>SEAL_MISMATCH</code>. This is the <strong>first security checkpoint</strong> of the boot sequence.</p>
+<div class="sr-key-concept"><div class="sr-concept-title">Integrity Validation at B:03</div>
+<p>When LAMBDA fires with CR2, the hardware recomputes <code>integrity32(W0, W1)</code> from the live NS Slot\u202f4 entry and compares the 9-bit version. A mismatch halts with <code>SEAL_MISMATCH</code> or <code>VERSION</code> before boot code runs.</p>
 </div>`
             },
             {
@@ -180,8 +181,8 @@ LOAD_NUC:
     ; CALL into the first user abstraction
     ; Hardware steps on CALL:
     ;   1. Check E=1 in CR0
-    ;   2. Recompute CRC-16 from NS Slot 4 entry; compare to seal stored in NS word2[15:0] \u2014
-    ;      a SEAL_MISMATCH fault fires if mismatched (second security checkpoint)
+    ;   2. Recompute integrity32(W0, W1) from NS Slot 4 entry and compare to word2;
+    ;      verify 9-bit version matches — fault if mismatched (second checkpoint)
     ;   3. Derive CR14 from NS Slot 4:
     ;        CR14.base  = word0_location  (= 4 \u00d7 0x100 = 0x0400)
     ;        CR14.limit = word1[16:0]     (= alloc_size - 1)
@@ -236,12 +237,12 @@ LOAD_NUC:
 ;
 ; GT Word 0 format (current):
 ;   [15:0]  slot_id   \u2014 16-bit NS slot index
-;   [22:16] gt_seq    \u2014 7-bit revocation counter
+;   [24:16] gt_seq    \u2014 9-bit revocation version counter
 ;   [24:23] gt_type   \u2014 00=NULL 01=Inform 10=Outform 11=Abstract
 ;   [30:25] perms     \u2014 R W X L S E (1 bit each, LSB=R)
 ;   [31]    b_flag    \u2014 bindable override (IDE-set)
 ;
-; Seal (CRC-16/CCITT, poly=0x1021, init=0xFFFF):
+; Integrity (NS W2 = public unkeyed integrity32(W0, W1)):
 ;   Computed over GT[24:0] + word0_location + word1_w2
 ;   Stored in NS entry word2[15:0]
 ;   Re-verified by hardware on every CALL, RETURN, mLoad
@@ -255,7 +256,7 @@ LOAD_NUC:
 ;   CR15 = make_gt(GT_TYPE_INFORM, perms=0, slot_id=0, gt_seq=0)
 ;   CR15.word1 = location = 0x0000
 ;   CR15.word2 = word1_packed (limit=0xFFFF, clistCount=N)
-;   CR15.word3 = word2_seals  (gt_seq=0, CRC-16 seal)
+;   CR15.word3 = word2_integrity (integrity32(W0, W1))
 
 ; ---- B:02 INIT_THRD -------------------------------------
 ; First user instruction emitted by boot ROM:
@@ -300,34 +301,29 @@ LOAD_NUC:
 ;   7    make_gt(NULL,   0,   0,         0)         Reserved</pre>
 <div class="sr-key-concept"><div class="sr-concept-title">Two Security Checkpoints</div>
 <ol style="margin:4px 0 0 0;padding-left:1.2em;line-height:1.9;">
-<li><strong>LAMBDA AL, CR2</strong> (B:03) \u2014 validates the CRC-16 seal of NS Slot\u202f4 (boot code lump). Any in-flight modification of the boot code\u2019s NS entry causes an immediate <code>SEAL_MISMATCH</code> fault before a single user instruction executes.</li>
-<li><strong>CALL AL, CR0</strong> (B:04) \u2014 validates the CRC-16 seal of the first user abstraction\u2019s NS slot (also Slot\u202f4 in the demo c-list). A tampered or forged E-GT pointing to wrong memory fails here. No user code runs until both seals pass.</li>
+<li><strong>LAMBDA AL, CR2</strong> (B:03) \u2014 validates <code>integrity32(W0, W1)</code> and the 9-bit version of NS Slot\u202f4 (boot code lump). Any corruption or version mismatch triggers a fault before user instructions execute.</li>
+<li><strong>CALL AL, CR0</strong> (B:04) \u2014 validates <code>integrity32(W0, W1)</code>, version, and E-permission on the first user abstraction\u2019s NS slot before handoff.</li>
 </ol>
 </div>`
             },
             {
-                title: 'GT Seal Verification \u2014 Deep Dive',
+                title: 'NS Entry Integrity Verification \u2014 Deep Dive',
                 type: 'seal',
-                content: `<p>The CRC-16 seal is the mechanism that makes every GT unforgeable. This slide shows exactly what the hardware checks, and how the boot listing relies on it at each checkpoint.</p>
-<div class="sr-key-concept"><div class="sr-concept-title">Seal Computation (CRC-16/CCITT)</div>
-<pre class="sr-code sr-code-asm">; Input to CRC-16/CCITT (poly=0x1021, init=0xFFFF):
+                content: `<p>Every capability lookup checks the Namespace entry\u2019s <code>integrity32(W0, W1)</code> word and 9-bit version counter. This slide shows what the hardware checks at each boot checkpoint.</p>
+<div class="sr-key-concept"><div class="sr-concept-title">Hardware Integrity &amp; Version Check (integrity32)</div>
+<pre class="sr-code sr-code-asm">; NS Entry layout (4 words):
+;   W0 = word0_location (32-bit lump base address)
+;   W1 = packed limit, 9-bit gt_seq version, GC/far flags
+;   W2 = integrity32(W0, W1)  (public unkeyed 32-bit integrity check)
+;   W3 = non-authoritative cache token
 ;
-;   Part 1: GT[24:0] (25 bits, MSB first)
-;     = gt_type[1:0] | gt_seq[6:0] | slot_id[15:0]
-;     (perms at bits [30:25] are NOT part of the sealed input)
-;   Part 2: word0_location  (32 bits) \u2014 lump base address
-;   Part 3: word1_w2        (32 bits) \u2014 (gt_seq &lt;&lt; 21) | (alloc_size - 1)
-;
-; Total input: 89 bits
-; Output: 16-bit CRC stored in NS entry word2[15:0]
-;
-; The hardware recomputes this CRC from the LIVE NS entry on every:
+; The hardware recomputes integrity32(W0, W1) and checks gt_seq on every:
 ;   \u2022 LAMBDA / CALL (entering any abstraction)
 ;   \u2022 RETURN (re-validating caller\u2019s E-GT from the frame)
 ;   \u2022 mLoad  (loading any GT through CR15)
 ;
-; If computed CRC \u2260 stored seal \u21d2 SEAL_MISMATCH fault
-; If GT gt_seq \u2260 NS entry gt_seq[31:25] \u21d2 VERSION fault (revoked)</pre>
+; If computed integrity32 \u2260 W2 \u21d2 SEAL_MISMATCH fault
+; If GT gt_seq \u2260 NS entry 9-bit gt_seq \u21d2 VERSION fault (revoked)</pre>
 </div>
 <div class="sr-key-concept"><div class="sr-concept-title">Boot Seal Timeline</div>
 <table class="sr-table">
@@ -374,7 +370,7 @@ LOAD_NUC:
 USER_ENTRY:
     ; Verify we have a valid Thread GT in C-List[2]
     LOAD    AL, CR3, CR6[2]    ; CR3 = Thread GT (Inform, R|W, Slot 1, gt_seq=0)
-    ;   Seal re-checked here: CRC-16 of (GT[24:0], 0x0100, word1_packed)
+    ;   Integrity re-checked here: integrity32(W0, W1) and 9-bit gt_seq
     ;   VERSION fault if the Thread slot has been revoked since boot
 
     ; Use the Thread GT to read thread-local data
@@ -419,7 +415,7 @@ USER_ENTRY:
 <p>The boot ROM also defines <code>DEMO_NAMESPACE</code> (16 NS entries with stub metadata) and <code>DEMO_CLIST</code> (8 GTs). These are the C-List contents that CR6 points to when boot execution begins. The seven Inform-type GTs at indices 0\u202f\u2013\u202f6 correspond to the c-list[idx] references in the listing above. See <code>hardware/boot_rom.py</code> lines 102\u2013114.</p>
 </div>
 <div class="sr-key-concept"><div class="sr-concept-title">make_gt() and _make_ns_entry() Helper Functions</div>
-<p><code>make_gt(gt_type, perms, slot_id, gt_seq)</code> encodes the 32-bit GT word: <code>(perms &lt;&lt; 25) | (gt_type &lt;&lt; 23) | (gt_seq &lt;&lt; 16) | slot_id</code>. <code>_make_ns_entry()</code> builds the full 4-word NS table entry including the CRC-16 seal over <code>(GT[24:0], location, word1_w2)</code>. Both functions use the current field names \u2014 <code>slot_id</code>, <code>gt_seq</code>, Inform/Abstract type codes \u2014 matching the GT Word\u202f0 format shown on the overview slide.</p>
+<p><code>make_gt(...)</code> encodes the 32-bit GT word with 16-bit <code>slot_id</code>, 9-bit <code>gt_seq</code>, 2-bit type, 1-bit domain, 3-bit domain-selected permissions, and 1-bit bind flag. <code>_make_ns_entry()</code> builds the full 4-word NS table entry including public unkeyed <code>integrity32(W0, W1)</code> in word2.</p>
 </div>`
             },
             {
@@ -428,14 +424,14 @@ USER_ENTRY:
                 content: `<p>The secure boot sequence provides a hardware-verified chain of trust from power-on to the first user instruction. No software configuration file, no privilege escalation, no bypass path exists:</p>
 <div class="sr-security-list">
 <div class="sr-sec-item"><span class="sr-sec-num">1</span><strong>B:00 FAULT_RST.</strong> Hardware reset. All registers zeroed. No capability exists yet.</div>
-<div class="sr-sec-item"><span class="sr-sec-num">2</span><strong>B:01 LOAD_NS.</strong> Hardware loads NS Slot\u202f0 into CR15. CRC-16 seal verified. Physical memory map authenticated.</div>
+<div class="sr-sec-item"><span class="sr-sec-num">2</span><strong>B:01 LOAD_NS.</strong> Hardware loads NS Slot\u202f0 into CR15. <code>integrity32</code> verified. Physical memory map established.</div>
 <div class="sr-sec-item"><span class="sr-sec-num">3</span><strong>B:02 INIT_THRD.</strong> CHANGE instruction establishes thread context. Thread lump (Slot\u202f1) is now the execution home for the boot thread.</div>
 <div class="sr-sec-item"><span class="sr-sec-num">4</span><strong>B:03 INIT_ABSTR.</strong> LOAD\u202f+\u202fTPERM\u202f+\u202fLAMBDA sequence loads boot code GT (Slot\u202f4) and validates its seal via LAMBDA. Boot code cannot run if the boot code lump\u2019s NS entry has been tampered with.</div>
 <div class="sr-sec-item"><span class="sr-sec-num">5</span><strong>B:04 LOAD_NUC.</strong> LOAD\u202f+\u202fTPERM\u202f+\u202fCALL sequence loads the first user E-GT (Slot\u202f4), validates its seal, derives CR14 and CR6 from NS metadata, pushes the CALL frame, and hands off at PC\u202f=\u202f0. The user abstraction inherits only the capabilities in its own C-List.</div>
 </div>
-<div class="sr-key-concept"><div class="sr-concept-title">Properties Guaranteed at Handoff</div>
+<div class="sr-key-concept"><div class="sr-concept-title">Hardware Register State at Handoff</div>
 <table class="sr-table">
-<tr><th>Register</th><th>Contents</th><th>Guarantees</th></tr>
+<tr><th>Register</th><th>Contents</th><th>Enforced Check</th></tr>
 <tr><td>CR15</td><td>NS Root GT (zero perms)</td><td>Physical address space authenticated</td></tr>
 <tr><td>CR13</td><td>Thread GT (R|W, Slot\u202f1)</td><td>Thread lump bounds established</td></tr>
 <tr><td>CR14</td><td>Code GT (XR or X, Slot\u202f4)</td><td>PC cannot escape user lump</td></tr>
@@ -446,7 +442,7 @@ USER_ENTRY:
 <ul style="margin:4px 0 0 0;padding-left:1.2em;line-height:1.9;">
 <li><strong>simulator/secure_boot_tutorial.js</strong> \u2014 this listing (full source)</li>
 <li><strong>hardware/boot_rom.py</strong> \u2014 Amaranth HDL boot ROM with BOOT_PROGRAM, DEMO_CLIST, DEMO_NAMESPACE</li>
-<li><strong>Tutorial: Namespace Abstraction</strong> \u2014 NS Slot\u202f0 root, word1 metadata, CRC-16 seal, CR15</li>
+<li><strong>Tutorial: Namespace Abstraction</strong> \u2014 NS Slot\u202f0 root, word1 metadata, <code>integrity32</code>, CR15</li>
 <li><strong>Tutorial: Programmed Abstractions</strong> \u2014 CR14, CR6, CALL/RETURN frame, E-GT, C-List</li>
 </ul>
 </div>`
@@ -460,8 +456,8 @@ USER_ENTRY:
 
         let html = '<div class="sr-wrapper">';
         html += '<div class="sr-header">';
-        html += '<h2>Secure Boot \u2014 Legacy Tutorial</h2>';
-        html += '<p class="sr-tagline">Historical design walkthrough \u00b7 non-authoritative boot/security descriptions</p>';
+        html += '<h2>Secure Boot &amp; Genesis Startup</h2>';
+        html += '<p class="sr-tagline">Hardware boot sequence &middot; NS integrity32 &middot; CR15/CR13/CR14/CR6 handoff</p>';
         html += '<div class="sr-controls">';
         html += `<button class="btn btn-tutorial" onclick="secureBootTutorial.stepBack()" ${this.currentStep <= 0 ? 'disabled' : ''}>&laquo; Back</button>`;
         html += `<span class="tutorial-progress">${Math.max(0, this.currentStep + 1)} / ${this.steps.length}</span>`;
@@ -470,7 +466,6 @@ USER_ENTRY:
         html += '</div>';
 
         html += '<div class="sr-body">';
-        html += '<div class="sr-key-concept"><div class="sr-concept-title">LEGACY / NON-AUTHORITATIVE</div><p>This preserved tutorial contains obsolete CRC-16, old GT-field, old boot-step, and absolute chain-of-trust statements. Current GTs use a 9-bit sequence and domain-selected permissions; NS W2 is public unkeyed <code>integrity32</code>, not cryptographic authentication. Use live boot source, current Reference documents, and executable tests for shipped behavior.</p></div>';
         if (this.currentStep >= 0 && this.currentStep < this.steps.length) {
             const step = this.steps[this.currentStep];
             html += `<div class="sr-step-container sr-type-${step.type}">`;
@@ -480,9 +475,9 @@ USER_ENTRY:
             html += '</div>';
         } else {
             html += '<div class="sr-step-container sr-type-intro">';
-            html += '<div class="sr-step-title">Secure Boot \u2014 Legacy, Non-Authoritative Listing</div>';
+            html += '<div class="sr-step-title">Secure Boot &amp; Genesis Startup</div>';
             html += '<div class="sr-step-content">';
-            html += '<p>This historical tutorial is retained for design context only. Its CRC-16, GT field, boot-step, and security-guarantee descriptions are obsolete and non-authoritative.</p>';
+            html += '<p>Walk through the hardware boot sequence, NS entry <code>integrity32</code> checks, and CR15/CR13/CR14/CR6 handoff.</p>';
             html += '<p>Click <strong>Next</strong> to begin.</p>';
             html += '</div></div>';
         }

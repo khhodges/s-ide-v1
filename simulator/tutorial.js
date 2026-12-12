@@ -106,16 +106,16 @@ class BernoulliTutorial {
             },
 
             {
-                title: "Phase 2: Fused Instructions",
-                description: "ELOADCALL = LOAD + TPERM(E) + CALL in one instruction. XLOADLAMBDA = LOAD + TPERM(X) + LAMBDA in one instruction. Same security checks, 3 cycles instead of 7.",
+                title: "Phase 2: Direct CR6 Named CALL",
+                description: "Instead of manual LOAD + TPERM + CALL sequences, direct named CALL through CR6[petname] plus LAMBDA + RETURN runs the same hardware capability checks in 3 steps. (Legacy fused ELOADCALL / XLOADCALL / XLOADLAMBDA opcodes are retired.)",
                 code: null,
                 isPhaseIntro: true,
                 phase: 2,
                 pipelineMode: 'fused',
             },
             {
-                title: "Fused Step 1: Set n = 4",
-                description: "succ(3) = 4. Now just 3 cycles: ELOADCALL \u2192 XLOADLAMBDA \u2192 RETURN.",
+                title: "Direct CALL Step 1: Set n = 4",
+                description: "succ(3) = 4. Now just 3 steps: CALL (via CR6) \u2192 LAMBDA \u2192 RETURN.",
                 code: "let n = succ(3)",
                 expected: 4,
                 phase: 2,
@@ -196,7 +196,7 @@ class BernoulliTutorial {
 
             {
                 title: "Phase 3: Programmable Abstractions",
-                description: "Send the entire method sequence as a program: \"SUCC,SUCC,MUL,SUCC,MUL,MUL,MUL,DIV\". One ELOADCALL enters the scope, each method gets its own XLOADLAMBDA with TPERM(X) check, one RETURN at the end.",
+                description: "Send the entire method sequence as a program: \"SUCC,SUCC,MUL,SUCC,MUL,MUL,MUL,DIV\". One CALL enters the scope through CR6, each method dispatches via LAMBDA with X permission check, and one RETURN exits at the end.",
                 code: null,
                 isPhaseIntro: true,
                 phase: 3,
@@ -216,7 +216,7 @@ class BernoulliTutorial {
             },
             {
                 title: "Phase 3 Complete: 10 cycles",
-                description: "1 ELOADCALL + 8 XLOADLAMBDA + 1 RETURN = 10 cycles. The abstraction executed 8 methods in one call. Same result (30), same security (every XLOADLAMBDA checks X permission), but 84% fewer cycles than the original 63.",
+                description: "1 CALL + 8 LAMBDA dispatches + 1 RETURN = 10 cycles. The abstraction executed 8 methods in one call. Same result (30), same hardware permission checks, 84% fewer cycles than the original 63.",
                 code: null,
                 isPhaseConclusion: true,
                 phase: 3,
@@ -340,9 +340,9 @@ class BernoulliTutorial {
         html += `<div class="chain-sequence">"${step.chainMethods.join(',')}"</div>`;
         html += '<div class="chain-flow">';
 
-        html += '<div class="chain-step chain-entry">ELOADCALL \u2192 SlideRule</div>';
+        html += '<div class="chain-step chain-entry">CALL (CR6) \u2192 SlideRule</div>';
         for (let i = 0; i < step.chainMethods.length; i++) {
-            html += `<div class="chain-step chain-method">XLOADLAMBDA: ${step.chainMethods[i]}</div>`;
+            html += `<div class="chain-step chain-method">LAMBDA: ${step.chainMethods[i]}</div>`;
         }
         html += '<div class="chain-step chain-exit">RETURN \u2192 result</div>';
 
@@ -404,7 +404,7 @@ class BernoulliTutorial {
 
         html += '<div class="comparison-row phase-2-row">';
         html += '<div class="comp-col comp-phase">2</div>';
-        html += '<div class="comp-col">Fused (ELOADCALL + XLOADLAMBDA)</div>';
+        html += '<div class="comp-col">Direct CR6 Named CALL + LAMBDA</div>';
         html += '<div class="comp-col comp-cycles">27</div>';
         html += '<div class="comp-col comp-reduction">57%</div>';
         html += '</div>';
