@@ -185,13 +185,13 @@ def register(app, backend):
         "/api/namespace-image/genesis-clear-interrupted",
         "genesis_clear_interrupted", clear_interrupted, methods=["POST"])
 
-    def queue(action):
+    def queue(action, override_data=None):
         restart = action == "restart"
         action = "install" if restart else action
         ok, error = backend._wukong_control_auth()
         if not ok:
             return error
-        data = request.get_json(silent=True)
+        data = override_data if override_data is not None else request.get_json(silent=True)
         if not isinstance(data, dict) or data.get("genesis_approved") is not True:
             return jsonify(ok=False, queued=False, error=(
                 "Explicit Genesis approval is required. No hardware command was queued.")), 400
@@ -313,6 +313,53 @@ def register(app, backend):
             backend._wukong_pending_cmd = command
         return jsonify(ok=True, queued=True, id=command_id, action=action, **identity)
 
+    def queue_hp35_pocket_install():
+        ok, error = backend._wukong_control_auth()
+        if not ok:
+            return error
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict) or body.get("genesis_approved") is not True:
+            return jsonify(ok=False, queued=False, error=(
+                "Explicit Genesis approval is required. No hardware command was queued.")), 400
+        try:
+            from server.pocket_fpga_candidate import COMPACT_CAPSULE, read_capsule
+            raw, payload, capsule = read_capsule(COMPACT_CAPSULE)
+            meta = image_metadata(raw, namespace_base=0, system_slot=7, sr_slot=4)
+            ns_int = int(meta["boot_namespace"], 16)
+            ld = next(
+                a["lazyDelivery"]
+                for a in capsule["candidateReport"]["artifactSelections"]
+                if a.get("lazyDelivery")
+            )
+            lazy_pkt = direct_frame(
+                namespace=ns_int,
+                slot=ld["targetSlot"],
+                session=ld["session"],
+                request=ld["request"],
+                ticket=ld["ticket"],
+                payload=payload,
+            )
+            lazy_sha = hashlib.sha256(lazy_pkt).hexdigest()
+            if lazy_sha != capsule.get("lazyPacketSha256"):
+                raise ValueError("PocketFPGACompactCandidate DRX1 Lazy packet digest mismatch")
+        except (OSError, ValueError, KeyError, StopIteration) as exc:
+            return jsonify(ok=False, queued=False, error=str(exc)), 409
+        payload_data = dict(
+            genesis_approved=True,
+            target_device_uid=body.get("target_device_uid"),
+            target_session_id=body.get("target_session_id"),
+            source_image_base64=base64.b64encode(raw).decode("ascii"),
+            namespace_base=0,
+            system_slot=7,
+            sr_slot=4,
+            lazy_packet_base64=base64.b64encode(lazy_pkt).decode("ascii"),
+            lazy_packet_sha256=lazy_sha,
+        )
+        return queue("install", override_data=payload_data)
+
+    app.add_url_rule(
+        "/api/hp35/genesis-pocket-install", "hp35_genesis_pocket_install",
+        queue_hp35_pocket_install, methods=["POST"])
     app.add_url_rule(
         "/api/namespace-image/genesis-install", "genesis_image_install",
         lambda: queue("install"), methods=["POST"])

@@ -116,7 +116,7 @@ function hp35StartFpgaPoll() {
     hp35StopFpgaPoll();
     hp35FpgaPollTimer = setInterval(() => {
         if (hp35State.mode !== 'fpga') { hp35StopFpgaPoll(); return; }
-        if (!hp35State.busy && !(hp35State.fpgaStatus && hp35State.fpgaStatus.reconnecting)) {
+        if (!hp35State.busy && !(hp35State.fpgaStatus && (hp35State.fpgaStatus.reconnecting || hp35State.fpgaStatus.installingPocket))) {
             hp35RefreshFpgaStatus(true);
         }
     }, 5000);
@@ -135,6 +135,98 @@ async function hp35RefreshFpgaStatus(silent) {
         hp35State.fpgaStatus = await window.HP35PocketBridge.fetchFpgaStatus();
     } catch (e) {
         hp35State.fpgaStatus = { reachable: false, error: e.message || String(e) };
+    }
+    renderHP35Display();
+}
+
+async function hp35LoadPocketImageOnFpga() {
+    const bridge = window.HP35PocketBridge;
+    if (!bridge || typeof bridge.installGenesisPocketImage !== 'function') return;
+    const fp = hp35State.fpgaStatus && !hp35State.fpgaStatus.loading
+        ? hp35State.fpgaStatus
+        : await bridge.fetchFpgaStatus();
+    hp35State.fpgaStatus = fp;
+    if (!fp || !fp.bridgeConnected || !fp.deviceUid || !fp.sessionId) {
+        hp35State.fpgaStatus = { ...(fp || {}), reconnectError: 'Board bridge is not connected. Connect or reconnect the bridge first.' };
+        renderHP35Display();
+        return;
+    }
+    const ok = typeof window.confirm === 'function'
+        ? window.confirm(`Install PocketFPGACompactCandidate onto Board ${fp.deviceUid} via Genesis?\n\nThis replaces board RAM and starts the calculator image (it does not touch FPGA flash).`)
+        : true;
+    if (!ok) return;
+
+    const target = { deviceUid: fp.deviceUid, sessionId: fp.sessionId };
+    hp35State.fpgaStatus = {
+        ...fp,
+        installingPocket: true,
+        reconnectNote: `Sending PocketFPGACompactCandidate to Board ${fp.deviceUid} via Genesis…`,
+        reconnectError: ''
+    };
+    renderHP35Display();
+
+    try {
+        await bridge.installGenesisPocketImage(target);
+        let startSent = false;
+        const deadline = Date.now() + 45000;
+        while (Date.now() < deadline) {
+            await new Promise(r => setTimeout(r, 1000));
+            const fresh = await bridge.fetchFpgaStatus();
+            if (!fresh || !fresh.bridgeConnected) {
+                throw new Error('Bridge disconnected while loading Pocket image.');
+            }
+            if (fresh.hardFault || fresh.interruptedUpload) {
+                throw new Error(fresh.interruptedUpload
+                    ? 'Genesis upload was interrupted before completion.'
+                    : 'Board reported a Hard Fault while loading Pocket image.');
+            }
+            if (fresh.imageCheck && fresh.imageCheck.match === 'pocket' && fresh.genesisState === 'running') {
+                hp35State.fpgaStatus = {
+                    ...fresh,
+                    installingPocket: false,
+                    reconnectNote: `PocketFPGACompactCandidate is loaded and running on Board ${fresh.deviceUid}.`,
+                    reconnectError: ''
+                };
+                renderHP35Display();
+                return;
+            }
+            if (fresh.imageCheck && fresh.imageCheck.match === 'pocket' && fresh.genesisState === 'ready' && !startSent) {
+                startSent = true;
+                hp35State.fpgaStatus = {
+                    ...fresh,
+                    installingPocket: true,
+                    reconnectNote: `Image confirmed READY on Board ${fresh.deviceUid} — sending Genesis START…`,
+                    reconnectError: ''
+                };
+                renderHP35Display();
+                await bridge.startGenesisPocketImage({ deviceUid: fresh.deviceUid, sessionId: fresh.sessionId });
+                continue;
+            }
+            hp35State.fpgaStatus = {
+                ...fresh,
+                installingPocket: true,
+                reconnectNote: startSent
+                    ? `Waiting for Board ${fresh.deviceUid} to confirm Genesis START…`
+                    : `Uploading PocketFPGACompactCandidate to Board ${fresh.deviceUid} (Genesis ${fresh.genesisState})…`,
+                reconnectError: ''
+            };
+            renderHP35Display();
+        }
+        const finalSt = await bridge.fetchFpgaStatus();
+        hp35State.fpgaStatus = {
+            ...finalSt,
+            installingPocket: false,
+            reconnectNote: finalSt.connectionReady ? `PocketFPGACompactCandidate confirmed on Board ${finalSt.deviceUid}.` : '',
+            reconnectError: finalSt.connectionReady ? '' : 'Timed out waiting for Genesis READY/START confirmation. Click Refresh Status to check the board.'
+        };
+    } catch (e) {
+        const latest = await bridge.fetchFpgaStatus().catch(() => hp35State.fpgaStatus || {});
+        hp35State.fpgaStatus = {
+            ...latest,
+            installingPocket: false,
+            reconnectNote: '',
+            reconnectError: e.message || String(e)
+        };
     }
     renderHP35Display();
 }
@@ -614,10 +706,10 @@ function renderHP35TargetPanel(container) {
                 imgText = `<strong>${hp35EscHtml(imgCheck.label)}</strong> loaded (${hp35EscHtml(imgCheck.shortSha)}…)`;
             } else if (imgCheck.match === 'other') {
                 imgDot = 'warn'; imgTone = '#f59e0b';
-                imgText = `<strong>Different image loaded</strong> (${hp35EscHtml(imgCheck.shortSha)}…) — click <strong>Load Pocket Image</strong> below, choose <strong>PocketFPGACompactCandidate</strong>, and click <strong>Load development image</strong>.`;
+                imgText = `<strong>Different image loaded</strong> (${hp35EscHtml(imgCheck.shortSha)}…) — click <strong>Load Pocket Image</strong> below to install <strong>PocketFPGACompactCandidate</strong> directly via Genesis.`;
             } else if (imgCheck.match === 'unconfirmed') {
                 imgDot = 'warn'; imgTone = '#f59e0b';
-                imgText = `<strong>Not loaded yet (no problem)</strong> — connecting the bridge never overwrites the board automatically. Click <strong>Load Pocket Image</strong> below, choose <strong>PocketFPGACompactCandidate</strong>, and click <strong>Load development image</strong>.`;
+                imgText = `<strong>Not loaded yet (no problem)</strong> — connecting the bridge never overwrites the board automatically. Click <strong>Load Pocket Image</strong> below to install <strong>PocketFPGACompactCandidate</strong> right here via Genesis.`;
             } else {
                 imgDot = 'idle'; imgTone = '#94a3b8';
                 imgText = `Cannot verify loaded image while bridge is offline.`;
@@ -683,9 +775,10 @@ function renderHP35TargetPanel(container) {
             }
         }
         const needsPocketImage = Boolean(fp && fp.bridgeConnected && (!fp.imageCheck || fp.imageCheck.match !== 'pocket'));
+        const installingPocket = Boolean(fp && fp.installingPocket);
         fpgaHtml += `<div class="hp35-ev-actions">` +
-            (needsPocketImage
-                ? `<button type="button" class="hp35-ev-btn hp35-ev-btn-primary" onclick="window.HP35PocketBridge && window.HP35PocketBridge.openPocketImageLoader()">Load Pocket Image</button>`
+            (needsPocketImage || installingPocket
+                ? `<button type="button" class="hp35-ev-btn hp35-ev-btn-primary" onclick="hp35LoadPocketImageOnFpga()"${installingPocket ? ' disabled' : ''}>${installingPocket ? 'Loading Pocket Image…' : 'Load Pocket Image'}</button>`
                 : '') +
             `<button type="button" class="hp35-ev-btn" onclick="hp35RefreshFpgaStatus()">Refresh Status</button>` +
             `<button type="button" class="hp35-ev-btn" onclick="window.HP35PocketBridge && window.HP35PocketBridge.openBridgeSetup()">Connect Bridge</button>` +

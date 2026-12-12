@@ -124,6 +124,22 @@ async function run() {
         ['view', 'builder'], ['tab', 'build'], ['pair']
     ]);
 
+    // 6. Direct Genesis Pocket install & start helpers
+    const reqs = [];
+    const bGenesis = loadBridge(async (url, opts) => {
+        reqs.push([url, JSON.parse(opts.body)]);
+        return { ok: true, json: async () => ({ ok: true, queued: true, id: 42 }) };
+    });
+    const instRes = await bGenesis.installGenesisPocketImage({ deviceUid: '20250619ac5c01', sessionId: 'sess-1' });
+    assert.strictEqual(instRes.queued, true);
+    const startRes = await bGenesis.startGenesisPocketImage({ deviceUid: '20250619ac5c01', sessionId: 'sess-1' });
+    assert.strictEqual(startRes.queued, true);
+    assert.strictEqual(reqs[0][0], '/api/hp35/genesis-pocket-install');
+    assert.strictEqual(reqs[0][1].genesis_approved, true);
+    assert.strictEqual(reqs[0][1].target_device_uid, '20250619ac5c01');
+    assert.strictEqual(reqs[1][0], '/api/namespace-image/genesis-start');
+    assert.strictEqual(reqs[1][1].genesis_approved, true);
+
     console.log('test_hp35_fpga_feedback: ALL PASSED');
 }
 

@@ -483,7 +483,7 @@
                 label: null,
                 shortSha: null,
                 expectedLabel: 'PocketFPGACompactCandidate',
-                detail: 'Not loaded yet — connecting the bridge does not overwrite the board automatically. Open Builder \u2192 Build Approval, pick PocketFPGACompactCandidate, and click Load development image.'
+                detail: 'Not loaded yet — click Load Pocket Image to install PocketFPGACompactCandidate onto your board via Genesis.'
             };
         }
         const knownName = KNOWN_POCKET_IMAGES[sha];
@@ -501,7 +501,7 @@
             label: `Unrecognized image (${shortSha}\u2026)`,
             shortSha: shortSha,
             expectedLabel: 'PocketFPGACompactCandidate',
-            detail: `Loaded image (${shortSha}\u2026) is not a Pocket calculator image. Open Builder \u2192 Build Approval, pick PocketFPGACompactCandidate, and click Load development image.`
+            detail: `Loaded image (${shortSha}\u2026) is not a Pocket calculator image. Click Load Pocket Image to install PocketFPGACompactCandidate via Genesis.`
         };
     }
 
@@ -556,6 +556,46 @@
             checkedAt: Date.now(),
             recentEntries: entries.slice(0, 6)
         };
+    }
+
+    async function installGenesisPocketImage(target) {
+        if (!target || !target.deviceUid || !target.sessionId) {
+            throw new Error('No live board session selected. Refresh status and try again.');
+        }
+        const res = await fetch('/api/hp35/genesis-pocket-install', {
+            method: 'POST',
+            headers: { ..._ownerAuthHeaders(), 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                genesis_approved: true,
+                target_device_uid: target.deviceUid,
+                target_session_id: target.sessionId
+            })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+            throw new Error(data.error || `Genesis Pocket install failed (HTTP ${res.status}).`);
+        }
+        return data;
+    }
+
+    async function startGenesisPocketImage(target) {
+        if (!target || !target.deviceUid || !target.sessionId) {
+            throw new Error('No live board session selected.');
+        }
+        const res = await fetch('/api/namespace-image/genesis-start', {
+            method: 'POST',
+            headers: { ..._ownerAuthHeaders(), 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                genesis_approved: true,
+                target_device_uid: target.deviceUid,
+                target_session_id: target.sessionId
+            })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+            throw new Error(data.error || `Genesis START failed (HTTP ${res.status}).`);
+        }
+        return data;
     }
 
     async function approveWaitingReconnect(row) {
@@ -636,6 +676,8 @@
         runSimOp,
         runSimSelfTest,
         fetchFpgaStatus,
+        installGenesisPocketImage,
+        startGenesisPocketImage,
         approveWaitingReconnect,
         openFpgaTestingPanel,
         openPocketImageLoader,
