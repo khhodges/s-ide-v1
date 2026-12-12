@@ -133,6 +133,8 @@ function selectTutorial(which) {
         englishStringTutorial.render('tutorialView');
     } else if (which === 'englishcontact' && englishContactTutorial) {
         englishContactTutorial.render('tutorialView');
+    } else if (which === 'fpgathreads' && fpgaThreadsTutorial) {
+        fpgaThreadsTutorial.render('tutorialView');
     } else if (churchTutorial) {
         churchTutorial.render('tutorialView');
     }
@@ -264,6 +266,15 @@ function _ensureTutorialObjects() {
         } else if (typeof window !== 'undefined' && window.EnglishContactTutorial) {
             englishContactTutorial = new window.EnglishContactTutorial();
             window.englishContactTutorial = englishContactTutorial;
+        }
+    }
+    if (!fpgaThreadsTutorial) {
+        if (typeof FpgaThreadsTutorial !== 'undefined') {
+            fpgaThreadsTutorial = new FpgaThreadsTutorial();
+            window.fpgaThreadsTutorial = fpgaThreadsTutorial;
+        } else if (typeof window !== 'undefined' && window.FpgaThreadsTutorial) {
+            fpgaThreadsTutorial = new window.FpgaThreadsTutorial();
+            window.fpgaThreadsTutorial = fpgaThreadsTutorial;
         }
     }
 }

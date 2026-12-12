@@ -516,6 +516,7 @@
                                 <div class="ham-group" id="ham-grp-tutorial">
                                     <button class="ham-item" id="hamItem-start" onclick="switchView('start');closeHamburger()">&#x1F680; Get Started</button>
                                     <div class="ham-group ham-nested">
+                                        <button class="ham-item" onclick="switchView('tutorial');selectTutorial('fpgathreads');closeHamburger()">3 Threads &amp; FPGA UIs</button>
                                         <button class="ham-item" onclick="switchView('tutorial');selectTutorial('sliderule');closeHamburger()">Slide Rule</button>
                                         <button class="ham-item" onclick="switchView('tutorial');selectTutorial('cloomc');closeHamburger()">CLOOMC Language</button>
                                         <button class="ham-item" onclick="switchView('tutorial');selectTutorial('security');closeHamburger()">Security</button>
@@ -1590,6 +1591,7 @@
 
     <div id="tutorial" class="view">
         <div class="tutorial-selector" style="display:flex;flex-wrap:wrap;gap:0.4rem;padding:0.75rem 1rem 0;border-bottom:1px solid rgba(218,165,32,0.18);background:rgba(0,0,0,0.18);">
+            <button id="tutSelect-fpgathreads"   class="btn-tut-select"        onclick="selectTutorial('fpgathreads')"   style="padding:0.3rem 0.75rem;border:1px solid rgba(218,165,32,0.4);background:rgba(218,165,32,0.12);color:#daa520;border-radius:4px;cursor:pointer;font-size:0.82rem;">⚡ 3 Threads · FPGA &amp; UIs</button>
             <button id="tutSelect-sliderule"     class="btn-tut-select active" onclick="selectTutorial('sliderule')"     style="padding:0.3rem 0.75rem;border:1px solid rgba(218,165,32,0.4);background:rgba(218,165,32,0.12);color:#daa520;border-radius:4px;cursor:pointer;font-size:0.82rem;">📐 Slide Rule</button>
             <button id="tutSelect-cloomc"        class="btn-tut-select"        onclick="selectTutorial('cloomc')"        style="padding:0.3rem 0.75rem;border:1px solid rgba(218,165,32,0.4);background:rgba(218,165,32,0.12);color:#daa520;border-radius:4px;cursor:pointer;font-size:0.82rem;">📘 CLOOMC Language</button>
             <button id="tutSelect-security"      class="btn-tut-select"        onclick="selectTutorial('security')"      style="padding:0.3rem 0.75rem;border:1px solid rgba(218,165,32,0.4);background:rgba(218,165,32,0.12);color:#daa520;border-radius:4px;cursor:pointer;font-size:0.82rem;">🔒 Security</button>
@@ -3810,14 +3812,15 @@ python3 server/local_bridge.py /dev/ttyUSB2 57600 8766 --ide=https://lab.cloomc.
     <script async src="english_loops_tutorial.js"></script>
     <script async src="english_string_tutorial.js"></script>
     <script async src="english_contact_tutorial.js"></script>
+    <script src="fpga_threads_tutorial.js?v=20261212a"></script>
     <script async src="builder.js"></script>
      <script async src="app-ti60-connect.js?v=sha256-1f8626982833"></script>
      <script src="app-image-gallery.js?v=sha256-7d7a25d8ffea"></script>
     <script defer src="app-startup-wizard.js?v=sha256-c9ca39b9633d"></script>
     <script src="lump-registry.js?v=sha256-750a8c261af2"></script>
     <script src="target-state.js?v=sha256-5c980f1de9d9"></script>
-    <script src="app-shell.js?v=sha256-50ab33e45746"></script>
-    <script src="app-tools.js?v=sha256-51daf085db3f"></script>
+    <script src="app-shell.js?v=20261212a"></script>
+    <script src="app-tools.js?v=20261212a"></script>
     <script src="thread-frame-decoder.js?v=sha256-923870b179d9"></script>
     <script src="app-cr-display.js?v=sha256-4d1ecd0d1fd2"></script>
     <script src="app-cr-detail.js?v=sha256-ce848baa6ce9"></script>

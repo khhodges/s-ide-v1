@@ -129,6 +129,7 @@ let secureBootTutorial = null;
 let englishLoopsTutorial = null;
 let englishStringTutorial = null;
 let englishContactTutorial = null;
+let fpgaThreadsTutorial = null;
 let activeTutorial = 'sliderule';
 let cloomcCompiler = null;
 let currentView = 'home';
@@ -2909,6 +2910,8 @@ function switchView(viewId) {
             englishStringTutorial.render('tutorialView');
         } else if (activeTutorial === 'englishcontact' && englishContactTutorial) {
             englishContactTutorial.render('tutorialView');
+        } else if (activeTutorial === 'fpgathreads' && fpgaThreadsTutorial) {
+            fpgaThreadsTutorial.render('tutorialView');
         } else if (churchTutorial) {
             churchTutorial.render('tutorialView');
         }
