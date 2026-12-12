@@ -1706,34 +1706,55 @@
                            oninput="if(typeof BuildApprovalView!=='undefined')BuildApprovalView._onTokenInput(this.value)">
                 </form>
             </details>
-            <dialog id="baBridgePairing" style="background:#171b30;color:#eee;border:1px solid #68718c;border-radius:8px;max-width:640px;width:90%;margin:auto;padding:1.4rem;max-height:85vh;overflow-y:auto">
-                <h3>Connect your physical FPGA</h3>
-                <p id="baBridgeSecurityNotice" role="status">Checking bridge connection mode…</p>
-                <p id="baPairSignInWrap" hidden><a id="baPairSignInLink" class="ba-approve-btn" href="/auth/replit/login" style="display:inline-block;text-decoration:none;padding:0.45rem 0.9rem;">Sign in with Replit</a></p>
-                <p id="baPairServer" style="overflow-wrap:anywhere"></p>
-                <p>This connects to the IDE shown here. Connecting does not install an image or reflash the FPGA.</p>
-                <h4 id="baReconnectHeading">Reconnect without stopping PowerShell</h4>
-                <div id="baReconnectList" role="status" aria-live="polite">Checking for a running bridge…</div>
-                <details id="baBridgeStartDetails"><summary>Start a bridge</summary>
-                <label>Serial port <input id="baPairPort" value="auto" placeholder="COM4"></label>
-                <label>Board UID <input id="baPairUid" list="baKnownBoardUids" autocomplete="off" placeholder="Optional during the open bridge test"></label>
-                <datalist id="baKnownBoardUids">
-                    <option value="20250619ac5c01">Board 1 (original handoff Wukong)</option>
-                    <option value="058ad4112e1085c">Board 2 (second Wukong)</option>
-                </datalist>
-                <label>Protocol <select id="baPairProtocol">
-                    <option value="auto">Auto — old UCV4 console monitor</option>
-                    <option value="ucv4">UCV4 — old bitstream, console monitor</option>
-                    <option value="genesis">Genesis — only after installing the Genesis bitstream</option>
-                </select></label>
-                <p>UCV4 monitors the old bitstream in PowerShell only. Genesis requires its matching bitstream; selecting it does not install that bitstream.</p>
-                <p><button id="baPairCreate" type="button" onclick="BuildApprovalView.createBridgePairing()">Create connection command</button></p>
-                <textarea id="baPairCommand" readonly hidden rows="7" aria-label="PowerShell connection command" style="width:100%;box-sizing:border-box"></textarea>
-                <button id="baPairCopy" type="button" hidden onclick="BuildApprovalView.copyBridgePairing()">Copy command</button>
-                <p>Stop the old bridge with Ctrl+C, then paste this command into PowerShell. The command downloads the updated bridge and starts it. Keep that window open.</p>
+            <dialog id="baBridgePairing" style="background:#14182a;color:#eee;border:1px solid #d4a64a;border-radius:10px;max-width:600px;width:92%;margin:auto;padding:1.35rem 1.5rem;max-height:85vh;overflow-y:auto;box-shadow:0 16px 40px rgba(0,0,0,0.55)">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;margin-bottom:0.5rem">
+                    <h3 style="margin:0;color:#f3c86b">Connect your physical FPGA</h3>
+                    <button type="button" onclick="BuildApprovalView.closeBridgePairing()" style="background:transparent;color:#9aa3bd;border:1px solid #39405c;border-radius:6px;padding:0.25rem 0.65rem;cursor:pointer">Close</button>
+                </div>
+                <p id="baBridgeSecurityNotice" role="status" style="margin:0.35rem 0;font-size:0.9rem;color:#c7cfe2">Checking bridge connection mode…</p>
+                <p id="baPairSignInWrap" hidden style="margin:0.5rem 0"><a id="baPairSignInLink" class="ba-approve-btn" href="/auth/replit/login" style="display:inline-block;text-decoration:none;padding:0.45rem 0.9rem;">Sign in with Replit</a></p>
+                <p id="baPairServer" style="margin:0.25rem 0 0.6rem;font-size:0.82rem;color:#8e98b3;overflow-wrap:anywhere"></p>
+                <div id="baReconnectSection" style="background:#1c223a;border:1px solid #323a56;border-radius:8px;padding:0.7rem 0.85rem;margin-bottom:0.85rem">
+                    <h4 id="baReconnectHeading" style="margin:0 0 0.35rem;font-size:0.9rem;color:#e6ecf8">Already running PowerShell?</h4>
+                    <div id="baReconnectList" role="status" aria-live="polite" style="font-size:0.85rem;color:#aeb7cf">Checking for a running bridge…</div>
+                </div>
+                <details id="baBridgeStartDetails" open style="background:#1c223a;border:1px solid #323a56;border-radius:8px;padding:0.75rem 0.9rem">
+                    <summary style="cursor:pointer;font-weight:600;color:#f3c86b;margin-bottom:0.5rem">Start a bridge (1-click command)</summary>
+                    <div style="display:flex;flex-direction:column;gap:0.65rem;margin-top:0.5rem">
+                        <label style="display:flex;flex-direction:column;gap:0.25rem;font-size:0.88rem;color:#d6dcf0">
+                            <span>Board</span>
+                            <input id="baPairUid" list="baKnownBoardUids" autocomplete="off" placeholder="Physical board UID (e.g. 20250619ac5c01 for Board 1)" style="background:#0f1322;color:#fff;border:1px solid #495273;border-radius:6px;padding:0.45rem 0.6rem">
+                        </label>
+                        <datalist id="baKnownBoardUids">
+                            <option value="20250619ac5c01">Board 1 (original handoff Wukong)</option>
+                            <option value="058ad4112e1085c">Board 2 (second Wukong)</option>
+                        </datalist>
+                        <details id="baPairAdvanced" style="font-size:0.84rem;color:#aab4ce">
+                            <summary style="cursor:pointer;color:#9cb0de">Serial port &amp; protocol (defaults: auto COM, Genesis)</summary>
+                            <div style="display:flex;flex-wrap:wrap;gap:0.65rem;margin-top:0.5rem">
+                                <label style="display:flex;flex-direction:column;gap:0.2rem;flex:1 1 120px">
+                                    <span>Serial port</span>
+                                    <input id="baPairPort" value="auto" placeholder="COM4" style="background:#0f1322;color:#fff;border:1px solid #495273;border-radius:6px;padding:0.35rem 0.55rem">
+                                </label>
+                                <label style="display:flex;flex-direction:column;gap:0.2rem;flex:2 1 220px">
+                                    <span>Protocol</span>
+                                    <select id="baPairProtocol" style="background:#0f1322;color:#fff;border:1px solid #495273;border-radius:6px;padding:0.35rem 0.55rem">
+                                        <option value="genesis" selected>Genesis — current Wukong FPGA bitstream (default)</option>
+                                        <option value="auto">Auto — old UCV4 console monitor</option>
+                                        <option value="ucv4">UCV4 — old bitstream, console monitor</option>
+                                    </select>
+                                </label>
+                            </div>
+                        </details>
+                        <div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap">
+                            <button id="baPairCreate" type="button" class="ba-approve-btn" onclick="BuildApprovalView.createBridgePairing()" style="padding:0.5rem 1rem;font-weight:600">Create &amp; Copy Command</button>
+                            <button id="baPairCopy" type="button" hidden onclick="BuildApprovalView.copyBridgePairing()" style="background:#263050;color:#eef2ff;border:1px solid #5a6994;border-radius:6px;padding:0.45rem 0.85rem;cursor:pointer">Copy again</button>
+                        </div>
+                        <textarea id="baPairCommand" readonly hidden rows="6" aria-label="PowerShell connection command" style="width:100%;box-sizing:border-box;background:#0b0e1a;color:#c9f0d6;border:1px solid #3c4666;border-radius:6px;padding:0.55rem;font-family:monospace;font-size:0.78rem"></textarea>
+                        <p style="margin:0;font-size:0.82rem;color:#9ea8c4">Stop any old bridge with Ctrl+C, paste into PowerShell, and press Enter. Keep PowerShell open. Connecting does not install an image or reflash the FPGA.</p>
+                    </div>
                 </details>
-                <p id="baPairStatus" role="status" aria-live="polite"></p>
-                <button type="button" onclick="BuildApprovalView.closeBridgePairing()">Close</button>
+                <p id="baPairStatus" role="status" aria-live="polite" style="margin:0.75rem 0 0;font-size:0.9rem;font-weight:500;color:#f3c86b"></p>
             </dialog>
             <div class="ba-primary" aria-label="Load development image">
                 <label for="baRevisionSelect">Namespace</label>
@@ -3844,7 +3865,7 @@ python3 server/local_bridge.py /dev/ttyUSB2 57600 8766 --ide=https://lab.cloomc.
     <script src="compile-progress.js?v=sha256-f38e2911f69c"></script>
     <script src="app-actions.js?v=sha256-1f195eefda4e"></script>
     <script src="app-heap-record.js?v=sha256-653a8f689f16"></script>
-    <script src="app-build-approval.js?v=sha256-1c9579e61e0c"></script>
+    <script src="app-build-approval.js?v=sha256-3deb35e4498f"></script>
     <script src="app-source-library.js?v=sha256-3277a7eecc9e"></script>
     <script src="app-editor-view-switcher.js?v=sha256-0890f98dcbf5"></script>
     <script src="app-invoke.js?v=sha256-376a499e341a"></script>

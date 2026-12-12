@@ -2397,8 +2397,9 @@ def select_bridge_protocol(ser, requested, clock=time.monotonic):
             del buffered[:-16384]
     raise ValueError(
         'No UCV4 header detected during passive probe. No commands were sent. '
-        'Use --protocol legacy ONLY after independently confirming a legacy '
-        'bitstream; do not select it to work around an unreadable stream.')
+        'Use --protocol genesis for a confirmed Genesis bitstream, or '
+        '--protocol legacy ONLY after independently confirming a legacy '
+        'bitstream; do not select either to work around an unreadable stream.')
 
 
 def open_bridge_serial(port, baud, protocol):

@@ -252,20 +252,29 @@ const BuildApprovalView = {
             document.getElementById('baBridgeSecurityNotice').textContent = open ?
                 'TEMPORARY OPEN BRIDGE TEST: pairing and connection authorization are disabled. Anyone who can reach this IDE can send bridge-control requests. FPGA capability checks are unchanged.' :
                 (signedIn
-                    ? 'Automatic owner security is active. Create a one-time connection command below.'
+                    ? 'Automatic owner security is active — one click below creates and copies your PowerShell command.'
                     : (canReplitSignIn
                         ? 'Sign in with Replit once so bridge security runs automatically — no manual token needed.'
                         : 'Use your IDE access authorization to create a one-time connection command.'));
             if (signInWrap) signInWrap.hidden = open || signedIn || !canReplitSignIn;
             document.getElementById('baReconnectHeading').hidden = open;
             document.getElementById('baReconnectList').hidden = open;
+            const reconnectSection = document.getElementById('baReconnectSection');
+            if (reconnectSection) reconnectSection.hidden = open;
             document.getElementById('baBridgeStartDetails').open = open || signedIn;
-            document.getElementById('baPairUid').placeholder = open ? 'Optional — leave blank for an unidentified board' : 'Physical board UID (e.g. 20250619ac5c01 for Board 1)';
+            const uidInput = document.getElementById('baPairUid');
+            uidInput.placeholder = open ? 'Optional — leave blank for an unidentified board' : 'Physical board UID (e.g. 20250619ac5c01 for Board 1)';
+            if (!open && !uidInput.value.trim()) {
+                let rememberedUid = '';
+                try { rememberedUid = (window.localStorage?.getItem('church_lastBridgeUid') || '').trim(); } catch (_) {}
+                uidInput.value = rememberedUid || '20250619ac5c01';
+                window.TargetState?.select({deviceUid: uidInput.value});
+            }
             status.textContent = open ?
-                'Choose the serial port and protocol, then create a command. No token, pairing code or known board UID is needed.' :
+                'Click Create & Copy Command, then paste into PowerShell. No token, pairing code or known board UID is needed.' :
                 (signedIn
-                    ? 'Choose the serial port, Board UID, and protocol, then click Create connection command.'
-                    : 'Sign in with Replit above, then create a connection command.');
+                    ? 'Click Create & Copy Command, then paste into PowerShell.'
+                    : 'Sign in with Replit above, then click Create & Copy Command.');
             document.getElementById('baPairCreate').disabled = false;
             if (!open) {
                 this.refreshBridgeReconnect();
@@ -356,17 +365,46 @@ const BuildApprovalView = {
         clearInterval(this._pairTimer);
         output.hidden = copy.hidden = true;
         output.value = '';
+        if (uid) {
+            try { window.localStorage?.setItem('church_lastBridgeUid', uid); } catch (_) {}
+        }
+        const quote = value => "'" + String(value).replace(/'/g, "''") + "'";
+        const bridgeUri = location.origin + '/dl/wukong-bridge';
+        const downloadLine =
+            `  try { Invoke-WebRequest -UseBasicParsing -Uri ${quote(bridgeUri)} -OutFile $bridge } ` +
+            `catch { py -3.13 -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" ${quote(bridgeUri)} "$bridge"; if ($LASTEXITCODE -ne 0) { throw } }`;
+        const tryAutoCopy = async text => {
+            try {
+                if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                    await navigator.clipboard.writeText(text);
+                    return true;
+                }
+            } catch (_) {}
+            try {
+                if (typeof output.focus === 'function' && typeof output.select === 'function') {
+                    output.focus();
+                    output.select();
+                }
+                if (typeof document.execCommand === 'function' && document.execCommand('copy')) {
+                    return true;
+                }
+            } catch (_) {}
+            return false;
+        };
         if (this._bridgeSecurityDisabled) {
-            const quote = value => "'" + String(value).replace(/'/g, "''") + "'";
             output.value = [
-                "$ErrorActionPreference = 'Stop'",
-                "$bridge = Join-Path $env:USERPROFILE 'wukong_bridge.py'",
-                `Invoke-WebRequest -UseBasicParsing -Uri ${quote(location.origin + '/dl/wukong-bridge')} -OutFile $bridge`,
-                `py -3.13 "$bridge" --port ${quote(port)} --baud 57600 --protocol ${quote(protocol)} --ide ${quote(location.origin)}` +
+                '& {',
+                "  $ErrorActionPreference = 'Stop'",
+                "  $bridge = Join-Path $env:USERPROFILE 'wukong_bridge.py'",
+                downloadLine,
+                `  py -3.13 "$bridge" --port ${quote(port)} --baud 57600 --protocol ${quote(protocol)} --ide ${quote(location.origin)}` +
                     (uid ? ` --device-uid ${quote(uid)}` : ''),
+                '}',
             ].join('\r\n');
             output.hidden = copy.hidden = false;
-            status.textContent = 'Copy and run. No pairing or authorization is needed. Each unidentified bridge gets its own temporary routing label; this is not a verified board identity.';
+            const copied = await tryAutoCopy(output.value);
+            status.textContent = (copied ? 'Command copied! Paste into PowerShell and press Enter. ' : 'Copy and paste into PowerShell. ') +
+                'No pairing or authorization is needed. Each unidentified bridge gets its own temporary routing label; this is not a verified board identity.';
             return;
         }
         button.disabled = true;
@@ -388,15 +426,19 @@ const BuildApprovalView = {
                     (data.error || 'Could not create pairing command.'));
             }
             document.getElementById('baTokenStatus').textContent = 'IDE access verified';
-            const quote = value => "'" + String(value).replace(/'/g, "''") + "'";
             output.value = [
-                "$ErrorActionPreference = 'Stop'",
-                "$bridge = Join-Path $env:USERPROFILE 'wukong_bridge_paired.py'",
-                `Invoke-WebRequest -UseBasicParsing -Uri ${quote(location.origin + '/dl/wukong-bridge')} -OutFile $bridge`,
-                `py -3.13 "$bridge" --port ${quote(port)} --baud 57600 --protocol ${quote(protocol)} --device-uid ${quote(uid)} --ide ${quote(location.origin)} --pair-code ${quote(data.code)}`,
+                '& {',
+                "  $ErrorActionPreference = 'Stop'",
+                "  $bridge = Join-Path $env:USERPROFILE 'wukong_bridge_paired.py'",
+                downloadLine,
+                `  py -3.13 "$bridge" --port ${quote(port)} --baud 57600 --protocol ${quote(protocol)} --device-uid ${quote(uid)} --ide ${quote(location.origin)} --pair-code ${quote(data.code)}`,
+                '}',
             ].join('\r\n');
             output.hidden = copy.hidden = false;
-            status.textContent = 'Access verified. Copy and run within 5 minutes. Waiting for your bridge…';
+            const copied = await tryAutoCopy(output.value);
+            status.textContent = copied
+                ? 'Command copied! Paste into PowerShell and press Enter. Waiting for your bridge…'
+                : 'Command ready (valid 5 minutes). Click Copy again, then paste into PowerShell. Waiting for your bridge…';
             const deadline = Date.now() + data.expires_in * 1000;
             this._pairTimer = setInterval(async () => {
                 if (!document.getElementById('baBridgePairing').open) {
@@ -409,7 +451,7 @@ const BuildApprovalView = {
                     const live = await res.json();
                     if (live.bridge_connected && live.physical_target?.live &&
                             live.physical_target.device_uid === uid) {
-                        status.textContent = 'Bridge connected to this IDE. Pairing has not installed an image.';
+                        status.textContent = `Connected! Board ${uid} is live on this IDE. You can close this window. Pairing has not installed an image.`;
                     } else if (Date.now() >= deadline) {
                         status.textContent = 'No connection confirmed. If unused, create a new command; otherwise check the bridge window for its error.';
                     } else return;
