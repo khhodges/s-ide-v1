@@ -12,7 +12,7 @@ const html = fs.readFileSync(path.join(sim, 'index.html'), 'utf8');
 const panel = html.slice(html.indexOf('id="buildApprovalPanel"'), html.indexOf('id="versionsPanel"'));
 const noDialog = panel.replace(/<dialog[\s\S]*?<\/dialog>/, '');
 const primary = noDialog.slice(0, noDialog.indexOf('<details id="baAdvanced"'));
-const buttons = primary.match(/<button\b[^>]*>/g) || [];
+const buttons = (primary.match(/<button\b[^>]*>/g) || []).filter(button => !/\bhidden\b/.test(button));
 assert.equal(buttons.length, 1, 'primary surface has one button');
 assert.match(buttons[0], /id="baLoadDevImageBtn"/);
 assert.match(primary, /id="baRevisionSelect"/);

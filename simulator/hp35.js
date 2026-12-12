@@ -2,8 +2,19 @@ const HP35_UNSUPPORTED_POCKET_OPS = new Set([
     '\u221ax', 'e\u02e3', 'log', 'ln', 'ARC', 'sin', 'cos', 'tan', 'y\u02e3', 'EEX', '\u03c0'
 ]);
 
+const HP35_MODE_STORAGE_KEY = 'cm-hp35-execution-target';
+
+function hp35LoadPreferredMode() {
+    try {
+        const mode = window.localStorage.getItem(HP35_MODE_STORAGE_KEY);
+        return ['simulator', 'fpga', 'js'].includes(mode) ? mode : 'simulator';
+    } catch (_) {
+        return 'simulator';
+    }
+}
+
 const hp35State = {
-    mode: 'simulator', // 'simulator' | 'fpga' | 'js'
+    mode: hp35LoadPreferredMode(), // 'simulator' | 'fpga' | 'js'
     stack: [0, 0, 0, 0],
     nativeStack: [null, null, null, null], // [hi, lo] Decimal10 pairs in native modes
     memorySlot: 0,
@@ -75,6 +86,7 @@ function hp35StackDrop() {
 function hp35SetMode(mode) {
     if (!['simulator', 'fpga', 'js'].includes(mode)) return;
     hp35State.mode = mode;
+    try { window.localStorage.setItem(HP35_MODE_STORAGE_KEY, mode); } catch (_) {}
     hp35State.arcMode = false;
     if (window.MathSessionBridge && typeof window.MathSessionBridge.setMode === 'function') {
         const mapped = mode === 'simulator' ? 'sim' : mode;
@@ -912,4 +924,8 @@ function renderHP35Calculator() {
 
     hp35State.rendered = true;
     hp35UpdateDisplay();
+    if (hp35State.mode === 'fpga') {
+        hp35RefreshFpgaStatus(true);
+        hp35StartFpgaPoll();
+    }
 }
