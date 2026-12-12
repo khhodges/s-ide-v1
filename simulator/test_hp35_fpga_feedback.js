@@ -112,7 +112,7 @@ async function run() {
         switchBuilderViewTab: (t) => calls.push(['tab', t]),
         BuildApprovalView: {
             openBridgePairing: () => calls.push(['pair']),
-            preselectNamespaceByName: (name) => calls.push(['preselect', name])
+            preselectNamespaceByName: (name) => calls.push(['preselect', Array.isArray(name) ? Array.from(name) : name])
         }
     });
     bNav.openFpgaTestingPanel();
@@ -120,7 +120,7 @@ async function run() {
     bNav.openBridgeSetup();
     assert.deepStrictEqual(calls, [
         ['view', 'builder'], ['tab', 'testing'],
-        ['view', 'builder'], ['tab', 'build'], ['preselect', 'PocketFPGACompactCandidate'],
+        ['view', 'builder'], ['tab', 'build'], ['preselect', ['PocketFPGACompactCandidate', 'PocketLab']],
         ['view', 'builder'], ['tab', 'build'], ['pair']
     ]);
 

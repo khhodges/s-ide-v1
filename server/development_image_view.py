@@ -239,7 +239,8 @@ def inspect_frozen(backend, identifier):
                  policy="Hardware" if n["kind"] == "Hardware" else "Resident",
                  binary_hash=n.get("binaryHash"))
             for n in evidence["nodes"] if n.get("availability") != "not-in-image"]
-    add_lump_geometry(rows, backend.LUMPS_DIR, raw)
+    lumps_dir = getattr(backend, "LUMPS_DIR", None) or str(Path(__file__).resolve().parent / "lumps")
+    add_lump_geometry(rows, lumps_dir, raw)
     return dict(ok=True, id=identifier, name="Inspected Namespace", rows=rows,
                 layoutRows=rows, layoutSource="frozen-image", fingerprint=evidence["imageHash"],
                 capacityWords=len(raw)//4, capacitySource="Exact inspected image",

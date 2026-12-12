@@ -1508,40 +1508,53 @@ const BuildApprovalView = {
             const status = document.getElementById('baSnapshotStatus');
             if (status && !this._selectedSnapshot) status.textContent =
                 'Could not load saved versions: ' + error.message;
+            if (this._pendingPreselectNames) {
+                this._pendingPreselectNames = null;
+                this._pendingPreselectReason = '';
+                const loadStatus = document.getElementById('baLoadDevImageStatus');
+                if (loadStatus) loadStatus.textContent = 'Could not load saved Namespaces: ' + error.message;
+            }
         }
     },
 
-    preselectNamespaceByName(name, reasonText) {
-        const wanted = String(name || '').trim();
-        if (!wanted) return false;
-        this._pendingPreselectName = wanted;
+    preselectNamespaceByName(nameOrNames, reasonText) {
+        const list = (Array.isArray(nameOrNames) ? nameOrNames : [nameOrNames])
+            .map(n => String(n || '').trim()).filter(Boolean);
+        if (!list.length) return false;
+        this._pendingPreselectNames = list;
         this._pendingPreselectReason = String(reasonText || '');
         if (this._applyPendingPreselect()) return true;
         const status = document.getElementById('baLoadDevImageStatus');
-        if (status) status.textContent = `Finding ${wanted} in your saved Namespaces…`;
+        if (status) status.textContent = `Finding ${list[0]} in your saved Namespaces…`;
+        if (!Array.isArray(this._savedNamespaceEntries) || !this._savedNamespaceEntries.length) {
+            this._loadRevisions();
+        }
         return false;
     },
 
     _applyPendingPreselect() {
-        const wanted = this._pendingPreselectName;
-        if (!wanted || !Array.isArray(this._savedNamespaceEntries) || !this._savedNamespaceEntries.length) {
+        const wantedList = this._pendingPreselectNames;
+        if (!wantedList || !wantedList.length || !Array.isArray(this._savedNamespaceEntries) || !this._savedNamespaceEntries.length) {
             return false;
         }
         const reason = this._pendingPreselectReason || '';
-        this._pendingPreselectName = null;
+        this._pendingPreselectNames = null;
         this._pendingPreselectReason = '';
-        const lower = wanted.toLowerCase();
-        const matches = this._savedNamespaceEntries
-            .filter(row => row && row.kind !== 'bitstream' && String(row.name || '').trim().toLowerCase() === lower)
-            .sort((a, b) => String(b.saved_at || '').localeCompare(String(a.saved_at || '')));
+        let match = null;
+        for (const wanted of wantedList) {
+            const lower = wanted.toLowerCase();
+            const matches = this._savedNamespaceEntries
+                .filter(row => row && row.kind !== 'bitstream' && String(row.name || '').trim().toLowerCase() === lower)
+                .sort((a, b) => String(b.saved_at || '').localeCompare(String(a.saved_at || '')));
+            if (matches.length) { match = matches[0]; break; }
+        }
         const status = document.getElementById('baLoadDevImageStatus');
-        if (!matches.length) {
+        if (!match) {
             if (status) {
-                status.textContent = `Could not find ${wanted} in the list. Pick a saved Namespace above, then click Load development image.`;
+                status.textContent = `Could not find ${wantedList[0]} in the list. Pick a saved Namespace above, then click Load development image.`;
             }
             return false;
         }
-        const match = matches[0];
         this.selectRevisionId(match.id);
         this._updateLoadBtn();
         if (status) {

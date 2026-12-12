@@ -605,7 +605,7 @@
         }
         if (root.BuildApprovalView && typeof root.BuildApprovalView.preselectNamespaceByName === 'function') {
             try {
-                root.BuildApprovalView.preselectNamespaceByName('PocketFPGACompactCandidate', ' for HP-35');
+                root.BuildApprovalView.preselectNamespaceByName(['PocketFPGACompactCandidate', 'PocketLab'], ' for HP-35');
             } catch (_) {}
         }
     }
