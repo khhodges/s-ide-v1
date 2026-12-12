@@ -217,7 +217,14 @@ const BuildApprovalView = {
 
     async openBridgePairing() {
         const dialog = document.getElementById('baBridgePairing');
-        document.getElementById('baPairServer').textContent = 'Connecting to: ' + location.origin;
+        const host = (location.hostname || '').toLowerCase() || (() => {
+            try { return new URL(location.origin).hostname.toLowerCase(); } catch (_) { return ''; }
+        })();
+        const isOfficial = host === 'lab.cloomc.org';
+        document.getElementById('baPairServer').textContent = 'Connecting to: ' + location.origin +
+            (isOfficial ? ' (official IDE)' : ' (temporary dev preview)');
+        const devNotice = document.getElementById('baPairDevHostNotice');
+        if (devNotice) devNotice.hidden = isOfficial;
         const target = window.TargetState?.resolve();
         const uid = document.getElementById('baPairUid');
         uid.value = target?.deviceUid || '';

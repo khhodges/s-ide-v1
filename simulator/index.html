@@ -1716,6 +1716,11 @@
                 </div>
                 <p id="baBridgeSecurityNotice" role="status" style="margin:0.35rem 0;font-size:0.9rem;color:#c7cfe2">Checking bridge connection mode…</p>
                 <p id="baPairSignInWrap" hidden style="margin:0.5rem 0"><a id="baPairSignInLink" class="ba-approve-btn" href="/auth/replit/login" style="display:inline-block;text-decoration:none;padding:0.45rem 0.9rem;">Sign in with Replit</a></p>
+                <div id="baPairDevHostNotice" hidden role="alert" style="background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.55);border-radius:8px;padding:0.65rem 0.85rem;margin:0.45rem 0 0.65rem;font-size:0.85rem;color:#fde68a;line-height:1.45">
+                    <div style="font-weight:700;color:#fbbf24;margin-bottom:0.25rem">Temporary dev preview detected</div>
+                    <div>A connection command created here pairs your bridge to this temporary preview URL instead of the official IDE. To pair with <strong>https://lab.cloomc.org</strong>, open the official IDE and create the command there:</div>
+                    <div style="margin-top:0.5rem"><a id="baPairOfficialLink" href="https://lab.cloomc.org/simulator/" target="_blank" rel="noopener" style="display:inline-block;background:#d97706;color:#111827;font-weight:700;text-decoration:none;padding:0.35rem 0.75rem;border-radius:6px">Open https://lab.cloomc.org/simulator/ &#x2197;</a></div>
+                </div>
                 <p id="baPairServer" style="margin:0.25rem 0 0.6rem;font-size:0.82rem;color:#8e98b3;overflow-wrap:anywhere"></p>
                 <div id="baReconnectSection" style="background:#1c223a;border:1px solid #323a56;border-radius:8px;padding:0.7rem 0.85rem;margin-bottom:0.85rem">
                     <h4 id="baReconnectHeading" style="margin:0 0 0.35rem;font-size:0.9rem;color:#e6ecf8">Already running PowerShell?</h4>
@@ -3874,7 +3879,7 @@ python3 server/local_bridge.py /dev/ttyUSB2 57600 8766 --ide=https://lab.cloomc.
     <script src="compile-progress.js?v=sha256-f38e2911f69c"></script>
     <script src="app-actions.js?v=sha256-1f195eefda4e"></script>
     <script src="app-heap-record.js?v=sha256-653a8f689f16"></script>
-    <script src="app-build-approval.js?v=sha256-0869076da3bf"></script>
+    <script src="app-build-approval.js?v=20261212a"></script>
     <script src="app-source-library.js?v=sha256-3277a7eecc9e"></script>
     <script src="app-editor-view-switcher.js?v=sha256-0890f98dcbf5"></script>
     <script src="app-invoke.js?v=sha256-376a499e341a"></script>

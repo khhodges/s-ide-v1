@@ -74,6 +74,21 @@ const context = {
     await api.openBridgePairing();
     assert.equal(node('baPairUid').value, '20250619ac5c01',
         'Defaults to Board 1 UID when authenticated and none is selected');
+    assert.equal(node('baPairDevHostNotice').hidden, false,
+        'Shows temporary dev preview warning when not on lab.cloomc.org');
+    assert.match(node('baPairServer').textContent, /\(temporary dev preview\)/);
+
+    // On official lab.cloomc.org, the dev-host warning stays hidden.
+    context.location.origin = 'https://lab.cloomc.org';
+    context.location.hostname = 'lab.cloomc.org';
+    await api.openBridgePairing();
+    assert.equal(node('baPairDevHostNotice').hidden, true,
+        'Hides dev preview warning on official lab.cloomc.org');
+    assert.match(node('baPairServer').textContent, /\(official IDE\)/);
+
+    // Restore preview.test for the command generation assertion below.
+    context.location.origin = 'https://preview.test';
+    context.location.hostname = 'preview.test';
 
     await api.createBridgePairing();
     const cmd = node('baPairCommand').value;
