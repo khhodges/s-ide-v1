@@ -232,6 +232,7 @@
   "tests/server/test_primary_publish_config.py::test_nested_artifact_cannot_replace_production_root[manifest_path1]",
   "tests/server/test_primary_publish_config.py::test_nested_artifact_cannot_replace_production_root[manifest_path2]",
   "tests/server/test_primary_publish_config.py::test_replitignore_does_not_strip_development_image_dist",
+  "tests/server/test_primary_publish_config.py::test_replitignore_does_not_strip_saved_namespace_designs",
   "tests/server/test_primary_publish_config.py::test_root_publish_uses_an_always_on_vm_for_stateful_wukong_relay",
   "tests/server/test_primary_publish_config.py::test_root_publish_uses_matching_npm_lock_and_explicit_artifact_directory",
   "tests/server/test_save_bind_run_browser.py::test_save_bind_run_browser",

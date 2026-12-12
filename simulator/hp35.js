@@ -108,6 +108,35 @@ async function hp35RefreshFpgaStatus() {
     renderHP35Display();
 }
 
+async function hp35ReconnectWaitingBridge(idx) {
+    const bridge = window.HP35PocketBridge;
+    const fp = hp35State.fpgaStatus;
+    const list = (fp && Array.isArray(fp.pendingReconnects)) ? fp.pendingReconnects : [];
+    const row = list[idx || 0];
+    if (!bridge || typeof bridge.approveWaitingReconnect !== 'function' || !row) return;
+    hp35State.fpgaStatus = { ...fp, reconnecting: true, reconnectNote: `Approving running bridge for ${row.device_uid}\u2026` };
+    renderHP35Display();
+    try {
+        await bridge.approveWaitingReconnect(row);
+        hp35TraceLog('BRIDGE_RECONNECT', `Approved running bridge for board ${row.device_uid}; waiting for next retry.`);
+        hp35State.fpgaStatus = {
+            ...fp,
+            reconnecting: false,
+            pendingReconnects: list.filter((_, i) => i !== (idx || 0)),
+            reconnectNote: `Access restored for ${row.device_uid}. Leave PowerShell running \u2014 refreshing status shortly\u2026`
+        };
+        renderHP35Display();
+        setTimeout(() => { if (hp35State.mode === 'fpga') hp35RefreshFpgaStatus(); }, 2500);
+    } catch (e) {
+        hp35State.fpgaStatus = {
+            ...fp,
+            reconnecting: false,
+            reconnectError: e.message || String(e)
+        };
+        renderHP35Display();
+    }
+}
+
 async function hp35RunPocketSuite() {
     if (!window.HP35PocketBridge || hp35State.busy) return;
     hp35State.busy = true;
@@ -205,16 +234,46 @@ async function hp35RunNativeOp(opSymbol, methodName, isUnary) {
             : await window.HP35PocketBridge.fetchFpgaStatus();
         hp35State.fpgaStatus = status;
         if (!status || !status.bridgeConnected) {
+            const hasWaiting = status && Array.isArray(status.pendingReconnects) && status.pendingReconnects.length > 0;
+            const msg = hasWaiting
+                ? `Bridge waiting for reconnect approval (${status.pendingReconnects[0].device_uid}). Click Reconnect Bridge above. No board command sent.`
+                : 'Wukong FPGA offline \u2014 bridge not connected. Connect the bridge and verify the Pocket image first. No board command sent.';
             hp35State.lastEvidence = {
                 target: 'fpga',
                 ok: false,
                 method: methodName,
-                statusText: 'Wukong FPGA offline — no board command sent. Connect board & bridge, or switch to Simulator (Pocket).'
+                statusText: msg
             };
-            hp35TraceLog(
-                `FPGA_OFFLINE(${methodName})`,
-                'Wukong FPGA is not connected. No board command sent and no simulated result substituted.'
-            );
+            hp35TraceLog(`FPGA_OFFLINE(${methodName})`, msg);
+            renderHP35Display();
+            return;
+        }
+        const imgCheck = status.imageCheck || (window.HP35PocketBridge.classifyLoadedImage
+            ? window.HP35PocketBridge.classifyLoadedImage(status.imageSha256, status.bridgeConnected, status.genesisState)
+            : { match: 'unconfirmed', detail: 'Loaded FPGA image could not be verified.' });
+        if (imgCheck.match !== 'pocket') {
+            const msg = `Image load check failed \u2014 ${imgCheck.detail} No board command sent.`;
+            hp35State.lastEvidence = {
+                target: 'fpga',
+                ok: false,
+                method: methodName,
+                statusText: msg
+            };
+            hp35TraceLog(`FPGA_IMAGE_REQUIRED(${methodName})`, msg);
+            renderHP35Display();
+            return;
+        }
+        if (status.hardFault || status.interruptedUpload) {
+            const msg = status.interruptedUpload
+                ? 'Previous FPGA image upload was interrupted. Reload PocketFPGACompactCandidate in Builder \u2192 Testing first. No board command sent.'
+                : 'FPGA reported a Hard Fault. Inspect or reload PocketFPGACompactCandidate in Builder \u2192 Testing first. No board command sent.';
+            hp35State.lastEvidence = {
+                target: 'fpga',
+                ok: false,
+                method: methodName,
+                statusText: msg
+            };
+            hp35TraceLog(`FPGA_FAULT_BLOCK(${methodName})`, msg);
             renderHP35Display();
             return;
         }
@@ -504,18 +563,94 @@ function renderHP35TargetPanel(container) {
         const fp = hp35State.fpgaStatus;
         let fpgaHtml = '';
         if (!fp || fp.loading) {
-            fpgaHtml = `<div class="hp35-ev-line" style="color:#f0c040;">Checking Wukong A7 FPGA status…</div>`;
-        } else if (!fp.bridgeConnected) {
-            fpgaHtml = `<div class="hp35-ev-line" style="color:#f59e0b;"><strong>Wukong FPGA offline</strong> — bridge not connected. No board command sent.</div>` +
-                `<div class="hp35-ev-sub">Connect the Wukong A7 board &amp; bridge, or switch to <strong>Simulator (Pocket)</strong> to run calculator.Pocket locally.</div>`;
+            fpgaHtml = `<div class="hp35-ev-line" style="color:#f0c040;">Checking loaded image, bridge setup, and Wukong A7 FPGA connection…</div>`;
         } else {
-            fpgaHtml = `<div class="hp35-ev-line" style="color:#4ade80;"><strong>Wukong FPGA connected</strong> · UID ${hp35EscHtml(fp.deviceUid || 'unknown')} · Genesis ${hp35EscHtml(fp.genesisState)}</div>` +
-                (fp.imageSha256 ? `<div class="hp35-ev-sub">Loaded image: ${hp35EscHtml(fp.imageSha256.slice(0, 16))}… · Halt state: ${hp35EscHtml(fp.haltState)}</div>` : '');
+            const imgCheck = fp.imageCheck || (bridge && bridge.classifyLoadedImage
+                ? bridge.classifyLoadedImage(fp.imageSha256, fp.bridgeConnected, fp.genesisState)
+                : { match: 'unknown', detail: 'Image status unavailable.' });
+            const waiting = Array.isArray(fp.pendingReconnects) ? fp.pendingReconnects : [];
+            const checkedStr = fp.checkedAt ? new Date(fp.checkedAt).toLocaleTimeString([], { hour12: false }) : '';
+
+            // 1. Image Load (checked first)
+            let imgDot = 'idle', imgTone = '#94a3b8', imgText = imgCheck.detail;
+            if (imgCheck.match === 'pocket') {
+                imgDot = 'ok'; imgTone = '#4ade80';
+                imgText = `<strong>${hp35EscHtml(imgCheck.label)}</strong> loaded (${hp35EscHtml(imgCheck.shortSha)}…)`;
+            } else if (imgCheck.match === 'other') {
+                imgDot = 'warn'; imgTone = '#f59e0b';
+                imgText = `<strong>Wrong image loaded</strong> (${hp35EscHtml(imgCheck.shortSha)}…) — load <strong>PocketFPGACompactCandidate</strong> in Builder → Testing first.`;
+            } else if (imgCheck.match === 'unconfirmed') {
+                imgDot = 'warn'; imgTone = '#f59e0b';
+                imgText = `<strong>No calculator image confirmed</strong> — load <strong>PocketFPGACompactCandidate</strong> in Builder → Testing first.`;
+            } else {
+                imgDot = 'idle'; imgTone = '#94a3b8';
+                imgText = `Cannot verify loaded image while bridge is offline.`;
+            }
+
+            // 2. Bridge & Board Setup
+            let brDot = 'err', brTone = '#f59e0b', brText = '';
+            if (fp.bridgeConnected && fp.live) {
+                brDot = 'ok'; brTone = '#4ade80';
+                brText = `<strong>Connected</strong> · Board ${hp35EscHtml(fp.deviceUid || 'unknown')} · Genesis ${hp35EscHtml(fp.genesisState)} · Halt: ${hp35EscHtml(fp.haltState)}`;
+            } else if (fp.bridgeConnected) {
+                brDot = 'warn'; brTone = '#f59e0b';
+                brText = `<strong>Bridge connected</strong> (${hp35EscHtml(fp.deviceUid || 'unknown')}), waiting for live board response.`;
+            } else if (waiting.length > 0) {
+                brDot = 'warn'; brTone = '#f0c040';
+                brText = `<strong>Waiting bridge detected</strong> for board ${hp35EscHtml(waiting[0].device_uid)} — click <strong>Reconnect Bridge</strong> below (no PowerShell restart needed).`;
+            } else if (!fp.reachable) {
+                brDot = 'err'; brTone = '#f87171';
+                brText = `<strong>Server status unreachable</strong>${fp.error ? ` (${hp35EscHtml(fp.error)})` : ''}.`;
+            } else {
+                brDot = 'err'; brTone = '#f59e0b';
+                brText = `<strong>Bridge offline</strong> — click <strong>Connect Bridge</strong> to pair or reconnect your Windows PowerShell bridge.`;
+            }
+
+            // 3. Working Connection Summary
+            let connDot = 'idle', connTone = '#94a3b8', connText = '';
+            if (fp.connectionReady) {
+                connDot = 'ok'; connTone = '#4ade80';
+                connText = `<strong>Working connection verified</strong> — bridge, board, and Pocket calculator image are ready.` +
+                    (checkedStr ? ` <span style="color:#64748b;">(checked ${hp35EscHtml(checkedStr)})</span>` : '');
+            } else if (fp.interruptedUpload) {
+                connDot = 'err'; connTone = '#f87171';
+                connText = `<strong>Interrupted upload</strong> — reload PocketFPGACompactCandidate in Builder → Testing.`;
+            } else if (fp.hardFault) {
+                connDot = 'err'; connTone = '#f87171';
+                connText = `<strong>Board Hard Fault</strong> — inspect or reload image in Builder → Testing.`;
+            } else if (fp.bridgeConnected) {
+                connDot = 'warn'; connTone = '#f59e0b';
+                connText = `<strong>Setup incomplete</strong> — bridge is connected, waiting for a confirmed Pocket calculator image.` +
+                    (checkedStr ? ` <span style="color:#64748b;">(checked ${hp35EscHtml(checkedStr)})</span>` : '');
+            } else {
+                connDot = 'idle'; connTone = '#94a3b8';
+                connText = `<strong>Not connected</strong> — no board command sent. Switch to Simulator (Pocket) to run locally.` +
+                    (checkedStr ? ` <span style="color:#64748b;">(checked ${hp35EscHtml(checkedStr)})</span>` : '');
+            }
+
+            fpgaHtml = `<div class="hp35-check-list">` +
+                `<div class="hp35-check-row"><span class="hp35-check-dot ${imgDot}" aria-hidden="true"></span><span class="hp35-check-label">1. Image load</span><span class="hp35-check-text" style="color:${imgTone};">${imgText}</span></div>` +
+                `<div class="hp35-check-row"><span class="hp35-check-dot ${brDot}" aria-hidden="true"></span><span class="hp35-check-label">2. Bridge setup</span><span class="hp35-check-text" style="color:${brTone};">${brText}</span></div>` +
+                `<div class="hp35-check-row"><span class="hp35-check-dot ${connDot}" aria-hidden="true"></span><span class="hp35-check-label">3. Connection</span><span class="hp35-check-text" style="color:${connTone};">${connText}</span></div>` +
+                `</div>`;
+
+            if (fp.reconnectNote) {
+                fpgaHtml += `<div class="hp35-ev-sub" style="color:#4ade80;">${hp35EscHtml(fp.reconnectNote)}</div>`;
+            }
+            if (fp.reconnectError) {
+                fpgaHtml += `<div class="hp35-ev-sub" style="color:#f87171;">${hp35EscHtml(fp.reconnectError)}</div>`;
+            }
+            if (waiting.length > 0 && !fp.bridgeConnected) {
+                fpgaHtml += `<div class="hp35-ev-actions">` +
+                    `<button type="button" class="hp35-ev-btn hp35-ev-btn-primary" onclick="hp35ReconnectWaitingBridge(0)"${fp.reconnecting ? ' disabled' : ''}>${fp.reconnecting ? 'Reconnecting…' : `Reconnect Bridge (${hp35EscHtml(waiting[0].device_uid)})`}</button>` +
+                    `</div>`;
+            }
         }
         fpgaHtml += `<div class="hp35-ev-actions">` +
-            `<button type="button" class="hp35-ev-btn" onclick="hp35RefreshFpgaStatus()">Refresh FPGA</button>` +
+            `<button type="button" class="hp35-ev-btn" onclick="hp35RefreshFpgaStatus()">Refresh Status</button>` +
+            `<button type="button" class="hp35-ev-btn" onclick="window.HP35PocketBridge && window.HP35PocketBridge.openBridgeSetup()">Connect Bridge</button>` +
+            `<button type="button" class="hp35-ev-btn" onclick="window.HP35PocketBridge && window.HP35PocketBridge.openFpgaTestingPanel()">Open FPGA Testing</button>` +
             `<button type="button" class="hp35-ev-btn" onclick="hp35SetMode('simulator')">Switch to Simulator</button>` +
-            `<button type="button" class="hp35-ev-btn" onclick="window.HP35PocketBridge && window.HP35PocketBridge.openFpgaTestingPanel()">Open FPGA Controls</button>` +
             `</div>`;
         statusEl.innerHTML = fpgaHtml;
         return;
@@ -647,6 +782,16 @@ function renderHP35Calculator() {
             .hp35-ev-actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;}
             .hp35-ev-btn{padding:2px 7px;border-radius:4px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-size:0.7rem;cursor:pointer;}
             .hp35-ev-btn:hover:not(:disabled){border-color:#f0c040;color:#fde68a;}
+            .hp35-ev-btn-primary{border-color:#f0c040;background:rgba(240,192,64,0.18);color:#fde68a;font-weight:600;}
+            .hp35-check-list{display:flex;flex-direction:column;gap:3px;margin:2px 0 4px;}
+            .hp35-check-row{display:flex;align-items:baseline;gap:6px;line-height:1.3;font-size:0.72rem;}
+            .hp35-check-dot{display:inline-block;width:7px;height:7px;border-radius:50%;flex:0 0 7px;transform:translateY(-1px);}
+            .hp35-check-dot.ok{background:#4ade80;box-shadow:0 0 5px rgba(74,222,128,0.6);}
+            .hp35-check-dot.warn{background:#f59e0b;}
+            .hp35-check-dot.err{background:#f87171;}
+            .hp35-check-dot.idle{background:#64748b;}
+            .hp35-check-label{color:#cbd5e1;font-weight:600;min-width:86px;flex:0 0 86px;}
+            .hp35-check-text{flex:1;word-break:break-word;}
             .hp35-suite-pill{display:inline-block;padding:1px 5px;border-radius:3px;font-size:0.66rem;margin:1px 2px;}
             .hp35-suite-pill.pass{background:rgba(34,197,94,0.15);color:#4ade80;border:1px solid rgba(34,197,94,0.35);}
             .hp35-suite-pill.fail{background:rgba(248,113,113,0.15);color:#f87171;border:1px solid rgba(248,113,113,0.35);}

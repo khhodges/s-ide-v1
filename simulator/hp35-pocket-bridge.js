@@ -460,54 +460,163 @@
     }
 
     // ── Live Wukong A7 FPGA Status & Authorized Handoff ─────────────────────
+    const KNOWN_POCKET_IMAGES = Object.freeze({
+        'e2d0215076375933b00ecc1486cafaeeb1f7c13482c430c4aec5e6b1d59eb6d5': 'PocketFPGACompactCandidate',
+        '6ec4661feb02a27fa666116d6eedbd2196484e9c9c12bd3aa9b3c76ace184b55': 'PocketFPGACandidate'
+    });
+
+    function classifyLoadedImage(imageSha256, bridgeConnected, genesisState) {
+        const sha = typeof imageSha256 === 'string' ? imageSha256.trim().toLowerCase() : '';
+        const shortSha = sha ? sha.slice(0, 12) : null;
+        if (!bridgeConnected) {
+            return {
+                match: 'unknown',
+                label: null,
+                shortSha: shortSha,
+                expectedLabel: 'PocketFPGACompactCandidate',
+                detail: 'Connect the bridge to check which image is loaded on the FPGA.'
+            };
+        }
+        if (!sha) {
+            return {
+                match: 'unconfirmed',
+                label: null,
+                shortSha: null,
+                expectedLabel: 'PocketFPGACompactCandidate',
+                detail: 'No calculator image is confirmed on the board yet. Load PocketFPGACompactCandidate in Builder \u2192 Testing first.'
+            };
+        }
+        const knownName = KNOWN_POCKET_IMAGES[sha];
+        if (knownName) {
+            return {
+                match: 'pocket',
+                label: knownName,
+                shortSha: shortSha,
+                expectedLabel: knownName,
+                detail: `${knownName} confirmed (${shortSha}\u2026)${genesisState && genesisState !== 'unconfirmed' ? ` \u00b7 Genesis ${genesisState}` : ''}.`
+            };
+        }
+        return {
+            match: 'other',
+            label: `Unrecognized image (${shortSha}\u2026)`,
+            shortSha: shortSha,
+            expectedLabel: 'PocketFPGACompactCandidate',
+            detail: `Loaded image (${shortSha}\u2026) is not a Pocket calculator image. Load PocketFPGACompactCandidate in Builder \u2192 Testing first.`
+        };
+    }
+
+    function _ownerAuthHeaders() {
+        if (root.BuildApprovalView && typeof root.BuildApprovalView._authHeaders === 'function') {
+            try { return root.BuildApprovalView._authHeaders() || {}; } catch (_) {}
+        }
+        return {};
+    }
+
     async function fetchFpgaStatus() {
-        const [statusRes, logRes] = await Promise.all([
+        const [statusRes, logRes, reconnectRes] = await Promise.all([
             fetch('/hardware/wukong/status', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
-            fetch('/api/device/callhome-log?limit=8', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null)
+            fetch('/api/device/callhome-log?limit=8', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
+            fetch('/api/bridge-pairing/reconnect', { cache: 'no-store', headers: _ownerAuthHeaders() })
+                .then(r => r.ok ? r.json() : null)
+                .catch(() => null)
         ]);
         const s = statusRes || {};
         const target = s.physical_target || {};
         const hc = s.hardware_controls || {};
         const entries = (logRes && Array.isArray(logRes.entries)) ? logRes.entries : [];
+        const bridgeConnected = Boolean(s.bridge_connected);
+        const live = Boolean(target.live && bridgeConnected);
+        const genesisState = hc.state || 'unconfirmed';
+        const imageSha256 = hc.image_sha256 || null;
+        const hardFault = Boolean(hc.hard_fault);
+        const interruptedUpload = Boolean(hc.interrupted_upload);
+        const imageCheck = classifyLoadedImage(imageSha256, bridgeConnected, genesisState);
+        const pendingReconnects = (reconnectRes && Array.isArray(reconnectRes.requests))
+            ? reconnectRes.requests.filter(r => r && r.request_id && r.device_uid)
+            : [];
+        const connectionReady = Boolean(
+            bridgeConnected && live && imageCheck.match === 'pocket' && !hardFault && !interruptedUpload
+        );
         return {
             reachable: !!statusRes,
-            bridgeConnected: Boolean(s.bridge_connected),
-            live: Boolean(target.live && s.bridge_connected),
+            bridgeConnected,
+            live,
             deviceUid: target.device_uid || null,
             sessionId: target.session_id || null,
             genesisMode: hc.mode || 'legacy',
-            genesisState: hc.state || 'unconfirmed',
-            imageSha256: hc.image_sha256 || null,
+            genesisState,
+            imageSha256,
+            imageCheck,
+            hardFault,
+            interruptedUpload,
             restartAvailable: Boolean(hc.restart_available),
             haltState: s.halt && s.halt.state ? s.halt.state : 'unknown',
+            pendingReconnects,
+            connectionReady,
+            checkedAt: Date.now(),
             recentEntries: entries.slice(0, 6)
         };
+    }
+
+    async function approveWaitingReconnect(row) {
+        if (!row || !row.request_id || !row.device_uid) {
+            throw new Error('No waiting bridge selected.');
+        }
+        const res = await fetch('/api/bridge-pairing/reconnect', {
+            method: 'POST',
+            headers: { ..._ownerAuthHeaders(), 'Content-Type': 'application/json' },
+            body: JSON.stringify(row)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            throw new Error(data.error || `Reconnect failed (HTTP ${res.status}).`);
+        }
+        return data;
     }
 
     function openFpgaTestingPanel() {
         if (typeof root.switchView === 'function') {
             try { root.switchView('builder'); } catch (_) {}
         }
+        if (typeof root.switchBuilderViewTab === 'function') {
+            try { root.switchBuilderViewTab('testing'); return; } catch (_) {}
+        }
         const testingTab = typeof document !== 'undefined'
-            ? document.querySelector('[data-builder-tab="testing"], #builderTabTesting')
+            ? document.querySelector('#builderViewTab-testing, [data-builder-tab="testing"], #builderTabTesting')
             : null;
         if (testingTab && typeof testingTab.click === 'function') {
             testingTab.click();
         }
     }
 
+    function openBridgeSetup() {
+        if (typeof root.switchView === 'function') {
+            try { root.switchView('builder'); } catch (_) {}
+        }
+        if (typeof root.switchBuilderViewTab === 'function') {
+            try { root.switchBuilderViewTab('build'); } catch (_) {}
+        }
+        if (root.BuildApprovalView && typeof root.BuildApprovalView.openBridgePairing === 'function') {
+            root.BuildApprovalView.openBridgePairing();
+        }
+    }
+
     root.HP35PocketBridge = Object.freeze({
         POCKET_DESIGN_ID,
+        KNOWN_POCKET_IMAGES,
         METHOD_INDEX,
         STATUS_TEXT,
         encodeDecimal10,
         decodeDecimal10,
         decodeDisplayText,
         hex32,
+        classifyLoadedImage,
         ensurePocketBaseline,
         runSimOp,
         runSimSelfTest,
         fetchFpgaStatus,
-        openFpgaTestingPanel
+        approveWaitingReconnect,
+        openFpgaTestingPanel,
+        openBridgeSetup
     });
 })(typeof window !== 'undefined' ? window : globalThis);

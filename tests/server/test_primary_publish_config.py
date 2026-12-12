@@ -60,6 +60,17 @@ def test_replitignore_does_not_strip_development_image_dist():
     assert "artifacts/development-image/dist/" not in lines
 
 
+def test_replitignore_does_not_strip_saved_namespace_designs():
+    """HP-35 Simulator (Pocket) and Development Image read saved designs from server/lumps/design-drafts/."""
+    lines = [
+        line.strip()
+        for line in (ROOT / ".replitignore").read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    assert "/server/lumps/design-drafts/" not in lines
+    assert "server/lumps/design-drafts/" not in lines
+
+
 def test_root_publish_uses_an_always_on_vm_for_stateful_wukong_relay():
     """Prevent process-local Wukong incident state from being republished on Autoscale.
 
