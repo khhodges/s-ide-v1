@@ -110,14 +110,17 @@ async function run() {
     const bNav = loadBridge(async () => ({ ok: false, json: async () => ({}) }), {
         switchView: (v) => calls.push(['view', v]),
         switchBuilderViewTab: (t) => calls.push(['tab', t]),
-        BuildApprovalView: { openBridgePairing: () => calls.push(['pair']) }
+        BuildApprovalView: {
+            openBridgePairing: () => calls.push(['pair']),
+            preselectNamespaceByName: (name) => calls.push(['preselect', name])
+        }
     });
     bNav.openFpgaTestingPanel();
     bNav.openPocketImageLoader();
     bNav.openBridgeSetup();
     assert.deepStrictEqual(calls, [
         ['view', 'builder'], ['tab', 'testing'],
-        ['view', 'builder'], ['tab', 'build'],
+        ['view', 'builder'], ['tab', 'build'], ['preselect', 'PocketFPGACompactCandidate'],
         ['view', 'builder'], ['tab', 'build'], ['pair']
     ]);
 

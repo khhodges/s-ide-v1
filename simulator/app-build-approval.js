@@ -1500,13 +1500,54 @@ const BuildApprovalView = {
                 }
             }
             this._renderSavedBuildPicker();
-            if (this._selectedSavedEntry || this._selectedSnapshot) this._renderSelectedSlots();
-            else this._render(this._lastMap || {});
+            if (!this._applyPendingPreselect()) {
+                if (this._selectedSavedEntry || this._selectedSnapshot) this._renderSelectedSlots();
+                else this._render(this._lastMap || {});
+            }
         } catch (error) {
             const status = document.getElementById('baSnapshotStatus');
             if (status && !this._selectedSnapshot) status.textContent =
                 'Could not load saved versions: ' + error.message;
         }
+    },
+
+    preselectNamespaceByName(name, reasonText) {
+        const wanted = String(name || '').trim();
+        if (!wanted) return false;
+        this._pendingPreselectName = wanted;
+        this._pendingPreselectReason = String(reasonText || '');
+        if (this._applyPendingPreselect()) return true;
+        const status = document.getElementById('baLoadDevImageStatus');
+        if (status) status.textContent = `Finding ${wanted} in your saved Namespaces…`;
+        return false;
+    },
+
+    _applyPendingPreselect() {
+        const wanted = this._pendingPreselectName;
+        if (!wanted || !Array.isArray(this._savedNamespaceEntries) || !this._savedNamespaceEntries.length) {
+            return false;
+        }
+        const reason = this._pendingPreselectReason || '';
+        this._pendingPreselectName = null;
+        this._pendingPreselectReason = '';
+        const lower = wanted.toLowerCase();
+        const matches = this._savedNamespaceEntries
+            .filter(row => row && row.kind !== 'bitstream' && String(row.name || '').trim().toLowerCase() === lower)
+            .sort((a, b) => String(b.saved_at || '').localeCompare(String(a.saved_at || '')));
+        const status = document.getElementById('baLoadDevImageStatus');
+        if (!matches.length) {
+            if (status) {
+                status.textContent = `Could not find ${wanted} in the list. Pick a saved Namespace above, then click Load development image.`;
+            }
+            return false;
+        }
+        const match = matches[0];
+        this.selectRevisionId(match.id);
+        this._updateLoadBtn();
+        if (status) {
+            status.textContent = `${match.name} selected${reason}. Click Load development image, then confirm to send it to your FPGA.`;
+        }
+        return true;
     },
 
     // Primary action: one explicit click hands the exact saved Namespace to the

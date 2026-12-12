@@ -594,13 +594,19 @@
             try { root.switchView('builder'); } catch (_) {}
         }
         if (typeof root.switchBuilderViewTab === 'function') {
-            try { root.switchBuilderViewTab('build'); return; } catch (_) {}
+            try { root.switchBuilderViewTab('build'); } catch (_) {}
+        } else {
+            const buildTab = typeof document !== 'undefined'
+                ? document.querySelector('#builderViewTab-build, [data-builder-tab="build"]')
+                : null;
+            if (buildTab && typeof buildTab.click === 'function') {
+                buildTab.click();
+            }
         }
-        const buildTab = typeof document !== 'undefined'
-            ? document.querySelector('#builderViewTab-build, [data-builder-tab="build"]')
-            : null;
-        if (buildTab && typeof buildTab.click === 'function') {
-            buildTab.click();
+        if (root.BuildApprovalView && typeof root.BuildApprovalView.preselectNamespaceByName === 'function') {
+            try {
+                root.BuildApprovalView.preselectNamespaceByName('PocketFPGACompactCandidate', ' for HP-35');
+            } catch (_) {}
         }
     }
 
