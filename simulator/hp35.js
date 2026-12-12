@@ -614,10 +614,10 @@ function renderHP35TargetPanel(container) {
                 imgText = `<strong>${hp35EscHtml(imgCheck.label)}</strong> loaded (${hp35EscHtml(imgCheck.shortSha)}…)`;
             } else if (imgCheck.match === 'other') {
                 imgDot = 'warn'; imgTone = '#f59e0b';
-                imgText = `<strong>Wrong image loaded</strong> (${hp35EscHtml(imgCheck.shortSha)}…) — load <strong>PocketFPGACompactCandidate</strong> in Builder → Testing first.`;
+                imgText = `<strong>Different image loaded</strong> (${hp35EscHtml(imgCheck.shortSha)}…) — click <strong>Load Pocket Image</strong> below, choose <strong>PocketFPGACompactCandidate</strong>, and click <strong>Load development image</strong>.`;
             } else if (imgCheck.match === 'unconfirmed') {
                 imgDot = 'warn'; imgTone = '#f59e0b';
-                imgText = `<strong>No calculator image confirmed</strong> — load <strong>PocketFPGACompactCandidate</strong> in Builder → Testing first.`;
+                imgText = `<strong>Not loaded yet (no problem)</strong> — connecting the bridge never overwrites the board automatically. Click <strong>Load Pocket Image</strong> below, choose <strong>PocketFPGACompactCandidate</strong>, and click <strong>Load development image</strong>.`;
             } else {
                 imgDot = 'idle'; imgTone = '#94a3b8';
                 imgText = `Cannot verify loaded image while bridge is offline.`;
@@ -656,7 +656,7 @@ function renderHP35TargetPanel(container) {
                 connText = `<strong>Board Hard Fault</strong> — inspect or reload image in Builder → Testing.`;
             } else if (fp.bridgeConnected) {
                 connDot = 'warn'; connTone = '#f59e0b';
-                connText = `<strong>Setup incomplete</strong> — bridge is connected, waiting for a confirmed Pocket calculator image.` +
+                connText = `<strong>Almost ready</strong> — your bridge is connected. Load <strong>PocketFPGACompactCandidate</strong> and all three dots will turn green.` +
                     (checkedStr ? ` <span style="color:#64748b;">(checked ${hp35EscHtml(checkedStr)})</span>` : '');
             } else {
                 connDot = 'idle'; connTone = '#94a3b8';
@@ -682,7 +682,11 @@ function renderHP35TargetPanel(container) {
                     `</div>`;
             }
         }
+        const needsPocketImage = Boolean(fp && fp.bridgeConnected && (!fp.imageCheck || fp.imageCheck.match !== 'pocket'));
         fpgaHtml += `<div class="hp35-ev-actions">` +
+            (needsPocketImage
+                ? `<button type="button" class="hp35-ev-btn hp35-ev-btn-primary" onclick="window.HP35PocketBridge && window.HP35PocketBridge.openPocketImageLoader()">Load Pocket Image</button>`
+                : '') +
             `<button type="button" class="hp35-ev-btn" onclick="hp35RefreshFpgaStatus()">Refresh Status</button>` +
             `<button type="button" class="hp35-ev-btn" onclick="window.HP35PocketBridge && window.HP35PocketBridge.openBridgeSetup()">Connect Bridge</button>` +
             `<button type="button" class="hp35-ev-btn" onclick="window.HP35PocketBridge && window.HP35PocketBridge.openFpgaTestingPanel()">Open FPGA Testing</button>` +

@@ -483,7 +483,7 @@
                 label: null,
                 shortSha: null,
                 expectedLabel: 'PocketFPGACompactCandidate',
-                detail: 'No calculator image is confirmed on the board yet. Load PocketFPGACompactCandidate in Builder \u2192 Testing first.'
+                detail: 'Not loaded yet — connecting the bridge does not overwrite the board automatically. Open Builder \u2192 Build Approval, pick PocketFPGACompactCandidate, and click Load development image.'
             };
         }
         const knownName = KNOWN_POCKET_IMAGES[sha];
@@ -501,7 +501,7 @@
             label: `Unrecognized image (${shortSha}\u2026)`,
             shortSha: shortSha,
             expectedLabel: 'PocketFPGACompactCandidate',
-            detail: `Loaded image (${shortSha}\u2026) is not a Pocket calculator image. Load PocketFPGACompactCandidate in Builder \u2192 Testing first.`
+            detail: `Loaded image (${shortSha}\u2026) is not a Pocket calculator image. Open Builder \u2192 Build Approval, pick PocketFPGACompactCandidate, and click Load development image.`
         };
     }
 
@@ -589,6 +589,21 @@
         }
     }
 
+    function openPocketImageLoader() {
+        if (typeof root.switchView === 'function') {
+            try { root.switchView('builder'); } catch (_) {}
+        }
+        if (typeof root.switchBuilderViewTab === 'function') {
+            try { root.switchBuilderViewTab('build'); return; } catch (_) {}
+        }
+        const buildTab = typeof document !== 'undefined'
+            ? document.querySelector('#builderViewTab-build, [data-builder-tab="build"]')
+            : null;
+        if (buildTab && typeof buildTab.click === 'function') {
+            buildTab.click();
+        }
+    }
+
     function openBridgeSetup() {
         if (typeof root.switchView === 'function') {
             try { root.switchView('builder'); } catch (_) {}
@@ -617,6 +632,7 @@
         fetchFpgaStatus,
         approveWaitingReconnect,
         openFpgaTestingPanel,
+        openPocketImageLoader,
         openBridgeSetup
     });
 })(typeof window !== 'undefined' ? window : globalThis);

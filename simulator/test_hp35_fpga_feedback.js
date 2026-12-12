@@ -113,9 +113,11 @@ async function run() {
         BuildApprovalView: { openBridgePairing: () => calls.push(['pair']) }
     });
     bNav.openFpgaTestingPanel();
+    bNav.openPocketImageLoader();
     bNav.openBridgeSetup();
     assert.deepStrictEqual(calls, [
         ['view', 'builder'], ['tab', 'testing'],
+        ['view', 'builder'], ['tab', 'build'],
         ['view', 'builder'], ['tab', 'build'], ['pair']
     ]);
 
