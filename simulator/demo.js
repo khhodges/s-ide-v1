@@ -115,13 +115,21 @@
         }
         let guard = 0;
         while (!sim.bootComplete && !sim.halted && !sim.faulted && guard < 10) {
-            if (typeof sim._bootStep === 'function') {
-                sim._bootStep();
-            } else {
-                sim.step();
-            }
+            const ok = (typeof sim._bootStep === 'function') ? sim._bootStep() : sim.step();
             guard++;
             state.totalSimSteps++;
+            if (ok === false) break;
+        }
+        // If no boot-image LUMP was preloaded into slot 3, load a minimal
+        // startup LUMP so the simulator finishes with a live root frame.
+        if (!sim.bootComplete && state.asm && typeof sim.loadProgram === 'function') {
+            const startup = state.asm.assemble('RETURN\n');
+            if (startup && startup.words && startup.words.length > 0) {
+                sim.halted = false;
+                sim.faulted = false;
+                sim.faultReason = null;
+                sim.loadProgram(startup.words);
+            }
         }
         state.booted = true;
         return guard;

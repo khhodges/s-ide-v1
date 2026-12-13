@@ -62,7 +62,12 @@ class ChurchREPL {
         if (!input) return null;
 
         if (!this.sim.bootComplete) {
-            while (!this.sim.bootComplete) { this.sim._bootStep(); }
+            let bootGuard = 0;
+            while (!this.sim.bootComplete && !this.sim.halted && !this.sim.faulted && bootGuard < 32) {
+                const ok = this.sim._bootStep();
+                bootGuard++;
+                if (ok === false) break;
+            }
         }
 
         const commentIdx = input.indexOf('--');
