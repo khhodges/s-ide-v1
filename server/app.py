@@ -9305,6 +9305,22 @@ def starter_versioned(version):
         return resp
     return redirect("/simulator/", code=302)
 
+@app.route("/demo")
+@app.route("/demo/")
+def simulator_demo():
+    filepath = os.path.join(SIMULATOR_DIR, "demo.html")
+    if os.path.isfile(filepath):
+        with open(filepath, 'r', encoding='utf-8') as f:
+            html = f.read()
+        resp = make_response(html)
+        resp.headers["Content-Type"] = "text/html; charset=utf-8"
+        resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        resp.headers["Pragma"] = "no-cache"
+        resp.headers["Expires"] = "0"
+        return resp
+    return redirect("/simulator/", code=302)
+
+
 @app.route("/simulator")
 @app.route("/simulator/")
 def simulator_index():

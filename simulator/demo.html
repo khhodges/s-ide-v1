@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Church Machine — Three Threads, Two UIs, Zero OS (Live Demo)</title>
+    <meta name="description" content="Interactive Church Machine capability-security demo: three isolated hardware threads running an HP-35 calculator and Pure Math REPL side-by-side with zero operating system.">
+    <link rel="canonical" href="https://lab.cloomc.org/demo">
+    <link rel="icon" type="image/svg+xml" href="/simulator/favicon.svg">
+    <style>
+        :root {
+            --bg: #0b0e17;
+            --surface: #131829;
+            --surface-2: #192038;
+            --border: rgba(218, 165, 32, 0.24);
+            --border-strong: rgba(218, 165, 32, 0.65);
+            --gold: #f0c050;
+            --gold-dim: #b8923a;
+            --text: #eef2ff;
+            --muted: #98a3c0;
+            --green: #34d399;
+            --blue: #60a5fa;
+            --red: #f87171;
+            --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: radial-gradient(circle at 20% 0%, rgba(218, 165, 32, 0.08), transparent 45%),
+                        radial-gradient(circle at 80% 10%, rgba(96, 165, 250, 0.07), transparent 40%),
+                        var(--bg);
+            color: var(--text);
+            font-family: var(--sans);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Header */
+        .demo-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 0.9rem 1.5rem;
+            border-bottom: 1px solid var(--border);
+            background: rgba(11, 14, 23, 0.9);
+            backdrop-filter: blur(8px);
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            flex-wrap: wrap;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        .brand-mark {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, rgba(240, 192, 80, 0.22), rgba(240, 192, 80, 0.05));
+            border: 1px solid var(--border-strong);
+            display: grid;
+            place-items: center;
+            font-size: 1.35rem;
+            font-weight: 800;
+            color: var(--gold);
+        }
+        .brand h1 {
+            margin: 0;
+            font-size: 1.1rem;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            color: var(--gold);
+        }
+        .brand p {
+            margin: 0.1rem 0 0;
+            font-size: 0.8rem;
+            color: var(--muted);
+        }
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            flex-wrap: wrap;
+        }
+        .sim-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.35rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            background: rgba(52, 211, 153, 0.12);
+            border: 1px solid rgba(52, 211, 153, 0.35);
+            color: var(--green);
+        }
+        .sim-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 8px var(--green);
+        }
+        .btn-gold {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.48rem 0.95rem;
+            border-radius: 8px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            text-decoration: none;
+            color: #111622;
+            background: linear-gradient(135deg, #f5cf6b, #d8a22e);
+            border: none;
+            cursor: pointer;
+            transition: transform 0.12s ease, filter 0.12s ease;
+        }
+        .btn-gold:hover { filter: brightness(1.07); transform: translateY(-1px); }
+
+        /* Main container */
+        .demo-main {
+            max-width: 1240px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 1.25rem 1.25rem 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.15rem;
+            flex: 1;
+        }
+
+        /* 4-Step Guided Story Bar */
+        .story-bar {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 0.95rem 1.1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+        .story-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+        .story-label {
+            font-size: 0.76rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--gold);
+        }
+        .story-status {
+            font-size: 0.86rem;
+            color: #dce4fb;
+            font-weight: 500;
+        }
+        .story-steps {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 0.65rem;
+        }
+        .step-btn {
+            text-align: left;
+            padding: 0.7rem 0.85rem;
+            border-radius: 10px;
+            background: var(--surface-2);
+            border: 1px solid rgba(152, 163, 192, 0.22);
+            color: var(--text);
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 0.22rem;
+            transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+        }
+        .step-btn:hover {
+            border-color: var(--border-strong);
+            transform: translateY(-1px);
+        }
+        .step-btn.done {
+            border-color: rgba(52, 211, 153, 0.45);
+            background: rgba(52, 211, 153, 0.08);
+        }
+        .step-btn.active {
+            border-color: var(--gold);
+            background: rgba(240, 192, 80, 0.14);
+            box-shadow: 0 0 0 1px rgba(240, 192, 80, 0.25);
+        }
+        .step-btn.attack {
+            border-color: rgba(248, 113, 113, 0.5);
+            background: rgba(248, 113, 113, 0.1);
+        }
+        .step-btn.attack:hover {
+            border-color: var(--red);
+            background: rgba(248, 113, 113, 0.18);
+        }
+        .step-num {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--gold);
+        }
+        .step-btn.attack .step-num { color: #fca5a5; }
+        .step-title { font-size: 0.9rem; font-weight: 700; }
+        .step-sub { font-size: 0.76rem; color: var(--muted); line-height: 1.3; }
+
+        /* 3-Thread Hardware Switchboard */
+        .switchboard {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr auto 1fr;
+            align-items: stretch;
+            gap: 0.6rem;
+        }
+        .thread-card {
+            background: var(--surface);
+            border: 1px solid rgba(152, 163, 192, 0.22);
+            border-radius: 14px;
+            padding: 0.95rem 1.05rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+            position: relative;
+        }
+        .thread-card.running {
+            border-color: var(--gold);
+            background: linear-gradient(180deg, rgba(240, 192, 80, 0.13), var(--surface));
+            box-shadow: 0 0 24px rgba(240, 192, 80, 0.16);
+        }
+        .thread-card.faulted {
+            border-color: var(--red);
+            background: linear-gradient(180deg, rgba(248, 113, 113, 0.16), var(--surface));
+            box-shadow: 0 0 24px rgba(248, 113, 113, 0.2);
+        }
+        .thread-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+        }
+        .thread-name {
+            font-size: 1rem;
+            font-weight: 800;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+        }
+        .thread-state {
+            font-size: 0.7rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            padding: 0.2rem 0.55rem;
+            border-radius: 999px;
+            background: rgba(152, 163, 192, 0.14);
+            color: var(--muted);
+        }
+        .thread-card.running .thread-state {
+            background: rgba(240, 192, 80, 0.24);
+            color: var(--gold);
+        }
+        .thread-card.faulted .thread-state {
+            background: rgba(248, 113, 113, 0.25);
+            color: #fecaca;
+        }
+        .thread-role {
+            font-size: 0.82rem;
+            color: var(--muted);
+        }
+        .cap-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.35rem;
+            margin-top: 0.15rem;
+        }
+        .cap-tag {
+            font-size: 0.72rem;
+            padding: 0.18rem 0.5rem;
+            border-radius: 6px;
+            border: 1px solid rgba(52, 211, 153, 0.3);
+            background: rgba(52, 211, 153, 0.08);
+            color: #a7f3d0;
+        }
+        .cap-tag.deny {
+            border-color: rgba(248, 113, 113, 0.32);
+            background: rgba(248, 113, 113, 0.08);
+            color: #fecaca;
+        }
+        .change-link {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.2rem;
+            padding: 0 0.2rem;
+            color: var(--muted);
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            transition: color 0.2s ease, transform 0.2s ease;
+        }
+        .change-pill {
+            padding: 0.25rem 0.55rem;
+            border-radius: 999px;
+            border: 1px solid rgba(152, 163, 192, 0.25);
+            background: var(--surface-2);
+            font-family: var(--mono);
+            font-size: 0.7rem;
+        }
+        .change-link.pulse .change-pill {
+            border-color: var(--gold);
+            background: rgba(240, 192, 80, 0.22);
+            color: var(--gold);
+            box-shadow: 0 0 14px rgba(240, 192, 80, 0.45);
+        }
+
+        /* Fault proof banner */
+        .attack-banner {
+            display: none;
+            background: linear-gradient(90deg, rgba(248, 113, 113, 0.16), rgba(52, 211, 153, 0.1));
+            border: 1px solid rgba(248, 113, 113, 0.55);
+            border-radius: 12px;
+            padding: 0.85rem 1.05rem;
+            font-size: 0.88rem;
+            line-height: 1.45;
+            color: #fee2e2;
+        }
+        .attack-banner.visible { display: block; }
+        .attack-banner strong { color: #fde68a; }
+
+        /* Dual Live UIs */
+        .uis-grid {
+            display: grid;
+            grid-template-columns: 1fr 1.15fr;
+            gap: 1.1rem;
+            align-items: stretch;
+        }
+        .ui-panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 1.1rem 1.2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.85rem;
+            transition: border-color 0.2s ease;
+        }
+        .ui-panel.focused {
+            border-color: var(--border-strong);
+        }
+        .ui-panel-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            border-bottom: 1px solid rgba(152, 163, 192, 0.15);
+            padding-bottom: 0.65rem;
+        }
+        .ui-panel-head h2 {
+            margin: 0;
+            font-size: 1.02rem;
+            color: var(--gold);
+        }
+        .ui-badge {
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 0.22rem 0.6rem;
+            border-radius: 999px;
+            background: rgba(96, 165, 250, 0.14);
+            border: 1px solid rgba(96, 165, 250, 0.35);
+            color: #bfdbfe;
+        }
+
+        /* HP-35 Calculator */
+        .hp35-screen {
+            background: #090d14;
+            border: 1px solid rgba(248, 113, 113, 0.35);
+            border-radius: 10px;
+            padding: 0.8rem 1rem;
+            font-family: var(--mono);
+            box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.7);
+        }
+        .hp35-stack-mini {
+            display: flex;
+            justify-content: space-between;
+            gap: 0.5rem;
+            font-size: 0.74rem;
+            color: #9ca3af;
+            margin-bottom: 0.35rem;
+            flex-wrap: wrap;
+        }
+        .hp35-stack-mini span strong { color: var(--gold); }
+        .hp35-x {
+            text-align: right;
+            font-size: 2rem;
+            font-weight: 700;
+            color: #ff6b6b;
+            text-shadow: 0 0 12px rgba(255, 107, 107, 0.45);
+            letter-spacing: 0.04em;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .hp35-keys {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 0.45rem;
+        }
+        .hp-key {
+            padding: 0.62rem 0.35rem;
+            border-radius: 8px;
+            border: 1px solid rgba(152, 163, 192, 0.25);
+            background: #1f2740;
+            color: var(--text);
+            font-weight: 700;
+            font-size: 0.88rem;
+            cursor: pointer;
+            transition: background 0.1s ease, transform 0.08s ease;
+        }
+        .hp-key:hover { background: #2a3454; }
+        .hp-key:active { transform: scale(0.97); }
+        .hp-key.op {
+            background: rgba(240, 192, 80, 0.16);
+            border-color: rgba(240, 192, 80, 0.42);
+            color: var(--gold);
+        }
+        .hp-key.enter {
+            grid-column: span 2;
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            border-color: rgba(96, 165, 250, 0.55);
+            color: #fff;
+        }
+        .hp-key.clear {
+            background: rgba(248, 113, 113, 0.16);
+            border-color: rgba(248, 113, 113, 0.45);
+            color: #fecaca;
+        }
+
+        /* Pure Math REPL */
+        .repl-log {
+            background: #090d14;
+            border: 1px solid rgba(152, 163, 192, 0.22);
+            border-radius: 10px;
+            padding: 0.85rem;
+            font-family: var(--mono);
+            font-size: 0.84rem;
+            min-height: 205px;
+            max-height: 255px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
+        }
+        .repl-line { line-height: 1.45; word-break: break-word; }
+        .repl-line.cmd { color: var(--gold); }
+        .repl-line.res { color: var(--green); padding-left: 0.9rem; }
+        .repl-line.err { color: var(--red); padding-left: 0.9rem; }
+        .repl-line.info { color: var(--muted); font-size: 0.78rem; }
+        .repl-form {
+            display: flex;
+            gap: 0.5rem;
+        }
+        .repl-input {
+            flex: 1;
+            background: #0b1020;
+            border: 1px solid rgba(218, 165, 32, 0.35);
+            border-radius: 8px;
+            padding: 0.58rem 0.75rem;
+            color: var(--text);
+            font-family: var(--mono);
+            font-size: 0.88rem;
+            outline: none;
+        }
+        .repl-input:focus { border-color: var(--gold); }
+        .repl-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+        }
+        .chip-btn {
+            padding: 0.28rem 0.6rem;
+            border-radius: 999px;
+            background: var(--surface-2);
+            border: 1px solid rgba(152, 163, 192, 0.25);
+            color: #d6dff7;
+            font-family: var(--mono);
+            font-size: 0.74rem;
+            cursor: pointer;
+        }
+        .chip-btn:hover { border-color: var(--gold); color: var(--gold); }
+        .vars-strip {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.76rem;
+            color: var(--muted);
+        }
+        .var-pill {
+            padding: 0.16rem 0.5rem;
+            border-radius: 6px;
+            background: rgba(96, 165, 250, 0.12);
+            border: 1px solid rgba(96, 165, 250, 0.32);
+            color: #bfdbfe;
+            font-family: var(--mono);
+        }
+
+        /* Collapsible Hardware Trace Drawer */
+        .trace-drawer {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 0.75rem 1rem;
+        }
+        .trace-drawer summary {
+            cursor: pointer;
+            font-size: 0.86rem;
+            font-weight: 700;
+            color: var(--gold);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            list-style: none;
+        }
+        .trace-drawer summary::-webkit-details-marker { display: none; }
+        .trace-stats {
+            font-family: var(--mono);
+            font-size: 0.76rem;
+            color: var(--muted);
+            font-weight: 500;
+        }
+        .trace-list {
+            margin-top: 0.75rem;
+            background: #090d14;
+            border: 1px solid rgba(152, 163, 192, 0.18);
+            border-radius: 8px;
+            padding: 0.65rem 0.8rem;
+            font-family: var(--mono);
+            font-size: 0.78rem;
+            max-height: 200px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+        }
+        .trace-row { display: flex; gap: 0.75rem; align-items: baseline; }
+        .trace-op { color: var(--gold); font-weight: 700; min-width: 78px; }
+        .trace-op.fault { color: var(--red); }
+        .trace-desc { color: #d6dff7; }
+
+        /* Footer with lab.cloomc.org links */
+        .demo-footer {
+            border-top: 1px solid var(--border);
+            background: rgba(11, 14, 23, 0.92);
+            padding: 1rem 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        .footer-links {
+            display: flex;
+            gap: 0.7rem;
+            flex-wrap: wrap;
+        }
+        .footer-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.45rem 0.85rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            text-decoration: none;
+            font-size: 0.82rem;
+            font-weight: 600;
+        }
+        .footer-link:hover { border-color: var(--gold); color: var(--gold); }
+        .footer-note { font-size: 0.78rem; color: var(--muted); }
+
+        @media (max-width: 960px) {
+            .story-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .switchboard { grid-template-columns: 1fr; }
+            .change-link { flex-direction: row; padding: 0.15rem 0; }
+            .uis-grid { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 560px) {
+            .story-steps { grid-template-columns: 1fr; }
+            .demo-header { padding: 0.75rem 1rem; }
+            .demo-main { padding: 0.9rem; }
+        }
+    </style>
+</head>
+<body>
+    <header class="demo-header">
+        <div class="brand">
+            <div class="brand-mark">&#x03BB;</div>
+            <div>
+                <h1>Church Machine &mdash; Live 3-Thread Demo</h1>
+                <p>Three isolated hardware threads &middot; Two live UIs &middot; Zero operating system</p>
+            </div>
+        </div>
+        <div class="header-actions">
+            <span class="sim-pill" id="demoSimPill"><span class="sim-dot"></span><span id="demoSimStatus">Real Simulator Ready</span></span>
+            <a class="btn-gold" href="https://lab.cloomc.org/simulator/" target="_blank" rel="noopener">Open Full IDE &rarr;</a>
+        </div>
+    </header>
+
+    <main class="demo-main">
+        <!-- Guided 4-Click Story Bar -->
+        <section class="story-bar" aria-label="4-step interactive proof">
+            <div class="story-top">
+                <span class="story-label">60-Second Interactive Proof</span>
+                <span class="story-status" id="storyStatus" role="status" aria-live="polite">Click Step 1 to boot three hardware threads with zero OS &mdash; or jump straight into either UI below.</span>
+            </div>
+            <div class="story-steps">
+                <button class="step-btn" id="stepBtn1" onclick="ChurchDemo.runStep1()">
+                    <span class="step-num">Step 1</span>
+                    <span class="step-title">Boot 3 Threads</span>
+                    <span class="step-sub">Initialize Boot.Thread, Thread.2 &amp; Thread.3</span>
+                </button>
+                <button class="step-btn" id="stepBtn2" onclick="ChurchDemo.runStep2()">
+                    <span class="step-num">Step 2</span>
+                    <span class="step-title">Run HP-35 (Thread.2)</span>
+                    <span class="step-sub">Compute 6 &times; 7 = 42 via calculator.Pocket</span>
+                </button>
+                <button class="step-btn" id="stepBtn3" onclick="ChurchDemo.runStep3()">
+                    <span class="step-num">Step 3</span>
+                    <span class="step-title">Run Pure Math (Thread.3)</span>
+                    <span class="step-sub">Store secret = 1337 in isolated memory</span>
+                </button>
+                <button class="step-btn attack" id="stepBtn4" onclick="ChurchDemo.runStep4()">
+                    <span class="step-num">Step 4 &middot; Security Proof</span>
+                    <span class="step-title">Attempt Cross-Thread Attack</span>
+                    <span class="step-sub">Thread.2 tries to read Thread.3 &rarr; hardware blocks it</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- 3-Thread Hardware Switchboard -->
+        <section class="switchboard" aria-label="Three hardware threads">
+            <div class="thread-card running" id="cardBoot">
+                <div class="thread-head">
+                    <div class="thread-name">Boot.Thread</div>
+                    <span class="thread-state" id="stateBoot">READY</span>
+                </div>
+                <div class="thread-role">Hardware dispatcher &amp; fault recovery &middot; Slot 1</div>
+                <div class="cap-tags">
+                    <span class="cap-tag">Can CHANGE to Thread.2 &amp; Thread.3</span>
+                    <span class="cap-tag">Zero OS kernel</span>
+                </div>
+            </div>
+
+            <div class="change-link" id="link12">
+                <span class="change-pill">CHANGE</span>
+                <span>&#x21C4;</span>
+            </div>
+
+            <div class="thread-card" id="cardT2">
+                <div class="thread-head">
+                    <div class="thread-name">Thread.2 &middot; HP-35</div>
+                    <span class="thread-state" id="stateT2">SUSPENDED</span>
+                </div>
+                <div class="thread-role">Pocket RPN Calculator &middot; Private stack</div>
+                <div class="cap-tags">
+                    <span class="cap-tag">Can call: calculator.Pocket</span>
+                    <span class="cap-tag deny">No token for Thread.3</span>
+                </div>
+            </div>
+
+            <div class="change-link" id="link23">
+                <span class="change-pill">CHANGE</span>
+                <span>&#x21C4;</span>
+            </div>
+
+            <div class="thread-card" id="cardT3">
+                <div class="thread-head">
+                    <div class="thread-name">Thread.3 &middot; Pure Math</div>
+                    <span class="thread-state" id="stateT3">SUSPENDED</span>
+                </div>
+                <div class="thread-role">Interactive Math REPL &middot; Private variables</div>
+                <div class="cap-tags">
+                    <span class="cap-tag">Can call: Math Abstractions</span>
+                    <span class="cap-tag deny">No token for Thread.2</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Hardware Fault / Isolation Proof Banner -->
+        <div class="attack-banner" id="attackBanner" role="alert"></div>
+
+        <!-- Two Live UIs Side-by-Side -->
+        <section class="uis-grid" aria-label="Two interactive Church Machine UIs">
+            <!-- Left: HP-35 Pocket Calculator (Thread.2) -->
+            <div class="ui-panel" id="panelHp35">
+                <div class="ui-panel-head">
+                    <h2>HP-35 Pocket Calculator</h2>
+                    <span class="ui-badge">Runs on Thread.2</span>
+                </div>
+                <div class="hp35-screen">
+                    <div class="hp35-stack-mini">
+                        <span>T: <strong id="hpT">0</strong></span>
+                        <span>Z: <strong id="hpZ">0</strong></span>
+                        <span>Y: <strong id="hpY">0</strong></span>
+                    </div>
+                    <div class="hp35-x" id="hpX">0</div>
+                </div>
+                <div class="hp35-keys">
+                    <button class="hp-key op" onclick="ChurchDemo.hpOp('sq')">x&sup2;</button>
+                    <button class="hp-key op" onclick="ChurchDemo.hpOp('sqrt')">&radic;x</button>
+                    <button class="hp-key op" onclick="ChurchDemo.hpOp('inv')">1/x</button>
+                    <button class="hp-key op" onclick="ChurchDemo.hpOp('swap')">x&#x2194;y</button>
+                    <button class="hp-key clear" onclick="ChurchDemo.hpOp('clx')">CLX</button>
+
+                    <button class="hp-key" onclick="ChurchDemo.hpDigit('7')">7</button>
+                    <button class="hp-key" onclick="ChurchDemo.hpDigit('8')">8</button>
+                    <button class="hp-key" onclick="ChurchDemo.hpDigit('9')">9</button>
+                    <button class="hp-key op" onclick="ChurchDemo.hpOp('div')">&divide;</button>
+                    <button class="hp-key op" onclick="ChurchDemo.hpOp('chs')">CHS</button>
+
+                    <button class="hp-key" onclick="ChurchDemo.hpDigit('4')">4</button>
+                    <button class="hp-key" onclick="ChurchDemo.hpDigit('5')">5</button>
+                    <button class="hp-key" onclick="ChurchDemo.hpDigit('6')">6</button>
+                    <button class="hp-key op" onclick="ChurchDemo.hpOp('mul')">&times;</button>
+                    <button class="hp-key clear" onclick="ChurchDemo.hpOp('reset')">CLR</button>
+
+                    <button class="hp-key" onclick="ChurchDemo.hpDigit('1')">1</button>
+                    <button class="hp-key" onclick="ChurchDemo.hpDigit('2')">2</button>
+                    <button class="hp-key" onclick="ChurchDemo.hpDigit('3')">3</button>
+                    <button class="hp-key op" onclick="ChurchDemo.hpOp('sub')">&minus;</button>
+                    <button class="hp-key op" onclick="ChurchDemo.hpOp('add')">+</button>
+
+                    <button class="hp-key" onclick="ChurchDemo.hpDigit('0')">0</button>
+                    <button class="hp-key" onclick="ChurchDemo.hpDigit('.')">.</button>
+                    <button class="hp-key enter" onclick="ChurchDemo.hpEnter()">ENTER</button>
+                    <button class="hp-key op" onclick="ChurchDemo.runStep2()" title="Run 6 ENTER 7 x">6&times;7</button>
+                </div>
+            </div>
+
+            <!-- Right: Pure Math REPL (Thread.3) -->
+            <div class="ui-panel" id="panelRepl">
+                <div class="ui-panel-head">
+                    <h2>Pure Math REPL</h2>
+                    <span class="ui-badge">Runs on Thread.3</span>
+                </div>
+                <div class="repl-log" id="replLog">
+                    <div class="repl-line info">Thread.3 isolated math session ready. Type an expression or click a preset below.</div>
+                </div>
+                <form class="repl-form" onsubmit="event.preventDefault(); ChurchDemo.runReplInput();">
+                    <input class="repl-input" id="replInput" type="text" placeholder="e.g. let secret = 1337   or   sqrt(144)" autocomplete="off">
+                    <button class="btn-gold" type="submit">Run</button>
+                </form>
+                <div class="repl-chips">
+                    <button class="chip-btn" type="button" onclick="ChurchDemo.runReplExpr('let secret = 1337')">let secret = 1337</button>
+                    <button class="chip-btn" type="button" onclick="ChurchDemo.runReplExpr('let total = secret + 63')">let total = secret + 63</button>
+                    <button class="chip-btn" type="button" onclick="ChurchDemo.runReplExpr('sqrt(144)')">sqrt(144)</button>
+                    <button class="chip-btn" type="button" onclick="ChurchDemo.runReplExpr('pi * 5 * 5')">pi * 5 * 5</button>
+                    <button class="chip-btn" type="button" onclick="ChurchDemo.runReplExpr('vars')">vars</button>
+                </div>
+                <div class="vars-strip" id="replVars">
+                    <span>Thread.3 private memory:</span>
+                    <span style="color:#6b7694">(empty)</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Collapsible Hardware Trace Drawer -->
+        <details class="trace-drawer" id="traceDrawer">
+            <summary>
+                <span>&#x1F50D; Peek Under the Hood &mdash; Live Simulator Trace</span>
+                <span class="trace-stats" id="traceStats">0 hardware events</span>
+            </summary>
+            <div class="trace-list" id="traceList">
+                <div class="trace-row"><span class="trace-op">READY</span><span class="trace-desc">Click any step or UI control to watch real Church Machine instructions execute.</span></div>
+            </div>
+        </details>
+    </main>
+
+    <footer class="demo-footer">
+        <div class="footer-links">
+            <a class="footer-link" href="https://lab.cloomc.org/simulator/#tutorial?lesson=fpgathreads" target="_blank" rel="noopener">&#x26A1; Read the 3-Thread FPGA Tutorial</a>
+            <a class="footer-link" href="https://lab.cloomc.org/simulator/" target="_blank" rel="noopener">&#x1F4BB; Open Full IDE &amp; Code Editor</a>
+            <a class="footer-link" href="https://lab.cloomc.org/fpga" target="_blank" rel="noopener">&#x1F5A5; Run on a $100 Wukong FPGA</a>
+        </div>
+        <div class="footer-note">Powered by the real Church Machine browser simulator &middot; <a href="https://lab.cloomc.org" target="_blank" rel="noopener" style="color:#f0c050;text-decoration:none">lab.cloomc.org</a></div>
+    </footer>
+
+    <!-- Minimal real simulator engine (no full-IDE clutter) -->
+    <script>
+        window.__CHURCH_EXPECTED_SIMULATOR_ASSET_ID__ = 'simulator-three-instruction-boot-v1';
+        window.__CHURCH_EXPECTED_BOOT_PATH_VERSION__ = 'three-instruction-v1';
+    </script>
+    <script src="/simulator/abstractions.js?v=sha256-bb1d4424f271"></script>
+    <script src="/simulator/system_abstractions.js?v=sha256-fb67cd078411"></script>
+    <script src="/simulator/device_abstractions.js"></script>
+    <script src="/simulator/abstract_gt_manager.js"></script>
+    <script src="/simulator/thread_design.js?v=sha256-6c9b749e878a"></script>
+    <script src="/simulator/architecture_contracts.js?v=sha256-f6a72a239d20"></script>
+    <script src="/simulator/idx1.js?v=sha256-d93902c88cab"></script>
+    <script src="/simulator/idx1-execution-envelope.js?v=sha256-7ad15452a167"></script>
+    <script src="/simulator/idx1-memory.js?v=sha256-fc8ce715b2ad"></script>
+    <script src="/simulator/idx1-runtime.js?v=sha256-3e0e984dc488"></script>
+    <script src="/simulator/simulator.js?v=sha256-4671a2124008"></script>
+    <script src="/simulator/capability_tokens.js?v=sha256-27fe4c457869"></script>
+    <script src="/simulator/assembler.js?v=sha256-1618c4f250e9"></script>
+    <script src="/simulator/repl.js"></script>
+    <script src="/simulator/demo.js?v=20261213b"></script>
+</body>
+</html>
