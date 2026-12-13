@@ -310,6 +310,19 @@
     const ChurchDemo = {
         init() {
             try {
+                // Keep navigation on the current Replit preview origin when testing before publish
+                if (typeof window !== 'undefined' && window.location && window.location.hostname &&
+                    window.location.hostname !== 'lab.cloomc.org' && typeof document !== 'undefined' &&
+                    typeof document.querySelectorAll === 'function') {
+                    document.querySelectorAll('a[href^="https://lab.cloomc.org/"]').forEach(a => {
+                        const raw = a.getAttribute('href') || '';
+                        const suffix = raw.replace(/^https:\/\/lab\.cloomc\.org/, '');
+                        if (suffix && suffix !== '/') {
+                            a.setAttribute('href', suffix);
+                            a.removeAttribute('target');
+                        }
+                    });
+                }
                 _bootSimulator();
                 _setActiveThread('boot', false);
                 _renderHp();
