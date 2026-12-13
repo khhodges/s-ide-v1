@@ -59,6 +59,22 @@ Keep pair preparation, complete reference resolution, Genesis format admission,
 and physical execution as separate claims. Preserve unresolved imports as NULL;
 do not invent grants or objects to make a preparation appear complete.
 
+## No upfront simulation block on unbound peer references
+
+Do not block single-Namespace simulation or binding reports because a design
+contains an unbound `namespace-reference` row (e.g. `NS[10] Boot.Services`).
+Leave the unbound peer slot empty/NULL so no authority is fabricated and any
+runtime attempt to use it is caught by the hardware.
+
+**Why:** On 2026-12-13 the owner explicitly rejected upfront peer-reference
+blocking during simulation ("Dangling references are caught at runtime by the
+hardware — you are applying checks that are not needed and not wanted").
+
+**How to apply:** Never re-add `require_no_unbound_peers` to `design_simulation`,
+`namespace_binding_targets`, or `namespace_binding_report`. Keep peer rows
+unallocated (NULL) during single-Namespace staging and let runtime hardware
+fault checks enforce isolation.
+
 **Why:** The linker can mechanically prepare a pair with unresolved imports.
 Preparation success therefore does not establish that the application can run.
 

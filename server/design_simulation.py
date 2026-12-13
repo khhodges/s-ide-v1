@@ -10,7 +10,7 @@ import math
 from pathlib import Path
 import struct
 
-from server.namespace_design_v1 import validate, FORMAT, require_no_unbound_peers
+from server.namespace_design_v1 import validate, FORMAT
 from server.simulation_preparation import artifact_bindings, _validate_body, _localize_portable
 from server.symbolic_binding import embedded_api
 from server.namespace_ascending_image import (
@@ -171,7 +171,6 @@ def runtime_derivative_provenance(
 
 
 def stage(cfg, document, directory, entry_slot, *, saved_bound_bodies=None):
-    require_no_unbound_peers(document)
     from server import boot_image
     source_bindings = bindings(document, directory)
     # Linkers may attach diagnostics to their binding objects. Keep a separate
@@ -251,6 +250,10 @@ def stage(cfg, document, directory, entry_slot, *, saved_bound_bodies=None):
             row.update(type="Inform", location=0)
         elif item["kind"] == "mmio":
             row.update(type="Data", backing="mmio", location=item["address"], limit=item["limit"])
+        elif item["kind"] == "namespace-reference":
+            # Unbound peer Namespace reference: leave the slot empty/NULL so
+            # any runtime attempt to use it is caught by the hardware.
+            continue
         else:
             row.update(type="Thread", allocationWords=item["words"], stackWords=32, limit=item["words"]-1)
             if slot == 2 and slot in thread_heap_writes:

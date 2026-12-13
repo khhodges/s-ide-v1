@@ -73,10 +73,9 @@ def test_saved_reference_preserves_target_and_does_not_allocate(stores):
     assert peer_path.read_bytes() == peer_bytes
 
 
-def test_incomplete_pair_and_context_free_paths_stay_blocked(stores):
+def test_unbound_peer_reference_left_null_for_runtime_hardware_check(stores):
     from server.namespace_binding_report import binding_report
     from server.namespace_binding_targets import non_lump_rows
-    from server.design_simulation import stage
     store, _ = stores
     before = store.read()
     candidate = copy.deepcopy(before["document"])
@@ -84,13 +83,12 @@ def test_incomplete_pair_and_context_free_paths_stay_blocked(stores):
     exact = store.path.read_bytes()
     with pytest.raises(ValueError, match="resident boot LUMP"):
         store.save(dict(document=candidate, fingerprint=before["fingerprint"], bind=True))
-    for bind_now in (True, False):
-        with pytest.raises(ValueError, match="no frozen peer composition"):
-            binding_report(candidate, store.lumps, "unused", bind_now=bind_now)
-    with pytest.raises(ValueError, match="no frozen peer composition"):
-        non_lump_rows(candidate)
-    with pytest.raises(ValueError, match="no frozen peer composition"):
-        stage({}, candidate, store.lumps, 4)
+    # Unbound peer references must NOT block single-Namespace binding/simulation;
+    # they simply allocate no target row so any runtime dereference faults in hardware.
+    rows = non_lump_rows(candidate)
+    assert all(r["slot"] != 12 for r in rows)
+    report = binding_report(candidate, store.lumps, "unused", bind_now=False)
+    assert isinstance(report, dict)
     assert store.path.read_bytes() == exact
 
 

@@ -16,8 +16,6 @@ def qualified_name(name, context):
 
 
 def non_lump_rows(document):
-    from server.namespace_design_v1 import require_no_unbound_peers
-    require_no_unbound_peers(document)
     rows = []
     for item in document["rows"]:
         kind = item["kind"]
