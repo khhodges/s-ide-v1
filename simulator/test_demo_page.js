@@ -12,6 +12,8 @@ assert.match(html, /https:\/\/lab\.cloomc\.org\/simulator\//, 'Must link to http
 assert.match(html, /https:\/\/lab\.cloomc\.org\/simulator\/#tutorial\?lesson=fpgathreads/, 'Must link to 3-Thread FPGA tutorial');
 assert.match(html, /https:\/\/lab\.cloomc\.org\/fpga/, 'Must link to https://lab.cloomc.org/fpga');
 assert.doesNotMatch(html + js, /\b(unforgeable|impossible|guaranteed)\b/i, 'Must not use prohibited absolute security claims');
+const visibleHtml = html.replace(/<script[\s\S]*?<\/script>/gi, '');
+assert.doesNotMatch(visibleHtml, /\btokens?\b/i, 'Demo UI must not display token jargon');
 
 // 2. Functional test of all 4 guided steps with a minimal DOM + mock/real engine
 const nodes = new Map();
@@ -106,6 +108,7 @@ ChurchDemo.runStep4();
 assert.strictEqual(getNode('attackBanner').classList.contains('visible'), true, 'Step 4 must reveal hardware fault proof banner');
 assert.match(getNode('attackBanner').innerHTML, /NULL_CAPABILITY/);
 assert.match(getNode('attackBanner').innerHTML, /secret = 1337/);
+assert.doesNotMatch(getNode('attackBanner').innerHTML, /\btokens?\b/i, 'Attack banner must not display token jargon');
 assert.strictEqual(ChurchDemo._state.repl.variables.secret, 1337, 'Thread.3 secret must survive attack intact');
 assert.strictEqual(ChurchDemo._state.hp.stack[0], 42, 'Thread.2 stack must survive attack intact');
 

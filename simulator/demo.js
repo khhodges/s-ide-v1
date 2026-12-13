@@ -314,9 +314,9 @@
             const banner = _el('attackBanner');
             if (banner) {
                 banner.innerHTML =
-                    `<strong>Hardware Capability Fault (${_escape(reason)}):</strong> ` +
-                    `Thread.2 executed a real <code>DREAD</code> without a Golden Token for Thread.3. ` +
-                    `The Church Machine gate stopped the instruction on the spot. ` +
+                    `<strong>Hardware Isolation Fault (${_escape(reason)}):</strong> ` +
+                    `Thread.2 tried to read Thread.3's memory without permission. ` +
+                    `The Church Machine hardware stopped the instruction on the spot. ` +
                     `<strong>Thread.3 stayed completely intact</strong> (<code>secret = ${_escape(secretVal)}</code>), ` +
                     `<strong>Thread.2's stack stayed at ${_escape(hpVal)}</strong>, and <strong>Boot.Thread</strong> recovered without crashing the machine.`;
                 banner.classList.add('visible');
