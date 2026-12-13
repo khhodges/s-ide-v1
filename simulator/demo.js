@@ -136,7 +136,15 @@
                 sim.loadProgram(startup.words);
                 state.lastCloomcByLump.boot = {
                     label: '3-Instruction Hardware Boot',
-                    source: '; Hardware 3-Instruction Boot ROM\nLOAD   CR0, CR1, #2\nCHANGE CR0\nCALL   CR0, #1\nRETURN\n',
+                    source: [
+                        '; Hardware 3-Instruction Boot ROM (Zero OS)',
+                        '.pet bootEntry    CR0  ; Boot.Thread entry capability',
+                        '.pet namespaceTbl CR1  ; Namespace table capability',
+                        'LOAD   bootEntry, namespaceTbl, #2 ; Fetch Boot.Thread entry from Namespace',
+                        'CHANGE bootEntry                   ; Activate Boot.Thread root frame',
+                        'CALL   bootEntry, #1               ; Dispatch startup method',
+                        'RETURN                             ; Ready to dispatch Thread.2 & Thread.3'
+                    ].join('\n') + '\n',
                     lineCount: 4,
                     words: 4,
                     steps: guard,
@@ -177,6 +185,7 @@
             const trimmed = line.trim();
             let cls = 'cloomc-code-line';
             if (trimmed.startsWith(';')) cls += ' is-comment';
+            else if (trimmed.toLowerCase().startsWith('.pet ')) cls += ' is-pet';
             else if (trimmed.endsWith(':')) cls += ' is-label';
             return `<div class="${cls}"><span class="cloomc-ln">${num}</span><span class="cloomc-txt">${escaped || ' '}</span></div>`;
         }).join('');
