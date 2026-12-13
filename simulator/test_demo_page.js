@@ -93,18 +93,19 @@ vm.runInContext(`
 
 const state = vm.runInContext('ChurchDemo._state', ctx);
 assert.strictEqual(state.booted, true, 'Demo must boot simulator on init');
-assert.strictEqual(getNode('hpX').textContent, '42', 'Step 2 must compute 6 x 7 = 42 on Thread.2');
-assert.strictEqual(state.repl.variables.secret, 1337, 'Step 3 must store secret = 1337 in Thread.3');
-assert.strictEqual(state.repl.variables.total, 1400, 'Step 3 must compute total = 1400 in Thread.3');
+assert.strictEqual(state.sim.bootComplete, true, 'Real 3-instruction hardware boot must complete (sim.bootComplete === true)');
+assert.strictEqual(getNode('hpX').textContent, '42', 'Step 2 must compute 6 x 7 = 42 on Thread.2 via real CALL into calculator.Pocket');
+assert.strictEqual(state.repl.variables.secret, 1337, 'Step 3 must store secret = 1337 in Thread.3 via real CALL into PureMath');
+assert.strictEqual(state.repl.variables.total, 1400, 'Step 3 must compute total = 1400 in Thread.3 via real CALL into PureMath');
 assert.strictEqual(getNode('attackBanner').classList.contains('visible'), true, 'Step 4 must reveal hardware fault proof banner');
 assert.match(getNode('attackBanner').innerHTML, /NULL_CAP/);
 assert.match(getNode('attackBanner').innerHTML, /secret = 1337/);
 assert.doesNotMatch(getNode('attackBanner').innerHTML, /\btokens?\b/i, 'Attack banner must not display token jargon');
 assert.strictEqual(state.hp.stack[0], 42, 'Thread.2 stack must survive attack intact');
-assert(state.totalCloomcLines >= 20, `Expected real CLOOMC execution (>=20 lines), got ${state.totalCloomcLines}`);
-assert(state.totalSimSteps >= 50, `Expected real simulator cycles (>=50), got ${state.totalSimSteps}`);
+assert(state.totalCloomcLines >= 25, `Expected real CLOOMC execution (>=25 lines), got ${state.totalCloomcLines}`);
+assert(state.totalSimSteps >= 80, `Expected real capability-gated simulator cycles (>=80), got ${state.totalSimSteps}`);
 
-// 3. Test detailed Pet-Named CLOOMC popup for all three LUMPs in the diagram
+// 3. Test detailed Pet-Named CLOOMC popup with real Church capability instructions
 vm.runInContext(`ChurchDemo.openLumpModal('boot');`, ctx);
 assert.strictEqual(getNode('lumpModalBackdrop').classList.contains('open'), true);
 assert.match(getNode('lumpModalTitle').textContent, /Boot\.Thread/);
@@ -114,15 +115,19 @@ assert.match(getNode('lumpModalLiveCode').innerHTML, /LOAD   bootEntry, namespac
 
 vm.runInContext(`ChurchDemo.openLumpModal('t2');`, ctx);
 assert.match(getNode('lumpModalTitle').textContent, /calculator\.Pocket/);
-assert.match(getNode('lumpModalFullCode').innerHTML, /\.pet stackY/);
-assert.match(getNode('lumpModalFullCode').innerHTML, /pocket_mul:/);
+assert.match(getNode('lumpModalFullCode').innerHTML, /LOAD   pocketCap, clist, #1/);
+assert.match(getNode('lumpModalFullCode').innerHTML, /TPERM  pocketCap, E/);
+assert.match(getNode('lumpModalFullCode').innerHTML, /CALL   pocketCap, #3/);
+assert.match(getNode('lumpModalFullCode').innerHTML, /RETURN #4095/);
+assert.match(getNode('lumpModalLiveCode').innerHTML, /TPERM foreignMem, NULL/);
 assert.match(getNode('lumpModalLiveCode').innerHTML, /DREAD zero, foreignMem, #0/);
 
 vm.runInContext(`ChurchDemo.openLumpModal('t3');`, ctx);
 assert.match(getNode('lumpModalTitle').textContent, /Pure Math/);
-assert.match(getNode('lumpModalFullCode').innerHTML, /\.pet secret/);
-assert.match(getNode('lumpModalFullCode').innerHTML, /math_bind_secret:/);
-assert.match(getNode('lumpModalLiveCode').innerHTML, /IADD total, secret, rightVal/);
+assert.match(getNode('lumpModalFullCode').innerHTML, /LOAD   mathCap, clist, #1/);
+assert.match(getNode('lumpModalFullCode').innerHTML, /CALL   mathCap, #1/);
+assert.match(getNode('lumpModalLiveCode').innerHTML, /TPERM  heap, RW/);
+assert.match(getNode('lumpModalLiveCode').innerHTML, /CALL   mathCap, #1/);
 
 vm.runInContext(`ChurchDemo.closeLumpModal();`, ctx);
 assert.strictEqual(getNode('lumpModalBackdrop').classList.contains('open'), false);

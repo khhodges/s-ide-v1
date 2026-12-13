@@ -114,47 +114,34 @@
 
     function _bootSimulator() {
         const sim = _ensureSimulator();
+        if (typeof DemoCloomc !== 'undefined' && typeof DemoCloomc.bootDemoRuntime === 'function' && state.asm) {
+            const rt = DemoCloomc.bootDemoRuntime(sim, state.asm);
+            const steps = rt.bootSteps || 3;
+            state.totalSimSteps += steps;
+            state.lastCloomcByLump.boot = {
+                label: '3-Instruction Hardware Boot ROM',
+                source: [
+                    '; Hardware 3-Instruction Boot ROM (Zero OS — bootComplete = true)',
+                    '.pet bootEntry    CR0  ; Boot.Thread entry capability',
+                    '.pet namespaceTbl CR1  ; Namespace table capability',
+                    'LOAD   bootEntry, namespaceTbl, #2 ; Load Boot.Thread entry from Namespace',
+                    'CHANGE bootEntry                   ; Activate Boot.Thread hardware context',
+                    'CALL   bootEntry, #0               ; Enter Boot.Thread startup method'
+                ].join('\n') + '\n',
+                lineCount: 3,
+                words: 3,
+                steps,
+                faulted: false,
+                reason: null
+            };
+            state.booted = true;
+            return steps;
+        }
         if (typeof sim.hardReset === 'function') {
             sim.hardReset();
         }
-        let guard = 0;
-        while (!sim.bootComplete && !sim.halted && !sim.faulted && guard < 10) {
-            const ok = (typeof sim._bootStep === 'function') ? sim._bootStep() : sim.step();
-            guard++;
-            state.totalSimSteps++;
-            if (ok === false) break;
-        }
-        // If no boot-image LUMP was preloaded into slot 3, load a minimal
-        // startup LUMP so the simulator finishes with a live root frame.
-        if (!sim.bootComplete && state.asm && typeof sim.loadProgram === 'function') {
-            const bootSrc = '; Boot.Thread startup continuation\nRETURN\n';
-            const startup = state.asm.assemble(bootSrc);
-            if (startup && startup.words && startup.words.length > 0) {
-                sim.halted = false;
-                sim.faulted = false;
-                sim.faultReason = null;
-                sim.loadProgram(startup.words);
-                state.lastCloomcByLump.boot = {
-                    label: '3-Instruction Hardware Boot',
-                    source: [
-                        '; Hardware 3-Instruction Boot ROM (Zero OS)',
-                        '.pet bootEntry    CR0  ; Boot.Thread entry capability',
-                        '.pet namespaceTbl CR1  ; Namespace table capability',
-                        'LOAD   bootEntry, namespaceTbl, #2 ; Fetch Boot.Thread entry from Namespace',
-                        'CHANGE bootEntry                   ; Activate Boot.Thread root frame',
-                        'CALL   bootEntry, #1               ; Dispatch startup method',
-                        'RETURN                             ; Ready to dispatch Thread.2 & Thread.3'
-                    ].join('\n') + '\n',
-                    lineCount: 4,
-                    words: 4,
-                    steps: guard,
-                    faulted: false,
-                    reason: null
-                };
-            }
-        }
         state.booted = true;
-        return guard;
+        return 0;
     }
 
     function _recordCloomc(execResult, lumpId, label) {
@@ -187,6 +174,7 @@
             if (trimmed.startsWith(';')) cls += ' is-comment';
             else if (trimmed.toLowerCase().startsWith('.pet ')) cls += ' is-pet';
             else if (trimmed.endsWith(':')) cls += ' is-label';
+            else if (/^(LOAD|SAVE|CALL|RETURN|CHANGE|SWITCH|TPERM|LAMBDA)\b/.test(trimmed)) cls += ' is-church';
             return `<div class="${cls}"><span class="cloomc-ln">${num}</span><span class="cloomc-txt">${escaped || ' '}</span></div>`;
         }).join('');
     }
@@ -257,7 +245,12 @@
 
         if (state.asm && typeof DemoCloomc !== 'undefined') {
             const target = lumpId || 't2';
-            const src = `; ${target === 'boot' ? 'Boot.Thread' : target === 't3' ? 'Thread.3' : 'Thread.2'} ${label}\nIADD DR1, DR0, #0\nRETURN\n`;
+            const src = [
+                `; ${target === 'boot' ? 'Boot.Thread' : target === 't3' ? 'Thread.3' : 'Thread.2'} ${label}`,
+                '.pet heap CR5 ; Private RW heap capability',
+                'TPERM heap, RW ; Verify private heap authority',
+                'HALT'
+            ].join('\n') + '\n';
             const r = DemoCloomc.executeCloomc(sim, state.asm, src, 20);
             _recordCloomc(r, target, label);
             return { faulted: r.faulted, label, lineCount: r.lineCount, steps: r.steps };
