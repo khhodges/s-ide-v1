@@ -15,7 +15,20 @@ const elements = {
     },
     fpgaTutLiveSessionBody: { innerHTML: '' },
     fpgaTutHardwareStatus: { innerHTML: '' },
-    fpgaArchModal: { innerHTML: '', style: { display: 'none', borderColor: '' } }
+    fpgaArchModal: { innerHTML: '', style: { display: 'none', borderColor: '' } },
+    fpgaArchCodeBox: { innerHTML: '', scrollTop: 0 },
+    fpgaArchLineCount: { textContent: '' }
+};
+
+global.fetch = async (url) => {
+    const map = {
+        '/simulator/cloomc/calculator_pocket_native.cloomc': path.join(__dirname, 'cloomc', 'calculator_pocket_native.cloomc'),
+        '/simulator/cloomc/pocket_v1_named_values.cloomc': path.join(__dirname, 'cloomc', 'pocket_v1_named_values.cloomc'),
+        '/simulator/cloomc/security_regulator.cloomc': path.join(__dirname, 'cloomc', 'security_regulator.cloomc')
+    };
+    const filePath = map[url];
+    if (!filePath || !fs.existsSync(filePath)) return { ok: false, text: async () => '' };
+    return { ok: true, text: async () => fs.readFileSync(filePath, 'utf8') };
 };
 
 global.document = {
@@ -71,25 +84,37 @@ async function run() {
     assert(!/\bimpossible\b/i.test(allContent), 'Must not use prohibited absolute claim "impossible"');
     assert(!/\bguaranteed\b/i.test(allContent), 'Must not use prohibited absolute claim "guaranteed"');
 
-    // Mouseover modals for all 6 architecture diagram modules
+    // Mouseover modals for all 6 architecture diagram modules (fetching REAL latest LUMP sources)
     const expectedModules = [
         ['ui1', 'abstraction ui.HP35Keypad', 'HP35.Session E'],
         ['ui2', 'abstraction ui.PureMathConsole', 'REPL.Session E'],
-        ['thread1', 'abstraction Boot.Thread', 'ide.SecurityRegulator E'],
-        ['thread2', 'abstraction HP35.Session', 'calculator.Pocket E'],
-        ['thread3', 'abstraction REPL.Session', 'calculator.Pocket E'],
-        ['pocket', 'abstraction calculator.Pocket', 'capabilities { SELF E }']
+        ['thread1', 'ide.SecurityRegulator', 'ide.SecurityRegulator.1.ebf6197a.lump'],
+        ['thread2', 'example.PocketV1', 'calculator.Pocket E'],
+        ['thread3', 'example.PocketV1', 'calculator.Pocket E'],
+        ['pocket', 'calculator.Pocket.1.cb5251ef.lump', 'native0 & native1 (lines 4–82)']
     ];
-    for (const [modId, abstrHeader, capText] of expectedModules) {
+    for (const [modId, mustContainA, mustContainB] of expectedModules) {
         assert(allContent.includes(`showArchModal('${modId}')`), `SVG must wire mouseover modal for ${modId}`);
         tut.showArchModal(modId);
+        if (tut._archModules[modId].sourceUrl) {
+            await tut._ensureArchSourceLoaded(tut._archModules[modId]);
+        }
         assert.strictEqual(elements.fpgaArchModal.style.display, 'block', `Modal should open for ${modId}`);
-        assert(elements.fpgaArchModal.innerHTML.includes(abstrHeader), `${modId} modal must show ${abstrHeader}`);
-        assert(elements.fpgaArchModal.innerHTML.includes(capText), `${modId} modal must show ${capText}`);
+        assert(elements.fpgaArchModal.innerHTML.includes(mustContainA), `${modId} modal must show ${mustContainA}`);
+        assert(elements.fpgaArchModal.innerHTML.includes(mustContainB), `${modId} modal must show ${mustContainB}`);
         assert(elements.fpgaArchModal.innerHTML.includes('Demo Namespace Abstraction'), `${modId} modal must include item-by-item breakdown`);
-        assert(elements.fpgaArchModal.innerHTML.includes('Well-Formed CLOOMC Abstraction'), `${modId} modal must include well-formed CLOOMC`);
         assert(!/\b(unforgeable|impossible|guaranteed)\b/i.test(elements.fpgaArchModal.innerHTML), `${modId} modal must follow security wording policy`);
     }
+    // Verify calculator.Pocket modal actually loaded all 4,377 real lines and includes all 6 methods + line jumps
+    tut.showArchModal('pocket');
+    const pocketSrc = tut._sourceCache['/simulator/cloomc/calculator_pocket_native.cloomc'] || '';
+    assert(pocketSrc.split('\n').length >= 4370, `Expected full 4,377-line calculator.Pocket source, got ${pocketSrc.split('\n').length}`);
+    for (const methodDesc of ['Add() (lines 84–864', 'Subtract() (lines 865–1649', 'Multiply() (lines 1650–2379', 'Divide() (lines 2380–3192', 'Negate() (lines 3193–3484', 'Display() (lines 3485–4376']) {
+        assert(elements.fpgaArchModal.innerHTML.includes(methodDesc), `calculator.Pocket modal must list ${methodDesc}`);
+    }
+    tut.jumpToArchLine(1650);
+    assert(elements.fpgaArchCodeBox.scrollTop > 0, 'jumpToArchLine(1650) must scroll code box');
+
     tut.hideArchModal(true);
     assert.strictEqual(elements.fpgaArchModal.style.display, 'none', 'Modal should hide cleanly');
 

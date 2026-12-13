@@ -10,6 +10,8 @@ class FpgaThreadsTutorial {
         this._archModules = this._buildArchModules();
         this._activeArchModal = null;
         this._archHideTimer = null;
+        this._sourceCache = {};
+        this._sourceInFlight = {};
     }
 
     _buildArchModules() {
@@ -88,160 +90,74 @@ abstraction ui.PureMathConsole {
             thread1: {
                 id: 'thread1',
                 title: 'Thread 1 · Boot.Thread',
-                badge: 'Namespace Slot 1 · Genesis Boot & Lazy Coordinator',
+                badge: 'Namespace Slot 1 · Coordinates example.PocketV1 (Slot 3) & ide.SecurityRegulator (Slot 4)',
                 accent: '#c4b5fd',
                 border: '#a78bfa',
-                boundary: 'Coordinates startup & delegates Lazy Slot 5 publication to ide.SecurityRegulator (Slot 4)',
+                boundary: 'Latest LUMPs: ide.SecurityRegulator.1.ebf6197a.lump (Slot 4) · example.PocketV1.1.dca1d286.lump (Slot 3)',
+                sourceUrl: '/simulator/cloomc/security_regulator.cloomc',
+                sourceLabel: 'Real latest LUMP source: simulator/cloomc/security_regulator.cloomc (ide.SecurityRegulator.1.ebf6197a.lump)',
                 items: [
-                    { label: 'abstraction Boot.Thread', desc: 'Root hardware Thread (Slot 1) entered directly by the 3-instruction Boot ROM with zero OS kernel.' },
-                    { label: 'capabilities { SELF E, ide.SecurityRegulator E, example.PocketV1 E, HP35.Session E, REPL.Session E }', desc: 'Declares explicit E-capabilities for the Lazy loader, startup check, and the two UI session Threads.' },
-                    { label: 'tuples { bootState: U32; pocketReady: U32; }', desc: 'Lives in Thread 1\'s own Boot/PocketV1 CR5 Heap, separate from Thread 2 and Thread 3.' },
-                    { label: 'method Start() → LOAD / CALL / CHANGE', desc: 'Calls ide.SecurityRegulator (Slot 4) to verify and publish calculator.Pocket into Lazy Slot 5, then hands off via CHANGE.' }
+                    { label: 'Boot.Thread (Slot 1)', desc: 'Entered by the 3-instruction hardware Boot ROM (LOAD, CHANGE, CALL) with zero OS kernel.' },
+                    { label: 'ide.SecurityRegulator (Slot 4)', line: 13, desc: 'Exclusive M_BIT_DEV holder — verifies, localizes, and publishes calculator.Pocket into Lazy Slot 5.' },
+                    { label: 'example.PocketV1 (Slot 3)', desc: 'Native-execution caller LUMP demonstrating checked Decimal10 values in Boot.Thread\'s CR5 Heap.' },
+                    { label: 'CHANGE to Thread 2 / Thread 3', desc: 'Hands off hardware execution to HP35.Session or REPL.Session, swapping CR5 to each Thread\'s disjoint heap.' }
                 ],
-                cloomc: `; Well-formed CLOOMC abstraction — Thread 1 (Boot.Thread · Slot 1)
-abstraction Boot.Thread {
-    capabilities {
-        SELF E,
-        ide.SecurityRegulator E,
-        example.PocketV1 E,
-        HP35.Session E,
-        REPL.Session E
-    }
-
-    tuples {
-        bootState:   U32 = 0;
-        pocketReady: U32 = 0;
-    }
-
-    method Start() {
-        .pet secReg  CR2 ; ide.SecurityRegulator (Slot 4 — exclusive M_BIT_DEV holder)
-        .pet hp35Thr CR3 ; Thread 2 (HP35.Session)
-        .pet heap    CR5 ; Boot.Thread private CR5 Heap
-        .pet clist   CR6 ; Boot.Thread C-list
-        TPERM  heap, RW           ; Verify RW authority on Boot CR5 Heap
-        LOAD   secReg, clist, #1  ; Load ide.SecurityRegulator E-GT
-        TPERM  secReg, E          ; Confirm Enter-only authority
-        CALL   secReg, #0         ; Verify & publish calculator.Pocket (Lazy Slot 5)
-        DWRITE DR1, heap, #1      ; Record pocketReady status in Boot heap
-        LOAD   hp35Thr, clist, #3 ; Load Thread 2 (HP35.Session) capability
-        CHANGE hp35Thr            ; Hardware Thread switch -> swaps CR5 to Thread 2
-        RETURN #4095              ; Root continuation / fault recovery point
-    }
-}`
+                cloomc: `; Loading real latest LUMP source from /simulator/cloomc/security_regulator.cloomc ...`
             },
             thread2: {
                 id: 'thread2',
                 title: 'Thread 2 · HP35.Session',
-                badge: 'Private RPN Stack Context · CR5 Heap: 32 words (disjoint)',
+                badge: 'Private RPN Stack Context · CR5 Heap: 32 words (disjoint) · Caller of calculator.Pocket',
                 accent: '#f3d27a',
                 border: '#daa520',
                 boundary: 'C-list: calculator.Pocket (E) only · Disjoint 32-word CR5 Heap · Zero access to REPL.Session or MMIO',
+                sourceUrl: '/simulator/cloomc/pocket_v1_named_values.cloomc',
+                sourceLabel: 'Real latest caller LUMP source: simulator/cloomc/pocket_v1_named_values.cloomc (example.PocketV1.1.dca1d286.lump)',
                 items: [
-                    { label: 'abstraction HP35.Session', desc: 'Hardware-confined Thread backing the HP-35 RPN calculator interface.' },
-                    { label: 'capabilities { SELF E, calculator.Pocket E }', desc: 'Only external capability is calculator.Pocket (E) in Slot 5 — no token for REPL.Session, Boot, or UART.' },
-                    { label: 'tuples { regX..regT, regSTO: Decimal10 }', desc: '5 Decimal10 slots (X, Y, Z, T, STO) inside Thread 2\'s disjoint 32-word CR5 Heap.' },
-                    { label: 'method ExecuteOp() → TPERM / LOAD / CALL', desc: 'Verifies CR5 RW bounds, loads calculator.Pocket from CR6, calls the shared read-only engine, and stores the result in regX.' }
+                    { label: 'abstraction example.PocketV1 / HP35.Session', line: 33, desc: 'Hardware-confined Thread backing the HP-35 RPN stack (X, Y, Z, T, STO — 5 Decimal10 slots in 32-word CR5 Heap).' },
+                    { label: 'capabilities { SELF E, calculator.Pocket E }', line: 34, desc: 'Only external capability is calculator.Pocket (E) in Slot 5 — zero reference to REPL.Session or board MMIO.' },
+                    { label: 'tuples { ... : Decimal10 = 0; }', line: 36, desc: 'Named values live strictly in the caller Thread\'s private CR5 Heap; CALL does not switch CR5.' },
+                    { label: 'method Calculate() -> Text', line: 46, desc: 'Calls Add, Subtract, Multiply, Divide, Negate, and Display on calculator.Pocket via CR6.' }
                 ],
-                cloomc: `; Well-formed CLOOMC abstraction — Thread 2 (HP35.Session)
-abstraction HP35.Session {
-    capabilities { SELF E, calculator.Pocket E }
-
-    tuples {
-        regX:   Decimal10 = 0; ; Stack X (display register)
-        regY:   Decimal10 = 0; ; Stack Y (left operand)
-        regZ:   Decimal10 = 0; ; Stack Z
-        regT:   Decimal10 = 0; ; Stack T (top, replicates on drop)
-        regSTO: Decimal10 = 0; ; STO / RCL memory slot
-    }
-
-    method ExecuteOp() {
-        .pet pocketCap CR2 ; Loaded E-capability for calculator.Pocket (Slot 5)
-        .pet heap      CR5 ; Thread 2 private 32-word CR5 Heap (disjoint)
-        .pet clist     CR6 ; Thread 2 C-list (ONLY calculator.Pocket E)
-        TPERM  heap, RW             ; Hardware check: CR5 has RW within 32 words
-        DREAD  DR1, heap, #2        ; Read regY (Decimal10 lo) from private CR5
-        DREAD  DR2, heap, #0        ; Read regX (Decimal10 lo) from private CR5
-        LOAD   pocketCap, clist, #1 ; Load calculator.Pocket E-GT from CR6
-        TPERM  pocketCap, E         ; Confirm Enter-only (E) permission
-        CALL   pocketCap, #0        ; Hardware CALL -> calculator.Pocket (keeps CR5)
-        DWRITE DR3, heap, #0        ; Commit result into HP-35 regX
-        RETURN #4095                ; Clean capability-preserving RETURN
-    }
-}`
+                cloomc: `; Loading real latest caller LUMP source from /simulator/cloomc/pocket_v1_named_values.cloomc ...`
             },
             thread3: {
                 id: 'thread3',
                 title: 'Thread 3 · REPL.Session',
-                badge: 'Private Variable Context · CR5 Heap: 64 words (disjoint)',
+                badge: 'Private Variable Context · CR5 Heap: 64 words (disjoint) · Caller of calculator.Pocket',
                 accent: '#7dd3fc',
                 border: '#38bdf8',
                 boundary: 'C-list: calculator.Pocket (E) only · Disjoint 64-word CR5 Heap · Zero access to HP35.Session or MMIO',
+                sourceUrl: '/simulator/cloomc/pocket_v1_named_values.cloomc',
+                sourceLabel: 'Real latest caller LUMP source: simulator/cloomc/pocket_v1_named_values.cloomc (example.PocketV1.1.dca1d286.lump)',
                 items: [
-                    { label: 'abstraction REPL.Session', desc: 'Hardware-confined Thread backing the Pure Math algebraic REPL.' },
-                    { label: 'capabilities { SELF E, calculator.Pocket E }', desc: 'Shares the exact same read-only calculator.Pocket (E) LUMP via CR6 — zero access to HP35.Session.' },
-                    { label: 'tuples { ans: Decimal10; vars[24]: Decimal10 }', desc: 'Disjoint 64-word CR5 Heap holding ans plus up to 24 named Decimal10 variables.' },
-                    { label: 'method Eval() & ClearHeap()', desc: 'Evaluates expressions via CALL to calculator.Pocket; clearing this heap cannot touch Thread 2\'s stack.' }
+                    { label: 'abstraction REPL.Session / example.PocketV1', line: 33, desc: 'Hardware-confined Thread backing Pure Math REPL (ans + up to 24 named Decimal10 variables in 64-word CR5 Heap).' },
+                    { label: 'capabilities { SELF E, calculator.Pocket E }', line: 34, desc: 'Shares the exact same read-only calculator.Pocket (E) LUMP via CR6 — zero access to HP35.Session.' },
+                    { label: 'tuples { ... : Decimal10 = 0; }', line: 36, desc: 'Disjoint CR5 Heap variables initialized once as checked typed zeros; clearing REPL cannot touch Thread 2.' },
+                    { label: 'method Calculate() -> Text', line: 46, desc: 'Dispatches Add, Subtract, Multiply, Divide, Negate, and Display into calculator.Pocket using Thread 3\'s CR5.' }
                 ],
-                cloomc: `; Well-formed CLOOMC abstraction — Thread 3 (REPL.Session)
-abstraction REPL.Session {
-    capabilities { SELF E, calculator.Pocket E }
-
-    tuples {
-        ans:      Decimal10 = 0; ; Most recent REPL answer
-        varCount: U32 = 0;       ; Active named variable slots (0..24)
-        var0:     Decimal10 = 0; ; First named variable (e.g. secret, tax)
-    }
-
-    method Eval() {
-        .pet pocketCap CR2 ; Loaded E-capability for calculator.Pocket (Slot 5)
-        .pet heap      CR5 ; Thread 3 private 64-word CR5 Heap (disjoint)
-        .pet clist     CR6 ; Thread 3 C-list (ONLY calculator.Pocket E)
-        TPERM  heap, RW             ; Hardware check: CR5 has RW within 64 words
-        DREAD  DR1, heap, #4        ; Read left operand from REPL variable slot
-        DREAD  DR2, heap, #6        ; Read right operand from REPL variable slot
-        LOAD   pocketCap, clist, #1 ; Load shared calculator.Pocket E-GT
-        TPERM  pocketCap, E         ; Confirm Enter-only (E) permission
-        CALL   pocketCap, #0        ; Hardware CALL -> calculator.Pocket (uses Thread 3 CR5)
-        DWRITE DR3, heap, #0        ; Store computed answer in REPL ans slot
-        RETURN #4095                ; Clean capability-preserving RETURN
-    }
-}`
+                cloomc: `; Loading real latest caller LUMP source from /simulator/cloomc/pocket_v1_named_values.cloomc ...`
             },
             pocket: {
                 id: 'pocket',
                 title: 'Shared Read-Only Engine · calculator.Pocket',
-                badge: 'Namespace Lazy Slot 5 · 16 KiB · Read-Only E-GT LUMP',
+                badge: 'Latest LUMP: calculator.Pocket.1.cb5251ef.lump (token cddf744b) · Lazy Slot 5 · 16 KiB · 4,377 lines',
                 accent: '#86efac',
                 border: '#22c55e',
-                boundary: 'capabilities { SELF E } ONLY · Zero MMIO / Device Capabilities · Operates strictly on caller CR5 Heap',
+                boundary: 'capabilities { SELF E } ONLY · Zero MMIO / Device Capabilities · Full Checked R1 Decimal10 Native CLOOMC',
+                sourceUrl: '/simulator/cloomc/calculator_pocket_native.cloomc',
+                sourceLabel: 'Real latest LUMP source: simulator/cloomc/calculator_pocket_native.cloomc (4,377 lines · calculator.Pocket.1.cb5251ef.lump)',
                 items: [
-                    { label: 'abstraction calculator.Pocket', desc: 'Stateless Decimal10 arithmetic engine (10 significant digits, round-to-nearest ties-to-even) lazy-loaded into Slot 5.' },
-                    { label: 'capabilities { SELF E }', desc: 'Holds ZERO external capabilities — no UART, no LEDs, no M-bit, and no access to any other Thread.' },
-                    { label: 'tuples { native0 { ... } }', desc: 'Scratch fields live in the active caller Thread\'s CR5 Heap; sharing code never shares mutable state.' },
-                    { label: 'method Add() / Multiply() / Divide() → RETURN #4095', desc: 'Entered via CALL through CR6, checks caller CR5 RW bounds, computes Decimal10 result, and restores caller frame on RETURN.' }
+                    { label: 'capabilities { SELF E } (line 3)', line: 3, desc: 'Zero external or MMIO capabilities — cannot touch UART, LEDs, M-bit, or any other Thread.' },
+                    { label: 'CR5 Heap scratch tuples — native0 & native1 (lines 4–82)', line: 4, desc: '64+ U32 fields for two 10-significant-digit Decimal10 operands, exponents, signs, rolling/sticky bits, remainder/quotient digits, and formatted text characters.' },
+                    { label: 'Add() (lines 84–864, ~780 lines)', line: 84, desc: 'Unpacks and validates the 5-bit R1 check/type encoding (Hard Faulting on invalid encodings), aligns base-10 exponents, adds/subtracts 10-digit mantissas, and rounds to nearest ties-to-even.' },
+                    { label: 'Subtract() (lines 865–1649, ~784 lines)', line: 865, desc: 'Full checked R1 Decimal10 subtraction and normalization.' },
+                    { label: 'Multiply() (lines 1650–2379, ~729 lines)', line: 1650, desc: 'Full 10-digit × 10-digit decimal multiplication with exponent handling and rounding.' },
+                    { label: 'Divide() (lines 2380–3192, ~812 lines)', line: 2380, desc: 'Full decimal long-division with divide-by-zero error status (DR1 != 0) and ties-to-even rounding.' },
+                    { label: 'Negate() (lines 3193–3484, ~291 lines)', line: 3193, desc: 'Checked sign flip preserving R1 check bits and zero normalization.' },
+                    { label: 'Display() (lines 3485–4376, ~891 lines)', line: 3485, desc: 'Converts a checked Decimal10 value into ASCII text characters natively in CLOOMC.' }
                 ],
-                cloomc: `; Well-formed CLOOMC abstraction — Shared Engine (Lazy Slot 5 · 16 KiB)
-abstraction calculator.Pocket {
-    capabilities { SELF E } ; ZERO external or MMIO capabilities
-
-    tuples {
-        // Scratch tuple lives in the CALLER Thread's private CR5 Heap:
-        // Thread 2 -> HP35.Session CR5   |   Thread 3 -> REPL.Session CR5
-        opA:    Decimal10 = 0;
-        opB:    Decimal10 = 0;
-        result: Decimal10 = 0;
-    }
-
-    method Add() {
-        .pet heap CR5 ; Caller-supplied private RW heap (never shared across Threads)
-        TPERM  heap, RW       ; Verify caller's CR5 grants RW within bounds
-        DREAD  DR1, heap, #0  ; Read checked Decimal10 operand A
-        DREAD  DR2, heap, #2  ; Read checked Decimal10 operand B
-        IADD   DR3, DR1, DR2  ; Compute Decimal10 sum (native CLOOMC core)
-        DWRITE DR3, heap, #4  ; Write result back to caller's CR5 Heap
-        RETURN #4095          ; Clear scratch & return to caller continuation
-    }
-}`
+                cloomc: `; Loading real 4,377-line latest LUMP source from /simulator/cloomc/calculator_pocket_native.cloomc ...`
             }
         };
     }
@@ -251,26 +167,67 @@ abstraction calculator.Pocket {
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;');
-        return String(code || '').split('\n').map((line, i) => {
-            const trimmed = line.trim();
-            let color = '#e2e8f0';
-            let weight = '400';
-            if (trimmed.startsWith(';') || trimmed.startsWith('//')) {
-                color = '#7e8cab';
-            } else if (/^(abstraction|capabilities|tuples|method)\b/.test(trimmed)) {
-                color = '#f3d27a';
-                weight = '700';
-            } else if (/^\.pet\b/.test(trimmed)) {
-                color = '#93c5fd';
-            } else if (/^(LOAD|SAVE|CALL|RETURN|CHANGE|SWITCH|TPERM|LAMBDA)\b/.test(trimmed)) {
-                color = '#6ee7b7';
-                weight = '700';
-            } else if (/^(DREAD|DWRITE)\b/.test(trimmed)) {
-                color = '#7dd3fc';
-            }
-            const ln = String(i + 1).padStart(2, ' ');
-            return `<div style="display:flex;gap:0.65rem;line-height:1.45;"><span style="color:#475569;user-select:none;min-width:1.4rem;text-align:right;">${ln}</span><span style="color:${color};font-weight:${weight};white-space:pre;">${esc(line) || ' '}</span></div>`;
-        }).join('');
+        const lines = String(code || '').split('\n');
+        const padWidth = String(lines.length).length;
+        // Fast single-pass <pre> rendering handles 4,377+ lines smoothly in milliseconds
+        return '<pre style="margin:0;white-space:pre;line-height:1.45;font-family:inherit;">' +
+            lines.map((line, i) => {
+                const ln = String(i + 1).padStart(padWidth, ' ');
+                const trimmed = line.trim();
+                const safe = esc(line);
+                let styled = safe;
+                if (trimmed.startsWith(';') || trimmed.startsWith('//')) {
+                    styled = `<span style="color:#7e8cab;">${safe}</span>`;
+                } else if (/^(abstraction|capabilities|tuples|method|private\s+method|public\s+method)\b/.test(trimmed)) {
+                    styled = `<span style="color:#f3d27a;font-weight:700;">${safe}</span>`;
+                } else if (/^\.pet\b/.test(trimmed)) {
+                    styled = `<span style="color:#93c5fd;">${safe}</span>`;
+                } else if (/^(LOAD|SAVE|CALL|RETURN|RETURNAL|CHANGE|SWITCH|TPERM|LAMBDA|HARDFAULT)\b/.test(trimmed)) {
+                    styled = `<span style="color:#6ee7b7;font-weight:700;">${safe}</span>`;
+                } else if (/^(DREAD|DWRITE)\b/.test(trimmed)) {
+                    styled = `<span style="color:#7dd3fc;">${safe}</span>`;
+                }
+                return `<span style="color:#475569;user-select:none;">${ln}  </span>${styled}`;
+            }).join('\n') +
+            '</pre>';
+    }
+
+    async _ensureArchSourceLoaded(mod) {
+        if (!mod || !mod.sourceUrl) return;
+        if (this._sourceCache[mod.sourceUrl]) return;
+        if (this._sourceInFlight[mod.sourceUrl]) return this._sourceInFlight[mod.sourceUrl];
+        if (typeof fetch !== 'function') return;
+
+        const p = fetch(mod.sourceUrl)
+            .then((res) => (res && res.ok ? res.text() : null))
+            .then((text) => {
+                if (text) {
+                    this._sourceCache[mod.sourceUrl] = text;
+                    if (this._activeArchModal === mod.id) {
+                        const codeBox = typeof document !== 'undefined' ? document.getElementById('fpgaArchCodeBox') : null;
+                        const countEl = typeof document !== 'undefined' ? document.getElementById('fpgaArchLineCount') : null;
+                        if (codeBox) codeBox.innerHTML = this._formatArchCloomc(text);
+                        if (countEl) {
+                            const n = text.split('\n').length;
+                            countEl.textContent = `${n.toLocaleString()} real CLOOMC lines`;
+                        }
+                    }
+                }
+            })
+            .catch(() => {})
+            .finally(() => {
+                delete this._sourceInFlight[mod.sourceUrl];
+            });
+        this._sourceInFlight[mod.sourceUrl] = p;
+        return p;
+    }
+
+    jumpToArchLine(lineNum) {
+        if (typeof document === 'undefined') return;
+        const codeBox = document.getElementById('fpgaArchCodeBox');
+        if (!codeBox || !lineNum) return;
+        const approxLinePx = 17.4;
+        codeBox.scrollTop = Math.max(0, Math.round((lineNum - 1) * approxLinePx));
     }
 
     showArchModal(moduleId) {
@@ -285,13 +242,25 @@ abstraction calculator.Pocket {
         const modal = document.getElementById('fpgaArchModal');
         if (!modal) return;
 
-        const itemsHtml = mod.items.map((it, idx) =>
-            `<li style="margin:0.28rem 0;line-height:1.45;">` +
-            `<span style="display:inline-block;min-width:1.15rem;color:${mod.accent};font-weight:700;">${idx + 1}.</span> ` +
-            `<code style="color:${mod.accent};background:rgba(255,255,255,0.05);padding:0.06rem 0.3rem;border-radius:3px;font-size:0.78rem;">${it.label}</code> ` +
-            `<span style="color:#cbd5e1;">&mdash; ${it.desc}</span>` +
-            `</li>`
-        ).join('');
+        const liveCode = (mod.sourceUrl && this._sourceCache[mod.sourceUrl]) ? this._sourceCache[mod.sourceUrl] : mod.cloomc;
+        const lineCount = liveCode.split('\n').length;
+
+        const itemsHtml = mod.items.map((it, idx) => {
+            const jumpBtn = it.line
+                ? ` <button type="button" onclick="fpgaThreadsTutorial.jumpToArchLine(${it.line})" style="background:rgba(218,165,32,0.16);border:1px solid rgba(218,165,32,0.4);color:#f3d27a;border-radius:3px;cursor:pointer;padding:0.04rem 0.35rem;font-size:0.7rem;margin-left:0.25rem;">Jump L${it.line}</button>`
+                : '';
+            return `<li style="margin:0.28rem 0;line-height:1.45;">` +
+                `<span style="display:inline-block;min-width:1.15rem;color:${mod.accent};font-weight:700;">${idx + 1}.</span> ` +
+                `<code style="color:${mod.accent};background:rgba(255,255,255,0.05);padding:0.06rem 0.3rem;border-radius:3px;font-size:0.78rem;">${it.label}</code>` +
+                jumpBtn +
+                ` <span style="color:#cbd5e1;">&mdash; ${it.desc}</span>` +
+                `</li>`;
+        }).join('');
+
+        const sourceHeading = mod.sourceLabel || 'Well-Formed CLOOMC Abstraction';
+        const countLabel = (mod.sourceUrl && !this._sourceCache[mod.sourceUrl])
+            ? 'Loading full LUMP source…'
+            : `${lineCount.toLocaleString()} real CLOOMC lines`;
 
         modal.innerHTML =
             `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;border-bottom:1px solid rgba(255,255,255,0.1);padding-bottom:0.5rem;margin-bottom:0.55rem;">` +
@@ -304,11 +273,18 @@ abstraction calculator.Pocket {
             `<div style="font-size:0.76rem;color:#86efac;background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.28);border-radius:5px;padding:0.32rem 0.55rem;margin-bottom:0.6rem;">${mod.boundary}</div>` +
             `<div style="font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#94a3b8;margin-bottom:0.25rem;">Demo Namespace Abstraction &mdash; Item by Item</div>` +
             `<ul style="list-style:none;padding:0;margin:0 0 0.65rem 0;font-size:0.8rem;">${itemsHtml}</ul>` +
-            `<div style="font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#94a3b8;margin-bottom:0.25rem;">Well-Formed CLOOMC Abstraction</div>` +
-            `<div style="background:#090c14;border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:0.55rem 0.65rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.75rem;overflow-x:auto;max-height:240px;overflow-y:auto;">${this._formatArchCloomc(mod.cloomc)}</div>`;
+            `<div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.25rem;">` +
+            `  <span style="font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#94a3b8;">${sourceHeading}</span>` +
+            `  <span id="fpgaArchLineCount" style="font-size:0.72rem;color:${mod.accent};font-family:monospace;">${countLabel}</span>` +
+            `</div>` +
+            `<div id="fpgaArchCodeBox" style="background:#090c14;border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:0.55rem 0.65rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.75rem;overflow:auto;max-height:300px;color:#e2e8f0;">${this._formatArchCloomc(liveCode)}</div>`;
 
         modal.style.borderColor = mod.border;
         modal.style.display = 'block';
+
+        if (mod.sourceUrl && !this._sourceCache[mod.sourceUrl]) {
+            this._ensureArchSourceLoaded(mod);
+        }
     }
 
     scheduleHideArchModal() {
