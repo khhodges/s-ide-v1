@@ -3249,6 +3249,14 @@ def api_releases_publish():
 
 @app.route("/")
 def index():
+    demo_path = os.path.join(SIMULATOR_DIR, "demo.html")
+    resp = make_response(send_file(demo_path, mimetype="text/html"))
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/landing")
+def landing_page():
     landing_path = os.path.join(BASE_DIR, "landing.html")
     return send_file(landing_path, mimetype="text/html")
 
@@ -3309,7 +3317,8 @@ def _site_code_fallback_title(rel):
 def _site_search_sources():
     """Yield public pages, docs, and allowlisted source files searchable from /."""
     sources = [
-        ("landing.html", "/", "Landing page", "page"),
+        ("simulator/demo.html", "/", "Live 3-Thread Demo", "page"),
+        ("landing.html", "/landing", "Landing page", "page"),
         ("simulator/index.html", "/simulator/", "Church Machine IDE", "page"),
     ]
     if os.path.isdir(DOCS_DIR):
