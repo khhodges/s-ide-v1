@@ -74,6 +74,7 @@ const scripts = [
     'capability_tokens.js',
     'assembler.js',
     'repl.js',
+    'demo-cloomc.js',
     'demo.js'
 ];
 for (const file of scripts) {
@@ -94,9 +95,11 @@ assert.strictEqual(getNode('hpX').textContent, '42', 'Step 2 must compute 6 x 7 
 assert.strictEqual(state.repl.variables.secret, 1337, 'Step 3 must store secret = 1337 in Thread.3');
 assert.strictEqual(state.repl.variables.total, 1400, 'Step 3 must compute total = 1400 in Thread.3');
 assert.strictEqual(getNode('attackBanner').classList.contains('visible'), true, 'Step 4 must reveal hardware fault proof banner');
-assert.match(getNode('attackBanner').innerHTML, /NULL_CAPABILITY/);
+assert.match(getNode('attackBanner').innerHTML, /NULL_CAP/);
 assert.match(getNode('attackBanner').innerHTML, /secret = 1337/);
 assert.doesNotMatch(getNode('attackBanner').innerHTML, /\btokens?\b/i, 'Attack banner must not display token jargon');
 assert.strictEqual(state.hp.stack[0], 42, 'Thread.2 stack must survive attack intact');
+assert(state.totalCloomcLines >= 20, `Expected real CLOOMC execution (>=20 lines), got ${state.totalCloomcLines}`);
+assert(state.totalSimSteps >= 50, `Expected real simulator cycles (>=50), got ${state.totalSimSteps}`);
 
-console.log('test_demo_page (real simulator + real REPL): ALL PASSED');
+console.log(`test_demo_page (real CLOOMC + real simulator + real REPL): ALL PASSED (${state.totalCloomcLines} CLOOMC lines, ${state.totalSimSteps} simulator cycles)`);

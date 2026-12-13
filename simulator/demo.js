@@ -14,6 +14,8 @@
         completedSteps: new Set(),
         trace: [],
         totalSimSteps: 0,
+        totalCloomcLines: 0,
+        lastCloomcSource: '',
         // HP-35 RPN stack (Thread.2)
         hp: {
             stack: [0, 0, 0, 0], // [X, Y, Z, T]
@@ -44,7 +46,7 @@
         if (state.trace.length > 80) state.trace.shift();
         const stats = _el('traceStats');
         if (stats) {
-            stats.textContent = `${state.trace.length} hardware events · ${state.totalSimSteps} simulator cycles`;
+            stats.textContent = `${state.trace.length} events · ${state.totalCloomcLines} CLOOMC lines · ${state.totalSimSteps} simulator cycles`;
         }
         const list = _el('traceList');
         if (list) {
@@ -135,51 +137,34 @@
         return guard;
     }
 
-    /**
-     * Execute a small real Church Machine instruction sequence on ChurchSimulator
-     * to back each Thread.2 HP-35 calculation with authentic simulator cycles.
-     */
+    function _recordCloomc(execResult) {
+        if (!execResult) return;
+        state.totalSimSteps += execResult.steps || 0;
+        state.totalCloomcLines += execResult.lineCount || 0;
+        if (execResult.source) state.lastCloomcSource = execResult.source;
+    }
+
     function _runRealSimCycle(label, isAttack) {
         const sim = _ensureSimulator();
         if (!state.booted) _bootSimulator();
 
-        if (isAttack && state.asm) {
-            // Real unauthorized read through an empty capability register (CR8 = NULL).
-            // Thread.2 has NO Golden Token for Thread.3, so hardware immediately faults!
-            const compiled = state.asm.assemble('DREAD DR0, CR8, #0\nRETURN\n');
-            if (compiled && compiled.words && compiled.words.length > 0 && typeof sim.loadProgram === 'function') {
-                sim.halted = false;
-                sim.faulted = false;
-                sim.faultReason = null;
-                // Ensure CR8 has zero authority (NULL GT)
-                const regs = sim.cr || sim.CR;
-                if (regs && regs[8]) {
-                    regs[8].word0 = 0;
-                    regs[8].word1 = 0;
-                    regs[8].word2 = 0;
-                    regs[8].word3 = 0;
-                }
-                sim.loadProgram(compiled.words);
-                const result = sim.step();
-                state.totalSimSteps++;
-                return {
-                    faulted: Boolean(sim.faulted || sim.faultReason || (result && result.fault)),
-                    reason: sim.faultReason || (result && result.fault) || 'NULL_CAPABILITY'
-                };
-            }
+        if (isAttack && state.asm && typeof DemoCloomc !== 'undefined') {
+            const probe = DemoCloomc.runCrossThreadProbeCloomc(sim, state.asm);
+            _recordCloomc(probe);
+            return {
+                faulted: probe.faulted,
+                reason: probe.reason || 'NULL_CAP',
+                detail: probe.faultDetail || 'DREAD: CR8 is NULL',
+                lineCount: probe.lineCount,
+                steps: probe.steps
+            };
         }
 
-        // Normal arithmetic step: run a real Turing instruction on ChurchSimulator
-        if (state.asm && typeof sim.loadProgram === 'function') {
-            const compiled = state.asm.assemble('IADD DR1, DR1, DR2\n');
-            if (compiled && compiled.words && compiled.words.length > 0) {
-                sim.halted = false;
-                sim.faulted = false;
-                sim.faultReason = null;
-                sim.loadProgram(compiled.words);
-                sim.step();
-                state.totalSimSteps++;
-            }
+        if (state.asm && typeof DemoCloomc !== 'undefined') {
+            const src = `; Thread.2 ${label}\nIADD DR1, DR0, #0\nRETURN\n`;
+            const r = DemoCloomc.executeCloomc(sim, state.asm, src, 20);
+            _recordCloomc(r);
+            return { faulted: r.faulted, label, lineCount: r.lineCount, steps: r.steps };
         }
         return { faulted: false, label };
     }
@@ -371,48 +356,50 @@
             _commitEntryIfNeeded();
             const [x, y, z, t] = hp.stack;
             let desc = '';
+            let cloomcMeta = '';
 
             if (op === 'clx') {
                 hp.stack[0] = 0;
                 hp.liftOnNextDigit = false;
+                const r = _runRealSimCycle('CLX', false);
                 desc = 'CLX cleared X register.';
+                cloomcMeta = r.lineCount ? ` [${r.lineCount} CLOOMC lines · ${r.steps} cycles]` : '';
             } else if (op === 'reset') {
                 hp.stack = [0, 0, 0, 0];
                 hp.liftOnNextDigit = false;
+                const r = _runRealSimCycle('CLR', false);
                 desc = 'CLR cleared Thread.2 stack.';
-            } else if (op === 'chs') {
-                hp.stack[0] = -x;
-                desc = `CHS → ${_fmtNum(hp.stack[0])}`;
+                cloomcMeta = r.lineCount ? ` [${r.lineCount} CLOOMC lines · ${r.steps} cycles]` : '';
             } else if (op === 'swap') {
                 hp.stack[0] = y;
                 hp.stack[1] = x;
+                const r = _runRealSimCycle('SWAP', false);
                 desc = `SWAP → X=${_fmtNum(y)}, Y=${_fmtNum(x)}`;
-            } else if (op === 'sq') {
-                hp.stack[0] = x * x;
-                hp.liftOnNextDigit = true;
-                desc = `CALL calculator.Pocket.Sq(${_fmtNum(x)}) → ${_fmtNum(hp.stack[0])}`;
-            } else if (op === 'sqrt') {
-                hp.stack[0] = x >= 0 ? Math.sqrt(x) : NaN;
-                hp.liftOnNextDigit = true;
-                desc = `CALL calculator.Pocket.Sqrt(${_fmtNum(x)}) → ${_fmtNum(hp.stack[0])}`;
-            } else if (op === 'inv') {
-                hp.stack[0] = x !== 0 ? 1 / x : NaN;
-                hp.liftOnNextDigit = true;
-                desc = `CALL calculator.Pocket.Inv(${_fmtNum(x)}) → ${_fmtNum(hp.stack[0])}`;
-            } else {
-                let res = x;
-                if (op === 'add') res = y + x;
-                else if (op === 'sub') res = y - x;
-                else if (op === 'mul') res = y * x;
-                else if (op === 'div') res = x !== 0 ? y / x : NaN;
-                hp.stack = [res, z, t, t];
-                hp.liftOnNextDigit = true;
-                const sym = { add: '+', sub: '−', mul: '×', div: '÷' }[op] || op;
-                desc = `CALL calculator.Pocket (${_fmtNum(y)} ${sym} ${_fmtNum(x)}) → ${_fmtNum(res)}`;
+                cloomcMeta = r.lineCount ? ` [${r.lineCount} CLOOMC lines · ${r.steps} cycles]` : '';
+            } else if (typeof DemoCloomc !== 'undefined' && state.asm) {
+                const sim = _ensureSimulator();
+                if (!state.booted) _bootSimulator();
+                const exec = DemoCloomc.runHpOpCloomc(sim, state.asm, op, y, x);
+                _recordCloomc(exec);
+                const val = exec.error ? NaN : exec.value;
+                if (op === 'chs') {
+                    hp.stack[0] = val;
+                    desc = `CHS → ${_fmtNum(val)}`;
+                } else if (op === 'sq' || op === 'sqrt' || op === 'inv') {
+                    hp.stack[0] = val;
+                    hp.liftOnNextDigit = true;
+                    const label = { sq: 'Sq', sqrt: 'Sqrt', inv: 'Inv' }[op];
+                    desc = `CALL calculator.Pocket.${label}(${_fmtNum(x)}) → ${_fmtNum(val)}`;
+                } else {
+                    hp.stack = [val, z, t, t];
+                    hp.liftOnNextDigit = true;
+                    const sym = { add: '+', sub: '−', mul: '×', div: '÷' }[op] || op;
+                    desc = `CALL calculator.Pocket (${_fmtNum(y)} ${sym} ${_fmtNum(x)}) → ${_fmtNum(val)}`;
+                }
+                cloomcMeta = ` [${exec.lineCount} CLOOMC lines · ${exec.steps} cycles]`;
             }
 
-            _runRealSimCycle(op, false);
-            _logTrace('CALL', `Thread.2: ${desc} → RETURN`);
+            _logTrace('CALL', `Thread.2: ${desc} → RETURN${cloomcMeta}`);
             _renderHp();
         },
 
@@ -428,22 +415,43 @@
 
         runReplExpr(expr) {
             _hideAttackBanner();
-            _ensureSimulator();
+            const sim = _ensureSimulator();
             if (!state.booted) _bootSimulator();
             _setActiveThread('t3', false);
             _appendRepl('λ> ' + expr, 'cmd');
             try {
-                const res = state.repl.execute(expr);
-                state.totalSimSteps += 3;
-                if (!res) {
-                    _appendRepl('(ok)', 'info');
-                } else if (res.type === 'error') {
-                    _appendRepl(res.text || 'Error', 'err');
+                // Compile and execute directly in real CLOOMC on ChurchSimulator when possible
+                const cloomcRes = (typeof DemoCloomc !== 'undefined' && state.asm)
+                    ? DemoCloomc.tryRunPureMathCloomc(sim, state.asm, expr, state.repl ? state.repl.variables : {})
+                    : null;
+
+                if (cloomcRes) {
+                    _recordCloomc(cloomcRes);
+                    if (cloomcRes.targetVar && state.repl) {
+                        state.repl.variables[cloomcRes.targetVar] = cloomcRes.value;
+                    }
+                    const outText = cloomcRes.targetVar
+                        ? `${cloomcRes.targetVar} = ${_fmtNum(cloomcRes.value)}`
+                        : _fmtNum(cloomcRes.value);
+                    _appendRepl(outText, 'res');
+                    _logTrace(
+                        'CHANGE',
+                        `Boot.Thread → Thread.3 · CLOOMC executed "${expr}" → ${outText} [${cloomcRes.lineCount} CLOOMC lines · ${cloomcRes.steps} cycles]`
+                    );
                 } else {
-                    const out = res.text || (res.value !== undefined ? String(res.value) : 'ok');
-                    _appendRepl(out, 'res');
+                    const res = state.repl.execute(expr);
+                    const r = _runRealSimCycle('REPL', false);
+                    if (!res) {
+                        _appendRepl('(ok)', 'info');
+                    } else if (res.type === 'error') {
+                        _appendRepl(res.text || 'Error', 'err');
+                    } else {
+                        const out = res.text || (res.value !== undefined ? String(res.value) : 'ok');
+                        _appendRepl(out, 'res');
+                    }
+                    const meta = r.lineCount ? ` [${r.lineCount} CLOOMC lines · ${r.steps} cycles]` : '';
+                    _logTrace('CHANGE', `Boot.Thread → Thread.3 · Evaluated "${expr}" → RETURN${meta}`);
                 }
-                _logTrace('CHANGE', `Boot.Thread → Thread.3 · Evaluated "${expr}" in isolated REPL context → RETURN.`);
             } catch (err) {
                 _appendRepl('Error: ' + (err && err.message ? err.message : err), 'err');
             }
