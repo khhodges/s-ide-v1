@@ -9,9 +9,18 @@ class FpgaThreadsTutorial {
         this._liveStatusHtml = '';
         this._archModules = this._buildArchModules();
         this._activeArchModal = null;
+        this._archPinned = false;
+        this._archOpenedAt = 0;
         this._archHideTimer = null;
         this._sourceCache = {};
         this._sourceInFlight = {};
+        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+            document.addEventListener('keydown', (e) => {
+                if (e && e.key === 'Escape' && this._activeArchModal) {
+                    this.hideArchModal(true);
+                }
+            });
+        }
     }
 
     _buildArchModules() {
@@ -230,7 +239,35 @@ abstraction ui.PureMathConsole {
         codeBox.scrollTop = Math.max(0, Math.round((lineNum - 1) * approxLinePx));
     }
 
-    showArchModal(moduleId) {
+    _getOrCreateArchModal() {
+        if (typeof document === 'undefined') return null;
+        let modal = document.getElementById('fpgaArchModal');
+        let backdrop = document.getElementById('fpgaArchBackdrop');
+        if (!backdrop && document.body && typeof document.createElement === 'function') {
+            backdrop = document.createElement('div');
+            backdrop.id = 'fpgaArchBackdrop';
+            backdrop.style.cssText = 'display:none;position:fixed;inset:0;z-index:99998;background:rgba(6,9,18,0.62);backdrop-filter:blur(3px);align-items:center;justify-content:center;padding:1rem;';
+            backdrop.addEventListener('click', (e) => {
+                if (e.target === backdrop) this.hideArchModal(true);
+            });
+            modal = document.createElement('div');
+            modal.id = 'fpgaArchModal';
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
+            modal.setAttribute('aria-label', 'Module CLOOMC Abstraction');
+            modal.style.cssText = 'display:none;position:relative;z-index:99999;width:min(780px,92vw);max-height:86vh;overflow-y:auto;background:#101522;border:2px solid #daa520;border-radius:12px;padding:1rem 1.15rem;box-shadow:0 24px 64px rgba(0,0,0,0.85);color:#e2e8f0;';
+            modal.addEventListener('mouseenter', () => this.cancelHideArchModal());
+            modal.addEventListener('mousemove', () => this.cancelHideArchModal());
+            modal.addEventListener('mouseleave', () => {
+                if (!this._archPinned) this.scheduleHideArchModal();
+            });
+            backdrop.appendChild(modal);
+            document.body.appendChild(backdrop);
+        }
+        return modal;
+    }
+
+    showArchModal(moduleId, pinned) {
         if (this._archHideTimer) {
             clearTimeout(this._archHideTimer);
             this._archHideTimer = null;
@@ -238,9 +275,11 @@ abstraction ui.PureMathConsole {
         const mod = this._archModules && this._archModules[moduleId];
         if (!mod) return;
         this._activeArchModal = moduleId;
-        if (typeof document === 'undefined') return;
-        const modal = document.getElementById('fpgaArchModal');
+        if (pinned) this._archPinned = true;
+        this._archOpenedAt = Date.now();
+        const modal = this._getOrCreateArchModal();
         if (!modal) return;
+        const backdrop = typeof document !== 'undefined' ? document.getElementById('fpgaArchBackdrop') : null;
 
         const liveCode = (mod.sourceUrl && this._sourceCache[mod.sourceUrl]) ? this._sourceCache[mod.sourceUrl] : mod.cloomc;
         const lineCount = liveCode.split('\n').length;
@@ -281,17 +320,28 @@ abstraction ui.PureMathConsole {
 
         modal.style.borderColor = mod.border;
         modal.style.display = 'block';
+        if (backdrop) backdrop.style.display = 'flex';
 
         if (mod.sourceUrl && !this._sourceCache[mod.sourceUrl]) {
             this._ensureArchSourceLoaded(mod);
         }
     }
 
-    scheduleHideArchModal() {
+    scheduleHideArchModal(ev) {
+        if (this._archPinned) return;
+        if (Date.now() - (this._archOpenedAt || 0) < 350) return;
+        if (ev && ev.relatedTarget && typeof document !== 'undefined') {
+            const backdrop = document.getElementById('fpgaArchBackdrop');
+            const modal = document.getElementById('fpgaArchModal');
+            if ((modal && typeof modal.contains === 'function' && modal.contains(ev.relatedTarget)) ||
+                (backdrop && typeof backdrop.contains === 'function' && backdrop.contains(ev.relatedTarget))) {
+                return;
+            }
+        }
         if (this._archHideTimer) clearTimeout(this._archHideTimer);
         this._archHideTimer = setTimeout(() => {
-            this.hideArchModal(true);
-        }, 200);
+            if (!this._archPinned) this.hideArchModal(true);
+        }, 260);
     }
 
     cancelHideArchModal() {
@@ -311,9 +361,12 @@ abstraction ui.PureMathConsole {
             return;
         }
         this._activeArchModal = null;
+        this._archPinned = false;
         if (typeof document === 'undefined') return;
         const modal = document.getElementById('fpgaArchModal');
         if (modal) modal.style.display = 'none';
+        const backdrop = document.getElementById('fpgaArchBackdrop');
+        if (backdrop) backdrop.style.display = 'none';
     }
 
     _buildSteps() {
@@ -327,23 +380,24 @@ abstraction ui.PureMathConsole {
 
 <style>
   .fpga-arch-node { cursor: pointer; pointer-events: all; }
+  .fpga-arch-node text { pointer-events: none; user-select: none; }
   .fpga-arch-node rect { transition: filter 0.15s ease, stroke-width 0.15s ease; }
   .fpga-arch-node:hover rect, .fpga-arch-node:focus rect { filter: brightness(1.35); stroke-width: 2.3; }
 </style>
 <div class="sr-key-concept" style="position:relative;">
   <div class="sr-concept-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;">
     <span>Architecture at a Glance — 3 Threads · 2 UIs · 1 Shared Engine</span>
-    <span style="font-size:0.74rem;font-weight:500;color:#f3d27a;">Hover or click any module below to inspect its well-formed CLOOMC abstraction</span>
+    <span style="font-size:0.74rem;font-weight:500;color:#f3d27a;">Hover or click any module below to inspect its real CLOOMC LUMP source</span>
   </div>
   <svg viewBox="0 0 760 250" width="100%" style="max-width:760px;display:block;margin:0.6rem auto;background:rgba(10,12,18,0.65);border:1px solid rgba(218,165,32,0.28);border-radius:8px;" role="img" aria-label="Three Church Machine Threads and Two User Interfaces sharing calculator.Pocket">
     <!-- Top UI row -->
-    <g class="fpga-arch-node" data-arch-module="ui1" tabindex="0" role="button" pointer-events="all" aria-label="Inspect UI 1 HP-35 Calculator CLOOMC abstraction" onmouseover="fpgaThreadsTutorial.showArchModal('ui1')" onmouseout="fpgaThreadsTutorial.scheduleHideArchModal()" onclick="fpgaThreadsTutorial.showArchModal('ui1')">
+    <g class="fpga-arch-node" data-arch-module="ui1" tabindex="0" role="button" pointer-events="all" aria-label="Inspect UI 1 HP-35 Calculator CLOOMC abstraction" onmouseenter="fpgaThreadsTutorial.showArchModal('ui1', false)" onclick="fpgaThreadsTutorial.showArchModal('ui1', true)">
       <rect x="260" y="14" width="210" height="40" rx="6" fill="rgba(218,165,32,0.14)" stroke="#daa520" stroke-width="1.3"/>
       <text x="365" y="31" text-anchor="middle" fill="#f3d27a" font-size="12" font-weight="700" font-family="system-ui,sans-serif">UI 1 · HP-35 Calculator</text>
       <text x="365" y="46" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="system-ui,sans-serif">RPN Keypad (X, Y, Z, T, STO)</text>
     </g>
 
-    <g class="fpga-arch-node" data-arch-module="ui2" tabindex="0" role="button" pointer-events="all" aria-label="Inspect UI 2 Pure Math REPL CLOOMC abstraction" onmouseover="fpgaThreadsTutorial.showArchModal('ui2')" onmouseout="fpgaThreadsTutorial.scheduleHideArchModal()" onclick="fpgaThreadsTutorial.showArchModal('ui2')">
+    <g class="fpga-arch-node" data-arch-module="ui2" tabindex="0" role="button" pointer-events="all" aria-label="Inspect UI 2 Pure Math REPL CLOOMC abstraction" onmouseenter="fpgaThreadsTutorial.showArchModal('ui2', false)" onclick="fpgaThreadsTutorial.showArchModal('ui2', true)">
       <rect x="510" y="14" width="225" height="40" rx="6" fill="rgba(56,189,248,0.14)" stroke="#38bdf8" stroke-width="1.3"/>
       <text x="622" y="31" text-anchor="middle" fill="#7dd3fc" font-size="12" font-weight="700" font-family="system-ui,sans-serif">UI 2 · Pure Math REPL</text>
       <text x="622" y="46" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="system-ui,sans-serif">Algebraic Console (let x = ..., ans)</text>
@@ -354,7 +408,7 @@ abstraction ui.PureMathConsole {
     <line x1="622" y1="54" x2="622" y2="76" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="3,2"/>
 
     <!-- Three Threads row -->
-    <g class="fpga-arch-node" data-arch-module="thread1" tabindex="0" role="button" pointer-events="all" aria-label="Inspect Thread 1 Boot.Thread CLOOMC abstraction" onmouseover="fpgaThreadsTutorial.showArchModal('thread1')" onmouseout="fpgaThreadsTutorial.scheduleHideArchModal()" onclick="fpgaThreadsTutorial.showArchModal('thread1')">
+    <g class="fpga-arch-node" data-arch-module="thread1" tabindex="0" role="button" pointer-events="all" aria-label="Inspect Thread 1 Boot.Thread CLOOMC abstraction" onmouseenter="fpgaThreadsTutorial.showArchModal('thread1', false)" onclick="fpgaThreadsTutorial.showArchModal('thread1', true)">
       <rect x="22" y="78" width="205" height="78" rx="7" fill="rgba(167,139,250,0.12)" stroke="#a78bfa" stroke-width="1.4"/>
       <text x="124" y="98" text-anchor="middle" fill="#c4b5fd" font-size="12" font-weight="700" font-family="system-ui,sans-serif">Thread 1 · Boot.Thread</text>
       <text x="124" y="114" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="system-ui,sans-serif">Genesis Boot &amp; System Entry</text>
@@ -362,7 +416,7 @@ abstraction ui.PureMathConsole {
       <text x="124" y="145" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="monospace">Lazy load via SecurityRegulator</text>
     </g>
 
-    <g class="fpga-arch-node" data-arch-module="thread2" tabindex="0" role="button" pointer-events="all" aria-label="Inspect Thread 2 HP35.Session CLOOMC abstraction" onmouseover="fpgaThreadsTutorial.showArchModal('thread2')" onmouseout="fpgaThreadsTutorial.scheduleHideArchModal()" onclick="fpgaThreadsTutorial.showArchModal('thread2')">
+    <g class="fpga-arch-node" data-arch-module="thread2" tabindex="0" role="button" pointer-events="all" aria-label="Inspect Thread 2 HP35.Session CLOOMC abstraction" onmouseenter="fpgaThreadsTutorial.showArchModal('thread2', false)" onclick="fpgaThreadsTutorial.showArchModal('thread2', true)">
       <rect x="260" y="78" width="210" height="78" rx="7" fill="rgba(218,165,32,0.12)" stroke="#daa520" stroke-width="1.4"/>
       <text x="365" y="98" text-anchor="middle" fill="#f3d27a" font-size="12" font-weight="700" font-family="system-ui,sans-serif">Thread 2 · HP35.Session</text>
       <text x="365" y="114" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="system-ui,sans-serif">Private RPN Stack Context</text>
@@ -370,7 +424,7 @@ abstraction ui.PureMathConsole {
       <text x="365" y="145" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="monospace">5 Decimal10 slots (X,Y,Z,T,STO)</text>
     </g>
 
-    <g class="fpga-arch-node" data-arch-module="thread3" tabindex="0" role="button" pointer-events="all" aria-label="Inspect Thread 3 REPL.Session CLOOMC abstraction" onmouseover="fpgaThreadsTutorial.showArchModal('thread3')" onmouseout="fpgaThreadsTutorial.scheduleHideArchModal()" onclick="fpgaThreadsTutorial.showArchModal('thread3')">
+    <g class="fpga-arch-node" data-arch-module="thread3" tabindex="0" role="button" pointer-events="all" aria-label="Inspect Thread 3 REPL.Session CLOOMC abstraction" onmouseenter="fpgaThreadsTutorial.showArchModal('thread3', false)" onclick="fpgaThreadsTutorial.showArchModal('thread3', true)">
       <rect x="510" y="78" width="225" height="78" rx="7" fill="rgba(56,189,248,0.12)" stroke="#38bdf8" stroke-width="1.4"/>
       <text x="622" y="98" text-anchor="middle" fill="#7dd3fc" font-size="12" font-weight="700" font-family="system-ui,sans-serif">Thread 3 · REPL.Session</text>
       <text x="622" y="114" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="system-ui,sans-serif">Private Variable Context</text>
@@ -388,13 +442,12 @@ abstraction ui.PureMathConsole {
     <line x1="622" y1="156" x2="475" y2="184" stroke="#38bdf8" stroke-width="1.3"/>
 
     <!-- Shared calculator.Pocket bar -->
-    <g class="fpga-arch-node" data-arch-module="pocket" tabindex="0" role="button" pointer-events="all" aria-label="Inspect Shared Read-Only Engine calculator.Pocket CLOOMC abstraction" onmouseover="fpgaThreadsTutorial.showArchModal('pocket')" onmouseout="fpgaThreadsTutorial.scheduleHideArchModal()" onclick="fpgaThreadsTutorial.showArchModal('pocket')">
+    <g class="fpga-arch-node" data-arch-module="pocket" tabindex="0" role="button" pointer-events="all" aria-label="Inspect Shared Read-Only Engine calculator.Pocket CLOOMC abstraction" onmouseenter="fpgaThreadsTutorial.showArchModal('pocket', false)" onclick="fpgaThreadsTutorial.showArchModal('pocket', true)">
       <rect x="85" y="185" width="590" height="50" rx="7" fill="rgba(34,197,94,0.12)" stroke="#22c55e" stroke-width="1.5"/>
       <text x="380" y="205" text-anchor="middle" fill="#86efac" font-size="12.5" font-weight="700" font-family="system-ui,sans-serif">Shared Read-Only Engine · calculator.Pocket (Lazy Slot 5 · 16 KiB)</text>
       <text x="380" y="223" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="system-ui,sans-serif">Entered via CALL through CR6 · Zero MMIO / Device Capabilities · Hardware Bounds &amp; Permission Checks</text>
     </g>
   </svg>
-  <div id="fpgaArchModal" role="dialog" aria-label="Module CLOOMC Abstraction" onmouseenter="fpgaThreadsTutorial.cancelHideArchModal()" onmouseleave="fpgaThreadsTutorial.scheduleHideArchModal()" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:99999;width:min(760px,92vw);max-height:86vh;overflow-y:auto;background:#101522;border:2px solid #daa520;border-radius:12px;padding:1rem 1.15rem;box-shadow:0 24px 64px rgba(0,0,0,0.82);"></div>
 </div>
 
 <p>In the next steps you will see how the three Threads stay strictly separated, how switching between <strong>HP-35</strong> and <strong>Pure Math REPL</strong> preserves each private heap, and how the <strong>Wukong Artix-7 FPGA</strong> enforces these rules directly in silicon.</p>`
@@ -708,11 +761,13 @@ abstraction ui.PureMathConsole {
         if (typeof container.querySelectorAll === 'function') {
             container.querySelectorAll('.fpga-arch-node[data-arch-module]').forEach((node) => {
                 const modId = node.getAttribute('data-arch-module');
-                node.addEventListener('mouseenter', () => this.showArchModal(modId));
-                node.addEventListener('mouseover', () => this.showArchModal(modId));
-                node.addEventListener('mouseleave', () => this.scheduleHideArchModal());
-                node.addEventListener('focus', () => this.showArchModal(modId));
-                node.addEventListener('click', () => this.showArchModal(modId));
+                node.addEventListener('mouseenter', () => this.showArchModal(modId, false));
+                node.addEventListener('mouseleave', (e) => this.scheduleHideArchModal(e));
+                node.addEventListener('focus', () => this.showArchModal(modId, false));
+                node.addEventListener('click', (e) => {
+                    if (e && e.stopPropagation) e.stopPropagation();
+                    this.showArchModal(modId, true);
+                });
             });
         }
 

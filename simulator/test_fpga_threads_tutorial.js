@@ -94,8 +94,11 @@ async function run() {
         ['pocket', 'calculator.Pocket.1.cb5251ef.lump', 'native0 & native1 (lines 4–82)']
     ];
     for (const [modId, mustContainA, mustContainB] of expectedModules) {
-        assert(allContent.includes(`showArchModal('${modId}')`), `SVG must wire mouseover modal for ${modId}`);
+        assert(allContent.includes(`showArchModal('${modId}',`), `SVG must wire mouseover modal for ${modId}`);
         tut.showArchModal(modId);
+        // Immediate synthetic mouseleave from backdrop appearing over cursor must NOT close modal
+        tut.scheduleHideArchModal();
+        assert.strictEqual(tut._archHideTimer, null, `Immediate mouseleave after opening ${modId} must not schedule close`);
         if (tut._archModules[modId].sourceUrl) {
             await tut._ensureArchSourceLoaded(tut._archModules[modId]);
         }

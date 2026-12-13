@@ -561,17 +561,25 @@
             }, 140);
         },
 
-        scheduleCloseLumpModal() {
+        scheduleCloseLumpModal(ev) {
             if (state._modalHoverTimer) {
                 clearTimeout(state._modalHoverTimer);
                 state._modalHoverTimer = null;
             }
             if (state._modalPinned) return;
+            // Ignore synthetic mouseleave fired on the card when the modal backdrop pops up over it
+            if (Date.now() - (state._modalOpenedAt || 0) < 400) return;
+            if (ev && ev.relatedTarget) {
+                const backdrop = _el('lumpModalBackdrop');
+                if (backdrop && typeof backdrop.contains === 'function' && backdrop.contains(ev.relatedTarget)) {
+                    return;
+                }
+            }
             if (state._modalCloseTimer) clearTimeout(state._modalCloseTimer);
             state._modalCloseTimer = setTimeout(() => {
                 state._modalCloseTimer = null;
                 if (!state._modalPinned) ChurchDemo.closeLumpModal();
-            }, 220);
+            }, 260);
         },
 
         cancelCloseLumpModal() {
@@ -591,6 +599,7 @@
                 state._modalCloseTimer = null;
             }
             if (!fromHover) state._modalPinned = true;
+            state._modalOpenedAt = Date.now();
             _renderLumpModal(lumpId || 'boot');
             const backdrop = _el('lumpModalBackdrop');
             if (backdrop) {
