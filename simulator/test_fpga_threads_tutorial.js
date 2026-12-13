@@ -14,7 +14,8 @@ const elements = {
         get innerHTML() { return renderedHtml; }
     },
     fpgaTutLiveSessionBody: { innerHTML: '' },
-    fpgaTutHardwareStatus: { innerHTML: '' }
+    fpgaTutHardwareStatus: { innerHTML: '' },
+    fpgaArchModal: { innerHTML: '', style: { display: 'none', borderColor: '' } }
 };
 
 global.document = {
@@ -69,6 +70,28 @@ async function run() {
     assert(!/\bunforgeable\b/i.test(allContent), 'Must not use prohibited absolute claim "unforgeable"');
     assert(!/\bimpossible\b/i.test(allContent), 'Must not use prohibited absolute claim "impossible"');
     assert(!/\bguaranteed\b/i.test(allContent), 'Must not use prohibited absolute claim "guaranteed"');
+
+    // Mouseover modals for all 6 architecture diagram modules
+    const expectedModules = [
+        ['ui1', 'abstraction ui.HP35Keypad', 'HP35.Session E'],
+        ['ui2', 'abstraction ui.PureMathConsole', 'REPL.Session E'],
+        ['thread1', 'abstraction Boot.Thread', 'ide.SecurityRegulator E'],
+        ['thread2', 'abstraction HP35.Session', 'calculator.Pocket E'],
+        ['thread3', 'abstraction REPL.Session', 'calculator.Pocket E'],
+        ['pocket', 'abstraction calculator.Pocket', 'capabilities { SELF E }']
+    ];
+    for (const [modId, abstrHeader, capText] of expectedModules) {
+        assert(allContent.includes(`showArchModal('${modId}')`), `SVG must wire mouseover modal for ${modId}`);
+        tut.showArchModal(modId);
+        assert.strictEqual(elements.fpgaArchModal.style.display, 'block', `Modal should open for ${modId}`);
+        assert(elements.fpgaArchModal.innerHTML.includes(abstrHeader), `${modId} modal must show ${abstrHeader}`);
+        assert(elements.fpgaArchModal.innerHTML.includes(capText), `${modId} modal must show ${capText}`);
+        assert(elements.fpgaArchModal.innerHTML.includes('Demo Namespace Abstraction'), `${modId} modal must include item-by-item breakdown`);
+        assert(elements.fpgaArchModal.innerHTML.includes('Well-Formed CLOOMC Abstraction'), `${modId} modal must include well-formed CLOOMC`);
+        assert(!/\b(unforgeable|impossible|guaranteed)\b/i.test(elements.fpgaArchModal.innerHTML), `${modId} modal must follow security wording policy`);
+    }
+    tut.hideArchModal(true);
+    assert.strictEqual(elements.fpgaArchModal.style.display, 'none', 'Modal should hide cleanly');
 
     // Live status refresh populates both live boxes
     await tut.refreshLiveStatus();

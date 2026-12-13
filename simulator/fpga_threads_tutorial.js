@@ -7,6 +7,337 @@ class FpgaThreadsTutorial {
         this.steps = this._buildSteps();
         this.currentStep = 0;
         this._liveStatusHtml = '';
+        this._archModules = this._buildArchModules();
+        this._activeArchModal = null;
+        this._archHideTimer = null;
+    }
+
+    _buildArchModules() {
+        return {
+            ui1: {
+                id: 'ui1',
+                title: 'UI 1 · HP-35 Calculator',
+                badge: 'Browser UI → Thread 2 (HP35.Session)',
+                accent: '#f3d27a',
+                border: '#daa520',
+                boundary: 'Dispatches RPN keypad events to Thread 2 · Cannot access Thread 3 or hardware MMIO',
+                items: [
+                    { label: 'abstraction ui.HP35Keypad', desc: 'Front-end adapter for the HP-35 Reverse Polish Notation keypad (X, Y, Z, T, STO).' },
+                    { label: 'capabilities { SELF E, HP35.Session E }', desc: 'C-list (CR6) holds only an Enter-only capability for Thread 2 — zero reference to REPL.Session.' },
+                    { label: 'tuples { keyCode: U32; }', desc: 'Minimal per-event input slot passed into the active session.' },
+                    { label: 'method PressOp() → CHANGE / CALL', desc: 'Switches to Thread 2 via CHANGE (updating CR5 to HP-35\'s 32-word heap) and invokes HP35.Session through CR6.' }
+                ],
+                cloomc: `; Well-formed CLOOMC abstraction — UI 1 (HP-35 Keypad Adapter)
+abstraction ui.HP35Keypad {
+    capabilities { SELF E, HP35.Session E }
+
+    tuples {
+        keyCode: U32 = 0;
+        pendingDigit: U32 = 0;
+    }
+
+    method DispatchKey() {
+        .pet sessionCap CR2 ; Loaded E-capability for HP35.Session
+        .pet heap       CR5 ; Caller private RW heap
+        .pet clist      CR6 ; C-list (ONLY HP35.Session E)
+        TPERM  heap, RW              ; Check private heap RW authority
+        DREAD  DR1, heap, #0         ; Read encoded keyCode (e.g. ENTER, +, *)
+        LOAD   sessionCap, clist, #1 ; Load HP35.Session E-GT from C-list
+        TPERM  sessionCap, E         ; Verify Enter-only permission
+        CALL   sessionCap, #0        ; Invoke HP35.Session.ExecuteKey()
+        RETURN #4095                 ; Return cleanly with capabilities intact
+    }
+}`
+            },
+            ui2: {
+                id: 'ui2',
+                title: 'UI 2 · Pure Math REPL',
+                badge: 'Browser UI → Thread 3 (REPL.Session)',
+                accent: '#7dd3fc',
+                border: '#38bdf8',
+                boundary: 'Dispatches algebraic expressions to Thread 3 · Cannot access Thread 2 or hardware MMIO',
+                items: [
+                    { label: 'abstraction ui.PureMathConsole', desc: 'Front-end adapter for the algebraic REPL (let x = ..., nested expressions, ans).' },
+                    { label: 'capabilities { SELF E, REPL.Session E }', desc: 'C-list (CR6) holds only an Enter-only capability for Thread 3 — zero reference to HP35.Session.' },
+                    { label: 'tuples { exprOp: U32; varSlot: U32; }', desc: 'Parsed operator selector and target variable slot index (0..23).' },
+                    { label: 'method SubmitExpr() → CALL', desc: 'Loads REPL.Session from CR6, checks E permission via TPERM, and dispatches into Thread 3\'s disjoint 64-word CR5 heap.' }
+                ],
+                cloomc: `; Well-formed CLOOMC abstraction — UI 2 (Pure Math REPL Console)
+abstraction ui.PureMathConsole {
+    capabilities { SELF E, REPL.Session E }
+
+    tuples {
+        exprOp:  U32 = 0;
+        varSlot: U32 = 0;
+    }
+
+    method SubmitExpr() {
+        .pet replCap CR2 ; Loaded E-capability for REPL.Session
+        .pet heap    CR5 ; Caller private RW heap
+        .pet clist   CR6 ; C-list (ONLY REPL.Session E)
+        TPERM  heap, RW           ; Check private heap RW authority
+        DREAD  DR1, heap, #0      ; Read parsed operator code
+        DREAD  DR2, heap, #1      ; Read target variable slot (0..23)
+        LOAD   replCap, clist, #1 ; Load REPL.Session E-GT from C-list
+        TPERM  replCap, E         ; Verify Enter-only permission
+        CALL   replCap, #0        ; Invoke REPL.Session.Eval()
+        RETURN #4095              ; Preserve caller continuation
+    }
+}`
+            },
+            thread1: {
+                id: 'thread1',
+                title: 'Thread 1 · Boot.Thread',
+                badge: 'Namespace Slot 1 · Genesis Boot & Lazy Coordinator',
+                accent: '#c4b5fd',
+                border: '#a78bfa',
+                boundary: 'Coordinates startup & delegates Lazy Slot 5 publication to ide.SecurityRegulator (Slot 4)',
+                items: [
+                    { label: 'abstraction Boot.Thread', desc: 'Root hardware Thread (Slot 1) entered directly by the 3-instruction Boot ROM with zero OS kernel.' },
+                    { label: 'capabilities { SELF E, ide.SecurityRegulator E, example.PocketV1 E, HP35.Session E, REPL.Session E }', desc: 'Declares explicit E-capabilities for the Lazy loader, startup check, and the two UI session Threads.' },
+                    { label: 'tuples { bootState: U32; pocketReady: U32; }', desc: 'Lives in Thread 1\'s own Boot/PocketV1 CR5 Heap, separate from Thread 2 and Thread 3.' },
+                    { label: 'method Start() → LOAD / CALL / CHANGE', desc: 'Calls ide.SecurityRegulator (Slot 4) to verify and publish calculator.Pocket into Lazy Slot 5, then hands off via CHANGE.' }
+                ],
+                cloomc: `; Well-formed CLOOMC abstraction — Thread 1 (Boot.Thread · Slot 1)
+abstraction Boot.Thread {
+    capabilities {
+        SELF E,
+        ide.SecurityRegulator E,
+        example.PocketV1 E,
+        HP35.Session E,
+        REPL.Session E
+    }
+
+    tuples {
+        bootState:   U32 = 0;
+        pocketReady: U32 = 0;
+    }
+
+    method Start() {
+        .pet secReg  CR2 ; ide.SecurityRegulator (Slot 4 — exclusive M_BIT_DEV holder)
+        .pet hp35Thr CR3 ; Thread 2 (HP35.Session)
+        .pet heap    CR5 ; Boot.Thread private CR5 Heap
+        .pet clist   CR6 ; Boot.Thread C-list
+        TPERM  heap, RW           ; Verify RW authority on Boot CR5 Heap
+        LOAD   secReg, clist, #1  ; Load ide.SecurityRegulator E-GT
+        TPERM  secReg, E          ; Confirm Enter-only authority
+        CALL   secReg, #0         ; Verify & publish calculator.Pocket (Lazy Slot 5)
+        DWRITE DR1, heap, #1      ; Record pocketReady status in Boot heap
+        LOAD   hp35Thr, clist, #3 ; Load Thread 2 (HP35.Session) capability
+        CHANGE hp35Thr            ; Hardware Thread switch -> swaps CR5 to Thread 2
+        RETURN #4095              ; Root continuation / fault recovery point
+    }
+}`
+            },
+            thread2: {
+                id: 'thread2',
+                title: 'Thread 2 · HP35.Session',
+                badge: 'Private RPN Stack Context · CR5 Heap: 32 words (disjoint)',
+                accent: '#f3d27a',
+                border: '#daa520',
+                boundary: 'C-list: calculator.Pocket (E) only · Disjoint 32-word CR5 Heap · Zero access to REPL.Session or MMIO',
+                items: [
+                    { label: 'abstraction HP35.Session', desc: 'Hardware-confined Thread backing the HP-35 RPN calculator interface.' },
+                    { label: 'capabilities { SELF E, calculator.Pocket E }', desc: 'Only external capability is calculator.Pocket (E) in Slot 5 — no token for REPL.Session, Boot, or UART.' },
+                    { label: 'tuples { regX..regT, regSTO: Decimal10 }', desc: '5 Decimal10 slots (X, Y, Z, T, STO) inside Thread 2\'s disjoint 32-word CR5 Heap.' },
+                    { label: 'method ExecuteOp() → TPERM / LOAD / CALL', desc: 'Verifies CR5 RW bounds, loads calculator.Pocket from CR6, calls the shared read-only engine, and stores the result in regX.' }
+                ],
+                cloomc: `; Well-formed CLOOMC abstraction — Thread 2 (HP35.Session)
+abstraction HP35.Session {
+    capabilities { SELF E, calculator.Pocket E }
+
+    tuples {
+        regX:   Decimal10 = 0; ; Stack X (display register)
+        regY:   Decimal10 = 0; ; Stack Y (left operand)
+        regZ:   Decimal10 = 0; ; Stack Z
+        regT:   Decimal10 = 0; ; Stack T (top, replicates on drop)
+        regSTO: Decimal10 = 0; ; STO / RCL memory slot
+    }
+
+    method ExecuteOp() {
+        .pet pocketCap CR2 ; Loaded E-capability for calculator.Pocket (Slot 5)
+        .pet heap      CR5 ; Thread 2 private 32-word CR5 Heap (disjoint)
+        .pet clist     CR6 ; Thread 2 C-list (ONLY calculator.Pocket E)
+        TPERM  heap, RW             ; Hardware check: CR5 has RW within 32 words
+        DREAD  DR1, heap, #2        ; Read regY (Decimal10 lo) from private CR5
+        DREAD  DR2, heap, #0        ; Read regX (Decimal10 lo) from private CR5
+        LOAD   pocketCap, clist, #1 ; Load calculator.Pocket E-GT from CR6
+        TPERM  pocketCap, E         ; Confirm Enter-only (E) permission
+        CALL   pocketCap, #0        ; Hardware CALL -> calculator.Pocket (keeps CR5)
+        DWRITE DR3, heap, #0        ; Commit result into HP-35 regX
+        RETURN #4095                ; Clean capability-preserving RETURN
+    }
+}`
+            },
+            thread3: {
+                id: 'thread3',
+                title: 'Thread 3 · REPL.Session',
+                badge: 'Private Variable Context · CR5 Heap: 64 words (disjoint)',
+                accent: '#7dd3fc',
+                border: '#38bdf8',
+                boundary: 'C-list: calculator.Pocket (E) only · Disjoint 64-word CR5 Heap · Zero access to HP35.Session or MMIO',
+                items: [
+                    { label: 'abstraction REPL.Session', desc: 'Hardware-confined Thread backing the Pure Math algebraic REPL.' },
+                    { label: 'capabilities { SELF E, calculator.Pocket E }', desc: 'Shares the exact same read-only calculator.Pocket (E) LUMP via CR6 — zero access to HP35.Session.' },
+                    { label: 'tuples { ans: Decimal10; vars[24]: Decimal10 }', desc: 'Disjoint 64-word CR5 Heap holding ans plus up to 24 named Decimal10 variables.' },
+                    { label: 'method Eval() & ClearHeap()', desc: 'Evaluates expressions via CALL to calculator.Pocket; clearing this heap cannot touch Thread 2\'s stack.' }
+                ],
+                cloomc: `; Well-formed CLOOMC abstraction — Thread 3 (REPL.Session)
+abstraction REPL.Session {
+    capabilities { SELF E, calculator.Pocket E }
+
+    tuples {
+        ans:      Decimal10 = 0; ; Most recent REPL answer
+        varCount: U32 = 0;       ; Active named variable slots (0..24)
+        var0:     Decimal10 = 0; ; First named variable (e.g. secret, tax)
+    }
+
+    method Eval() {
+        .pet pocketCap CR2 ; Loaded E-capability for calculator.Pocket (Slot 5)
+        .pet heap      CR5 ; Thread 3 private 64-word CR5 Heap (disjoint)
+        .pet clist     CR6 ; Thread 3 C-list (ONLY calculator.Pocket E)
+        TPERM  heap, RW             ; Hardware check: CR5 has RW within 64 words
+        DREAD  DR1, heap, #4        ; Read left operand from REPL variable slot
+        DREAD  DR2, heap, #6        ; Read right operand from REPL variable slot
+        LOAD   pocketCap, clist, #1 ; Load shared calculator.Pocket E-GT
+        TPERM  pocketCap, E         ; Confirm Enter-only (E) permission
+        CALL   pocketCap, #0        ; Hardware CALL -> calculator.Pocket (uses Thread 3 CR5)
+        DWRITE DR3, heap, #0        ; Store computed answer in REPL ans slot
+        RETURN #4095                ; Clean capability-preserving RETURN
+    }
+}`
+            },
+            pocket: {
+                id: 'pocket',
+                title: 'Shared Read-Only Engine · calculator.Pocket',
+                badge: 'Namespace Lazy Slot 5 · 16 KiB · Read-Only E-GT LUMP',
+                accent: '#86efac',
+                border: '#22c55e',
+                boundary: 'capabilities { SELF E } ONLY · Zero MMIO / Device Capabilities · Operates strictly on caller CR5 Heap',
+                items: [
+                    { label: 'abstraction calculator.Pocket', desc: 'Stateless Decimal10 arithmetic engine (10 significant digits, round-to-nearest ties-to-even) lazy-loaded into Slot 5.' },
+                    { label: 'capabilities { SELF E }', desc: 'Holds ZERO external capabilities — no UART, no LEDs, no M-bit, and no access to any other Thread.' },
+                    { label: 'tuples { native0 { ... } }', desc: 'Scratch fields live in the active caller Thread\'s CR5 Heap; sharing code never shares mutable state.' },
+                    { label: 'method Add() / Multiply() / Divide() → RETURN #4095', desc: 'Entered via CALL through CR6, checks caller CR5 RW bounds, computes Decimal10 result, and restores caller frame on RETURN.' }
+                ],
+                cloomc: `; Well-formed CLOOMC abstraction — Shared Engine (Lazy Slot 5 · 16 KiB)
+abstraction calculator.Pocket {
+    capabilities { SELF E } ; ZERO external or MMIO capabilities
+
+    tuples {
+        // Scratch tuple lives in the CALLER Thread's private CR5 Heap:
+        // Thread 2 -> HP35.Session CR5   |   Thread 3 -> REPL.Session CR5
+        opA:    Decimal10 = 0;
+        opB:    Decimal10 = 0;
+        result: Decimal10 = 0;
+    }
+
+    method Add() {
+        .pet heap CR5 ; Caller-supplied private RW heap (never shared across Threads)
+        TPERM  heap, RW       ; Verify caller's CR5 grants RW within bounds
+        DREAD  DR1, heap, #0  ; Read checked Decimal10 operand A
+        DREAD  DR2, heap, #2  ; Read checked Decimal10 operand B
+        IADD   DR3, DR1, DR2  ; Compute Decimal10 sum (native CLOOMC core)
+        DWRITE DR3, heap, #4  ; Write result back to caller's CR5 Heap
+        RETURN #4095          ; Clear scratch & return to caller continuation
+    }
+}`
+            }
+        };
+    }
+
+    _formatArchCloomc(code) {
+        const esc = (s) => String(s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+        return String(code || '').split('\n').map((line, i) => {
+            const trimmed = line.trim();
+            let color = '#e2e8f0';
+            let weight = '400';
+            if (trimmed.startsWith(';') || trimmed.startsWith('//')) {
+                color = '#7e8cab';
+            } else if (/^(abstraction|capabilities|tuples|method)\b/.test(trimmed)) {
+                color = '#f3d27a';
+                weight = '700';
+            } else if (/^\.pet\b/.test(trimmed)) {
+                color = '#93c5fd';
+            } else if (/^(LOAD|SAVE|CALL|RETURN|CHANGE|SWITCH|TPERM|LAMBDA)\b/.test(trimmed)) {
+                color = '#6ee7b7';
+                weight = '700';
+            } else if (/^(DREAD|DWRITE)\b/.test(trimmed)) {
+                color = '#7dd3fc';
+            }
+            const ln = String(i + 1).padStart(2, ' ');
+            return `<div style="display:flex;gap:0.65rem;line-height:1.45;"><span style="color:#475569;user-select:none;min-width:1.4rem;text-align:right;">${ln}</span><span style="color:${color};font-weight:${weight};white-space:pre;">${esc(line) || ' '}</span></div>`;
+        }).join('');
+    }
+
+    showArchModal(moduleId) {
+        if (this._archHideTimer) {
+            clearTimeout(this._archHideTimer);
+            this._archHideTimer = null;
+        }
+        const mod = this._archModules && this._archModules[moduleId];
+        if (!mod) return;
+        this._activeArchModal = moduleId;
+        if (typeof document === 'undefined') return;
+        const modal = document.getElementById('fpgaArchModal');
+        if (!modal) return;
+
+        const itemsHtml = mod.items.map((it, idx) =>
+            `<li style="margin:0.28rem 0;line-height:1.45;">` +
+            `<span style="display:inline-block;min-width:1.15rem;color:${mod.accent};font-weight:700;">${idx + 1}.</span> ` +
+            `<code style="color:${mod.accent};background:rgba(255,255,255,0.05);padding:0.06rem 0.3rem;border-radius:3px;font-size:0.78rem;">${it.label}</code> ` +
+            `<span style="color:#cbd5e1;">&mdash; ${it.desc}</span>` +
+            `</li>`
+        ).join('');
+
+        modal.innerHTML =
+            `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;border-bottom:1px solid rgba(255,255,255,0.1);padding-bottom:0.5rem;margin-bottom:0.55rem;">` +
+            `  <div>` +
+            `    <div style="font-size:0.96rem;font-weight:700;color:${mod.accent};">${mod.title}</div>` +
+            `    <div style="font-size:0.75rem;color:#94a3b8;margin-top:0.12rem;">${mod.badge}</div>` +
+            `  </div>` +
+            `  <button type="button" onclick="fpgaThreadsTutorial.hideArchModal(true)" aria-label="Close abstraction preview" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16);color:#e2e8f0;border-radius:4px;cursor:pointer;padding:0.1rem 0.45rem;font-size:0.82rem;">&times;</button>` +
+            `</div>` +
+            `<div style="font-size:0.76rem;color:#86efac;background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.28);border-radius:5px;padding:0.32rem 0.55rem;margin-bottom:0.6rem;">${mod.boundary}</div>` +
+            `<div style="font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#94a3b8;margin-bottom:0.25rem;">Demo Namespace Abstraction &mdash; Item by Item</div>` +
+            `<ul style="list-style:none;padding:0;margin:0 0 0.65rem 0;font-size:0.8rem;">${itemsHtml}</ul>` +
+            `<div style="font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#94a3b8;margin-bottom:0.25rem;">Well-Formed CLOOMC Abstraction</div>` +
+            `<div style="background:#090c14;border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:0.55rem 0.65rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.75rem;overflow-x:auto;max-height:240px;overflow-y:auto;">${this._formatArchCloomc(mod.cloomc)}</div>`;
+
+        modal.style.borderColor = mod.border;
+        modal.style.display = 'block';
+    }
+
+    scheduleHideArchModal() {
+        if (this._archHideTimer) clearTimeout(this._archHideTimer);
+        this._archHideTimer = setTimeout(() => {
+            this.hideArchModal(true);
+        }, 200);
+    }
+
+    cancelHideArchModal() {
+        if (this._archHideTimer) {
+            clearTimeout(this._archHideTimer);
+            this._archHideTimer = null;
+        }
+    }
+
+    hideArchModal(immediate) {
+        if (this._archHideTimer) {
+            clearTimeout(this._archHideTimer);
+            this._archHideTimer = null;
+        }
+        if (!immediate) {
+            this.scheduleHideArchModal();
+            return;
+        }
+        this._activeArchModal = null;
+        if (typeof document === 'undefined') return;
+        const modal = document.getElementById('fpgaArchModal');
+        if (modal) modal.style.display = 'none';
     }
 
     _buildSteps() {
@@ -18,40 +349,53 @@ class FpgaThreadsTutorial {
                 content: `<p>On a conventional computer, running two separate user interfaces safely on top of one shared math engine requires an operating system kernel, MMU page tables, system calls, and thousands of lines of privileged glue code.</p>
 <p>On the <strong>Church Machine FPGA</strong> (QMTECH Wukong Artix-7), <strong>the hardware itself</strong> enforces isolation between Threads and checks capabilities on every memory access and call — with no OS kernel in the middle.</p>
 
-<div class="sr-key-concept">
-  <div class="sr-concept-title">Architecture at a Glance — 3 Threads · 2 UIs · 1 Shared Engine</div>
+<div class="sr-key-concept" style="position:relative;">
+  <div class="sr-concept-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;">
+    <span>Architecture at a Glance — 3 Threads · 2 UIs · 1 Shared Engine</span>
+    <span style="font-size:0.74rem;font-weight:500;color:#f3d27a;">Hover any module below to inspect its well-formed CLOOMC abstraction</span>
+  </div>
   <svg viewBox="0 0 760 250" width="100%" style="max-width:760px;display:block;margin:0.6rem auto;background:rgba(10,12,18,0.65);border:1px solid rgba(218,165,32,0.28);border-radius:8px;" role="img" aria-label="Three Church Machine Threads and Two User Interfaces sharing calculator.Pocket">
     <!-- Top UI row -->
-    <rect x="260" y="14" width="210" height="40" rx="6" fill="rgba(218,165,32,0.14)" stroke="#daa520" stroke-width="1.3"/>
-    <text x="365" y="31" text-anchor="middle" fill="#f3d27a" font-size="12" font-weight="700" font-family="system-ui,sans-serif">UI 1 · HP-35 Calculator</text>
-    <text x="365" y="46" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="system-ui,sans-serif">RPN Keypad (X, Y, Z, T, STO)</text>
+    <g class="fpga-arch-node" data-arch-module="ui1" tabindex="0" role="button" aria-label="Inspect UI 1 HP-35 Calculator CLOOMC abstraction" style="cursor:pointer;" onmouseenter="fpgaThreadsTutorial.showArchModal('ui1')" onmouseleave="fpgaThreadsTutorial.scheduleHideArchModal()" onfocus="fpgaThreadsTutorial.showArchModal('ui1')" onclick="fpgaThreadsTutorial.showArchModal('ui1')">
+      <rect x="260" y="14" width="210" height="40" rx="6" fill="rgba(218,165,32,0.14)" stroke="#daa520" stroke-width="1.3"/>
+      <text x="365" y="31" text-anchor="middle" fill="#f3d27a" font-size="12" font-weight="700" font-family="system-ui,sans-serif">UI 1 · HP-35 Calculator</text>
+      <text x="365" y="46" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="system-ui,sans-serif">RPN Keypad (X, Y, Z, T, STO)</text>
+    </g>
 
-    <rect x="510" y="14" width="225" height="40" rx="6" fill="rgba(56,189,248,0.14)" stroke="#38bdf8" stroke-width="1.3"/>
-    <text x="622" y="31" text-anchor="middle" fill="#7dd3fc" font-size="12" font-weight="700" font-family="system-ui,sans-serif">UI 2 · Pure Math REPL</text>
-    <text x="622" y="46" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="system-ui,sans-serif">Algebraic Console (let x = ..., ans)</text>
+    <g class="fpga-arch-node" data-arch-module="ui2" tabindex="0" role="button" aria-label="Inspect UI 2 Pure Math REPL CLOOMC abstraction" style="cursor:pointer;" onmouseenter="fpgaThreadsTutorial.showArchModal('ui2')" onmouseleave="fpgaThreadsTutorial.scheduleHideArchModal()" onfocus="fpgaThreadsTutorial.showArchModal('ui2')" onclick="fpgaThreadsTutorial.showArchModal('ui2')">
+      <rect x="510" y="14" width="225" height="40" rx="6" fill="rgba(56,189,248,0.14)" stroke="#38bdf8" stroke-width="1.3"/>
+      <text x="622" y="31" text-anchor="middle" fill="#7dd3fc" font-size="12" font-weight="700" font-family="system-ui,sans-serif">UI 2 · Pure Math REPL</text>
+      <text x="622" y="46" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="system-ui,sans-serif">Algebraic Console (let x = ..., ans)</text>
+    </g>
 
     <!-- Arrows UI -> Threads -->
     <line x1="365" y1="54" x2="365" y2="76" stroke="#daa520" stroke-width="1.4" stroke-dasharray="3,2"/>
     <line x1="622" y1="54" x2="622" y2="76" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="3,2"/>
 
     <!-- Three Threads row -->
-    <rect x="22" y="78" width="205" height="78" rx="7" fill="rgba(167,139,250,0.12)" stroke="#a78bfa" stroke-width="1.4"/>
-    <text x="124" y="98" text-anchor="middle" fill="#c4b5fd" font-size="12" font-weight="700" font-family="system-ui,sans-serif">Thread 1 · Boot.Thread</text>
-    <text x="124" y="114" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="system-ui,sans-serif">Genesis Boot &amp; System Entry</text>
-    <text x="124" y="130" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="monospace">CR5 Heap: Boot / PocketV1</text>
-    <text x="124" y="145" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="monospace">Lazy load via SecurityRegulator</text>
+    <g class="fpga-arch-node" data-arch-module="thread1" tabindex="0" role="button" aria-label="Inspect Thread 1 Boot.Thread CLOOMC abstraction" style="cursor:pointer;" onmouseenter="fpgaThreadsTutorial.showArchModal('thread1')" onmouseleave="fpgaThreadsTutorial.scheduleHideArchModal()" onfocus="fpgaThreadsTutorial.showArchModal('thread1')" onclick="fpgaThreadsTutorial.showArchModal('thread1')">
+      <rect x="22" y="78" width="205" height="78" rx="7" fill="rgba(167,139,250,0.12)" stroke="#a78bfa" stroke-width="1.4"/>
+      <text x="124" y="98" text-anchor="middle" fill="#c4b5fd" font-size="12" font-weight="700" font-family="system-ui,sans-serif">Thread 1 · Boot.Thread</text>
+      <text x="124" y="114" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="system-ui,sans-serif">Genesis Boot &amp; System Entry</text>
+      <text x="124" y="130" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="monospace">CR5 Heap: Boot / PocketV1</text>
+      <text x="124" y="145" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="monospace">Lazy load via SecurityRegulator</text>
+    </g>
 
-    <rect x="260" y="78" width="210" height="78" rx="7" fill="rgba(218,165,32,0.12)" stroke="#daa520" stroke-width="1.4"/>
-    <text x="365" y="98" text-anchor="middle" fill="#f3d27a" font-size="12" font-weight="700" font-family="system-ui,sans-serif">Thread 2 · HP35.Session</text>
-    <text x="365" y="114" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="system-ui,sans-serif">Private RPN Stack Context</text>
-    <text x="365" y="130" text-anchor="middle" fill="#fbbf24" font-size="9.5" font-family="monospace">CR5 Heap: 32 words (disjoint)</text>
-    <text x="365" y="145" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="monospace">5 Decimal10 slots (X,Y,Z,T,STO)</text>
+    <g class="fpga-arch-node" data-arch-module="thread2" tabindex="0" role="button" aria-label="Inspect Thread 2 HP35.Session CLOOMC abstraction" style="cursor:pointer;" onmouseenter="fpgaThreadsTutorial.showArchModal('thread2')" onmouseleave="fpgaThreadsTutorial.scheduleHideArchModal()" onfocus="fpgaThreadsTutorial.showArchModal('thread2')" onclick="fpgaThreadsTutorial.showArchModal('thread2')">
+      <rect x="260" y="78" width="210" height="78" rx="7" fill="rgba(218,165,32,0.12)" stroke="#daa520" stroke-width="1.4"/>
+      <text x="365" y="98" text-anchor="middle" fill="#f3d27a" font-size="12" font-weight="700" font-family="system-ui,sans-serif">Thread 2 · HP35.Session</text>
+      <text x="365" y="114" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="system-ui,sans-serif">Private RPN Stack Context</text>
+      <text x="365" y="130" text-anchor="middle" fill="#fbbf24" font-size="9.5" font-family="monospace">CR5 Heap: 32 words (disjoint)</text>
+      <text x="365" y="145" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="monospace">5 Decimal10 slots (X,Y,Z,T,STO)</text>
+    </g>
 
-    <rect x="510" y="78" width="225" height="78" rx="7" fill="rgba(56,189,248,0.12)" stroke="#38bdf8" stroke-width="1.4"/>
-    <text x="622" y="98" text-anchor="middle" fill="#7dd3fc" font-size="12" font-weight="700" font-family="system-ui,sans-serif">Thread 3 · REPL.Session</text>
-    <text x="622" y="114" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="system-ui,sans-serif">Private Variable Context</text>
-    <text x="622" y="130" text-anchor="middle" fill="#38bdf8" font-size="9.5" font-family="monospace">CR5 Heap: 64 words (disjoint)</text>
-    <text x="622" y="145" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="monospace">ans + up to 24 named variables</text>
+    <g class="fpga-arch-node" data-arch-module="thread3" tabindex="0" role="button" aria-label="Inspect Thread 3 REPL.Session CLOOMC abstraction" style="cursor:pointer;" onmouseenter="fpgaThreadsTutorial.showArchModal('thread3')" onmouseleave="fpgaThreadsTutorial.scheduleHideArchModal()" onfocus="fpgaThreadsTutorial.showArchModal('thread3')" onclick="fpgaThreadsTutorial.showArchModal('thread3')">
+      <rect x="510" y="78" width="225" height="78" rx="7" fill="rgba(56,189,248,0.12)" stroke="#38bdf8" stroke-width="1.4"/>
+      <text x="622" y="98" text-anchor="middle" fill="#7dd3fc" font-size="12" font-weight="700" font-family="system-ui,sans-serif">Thread 3 · REPL.Session</text>
+      <text x="622" y="114" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="system-ui,sans-serif">Private Variable Context</text>
+      <text x="622" y="130" text-anchor="middle" fill="#38bdf8" font-size="9.5" font-family="monospace">CR5 Heap: 64 words (disjoint)</text>
+      <text x="622" y="145" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="monospace">ans + up to 24 named variables</text>
+    </g>
 
     <!-- CHANGE arrows between threads -->
     <text x="244" y="121" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="monospace">⇄</text>
@@ -63,10 +407,13 @@ class FpgaThreadsTutorial {
     <line x1="622" y1="156" x2="475" y2="184" stroke="#38bdf8" stroke-width="1.3"/>
 
     <!-- Shared calculator.Pocket bar -->
-    <rect x="85" y="185" width="590" height="50" rx="7" fill="rgba(34,197,94,0.12)" stroke="#22c55e" stroke-width="1.5"/>
-    <text x="380" y="205" text-anchor="middle" fill="#86efac" font-size="12.5" font-weight="700" font-family="system-ui,sans-serif">Shared Read-Only Engine · calculator.Pocket (Lazy Slot 5 · 16 KiB)</text>
-    <text x="380" y="223" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="system-ui,sans-serif">Entered via CALL through CR6 · Zero MMIO / Device Capabilities · Hardware Bounds &amp; Permission Checks</text>
+    <g class="fpga-arch-node" data-arch-module="pocket" tabindex="0" role="button" aria-label="Inspect Shared Read-Only Engine calculator.Pocket CLOOMC abstraction" style="cursor:pointer;" onmouseenter="fpgaThreadsTutorial.showArchModal('pocket')" onmouseleave="fpgaThreadsTutorial.scheduleHideArchModal()" onfocus="fpgaThreadsTutorial.showArchModal('pocket')" onclick="fpgaThreadsTutorial.showArchModal('pocket')">
+      <rect x="85" y="185" width="590" height="50" rx="7" fill="rgba(34,197,94,0.12)" stroke="#22c55e" stroke-width="1.5"/>
+      <text x="380" y="205" text-anchor="middle" fill="#86efac" font-size="12.5" font-weight="700" font-family="system-ui,sans-serif">Shared Read-Only Engine · calculator.Pocket (Lazy Slot 5 · 16 KiB)</text>
+      <text x="380" y="223" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="system-ui,sans-serif">Entered via CALL through CR6 · Zero MMIO / Device Capabilities · Hardware Bounds &amp; Permission Checks</text>
+    </g>
   </svg>
+  <div id="fpgaArchModal" role="dialog" aria-label="Module CLOOMC Abstraction" onmouseenter="fpgaThreadsTutorial.cancelHideArchModal()" onmouseleave="fpgaThreadsTutorial.scheduleHideArchModal()" style="display:none;max-width:760px;margin:0.55rem auto 0;background:#101522;border:1.5px solid #daa520;border-radius:10px;padding:0.85rem 1rem;box-shadow:0 16px 38px rgba(0,0,0,0.55);"></div>
 </div>
 
 <p>In the next steps you will see how the three Threads stay strictly separated, how switching between <strong>HP-35</strong> and <strong>Pure Math REPL</strong> preserves each private heap, and how the <strong>Wukong Artix-7 FPGA</strong> enforces these rules directly in silicon.</p>`
