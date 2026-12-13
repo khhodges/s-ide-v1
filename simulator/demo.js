@@ -171,9 +171,9 @@
             const escaped = _escape(line);
             const trimmed = line.trim();
             let cls = 'cloomc-code-line';
-            if (trimmed.startsWith(';')) cls += ' is-comment';
+            if (trimmed.startsWith(';') || trimmed.startsWith('//')) cls += ' is-comment';
             else if (trimmed.toLowerCase().startsWith('.pet ')) cls += ' is-pet';
-            else if (trimmed.endsWith(':')) cls += ' is-label';
+            else if (trimmed.endsWith(':') || /^(abstraction|capabilities|tuples|method)\b/.test(trimmed)) cls += ' is-label';
             else if (/^(LOAD|SAVE|CALL|RETURN|CHANGE|SWITCH|TPERM|LAMBDA)\b/.test(trimmed)) cls += ' is-church';
             return `<div class="${cls}"><span class="cloomc-ln">${num}</span><span class="cloomc-txt">${escaped || ' '}</span></div>`;
         }).join('');
@@ -547,8 +547,50 @@
             _renderReplVars();
         },
 
-        // Detailed LUMP CLOOMC source modal
-        openLumpModal(lumpId) {
+        // Detailed LUMP CLOOMC source modal (supports hover + click)
+        hoverLumpModal(lumpId) {
+            if (state._modalCloseTimer) {
+                clearTimeout(state._modalCloseTimer);
+                state._modalCloseTimer = null;
+            }
+            if (state._modalHoverTimer) clearTimeout(state._modalHoverTimer);
+            state._modalHoverTimer = setTimeout(() => {
+                state._modalHoverTimer = null;
+                state._modalPinned = false;
+                ChurchDemo.openLumpModal(lumpId, true);
+            }, 140);
+        },
+
+        scheduleCloseLumpModal() {
+            if (state._modalHoverTimer) {
+                clearTimeout(state._modalHoverTimer);
+                state._modalHoverTimer = null;
+            }
+            if (state._modalPinned) return;
+            if (state._modalCloseTimer) clearTimeout(state._modalCloseTimer);
+            state._modalCloseTimer = setTimeout(() => {
+                state._modalCloseTimer = null;
+                if (!state._modalPinned) ChurchDemo.closeLumpModal();
+            }, 220);
+        },
+
+        cancelCloseLumpModal() {
+            if (state._modalCloseTimer) {
+                clearTimeout(state._modalCloseTimer);
+                state._modalCloseTimer = null;
+            }
+        },
+
+        openLumpModal(lumpId, fromHover) {
+            if (state._modalHoverTimer) {
+                clearTimeout(state._modalHoverTimer);
+                state._modalHoverTimer = null;
+            }
+            if (state._modalCloseTimer) {
+                clearTimeout(state._modalCloseTimer);
+                state._modalCloseTimer = null;
+            }
+            if (!fromHover) state._modalPinned = true;
             _renderLumpModal(lumpId || 'boot');
             const backdrop = _el('lumpModalBackdrop');
             if (backdrop) {
@@ -558,6 +600,15 @@
         },
 
         closeLumpModal() {
+            if (state._modalHoverTimer) {
+                clearTimeout(state._modalHoverTimer);
+                state._modalHoverTimer = null;
+            }
+            if (state._modalCloseTimer) {
+                clearTimeout(state._modalCloseTimer);
+                state._modalCloseTimer = null;
+            }
+            state._modalPinned = false;
             state.openModalLump = null;
             const backdrop = _el('lumpModalBackdrop');
             if (backdrop) {
