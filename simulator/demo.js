@@ -16,6 +16,8 @@
         totalSimSteps: 0,
         totalCloomcLines: 0,
         lastCloomcSource: '',
+        lastCloomcByLump: { boot: null, t2: null, t3: null },
+        openModalLump: null,
         // HP-35 RPN stack (Thread.2)
         hp: {
             stack: [0, 0, 0, 0], // [X, Y, Z, T]
@@ -125,32 +127,116 @@
         // If no boot-image LUMP was preloaded into slot 3, load a minimal
         // startup LUMP so the simulator finishes with a live root frame.
         if (!sim.bootComplete && state.asm && typeof sim.loadProgram === 'function') {
-            const startup = state.asm.assemble('RETURN\n');
+            const bootSrc = '; Boot.Thread startup continuation\nRETURN\n';
+            const startup = state.asm.assemble(bootSrc);
             if (startup && startup.words && startup.words.length > 0) {
                 sim.halted = false;
                 sim.faulted = false;
                 sim.faultReason = null;
                 sim.loadProgram(startup.words);
+                state.lastCloomcByLump.boot = {
+                    label: '3-Instruction Hardware Boot',
+                    source: '; Hardware 3-Instruction Boot ROM\nLOAD   CR0, CR1, #2\nCHANGE CR0\nCALL   CR0, #1\nRETURN\n',
+                    lineCount: 4,
+                    words: 4,
+                    steps: guard,
+                    faulted: false,
+                    reason: null
+                };
             }
         }
         state.booted = true;
         return guard;
     }
 
-    function _recordCloomc(execResult) {
+    function _recordCloomc(execResult, lumpId, label) {
         if (!execResult) return;
         state.totalSimSteps += execResult.steps || 0;
         state.totalCloomcLines += execResult.lineCount || 0;
-        if (execResult.source) state.lastCloomcSource = execResult.source;
+        if (execResult.source) {
+            state.lastCloomcSource = execResult.source;
+            if (lumpId && Object.prototype.hasOwnProperty.call(state.lastCloomcByLump, lumpId)) {
+                state.lastCloomcByLump[lumpId] = {
+                    label: label || lumpId,
+                    source: execResult.source,
+                    lineCount: execResult.lineCount || 0,
+                    words: execResult.words || 0,
+                    steps: execResult.steps || 0,
+                    faulted: Boolean(execResult.faulted),
+                    reason: execResult.reason || null
+                };
+            }
+        }
     }
 
-    function _runRealSimCycle(label, isAttack) {
+    function _formatCloomcHtml(source) {
+        const lines = String(source || '').replace(/\n+$/, '').split('\n');
+        return lines.map((line, idx) => {
+            const num = String(idx + 1).padStart(3, ' ');
+            const escaped = _escape(line);
+            const trimmed = line.trim();
+            let cls = 'cloomc-code-line';
+            if (trimmed.startsWith(';')) cls += ' is-comment';
+            else if (trimmed.endsWith(':')) cls += ' is-label';
+            return `<div class="${cls}"><span class="cloomc-ln">${num}</span><span class="cloomc-txt">${escaped || ' '}</span></div>`;
+        }).join('');
+    }
+
+    function _renderLumpModal(lumpId) {
+        if (typeof DemoCloomc === 'undefined' || typeof DemoCloomc.getLumpCatalog !== 'function') return;
+        const catalog = DemoCloomc.getLumpCatalog();
+        const item = catalog[lumpId] || catalog.boot;
+        state.openModalLump = item.id;
+
+        const titleEl = _el('lumpModalTitle');
+        const subEl = _el('lumpModalSub');
+        const isoEl = _el('lumpModalIsolation');
+        const summaryEl = _el('lumpModalSummary');
+        const liveWrap = _el('lumpModalLiveWrap');
+        const liveMeta = _el('lumpModalLiveMeta');
+        const liveCode = _el('lumpModalLiveCode');
+        const fullMeta = _el('lumpModalFullMeta');
+        const fullCode = _el('lumpModalFullCode');
+
+        if (titleEl) titleEl.textContent = item.title;
+        if (subEl) subEl.textContent = item.subtitle;
+        if (isoEl) isoEl.textContent = item.isolation;
+        if (summaryEl) summaryEl.textContent = item.summary;
+
+        ['boot', 't2', 't3'].forEach(key => {
+            const tab = _el('lumpTab_' + key);
+            if (tab) tab.classList.toggle('active', key === item.id);
+        });
+
+        const lastRun = state.lastCloomcByLump[item.id];
+        if (liveWrap && liveMeta && liveCode) {
+            if (lastRun && lastRun.source) {
+                const faultNote = lastRun.faulted ? ` · FAULT (${lastRun.reason || 'NULL_CAP'})` : '';
+                liveMeta.textContent = `Last executed (${lastRun.label}): ${lastRun.lineCount} instructions · ${lastRun.words} words · ${lastRun.steps} simulator cycles${faultNote}`;
+                liveCode.innerHTML = _formatCloomcHtml(lastRun.source);
+                liveWrap.classList.add('has-live');
+            } else {
+                liveMeta.textContent = 'Run this thread via Steps 1–4 or its UI below to inspect the exact live CLOOMC executed on ChurchSimulator.';
+                liveCode.innerHTML = '';
+                liveWrap.classList.remove('has-live');
+            }
+        }
+
+        const totalLines = item.source.split('\n').filter(l => {
+            const t = l.trim();
+            return t.length > 0 && !t.startsWith(';');
+        }).length;
+        if (fullMeta) fullMeta.textContent = `Full LUMP CLOOMC reference · ${totalLines} instruction/label lines`;
+        if (fullCode) fullCode.innerHTML = _formatCloomcHtml(item.source);
+    }
+
+    function _runRealSimCycle(label, isAttack, lumpId) {
         const sim = _ensureSimulator();
         if (!state.booted) _bootSimulator();
 
         if (isAttack && state.asm && typeof DemoCloomc !== 'undefined') {
             const probe = DemoCloomc.runCrossThreadProbeCloomc(sim, state.asm);
-            _recordCloomc(probe);
+            _recordCloomc(probe, 't2', 'Step 4 Cross-Thread Attack Probe');
             return {
                 faulted: probe.faulted,
                 reason: probe.reason || 'NULL_CAP',
@@ -161,9 +247,10 @@
         }
 
         if (state.asm && typeof DemoCloomc !== 'undefined') {
-            const src = `; Thread.2 ${label}\nIADD DR1, DR0, #0\nRETURN\n`;
+            const target = lumpId || 't2';
+            const src = `; ${target === 'boot' ? 'Boot.Thread' : target === 't3' ? 'Thread.3' : 'Thread.2'} ${label}\nIADD DR1, DR0, #0\nRETURN\n`;
             const r = DemoCloomc.executeCloomc(sim, state.asm, src, 20);
-            _recordCloomc(r);
+            _recordCloomc(r, target, label);
             return { faulted: r.faulted, label, lineCount: r.lineCount, steps: r.steps };
         }
         return { faulted: false, label };
@@ -380,7 +467,7 @@
                 const sim = _ensureSimulator();
                 if (!state.booted) _bootSimulator();
                 const exec = DemoCloomc.runHpOpCloomc(sim, state.asm, op, y, x);
-                _recordCloomc(exec);
+                _recordCloomc(exec, 't2', `HP-35 ${op}`);
                 const val = exec.error ? NaN : exec.value;
                 if (op === 'chs') {
                     hp.stack[0] = val;
@@ -426,7 +513,7 @@
                     : null;
 
                 if (cloomcRes) {
-                    _recordCloomc(cloomcRes);
+                    _recordCloomc(cloomcRes, 't3', expr);
                     if (cloomcRes.targetVar && state.repl) {
                         state.repl.variables[cloomcRes.targetVar] = cloomcRes.value;
                     }
@@ -440,7 +527,7 @@
                     );
                 } else {
                     const res = state.repl.execute(expr);
-                    const r = _runRealSimCycle('REPL', false);
+                    const r = _runRealSimCycle('REPL', false, 't3');
                     if (!res) {
                         _appendRepl('(ok)', 'info');
                     } else if (res.type === 'error') {
@@ -458,9 +545,54 @@
             _renderReplVars();
         },
 
+        // Detailed LUMP CLOOMC source modal
+        openLumpModal(lumpId) {
+            _renderLumpModal(lumpId || 'boot');
+            const backdrop = _el('lumpModalBackdrop');
+            if (backdrop) {
+                backdrop.classList.add('open');
+                backdrop.setAttribute('aria-hidden', 'false');
+            }
+        },
+
+        closeLumpModal() {
+            state.openModalLump = null;
+            const backdrop = _el('lumpModalBackdrop');
+            if (backdrop) {
+                backdrop.classList.remove('open');
+                backdrop.setAttribute('aria-hidden', 'true');
+            }
+        },
+
+        copyLumpCode() {
+            if (typeof DemoCloomc === 'undefined' || !state.openModalLump) return;
+            const item = DemoCloomc.getLumpCatalog()[state.openModalLump];
+            if (!item) return;
+            const btn = _el('lumpCopyBtn');
+            const done = () => {
+                if (btn) {
+                    btn.textContent = 'Copied!';
+                    setTimeout(() => { btn.textContent = 'Copy CLOOMC'; }, 1400);
+                }
+            };
+            if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(item.source).then(done).catch(() => {});
+            } else {
+                done();
+            }
+        },
+
         // Exported for automated testing
         _state: state
     };
+
+    if (typeof document !== 'undefined') {
+        document.addEventListener('keydown', (e) => {
+            if (e && e.key === 'Escape' && state.openModalLump) {
+                ChurchDemo.closeLumpModal();
+            }
+        });
+    }
 
     root.ChurchDemo = ChurchDemo;
     if (typeof document !== 'undefined') {

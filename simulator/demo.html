@@ -591,6 +591,176 @@
         .footer-link:hover { border-color: var(--gold); color: var(--gold); }
         .footer-note { font-size: 0.78rem; color: var(--muted); }
 
+        .thread-card {
+            cursor: pointer;
+            position: relative;
+        }
+        .thread-card:hover {
+            border-color: rgba(240, 192, 80, 0.55);
+            transform: translateY(-1px);
+        }
+        .lump-code-hint {
+            margin-top: 0.35rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--gold);
+            opacity: 0.85;
+            letter-spacing: 0.02em;
+        }
+        .thread-card:hover .lump-code-hint { opacity: 1; text-decoration: underline; }
+
+        /* Detailed LUMP CLOOMC Modal */
+        .lump-modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 1200;
+            background: rgba(6, 9, 18, 0.78);
+            backdrop-filter: blur(4px);
+            align-items: center;
+            justify-content: center;
+            padding: 1.25rem;
+        }
+        .lump-modal-backdrop.open { display: flex; }
+        .lump-modal {
+            width: 100%;
+            max-width: 780px;
+            max-height: 86vh;
+            background: #101626;
+            border: 1px solid rgba(240, 192, 80, 0.45);
+            border-radius: 14px;
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .lump-modal-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 1rem 1.25rem 0.75rem;
+            border-bottom: 1px solid var(--border);
+            background: rgba(240, 192, 80, 0.06);
+        }
+        .lump-modal-head h3 {
+            margin: 0;
+            font-size: 1.05rem;
+            color: var(--gold);
+        }
+        .lump-modal-sub {
+            margin-top: 0.2rem;
+            font-size: 0.8rem;
+            color: var(--muted);
+        }
+        .lump-modal-close {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--muted);
+            border-radius: 8px;
+            padding: 0.3rem 0.65rem;
+            font-size: 0.85rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .lump-modal-close:hover { border-color: var(--gold); color: var(--text); }
+        .lump-modal-tabs {
+            display: flex;
+            gap: 0.45rem;
+            padding: 0.65rem 1.25rem;
+            border-bottom: 1px solid var(--border);
+            background: rgba(11, 14, 23, 0.55);
+            flex-wrap: wrap;
+        }
+        .lump-tab {
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            color: var(--muted);
+            border-radius: 8px;
+            padding: 0.35rem 0.75rem;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .lump-tab:hover { border-color: rgba(240, 192, 80, 0.5); color: var(--text); }
+        .lump-tab.active {
+            border-color: var(--gold);
+            background: rgba(240, 192, 80, 0.16);
+            color: var(--gold);
+        }
+        .lump-modal-body {
+            padding: 1rem 1.25rem 1.25rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 0.9rem;
+        }
+        .lump-modal-meta-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+        }
+        .lump-iso-pill {
+            font-size: 0.75rem;
+            padding: 0.22rem 0.6rem;
+            border-radius: 999px;
+            border: 1px solid rgba(52, 211, 153, 0.35);
+            background: rgba(52, 211, 153, 0.08);
+            color: #a7f3d0;
+        }
+        .lump-copy-btn {
+            background: rgba(240, 192, 80, 0.14);
+            border: 1px solid rgba(240, 192, 80, 0.45);
+            color: var(--gold);
+            border-radius: 7px;
+            padding: 0.3rem 0.7rem;
+            font-size: 0.76rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .lump-copy-btn:hover { background: rgba(240, 192, 80, 0.24); }
+        .lump-modal-summary {
+            margin: 0;
+            font-size: 0.84rem;
+            line-height: 1.5;
+            color: var(--text);
+        }
+        .lump-code-section {
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+        .lump-code-label {
+            font-size: 0.74rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--gold);
+        }
+        .lump-code-block {
+            background: #080c17;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            padding: 0.65rem 0.8rem;
+            font-family: var(--mono);
+            font-size: 0.78rem;
+            line-height: 1.5;
+            overflow-x: auto;
+            max-height: 310px;
+            overflow-y: auto;
+        }
+        .lump-live-wrap:not(.has-live) .lump-code-block { display: none; }
+        .cloomc-code-line { display: flex; gap: 0.75rem; white-space: pre; }
+        .cloomc-ln { color: #52607d; user-select: none; min-width: 2.1rem; text-align: right; }
+        .cloomc-txt { color: #e2e8f0; }
+        .cloomc-code-line.is-comment .cloomc-txt { color: #7e8cab; font-style: italic; }
+        .cloomc-code-line.is-label .cloomc-txt { color: var(--gold); font-weight: 700; }
+
         @media (max-width: 960px) {
             .story-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .switchboard { grid-template-columns: 1fr; }
@@ -652,7 +822,9 @@
 
         <!-- 3-Thread Hardware Switchboard -->
         <section class="switchboard" aria-label="Three hardware threads">
-            <div class="thread-card running" id="cardBoot">
+            <div class="thread-card running" id="cardBoot" role="button" tabindex="0"
+                 onclick="ChurchDemo.openLumpModal('boot')"
+                 onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ChurchDemo.openLumpModal('boot');}">
                 <div class="thread-head">
                     <div class="thread-name">Boot.Thread</div>
                     <span class="thread-state" id="stateBoot">READY</span>
@@ -662,6 +834,7 @@
                     <span class="cap-tag">Can CHANGE to Thread.2 &amp; Thread.3</span>
                     <span class="cap-tag">Zero OS kernel</span>
                 </div>
+                <span class="lump-code-hint">View CLOOMC &#x2197;</span>
             </div>
 
             <div class="change-link" id="link12">
@@ -669,7 +842,9 @@
                 <span>&#x21C4;</span>
             </div>
 
-            <div class="thread-card" id="cardT2">
+            <div class="thread-card" id="cardT2" role="button" tabindex="0"
+                 onclick="ChurchDemo.openLumpModal('t2')"
+                 onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ChurchDemo.openLumpModal('t2');}">
                 <div class="thread-head">
                     <div class="thread-name">Thread.2 &middot; HP-35</div>
                     <span class="thread-state" id="stateT2">SUSPENDED</span>
@@ -679,6 +854,7 @@
                     <span class="cap-tag">Can call: calculator.Pocket</span>
                     <span class="cap-tag deny">Isolated from Thread.3</span>
                 </div>
+                <span class="lump-code-hint">View CLOOMC &#x2197;</span>
             </div>
 
             <div class="change-link" id="link23">
@@ -686,7 +862,9 @@
                 <span>&#x21C4;</span>
             </div>
 
-            <div class="thread-card" id="cardT3">
+            <div class="thread-card" id="cardT3" role="button" tabindex="0"
+                 onclick="ChurchDemo.openLumpModal('t3')"
+                 onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ChurchDemo.openLumpModal('t3');}">
                 <div class="thread-head">
                     <div class="thread-name">Thread.3 &middot; Pure Math</div>
                     <span class="thread-state" id="stateT3">SUSPENDED</span>
@@ -696,6 +874,7 @@
                     <span class="cap-tag">Can call: Math Abstractions</span>
                     <span class="cap-tag deny">Isolated from Thread.2</span>
                 </div>
+                <span class="lump-code-hint">View CLOOMC &#x2197;</span>
             </div>
         </section>
 
@@ -816,8 +995,43 @@
     <script src="/simulator/simulator.js?v=sha256-4671a2124008"></script>
     <script src="/simulator/capability_tokens.js?v=sha256-27fe4c457869"></script>
     <script src="/simulator/assembler.js?v=sha256-1618c4f250e9"></script>
+    <!-- Detailed LUMP CLOOMC Source Popup -->
+    <div class="lump-modal-backdrop" id="lumpModalBackdrop" role="dialog" aria-modal="true" aria-hidden="true"
+         aria-labelledby="lumpModalTitle"
+         onclick="if(event.target===this)ChurchDemo.closeLumpModal();">
+        <div class="lump-modal">
+            <div class="lump-modal-head">
+                <div>
+                    <h3 id="lumpModalTitle">Boot.Thread</h3>
+                    <div class="lump-modal-sub" id="lumpModalSub">Hardware Dispatcher &amp; Fault Recovery</div>
+                </div>
+                <button type="button" class="lump-modal-close" onclick="ChurchDemo.closeLumpModal()" aria-label="Close popup">&times; Close</button>
+            </div>
+            <div class="lump-modal-tabs" role="tablist" aria-label="Select LUMP">
+                <button type="button" class="lump-tab" id="lumpTab_boot" onclick="ChurchDemo.openLumpModal('boot')">Boot.Thread</button>
+                <button type="button" class="lump-tab" id="lumpTab_t2" onclick="ChurchDemo.openLumpModal('t2')">Thread.2 &middot; HP-35</button>
+                <button type="button" class="lump-tab" id="lumpTab_t3" onclick="ChurchDemo.openLumpModal('t3')">Thread.3 &middot; Pure Math</button>
+            </div>
+            <div class="lump-modal-body">
+                <div class="lump-modal-meta-row">
+                    <span class="lump-iso-pill" id="lumpModalIsolation"></span>
+                    <button type="button" class="lump-copy-btn" id="lumpCopyBtn" onclick="ChurchDemo.copyLumpCode()">Copy CLOOMC</button>
+                </div>
+                <p class="lump-modal-summary" id="lumpModalSummary"></p>
+                <div class="lump-code-section lump-live-wrap" id="lumpModalLiveWrap">
+                    <div class="lump-code-label" id="lumpModalLiveMeta">Last executed CLOOMC</div>
+                    <div class="lump-code-block" id="lumpModalLiveCode"></div>
+                </div>
+                <div class="lump-code-section">
+                    <div class="lump-code-label" id="lumpModalFullMeta">Full LUMP CLOOMC reference</div>
+                    <div class="lump-code-block" id="lumpModalFullCode"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="/simulator/repl.js?v=20261213d"></script>
-    <script src="/simulator/demo-cloomc.js?v=20261213e"></script>
-    <script src="/simulator/demo.js?v=20261213e"></script>
+    <script src="/simulator/demo-cloomc.js?v=20261213f"></script>
+    <script src="/simulator/demo.js?v=20261213f"></script>
 </body>
 </html>

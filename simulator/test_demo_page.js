@@ -30,6 +30,8 @@ function getNode(id) {
             scrollTop: 0,
             scrollHeight: 0,
             children: [],
+            attributes: {},
+            setAttribute(k, v) { this.attributes[k] = v; },
             classList: {
                 add: (...c) => c.forEach(x => classes.add(x)),
                 remove: (...c) => c.forEach(x => classes.delete(x)),
@@ -102,4 +104,24 @@ assert.strictEqual(state.hp.stack[0], 42, 'Thread.2 stack must survive attack in
 assert(state.totalCloomcLines >= 20, `Expected real CLOOMC execution (>=20 lines), got ${state.totalCloomcLines}`);
 assert(state.totalSimSteps >= 50, `Expected real simulator cycles (>=50), got ${state.totalSimSteps}`);
 
-console.log(`test_demo_page (real CLOOMC + real simulator + real REPL): ALL PASSED (${state.totalCloomcLines} CLOOMC lines, ${state.totalSimSteps} simulator cycles)`);
+// 3. Test detailed CLOOMC popup for all three LUMPs in the diagram
+vm.runInContext(`ChurchDemo.openLumpModal('boot');`, ctx);
+assert.strictEqual(getNode('lumpModalBackdrop').classList.contains('open'), true);
+assert.match(getNode('lumpModalTitle').textContent, /Boot\.Thread/);
+assert.match(getNode('lumpModalFullCode').innerHTML, /CHANGE CR0/);
+assert.match(getNode('lumpModalLiveCode').innerHTML, /LOAD/);
+
+vm.runInContext(`ChurchDemo.openLumpModal('t2');`, ctx);
+assert.match(getNode('lumpModalTitle').textContent, /calculator\.Pocket/);
+assert.match(getNode('lumpModalFullCode').innerHTML, /pocket_mul:/);
+assert.match(getNode('lumpModalLiveCode').innerHTML, /DREAD DR0, CR8, #0/);
+
+vm.runInContext(`ChurchDemo.openLumpModal('t3');`, ctx);
+assert.match(getNode('lumpModalTitle').textContent, /Pure Math/);
+assert.match(getNode('lumpModalFullCode').innerHTML, /math_bind_secret:/);
+assert.match(getNode('lumpModalLiveCode').innerHTML, /IADD DR3, DR1, DR2/);
+
+vm.runInContext(`ChurchDemo.closeLumpModal();`, ctx);
+assert.strictEqual(getNode('lumpModalBackdrop').classList.contains('open'), false);
+
+console.log(`test_demo_page (real CLOOMC + real simulator + real REPL + LUMP modals): ALL PASSED (${state.totalCloomcLines} CLOOMC lines, ${state.totalSimSteps} simulator cycles)`);

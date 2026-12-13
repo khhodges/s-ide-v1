@@ -452,12 +452,142 @@
         return executeCloomc(sim, asm, src, 10);
     }
 
+    /**
+     * Full annotated CLOOMC reference listings for each LUMP in the 3-Thread diagram.
+     */
+    function getLumpCatalog() {
+        const bootSource = [
+            '; ============================================================',
+            '; Boot.Thread — Hardware Dispatcher & Fault Recovery (Slot 1)',
+            '; Boots in 3 instructions with zero OS kernel.',
+            '; ============================================================',
+            '',
+            '; --- Hardware 3-Instruction Boot ROM ---',
+            'LOAD   CR0, CR1, #2        ; Load Boot.Thread entry capability',
+            'CHANGE CR0                 ; Activate Boot.Thread root frame',
+            'CALL   CR0, #1             ; Dispatch startup method',
+            '',
+            '; --- Cooperative Thread Dispatch (Zero OS) ---',
+            'dispatch_hp35:',
+            '  CHANGE CR2               ; Swap hardware context -> Thread.2 (HP-35)',
+            '  BRANCH dispatch_ready',
+            '',
+            'dispatch_math:',
+            '  CHANGE CR3               ; Swap hardware context -> Thread.3 (Pure Math)',
+            '  BRANCH dispatch_ready',
+            '',
+            '; --- Hardware Fault Recovery Continuation ---',
+            '; If Thread.2 attempts an unauthorized cross-thread read,',
+            '; hardware stops the instruction and resumes Boot.Thread here.',
+            'dispatch_ready:',
+            '  RETURN'
+        ].join('\n');
+
+        const t2Source = [
+            '; ============================================================',
+            '; Thread.2 — calculator.Pocket (HP-35 RPN Calculator)',
+            '; Private RPN stack (X, Y, Z, T). Isolated from Thread.3.',
+            '; ============================================================',
+            '',
+            '; --- Method: Add (DR3 = Y + X) ---',
+            'pocket_add:',
+            '  IADD DR3, DR1, DR2',
+            '  RETURN',
+            '',
+            '; --- Method: Subtract (DR3 = Y - X) ---',
+            'pocket_sub:',
+            '  ISUB DR3, DR1, DR2',
+            '  RETURN',
+            '',
+            '; --- Method: ChangeSign (DR3 = -X) ---',
+            'pocket_chs:',
+            '  ISUB DR3, DR0, DR1',
+            '  RETURN',
+            '',
+            '; --- Method: Multiply (O(log2 n) binary shift-and-add) ---',
+            'pocket_mul:',
+            ...emitUnsignedMulBody().map(l => '  ' + l),
+            '  RETURN',
+            '',
+            '; --- Method: Divide / 1/x (fixed-point 10000x shift-subtract) ---',
+            'pocket_div:',
+            ...emitUnsignedDivBody().map(l => '  ' + l),
+            '  RETURN',
+            '',
+            '; --- Method: SquareRoot (fixed-point 1000x digit-by-digit) ---',
+            'pocket_sqrt:',
+            ...emitUnsignedSqrtBody().map(l => '  ' + l),
+            '  RETURN',
+            '',
+            '; --- Step 4 Cross-Thread Isolation Probe (CR8 = NULL) ---',
+            'pocket_probe_thread3:',
+            '  DREAD DR0, CR8, #0       ; Hardware faults immediately (NULL_CAP)',
+            '  RETURN'
+        ].join('\n');
+
+        const t3Source = [
+            '; ============================================================',
+            '; Thread.3 — Pure Math REPL (Isolated Math Session)',
+            '; Private variable bindings. Isolated from Thread.2.',
+            '; ============================================================',
+            '',
+            '; --- Step 3: let secret = 1337 ---',
+            'math_bind_secret:',
+            '  IADD DR1, DR0, #1337     ; Load 1337 into private DR1',
+            '  RETURN',
+            '',
+            '; --- Step 3: let total = secret + 63 ---',
+            'math_bind_total:',
+            '  IADD DR1, DR0, #1337     ; Load private variable secret',
+            '  IADD DR2, DR0, #63       ; Load literal 63',
+            '  IADD DR3, DR1, DR2       ; DR3 = 1400',
+            '  IADD DR1, DR3, #0        ; Return result in DR1',
+            '  RETURN',
+            '',
+            '; --- General Integer Expression Compiler (a + b, a - b, a * b, a / b) ---',
+            '; Values > 16383 are built in 12-bit chunks via SHL + IADD.',
+            '; Multiplication and division reuse the native CLOOMC loops:',
+            'math_mul_expr:',
+            ...emitUnsignedMulBody().map(l => '  ' + l),
+            '  IADD DR1, DR3, #0',
+            '  RETURN'
+        ].join('\n');
+
+        return {
+            boot: {
+                id: 'boot',
+                title: 'Boot.Thread',
+                subtitle: 'Hardware Dispatcher & Fault Recovery · Slot 1',
+                isolation: 'Can CHANGE to Thread.2 & Thread.3 · Zero OS kernel',
+                summary: 'Boots the Church Machine in three hardware instructions, dispatches Thread.2 and Thread.3 via single-cycle CHANGE, and catches any hardware fault without crashing the machine.',
+                source: bootSource
+            },
+            t2: {
+                id: 't2',
+                title: 'Thread.2 · calculator.Pocket',
+                subtitle: 'HP-35 Pocket RPN Calculator · Private Stack',
+                isolation: 'Can call: calculator.Pocket · Isolated from Thread.3',
+                summary: 'Runs every HP-35 RPN operation (+, −, ×, ÷, x², √x, 1/x, CHS) as real Church Machine ISA instructions on ChurchSimulator and reads the computed answer directly out of DR3.',
+                source: t2Source
+            },
+            t3: {
+                id: 't3',
+                title: 'Thread.3 · Pure Math',
+                subtitle: 'Interactive Pure Math REPL · Private Variables',
+                isolation: 'Can call: Math Abstractions · Isolated from Thread.2',
+                summary: 'Compiles Pure Math variable bindings and integer expressions (like secret = 1337 and total = secret + 63) into real CLOOMC instructions on ChurchSimulator, reading results back from DR1.',
+                source: t3Source
+            }
+        };
+    }
+
     const DemoCloomc = {
         emitLoadInt,
         executeCloomc,
         runHpOpCloomc,
         tryRunPureMathCloomc,
-        runCrossThreadProbeCloomc
+        runCrossThreadProbeCloomc,
+        getLumpCatalog
     };
 
     root.DemoCloomc = DemoCloomc;
