@@ -560,59 +560,8 @@
             _renderReplVars();
         },
 
-        // Detailed LUMP CLOOMC source modal (supports hover + click)
-        hoverLumpModal(lumpId) {
-            if (state._modalCloseTimer) {
-                clearTimeout(state._modalCloseTimer);
-                state._modalCloseTimer = null;
-            }
-            if (state._modalHoverTimer) clearTimeout(state._modalHoverTimer);
-            state._modalHoverTimer = setTimeout(() => {
-                state._modalHoverTimer = null;
-                state._modalPinned = false;
-                ChurchDemo.openLumpModal(lumpId, true);
-            }, 140);
-        },
-
-        scheduleCloseLumpModal(ev) {
-            if (state._modalHoverTimer) {
-                clearTimeout(state._modalHoverTimer);
-                state._modalHoverTimer = null;
-            }
-            if (state._modalPinned) return;
-            // Ignore synthetic mouseleave fired on the card when the modal backdrop pops up over it
-            if (Date.now() - (state._modalOpenedAt || 0) < 400) return;
-            if (ev && ev.relatedTarget) {
-                const backdrop = _el('lumpModalBackdrop');
-                if (backdrop && typeof backdrop.contains === 'function' && backdrop.contains(ev.relatedTarget)) {
-                    return;
-                }
-            }
-            if (state._modalCloseTimer) clearTimeout(state._modalCloseTimer);
-            state._modalCloseTimer = setTimeout(() => {
-                state._modalCloseTimer = null;
-                if (!state._modalPinned) ChurchDemo.closeLumpModal();
-            }, 260);
-        },
-
-        cancelCloseLumpModal() {
-            if (state._modalCloseTimer) {
-                clearTimeout(state._modalCloseTimer);
-                state._modalCloseTimer = null;
-            }
-        },
-
-        openLumpModal(lumpId, fromHover) {
-            if (state._modalHoverTimer) {
-                clearTimeout(state._modalHoverTimer);
-                state._modalHoverTimer = null;
-            }
-            if (state._modalCloseTimer) {
-                clearTimeout(state._modalCloseTimer);
-                state._modalCloseTimer = null;
-            }
-            if (!fromHover) state._modalPinned = true;
-            state._modalOpenedAt = Date.now();
+        // Detailed LUMP CLOOMC source modal (click-only)
+        openLumpModal(lumpId) {
             _renderLumpModal(lumpId || 'boot');
             const backdrop = _el('lumpModalBackdrop');
             if (backdrop) {
@@ -622,15 +571,6 @@
         },
 
         closeLumpModal() {
-            if (state._modalHoverTimer) {
-                clearTimeout(state._modalHoverTimer);
-                state._modalHoverTimer = null;
-            }
-            if (state._modalCloseTimer) {
-                clearTimeout(state._modalCloseTimer);
-                state._modalCloseTimer = null;
-            }
-            state._modalPinned = false;
             state.openModalLump = null;
             const backdrop = _el('lumpModalBackdrop');
             if (backdrop) {

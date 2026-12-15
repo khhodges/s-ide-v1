@@ -825,8 +825,6 @@
         <!-- 3-Thread Hardware Switchboard -->
         <section class="switchboard" aria-label="Three hardware threads">
             <div class="thread-card running" id="cardBoot" role="button" tabindex="0"
-                 onmouseenter="ChurchDemo.hoverLumpModal('boot')"
-                 onmouseleave="ChurchDemo.scheduleCloseLumpModal(event)"
                  onclick="ChurchDemo.openLumpModal('boot')"
                  onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ChurchDemo.openLumpModal('boot');}">
                 <div class="thread-head">
@@ -838,7 +836,7 @@
                     <span class="cap-tag">Can CHANGE to Thread.2 &amp; Thread.3</span>
                     <span class="cap-tag">Zero OS kernel</span>
                 </div>
-                <span class="lump-code-hint">Hover or click for CLOOMC &#x2197;</span>
+                <span class="lump-code-hint">Click for CLOOMC &#x2197;</span>
             </div>
 
             <div class="change-link" id="link12">
@@ -847,8 +845,6 @@
             </div>
 
             <div class="thread-card" id="cardT2" role="button" tabindex="0"
-                 onmouseenter="ChurchDemo.hoverLumpModal('t2')"
-                 onmouseleave="ChurchDemo.scheduleCloseLumpModal(event)"
                  onclick="ChurchDemo.openLumpModal('t2')"
                  onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ChurchDemo.openLumpModal('t2');}">
                 <div class="thread-head">
@@ -860,7 +856,7 @@
                     <span class="cap-tag">Can call: calculator.Pocket</span>
                     <span class="cap-tag deny">Isolated from Thread.3</span>
                 </div>
-                <span class="lump-code-hint">Hover or click for CLOOMC &#x2197;</span>
+                <span class="lump-code-hint">Click for CLOOMC &#x2197;</span>
             </div>
 
             <div class="change-link" id="link23">
@@ -869,8 +865,6 @@
             </div>
 
             <div class="thread-card" id="cardT3" role="button" tabindex="0"
-                 onmouseenter="ChurchDemo.hoverLumpModal('t3')"
-                 onmouseleave="ChurchDemo.scheduleCloseLumpModal(event)"
                  onclick="ChurchDemo.openLumpModal('t3')"
                  onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ChurchDemo.openLumpModal('t3');}">
                 <div class="thread-head">
@@ -882,7 +876,7 @@
                     <span class="cap-tag">Can call: Math Abstractions</span>
                     <span class="cap-tag deny">Isolated from Thread.2</span>
                 </div>
-                <span class="lump-code-hint">Hover or click for CLOOMC &#x2197;</span>
+                <span class="lump-code-hint">Click for CLOOMC &#x2197;</span>
             </div>
         </section>
 
@@ -1007,7 +1001,7 @@
     <div class="lump-modal-backdrop" id="lumpModalBackdrop" role="dialog" aria-modal="true" aria-hidden="true"
          aria-labelledby="lumpModalTitle"
          onclick="if(event.target===this)ChurchDemo.closeLumpModal();">
-        <div class="lump-modal" onmouseenter="ChurchDemo.cancelCloseLumpModal()" onmousemove="ChurchDemo.cancelCloseLumpModal()" onmouseleave="ChurchDemo.scheduleCloseLumpModal(event)">
+        <div class="lump-modal">
             <div class="lump-modal-head">
                 <div>
                     <h3 id="lumpModalTitle">Boot.Thread</h3>
@@ -1039,7 +1033,7 @@
     </div>
 
     <script src="/simulator/repl.js?v=20261213d"></script>
-    <script src="/simulator/demo-cloomc.js?v=20261213k"></script>
-    <script src="/simulator/demo.js?v=20261213k"></script>
+    <script src="/simulator/demo-cloomc.js?v=20261214a"></script>
+    <script src="/simulator/demo.js?v=20261214a"></script>
 </body>
 </html>

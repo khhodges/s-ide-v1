@@ -15,6 +15,8 @@ assert.match(html, /https:\/\/lab\.cloomc\.org\/fpga/, 'Must link to https://lab
 assert.doesNotMatch(html + js, /\b(unforgeable|impossible|guaranteed)\b/i, 'Must not use prohibited absolute security claims');
 const visibleHtml = html.replace(/<script[\s\S]*?<\/script>/gi, '');
 assert.doesNotMatch(visibleHtml, /\btokens?\b/i, 'Demo UI must not display token jargon');
+assert.doesNotMatch(html, /hoverLumpModal|onmouseenter=/, 'Thread card popups must require click, not hover');
+assert.match(html, /Click for CLOOMC/, 'Thread cards should label click-to-open popups');
 
 // 2. End-to-end test of all 4 guided steps against the REAL browser simulator,
 //    assembler, and Pure Math REPL (with a strict 5s timeout to catch any hang).
