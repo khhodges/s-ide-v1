@@ -1,6 +1,7 @@
 """Explicit Genesis whole-image operations; legacy projection remains separate."""
 import base64
 import hashlib
+from pathlib import Path
 import re
 import struct
 import time
@@ -357,6 +358,45 @@ def register(app, backend):
         )
         return queue("install", override_data=payload_data)
 
+    def get_hp35_pocket_baseline():
+        baseline_dir = (
+            Path(__file__).resolve().parent
+            / "build-snapshots"
+            / "revisions"
+            / "namespace"
+            / "d6235fc85c821778f30bdce6eddcacbf2bcb29cae3453269312027cfa6039594"
+        )
+        sim_path = baseline_dir / "simulation.bin"
+        expected_sha = "a27157e914ae923c8b3cb96c245b9ce2ba706b74fb91340bf657505785d324c8"
+        expected_cfg_sha = "95d7cf214711c60f5878ad68ef03dce9665962678b66e779e07dba166f4185ed"
+        try:
+            raw = sim_path.read_bytes()
+        except OSError as exc:
+            return jsonify(ok=False, error=f"Verified PocketLab baseline image is missing: {exc}"), 409
+        actual_sha = hashlib.sha256(raw).hexdigest()
+        if len(raw) != 65536 or actual_sha != expected_sha:
+            return jsonify(
+                ok=False,
+                error="Verified PocketLab baseline image integrity check failed. No bytes were modified.",
+            ), 409
+        words = list(struct.unpack("<16384I", raw))
+        return jsonify(
+            ok=True,
+            designId="38c5f121d62f43c89c86735b6c6f904e",
+            profile="ascending",
+            revisionId="d6235fc85c821778f30bdce6eddcacbf2bcb29cae3453269312027cfa6039594",
+            imageHash=expected_sha,
+            configurationHash=expected_cfg_sha,
+            slotCount=64,
+            pocketSlot=4,
+            pocketHeapStart=24,
+            pocketHeapWords=78,
+            words=words,
+        )
+
+    app.add_url_rule(
+        "/api/hp35/pocket-baseline", "hp35_pocket_baseline",
+        get_hp35_pocket_baseline, methods=["GET"])
     app.add_url_rule(
         "/api/hp35/genesis-pocket-install", "hp35_genesis_pocket_install",
         queue_hp35_pocket_install, methods=["POST"])

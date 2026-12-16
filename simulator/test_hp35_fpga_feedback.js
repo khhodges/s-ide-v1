@@ -140,6 +140,14 @@ async function run() {
     assert.strictEqual(reqs[1][0], '/api/namespace-image/genesis-start');
     assert.strictEqual(reqs[1][1].genesis_approved, true);
 
+    // 7. hp35.js surfaces exceptions on display and renders lastEvidence in FPGA mode
+    const hp35Src = fs.readFileSync(path.join(__dirname, 'hp35.js'), 'utf8');
+    assert.ok(hp35Src.includes("hp35State.display = 'ERR'"), 'hp35RunNativeOp catch must surface ERR on display');
+    assert.ok(hp35Src.includes("hp35State.lastEvidence.target === 'fpga'"), 'FPGA evidence panel must render lastEvidence');
+
+    // 8. hp35-pocket-bridge.js prefers /api/hp35/pocket-baseline before design prepare
+    assert.ok(bridgeSrc.includes("'/api/hp35/pocket-baseline'"), 'Bridge must prefer verified /api/hp35/pocket-baseline');
+
     console.log('test_hp35_fpga_feedback: ALL PASSED');
 }
 

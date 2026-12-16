@@ -157,57 +157,90 @@
             if (!SimClass || typeof SimClass.fromAscendingNamespaceImage !== 'function') {
                 throw new Error('ChurchSimulator is not loaded.');
             }
-            const designRes = await fetchJson(
-                `/api/namespace/design-v1?profile=${encodeURIComponent(POCKET_PROFILE)}&design=${encodeURIComponent(POCKET_DESIGN_ID)}&binding_preview=1`,
-                { cache: 'no-store', headers: { 'X-Requested-With': 'NamespaceDesign' } }
-            );
-            if (!designRes || !designRes.fingerprint) {
-                throw new Error('Could not load saved PocketLab Namespace design.');
-            }
-            const rows = (designRes.document && designRes.document.rows) || [];
-            const pocketRow = rows.find(r => r && r.kind === 'lump' && /calculator\.Pocket/i.test(r.name || ''));
-            if (!pocketRow) {
-                throw new Error('Saved PocketLab design does not contain calculator.Pocket.');
-            }
-            const qs = `design=${encodeURIComponent(POCKET_DESIGN_ID)}`;
-            const simApiBase = `/api/simulation/design/${encodeURIComponent(POCKET_PROFILE)}`;
-            const headers = { 'Content-Type': 'application/json', 'X-Requested-With': 'NamespaceDesign' };
-            const prep = await fetchJson(`${simApiBase}/prepare?${qs}`, {
-                method: 'POST', headers,
-                body: JSON.stringify({ namespaceFingerprint: designRes.fingerprint })
-            });
-            const body = { preparationId: prep.preparationId, configurationHash: prep.configurationHash };
-            await fetchJson(`${simApiBase}/approve?${qs}`, {
-                method: 'POST', headers, body: JSON.stringify(body)
-            });
-            const act = await fetchJson(`${simApiBase}/activate?${qs}`, {
-                method: 'POST', headers, body: JSON.stringify(body)
-            });
-            if (!Array.isArray(act.words) || !act.words.length) {
-                throw new Error('Activation returned empty PocketLab image.');
+
+            let imageWords = null;
+            let imageHash = null;
+            let configurationHash = null;
+            let slotCount = 64;
+            let pocketSlot = 4;
+            let pocketHeapStart = 24;
+            let pocketHeapWords = 78;
+
+            // Prefer the read-only SHA-256-verified retained PocketLab baseline so
+            // HP-35 never depends on re-preparing example.PocketV1 compiler attestations.
+            try {
+                const pre = await fetchJson('/api/hp35/pocket-baseline', { cache: 'no-store' });
+                if (pre && pre.ok && Array.isArray(pre.words) && pre.words.length > 0) {
+                    imageWords = pre.words;
+                    imageHash = pre.imageHash || null;
+                    configurationHash = pre.configurationHash || null;
+                    slotCount = Number(pre.slotCount) || 64;
+                    pocketSlot = Number(pre.pocketSlot) || 4;
+                    pocketHeapStart = Number(pre.pocketHeapStart) || 0;
+                    pocketHeapWords = Number(pre.pocketHeapWords) || 78;
+                }
+            } catch (_) {
+                // Fall back to live design preparation below if the endpoint is unavailable.
             }
 
-            // Locate calculator.Pocket's native0.active offset from bindingReport if present
-            let pocketHeapStart = 0;
-            let pocketHeapWords = 78;
-            const lists = (designRes.bindingReport && designRes.bindingReport.lists) || [];
-            const pocketList = lists.find(l => l && l.slot === pocketRow.slot);
-            if (pocketList && pocketList.tuples && Array.isArray(pocketList.tuples.ranges) && pocketList.tuples.ranges.length) {
-                const sorted = pocketList.tuples.ranges.slice().sort((a, b) => (a.offset || 0) - (b.offset || 0));
-                pocketHeapStart = Number(sorted[0].offset) || 0;
-                const last = sorted[sorted.length - 1];
-                pocketHeapWords = (Number(last.offset) || 0) + (Number(last.words) || 1) - pocketHeapStart;
+            if (!imageWords) {
+                const designRes = await fetchJson(
+                    `/api/namespace/design-v1?profile=${encodeURIComponent(POCKET_PROFILE)}&design=${encodeURIComponent(POCKET_DESIGN_ID)}&binding_preview=1`,
+                    { cache: 'no-store', headers: { 'X-Requested-With': 'NamespaceDesign' } }
+                );
+                if (!designRes || !designRes.fingerprint) {
+                    throw new Error('Could not load saved PocketLab Namespace design.');
+                }
+                const rows = (designRes.document && designRes.document.rows) || [];
+                const pocketRow = rows.find(r => r && r.kind === 'lump' && /calculator\.Pocket/i.test(r.name || ''));
+                if (!pocketRow) {
+                    throw new Error('Saved PocketLab design does not contain calculator.Pocket.');
+                }
+                const qs = `design=${encodeURIComponent(POCKET_DESIGN_ID)}`;
+                const simApiBase = `/api/simulation/design/${encodeURIComponent(POCKET_PROFILE)}`;
+                const headers = { 'Content-Type': 'application/json', 'X-Requested-With': 'NamespaceDesign' };
+                const prep = await fetchJson(`${simApiBase}/prepare?${qs}`, {
+                    method: 'POST', headers,
+                    body: JSON.stringify({ namespaceFingerprint: designRes.fingerprint })
+                });
+                const body = { preparationId: prep.preparationId, configurationHash: prep.configurationHash };
+                await fetchJson(`${simApiBase}/approve?${qs}`, {
+                    method: 'POST', headers, body: JSON.stringify(body)
+                });
+                const act = await fetchJson(`${simApiBase}/activate?${qs}`, {
+                    method: 'POST', headers, body: JSON.stringify(body)
+                });
+                if (!Array.isArray(act.words) || !act.words.length) {
+                    throw new Error('Activation returned empty PocketLab image.');
+                }
+
+                // Locate calculator.Pocket's native0.active offset from bindingReport if present
+                pocketHeapStart = 0;
+                pocketHeapWords = 78;
+                const lists = (designRes.bindingReport && designRes.bindingReport.lists) || [];
+                const pocketList = lists.find(l => l && l.slot === pocketRow.slot);
+                if (pocketList && pocketList.tuples && Array.isArray(pocketList.tuples.ranges) && pocketList.tuples.ranges.length) {
+                    const sorted = pocketList.tuples.ranges.slice().sort((a, b) => (a.offset || 0) - (b.offset || 0));
+                    pocketHeapStart = Number(sorted[0].offset) || 0;
+                    const last = sorted[sorted.length - 1];
+                    pocketHeapWords = (Number(last.offset) || 0) + (Number(last.words) || 1) - pocketHeapStart;
+                }
+                imageWords = act.words;
+                imageHash = prep.imageHash;
+                configurationHash = prep.configurationHash;
+                slotCount = prep.slotCount;
+                pocketSlot = pocketRow.slot;
             }
 
             // Boot a clean instance once to verify Pocket slot & capture post-boot baseline
-            const sim = SimClass.fromAscendingNamespaceImage(new Uint32Array(act.words), {
-                word0: 0x02000001, word1: 0, word2: prep.slotCount * 4 - 1, word3: 0, m: 1
+            const sim = SimClass.fromAscendingNamespaceImage(new Uint32Array(imageWords), {
+                word0: 0x02000001, word1: 0, word2: slotCount * 4 - 1, word3: 0, m: 1
             });
             sim.beginBoot({ clearNonBootThreads: true, freshThreadSlots: [] });
             for (let i = 0; i < 8 && !sim.bootComplete; i++) sim._bootStep();
             if (!sim.bootComplete) throw new Error('PocketLab image did not complete boot.');
 
-            const pocketNs = sim.readNSEntry(pocketRow.slot);
+            const pocketNs = sim.readNSEntry(pocketSlot);
             const callerNs = sim.readNSEntry(3);
             if (!pocketNs || !callerNs) throw new Error('Expected NS[3] and calculator.Pocket NS slot.');
             const callerBase = callerNs.word0_location;
@@ -219,16 +252,16 @@
             cachedBaseline = {
                 designId: POCKET_DESIGN_ID,
                 profile: POCKET_PROFILE,
-                imageHash: prep.imageHash,
-                configurationHash: prep.configurationHash,
-                slotCount: prep.slotCount,
-                pocketSlot: pocketRow.slot,
+                imageHash,
+                configurationHash,
+                slotCount,
+                pocketSlot,
                 pocketHeapStart,
                 pocketHeapWords,
                 callerBase,
                 callerLumpSize: callerHdr.lumpSize,
                 callerCc: callerHdr.cc,
-                words: new Uint32Array(act.words)
+                words: new Uint32Array(imageWords)
             };
             return cachedBaseline;
         })().finally(() => { loadingPromise = null; });

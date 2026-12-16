@@ -516,13 +516,15 @@ async function hp35RunNativeOp(opSymbol, methodName, isUnary) {
         );
         hp35UpdateDisplay(res.displayText);
     } catch (e) {
+        const errMsg = (e && e.message) ? String(e.message) : String(e);
         hp35State.lastEvidence = {
             target: hp35State.mode,
             ok: false,
             method: methodName,
-            statusText: e.message || String(e)
+            statusText: errMsg
         };
-        hp35TraceLog(`ERR(${methodName})`, e.message || String(e));
+        hp35State.display = 'ERR';
+        hp35TraceLog(`ERR(${methodName})`, errMsg);
         renderHP35Display();
     } finally {
         hp35State.busy = false;
@@ -824,6 +826,21 @@ function renderHP35TargetPanel(container) {
                 fpgaHtml += `<div class="hp35-ev-actions">` +
                     `<button type="button" class="hp35-ev-btn hp35-ev-btn-primary" onclick="hp35ReconnectWaitingBridge(0)"${fp.reconnecting ? ' disabled' : ''}>${fp.reconnecting ? 'Reconnecting…' : `Reconnect Bridge (${hp35EscHtml(waiting[0].device_uid)})`}</button>` +
                     `</div>`;
+            }
+        }
+        if (hp35State.busy) {
+            fpgaHtml += `<div class="hp35-ev-line" style="color:#f0c040;margin-top:6px;">Executing calculator.Pocket…</div>`;
+        } else if (hp35State.lastEvidence && hp35State.lastEvidence.target === 'fpga') {
+            const ev = hp35State.lastEvidence;
+            if (ev.ok) {
+                const hexPair = bridge && ev.resultWords
+                    ? `${bridge.hex32(ev.resultWords[0])} ${bridge.hex32(ev.resultWords[1])}` : '';
+                fpgaHtml += `<div class="hp35-ev-line" style="color:#4ade80;margin-top:6px;"><strong>CALL calculator.Pocket.${hp35EscHtml(ev.method)}</strong> → "${hp35EscHtml(ev.displayText)}" · DR1=0 (OK)</div>` +
+                    `<div class="hp35-ev-sub">${ev.steps.toLocaleString()} steps` +
+                    (ev.displaySteps ? ` + ${ev.displaySteps.toLocaleString()} Display` : '') +
+                    ` · NS[${ev.pocketSlot}] · Decimal10 [${hexPair}]</div>`;
+            } else {
+                fpgaHtml += `<div class="hp35-ev-line" style="color:#f87171;margin-top:6px;"><strong>calculator.Pocket.${hp35EscHtml(ev.method || 'Op')}</strong> → ${hp35EscHtml(ev.statusText || 'Error')}</div>`;
             }
         }
         const needsPocketImage = Boolean(fp && fp.bridgeConnected && (!fp.imageCheck || fp.imageCheck.match !== 'pocket'));
